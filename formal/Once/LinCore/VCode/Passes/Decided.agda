@@ -90,6 +90,9 @@ decisions ds f k ro =
   -- (plan 0.159 arm 5 B2: every arm key a rec key or a list write's, `Shape.OwedArmLands.byList`'s narrowing)
   ++ " listArms " ++ yn (Once.LinCore.VCode.Shape.NoArm.listArms? (fs-numerics FS) (fs-ffi FS) bw
                            (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
+  -- (the other tree walks W7: every arm key a list arm or a walk's, `Shape.OwedArmLands.byWalk`'s narrowing)
+  ++ " walkArms " ++ yn (Once.LinCore.VCode.Shape.NoArm.walkArms? (fs-numerics FS) (fs-ffi FS) bw
+                           (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
   -- (plan 0.159 arm 5 B2: every arm key a rec key or a covered map's, `Passes.Owed.ops-kept`'s narrowing; every list
   -- write's key read by the map's cover, `Shape.OwedArmLands.list-owed`'s)
   ++ " mapArms " ++ (if Data.Maybe.Base.is-just (Once.LinCore.VCode.Passes.OpsKept.mapArms? FS ds f) then "yes" else "no")

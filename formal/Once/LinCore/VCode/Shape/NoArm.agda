@@ -27,7 +27,7 @@ module Once.LinCore.VCode.Shape.NoArm (fmt : TargetNum) (ans : FFIAnswers) (bw :
 open import Once.LinCore.Image.Machine fmt bw using (Key; BSig)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; allK)
 open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (ArmKey; NotArm; arm?)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (recOn; listOn)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (recOn; listOn; walkOn)
 open import Data.Bool.Base using (true)
 import Data.Bool.Properties
 open import Relation.Binary.PropositionalEquality.Core using (_≡_)
@@ -84,3 +84,21 @@ private
 listArms? : ∀ U → Dec (ListArms U)
 listArms? U = all? (λ x → listArm-by (recArm? (proj₂ x) (arm? (proj₂ x))) (listOn (proj₂ x) Data.Bool.Properties.≟ true)) (allK U)
 
+
+-- ★ (plan 0.159, the other tree walks W7) every arm key a list arm or a tree walk's (`walkOn`, whose call lands by
+-- `Shape.WalkLands`); DECIDED, as `listArms?` (which it extends)
+WalkArm : ∀ {σ : BSig} → Key σ → Set
+WalkArm κ = ListArm κ ⊎ walkOn κ ≡ true
+
+WalkArms : Univ → Set
+WalkArms U = All (λ x → WalkArm (proj₂ x)) (allK U)
+
+private
+  walkArm-by : ∀ {σ : BSig} {κ : Key σ} → Dec (ListArm κ) → Dec (walkOn κ ≡ true) → Dec (WalkArm κ)
+  walkArm-by (yes l) w       = yes (inj₁ l)
+  walkArm-by (no ¬l) (yes w) = yes (inj₂ w)
+  walkArm-by (no ¬l) (no ¬w) = no λ { (inj₁ l) → ¬l l ; (inj₂ w) → ¬w w }
+
+walkArms? : ∀ U → Dec (WalkArms U)
+walkArms? U = all? (λ x → walkArm-by (listArm-by (recArm? (proj₂ x) (arm? (proj₂ x))) (listOn (proj₂ x) Data.Bool.Properties.≟ true))
+                                     (walkOn (proj₂ x) Data.Bool.Properties.≟ true)) (allK U)
