@@ -12,7 +12,8 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; _+_; _≡ᵇ_; _<ᵇ_)
-open import Data.List using (List; []; _∷_; length)
+open import Data.List using (List; []; _∷_; length; filterᵇ)
+open import Data.Bool.ListAction using (all)
 open import Data.Maybe.Base using (Maybe; just; nothing; _>>=_; map)
 import Data.List.Properties
 import Data.Nat
@@ -28,8 +29,8 @@ open import Once.LinCore.Core.FlatTypes using (Base)
 module Once.LinCore.VCode.Arm.TreeWrite.Cover (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
 open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF; LF∙; μt; Kone; _⊕f_)
-open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (TreeFold; tnode; treeFold?; layIn; kidsOf; sameL; module Node)
-open import Once.LinCore.CoreOpt.Normalise fmt using (SV; normal; envOf; sv-unit; sv-inl; sv-inr)
+open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (TreeFold; tnode; treeFold?; layIn; kidsOf; sameL; module Node; isNil; isVar; fieldsOf)
+open import Once.LinCore.CoreOpt.Normalise fmt using (SV; normal; envOf; sv-unit; sv-inl; sv-inr; sv-in)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; cty)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns)
@@ -59,6 +60,16 @@ tf-node {E = E} {G = G} {ds} {alg} fG kids {z} {c} {t} nilS nodeT sl ne =
                     Node.nodeOf G′ (proj₂ (layIn G′ 0)) z′ c′)
               else nothing
 
+-- ★ a node built at the layer's right side, its fields placed, each child once: the reader's written node
+node-at : ∀ (G : LF) (n : ℕ) {z c y : SV} {fs : List SV} → isNil z ≡ true → c ≡ sv-in (sv-inr y) → fieldsOf G y ≡ just fs
+        → (Node.placed G n 0 fs ∧ all (λ k → length (filterᵇ (isVar k) fs) ≡ᵇ 1) (kidsOf G 0)) ≡ true
+        → Node.nodeOf G n z c ≡ just (tnode nothing fs)
+node-at G n {z} {c} {y} {fs} nz refl fe ok =
+  trans (cong (λ b → if b then Node.node G n (sv-in (sv-inr y)) else nothing) nz)
+   (trans (cong (λ m → m >>= λ fs′ → if Node.placed G n 0 fs′ ∧ all (λ k → length (filterᵇ (isVar k) fs′) ≡ᵇ 1) (kidsOf G 0)
+                                     then just (tnode nothing fs′) else nothing) fe)
+          (cong (λ b → if b then just (tnode nothing fs) else nothing) ok))
+
 module CN (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
   open Lowering U ncty using (module TreeWrite; module TreeNames; treeFoldLoop)
 
@@ -74,6 +85,9 @@ module CN (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       sl     : sameL G G ≡ true
       fs     : List SV
       nodeE  : Node.nodeOf G (proj₂ (layIn G 0)) z c ≡ just (tnode nothing fs)
+      y      : SV
+      cE     : c ≡ sv-in (sv-inr y)
+      fsE    : fieldsOf G y ≡ just fs
       p      : ℕ
       qs     : List ℕ
       tO     : treeOf (Kone ⊕f G) ≡ just (p , qs)
@@ -111,11 +125,11 @@ module CN (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
         dec (yes e) = just e
         dec (no _)  = nothing
 
-    -- the node read as a written node with no test
-    plain : (m : Maybe TreeFold) → Maybe (Σ (List SV) λ fs → m ≡ just (tnode nothing fs))
-    plain (just (tnode nothing fs)) = just (fs , refl)
+    -- a node built at the layer's right side
+    inR : (c : SV) → Maybe (Σ SV λ y → c ≡ sv-in (sv-inr y))
+    inR (sv-in (sv-inr y)) = just (y , refl)
     {-# CATCHALL #-}
-    plain m = nothing
+    inR c = nothing
 
   -- ★ the facts, decided (the layer's flatness and kids the caller's)
   covN? : ∀ {Γ′} (ds′ : Defs Γ′) {E X} (G : LF) (alg : Tm Γ′ E X (μt (Kone ⊕f G))) (x : ℕ)
@@ -124,11 +138,14 @@ module CN (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     got (normal ds′ alg (envOf E) (sv-inl sv-unit)) >>= λ Z →
     got (normal ds′ alg (envOf E) (sv-inr (proj₁ (layIn G 0)))) >>= λ Cn →
     isT (sameL G G) >>= λ SL →
-    plain (Node.nodeOf G (proj₂ (layIn G 0)) (proj₁ Z) (proj₁ Cn)) >>= λ N →
+    inR (proj₁ Cn) >>= λ Y →
+    got (fieldsOf G (proj₁ Y)) >>= λ N →
+    isT (isNil (proj₁ Z)) >>= λ NZ →
+    isT (Node.placed G (proj₂ (layIn G 0)) 0 (proj₁ N) ∧ all (λ k → length (filterᵇ (isVar k) (proj₁ N)) ≡ᵇ 1) (kidsOf G 0)) >>= λ OK →
     got (treeOf (Kone ⊕f G)) >>= λ T →
     eqL (proj₁ (proj₁ T) ∷ proj₂ (proj₁ T)) (kidsOf G 0) >>= λ K →
     isT (proj₂ (layIn G 0) ≡ᵇ wCT G) >>= λ Wd →
     got (TreeWrite.inPlace x (wCT G) (proj₁ (proj₁ T)) (proj₂ (proj₁ T)) (proj₁ N) [] (TreeNames.flds x + wCT G)) >>= λ IP →
     just (record { fG = fG ; kids = kids ; z = proj₁ Z ; c = proj₁ Cn ; nilS = proj₂ Z ; nodeT = proj₂ Cn ; sl = SL
-                 ; fs = proj₁ N ; nodeE = proj₂ N ; p = proj₁ (proj₁ T) ; qs = proj₂ (proj₁ T) ; tO = proj₂ T ; kE = K ; wE = Wd
+                 ; fs = proj₁ N ; nodeE = node-at G (proj₂ (layIn G 0)) NZ (proj₂ Y) (proj₂ N) OK ; y = proj₁ Y ; cE = proj₂ Y ; fsE = proj₂ N ; p = proj₁ (proj₁ T) ; qs = proj₂ (proj₁ T) ; tO = proj₂ T ; kE = K ; wE = Wd
                  ; is = proj₁ (proj₁ IP) ; fr = proj₂ (proj₁ IP) ; isE = proj₂ IP })
