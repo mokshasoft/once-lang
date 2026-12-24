@@ -241,10 +241,12 @@ rec-inv ds {E} F {A = A} alg q =
 
 -- (the other tree walks W6) GENERIC IN THE NODE'S INPUT: a layer of symbols `nodeX` standing for a layer's value at its
 -- symbols `syms` (`mtX`); the recursion's is `nodeIn` (`Induction`, below), a tree walk's `treeFold?`'s own
-module InductionG {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone ⊕f G) A) A)
+-- (the other tree walks, map B) generic in the symbols' assignment `σ` too: a written tree's children's answers are
+-- trees, not words (`Arm.TreeWrite.CoreRun`); `InductionG` (below) is it at words' symbols
+module InductionA {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone ⊕f G) A) A)
                   (fG : Flat G) (kids : (1 <ᵇ length (kidsOf G 0)) ≡ true) {z c : SV}
                   (nilS : normal ds alg (envOf E) (sv-inl sv-unit) ≡ just z)
-                  (nodeX : SV) (syms : MV (LF∙ G A) → Syms) (mtX : ∀ y → Mt (σS (syms y)) nodeX (LF∙ G A) y)
+                  (nodeX : SV) (σ : MV (LF∙ G A) → Asg) (noσ : ∀ y → NoFn (σ y)) (mtX : ∀ y → Mt (σ y) nodeX (LF∙ G A) y)
                   (nodeS : normal ds alg (envOf E) (sv-inr nodeX) ≡ just c)
                   (e : MV E) where
 
@@ -273,8 +275,7 @@ module InductionG {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) (alg : Tm Γ E (LF�
       in rout (r-cata now (m-inl (fm-gives m-one)) (go-on (Out.run o))) (Out.nio o) (pick-none G kids , tt , Out.pl o) (Out.r0 o)
     fold (mmu i (minr x)) n =
       let mo = mapL fG x n
-          ss = syms (MapOut.y mo)
-          o  = normal-sound {σS ss} (noS ss) alg (MapOut.n′ mo) nodeS (env-mt e) (m-inr (mtX (MapOut.y mo)))
+          o  = normal-sound {σ (MapOut.y mo)} (noσ (MapOut.y mo)) alg (MapOut.n′ mo) nodeS (env-mt e) (m-inr (mtX (MapOut.y mo)))
       in rout (r-cata now (m-inr (fm-gives (MapOut.rm mo))) (go-on (Out.run o)))
               (nio-++ (MapOut.t mo) (Out.t o) (MapOut.nio mo) (Out.nio o)) (pick-none G kids , MapOut.pl mo , Out.pl o)
               (cong₂ _+_ (MapOut.r0 mo) (Out.r0 o))
@@ -289,6 +290,14 @@ module InductionG {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) (alg : Tm Γ E (LF�
       in mout (m-pair (MapOut.rm m₁) (go-on (fm-gives (MapOut.rm m₂))))
               (nio-++ (MapOut.t m₁) (MapOut.t m₂) (MapOut.nio m₁) (MapOut.nio m₂)) (MapOut.pl m₁ , MapOut.pl m₂)
               (cong₂ _+_ (MapOut.r0 m₁) (MapOut.r0 m₂))
+
+module InductionG {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone ⊕f G) A) A)
+                  (fG : Flat G) (kids : (1 <ᵇ length (kidsOf G 0)) ≡ true) {z c : SV}
+                  (nilS : normal ds alg (envOf E) (sv-inl sv-unit) ≡ just z)
+                  (nodeX : SV) (syms : MV (LF∙ G A) → Syms) (mtX : ∀ y → Mt (σS (syms y)) nodeX (LF∙ G A) y)
+                  (nodeS : normal ds alg (envOf E) (sv-inr nodeX) ≡ just c)
+                  (e : MV E)
+  = InductionA ds pa alg fG kids nilS nodeX (λ y → σS (syms y)) (λ y → noS (syms y)) mtX nodeS e
 
 -- ★★ the recursion's: the node's input `nodeIn`, its symbols the layer's (`layerSyms`, `mt-layer`)
 module Induction {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone ⊕f G) A) A)
