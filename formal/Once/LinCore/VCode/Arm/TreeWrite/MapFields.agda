@@ -29,7 +29,7 @@ import Data.Product.Base
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; sym; trans; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Core.FlatTypes using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b)
 
 module Once.LinCore.VCode.Arm.TreeWrite.MapFields (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
@@ -205,6 +205,25 @@ module MF {G : LF} where
         in L + j
          , trans e (trans (cong (_+ j) (FL.layIn-len fa i x)) (Data.Nat.Properties.+-assoc i L j))
          , v , trans (nth-++ʳ (slots fa x) (slots fb z) j) nv , dv
+
+  -- ★ a word's symbol in the layer's numbering: at a word's slot, its word
+  own-entry : ∀ {H} (fH : Flat H) i (y : MV (LF∙ H T)) {k b d} → (k , (Bt b , d)) ∈ layInT fH i y
+            → Σ ℕ λ j → (k ≡ i + j) × (Σ ⟦ b ⟧b λ h → (nth (slots fH y) j ≡ just (sb {b} h)) × (d ≡ h))
+  own-entry f-id i y (here ())
+  own-entry f-id i y (there ())
+  own-entry f-one i y ()
+  own-entry f-b i (mbase h) (here refl) = 0 , sym (Data.Nat.Properties.+-identityʳ i) , h , refl , refl
+  own-entry f-b i (mbase h) (there ())
+  own-entry (f-pair {G₁} fa fb) i (mpair x z) {k} {b} m = by (Data.List.Membership.Propositional.Properties.∈-++⁻ (layInT fa i x) m)
+    where
+      by : _ → Σ ℕ λ j → (k ≡ i + j) × (Σ ⟦ b ⟧b λ h → (nth (slots fa x ++ slots fb z) j ≡ just (sb {b} h)) × (_ ≡ h))
+      by (inj₁ mx) = let (j , e , h , nh , dh) = own-entry fa i x mx in j , e , h , nth-++ˡ (slots fa x) (slots fb z) nh , dh
+      by (inj₂ mz) =
+        let (j , e , h , nh , dh) = own-entry fb (proj₂ (layIn G₁ i)) z mz
+            L = length (slots fa x)
+        in L + j
+         , trans e (trans (cong (_+ j) (FL.layIn-len fa i x)) (Data.Nat.Properties.+-assoc i L j))
+         , h , trans (nth-++ʳ (slots fa x) (slots fb z) j) nh , dh
 
   fmts-len : ∀ {σ es ss} → FMts σ es ss → length es ≡ length ss
   fmts-len []       = refl
