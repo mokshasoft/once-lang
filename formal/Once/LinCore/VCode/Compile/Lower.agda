@@ -1637,10 +1637,14 @@ module Lowering (U : Univ)
     -- walks, map B)
     module MapD = TreeDown x 0 0 (apart t (childK t) (λ q k → vpush t ⨾ k)) (childK x p) asIs x nothing qs noLeaf
 
+    mapStart : ℕ → VCode ℕ
+    mapStart n = vmov m x ⨾ vtag t nullTag ⨾ vpush t ⨾ jmp n []
+
+    mapBlocks : List (VIns ℕ) → List (VBlock ℕ)
+    mapBlocks is = MapD.blocks mapStart [] (seqI is MapD.nextC) (ret (m ∷ [])) ++ bs (ret (x ∷ []) ∷ [])
+
     mapFun : ℕ → Nm → List (VIns ℕ) × ℕ → VFun ℕ
-    mapFun j ps (is , fr) = fun j ps (brt x MapD.afterL [] 0 []) fr
-      (MapD.blocks (λ n → vmov m x ⨾ vtag t nullTag ⨾ vpush t ⨾ jmp n []) [] (seqI is MapD.nextC) (ret (m ∷ []))
-       ++ bs (ret (x ∷ []) ∷ []))
+    mapFun j ps (is , fr) = fun j ps (brt x MapD.afterL [] 0 []) fr (mapBlocks is)
 
     mapOwned : ℕ → Nm → Maybe (VFun ℕ)
     mapOwned j ps = Data.Maybe.map (mapFun j ps) (inPlace [] (flds + wC))
