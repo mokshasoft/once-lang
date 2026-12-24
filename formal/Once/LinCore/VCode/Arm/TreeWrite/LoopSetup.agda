@@ -125,8 +125,8 @@ module LM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Sim.FreeKeepsWords.F fmt ans bw {FS} U wordOf using (Frm; Off; vv-frame)
   open Lowering U ncty using (cellOff; seqI; module TreeNames; module TreeWrite)
 
-  -- ★ the loop's fixed facts: the node block's code (the reads, the writes' code, the waits), the walk's start
-  record Setup (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (θ : Id → ℕ) (hp₀ : HeapLocation → Maybe W) (al₀ : AllocState {FS}) : Set₁ where
+  -- ★ the loop's fixed facts: the node block's parts (the reads, the writes' code, the waits)
+  record Code : Set₁ where
     field
       lok   : LitOK
       oV    : OpC
@@ -147,13 +147,19 @@ module LM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       c₀ c″ : ℕ
       goE   : TreeWrite.goW x wC p qs fs ws c₀ ≡ just (wcode , c″)
       flc   : TreeNames.flds x + proj₂ (layIn G 0) ≤ c₀
-      nodeE : nodeC ≡ ldsC x (TreeNames.flds x) wC R (seqI wcode (Once.LinCore.VCode.Arm.TreeWrite.Waits.AW.Wait.wts fmt ans bw {FS} U ncty wordOf ldConst fr P {G}
-                        frm bl st x (TreeNames.t x) wC (vld x x (cellOff wC p) ⨾ brt x popL [] 1 []) waitL qs))
       ipl   : Data.Bool.ListAction.all (λ j → TreeWrite.src x wC p qs fs j Data.Nat.≡ᵇ j) (p ∷ qs) ≡ true
       rown  : ∀ {k} → k ∈ R → OwnF (kidsOf G 0) (proj₂ (layIn G 0)) k
 
-  module Loop {frm : ℕ} {bl : List (VBlock ℕ)} {st : List Susp} {θ : Id → ℕ} {hp₀ : HeapLocation → Maybe W} {al₀ : AllocState {FS}}
-              (S : Setup frm bl st θ hp₀ al₀) where
+  -- ★ at a call: the node block's code at the function's frame and stack
+  record Setup (C : Code) (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) : Set where
+    open Code C
+    field
+      nodeE : nodeC ≡ ldsC x (TreeNames.flds x) wC R (seqI wcode (Once.LinCore.VCode.Arm.TreeWrite.Waits.AW.Wait.wts fmt ans bw {FS} U ncty wordOf ldConst fr P {G}
+                        frm bl st x (TreeNames.t x) wC (vld x x (cellOff wC p) ⨾ brt x popL [] 1 []) waitL qs))
+
+  module Loop {C : Code} {frm : ℕ} {bl : List (VBlock ℕ)} {st : List Susp} (S : Setup C frm bl st)
+              (θ : Id → ℕ) (hp₀ : HeapLocation → Maybe W) (al₀ : AllocState {FS}) where
+    open Code C
     open Setup S
     open SM fG using (T; sz; szL; szs)
     open SM.LayerSem LS using (kidsN; syms; kids-len; sz-kids)
