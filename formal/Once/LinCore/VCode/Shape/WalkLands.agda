@@ -13,13 +13,14 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat.Base using (ℕ; _<ᵇ_)
+open import Data.Nat.Base using (ℕ; _<ᵇ_; suc)
+open import Relation.Nullary.Decidable.Core using (Dec; yes; no)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Bool.Base using (true; false)
 open import Data.Unit.Base using (tt)
 open import Data.Maybe.Base using (Maybe; just; nothing)
-open import Data.List.Base using (_∷_; length; upTo)
+open import Data.List.Base using ([]; _∷_; _++_; length; upTo)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.LinCore.Core.FlatTypes using (Base; int)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)
@@ -61,6 +62,9 @@ import Once.LinCore.VCode.Arm.Recursion.Expr
 import Once.LinCore.VCode.Sim.Owed.Function
 import Once.LinCore.VCode.Arm.TreeWalk.CoverSum
 import Once.LinCore.VCode.Arm.TreeWalk.FnRunLent
+import Once.LinCore.VCode.Arm.TreeWalk.FnRunOwn
+import Once.LinCore.VCode.Arm.TreeWalk.BlockWalk
+import Once.LinCore.VCode.Compile.Lower
 import Data.Nat
 open import Once.LinCore.VCode.Syntax (fs-numerics Mach) using (module Machine)
 open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum (fs-numerics Mach) (fs-ffi Mach) bw using (wCT)
@@ -85,6 +89,8 @@ module WL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
     module OM = Once.LinCore.VCode.Apex.OwedMachine.M Mach bw (univ ds f) NCTY frI PvI
     module CSm = Once.LinCore.VCode.Arm.TreeWalk.CoverSum.CS (fs-numerics Mach) (fs-ffi Mach) bw (univ ds f) NCTY
     module FRLm = Once.LinCore.VCode.Arm.TreeWalk.FnRunLent.FRL (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI
+    module FROm = Once.LinCore.VCode.Arm.TreeWalk.FnRunOwn.FRO (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI
+    module BWm = Once.LinCore.VCode.Arm.TreeWalk.BlockWalk.BW (fs-numerics Mach) (fs-ffi Mach) bw (univ ds f) NCTY
     module VR = Once.LinCore.VCode.Sim.Relation.R (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf
     module BR = Once.LinCore.VCode.Sim.Base.Relation.BR (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf
     module RC = Once.LinCore.VCode.Arm.Recursion.Call.RC (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)
@@ -121,6 +127,46 @@ module WL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
                     → (q : (bsig (just (μt (Kone ⊕f G) ⊗t E)) One (Bt int) , kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ∈ allK U)
                     → RCB.FnRunBAt ds′ fG pa {p} alg (walk-runB ds′ pa {p} alg fG nilS nodeT) (nameOf (idx q))
 
+    -- ★ (W7) a covered owned tree sum's name finds its function (`Arm.TreeWalk.BlockWalk.BW.block-walk`)
+    fW : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
+           (q : (bsig (just E) (μt (Kone ⊕f G)) (Bt int) , kfold {at = pa} ds′ (Kone ⊕f G) alg) ∈ allK U)
+       → walkOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true → (C : CSm.CovT ds′ G alg (wsz E) true)
+       → Machine.findFn {Mach} {ℕ} Data.Nat._≟_ ldConst frI PvI (e-fn (nameOf (idx q)))
+         ≡ just (CSm.sumF true (wsz E) (wCT G) (CSm.CovT.p C) (CSm.CovT.qs C) (CSm.CovT.s C) (idx q) (upTo (wsz E) ++ wsz E ∷ []) (CSm.CovT.tc C) (CSm.CovT.fr′ C))
+    fW {ds′ = ds′} {G} {E} {pa} {alg} q w C =
+      subst (λ P → Machine.findFn {Mach} {ℕ} Data.Nat._≟_ ldConst frI P (e-fn (nameOf (idx q)))
+                   ≡ just (CSm.sumF true (wsz E) (wCT G) (CSm.CovT.p C) (CSm.CovT.qs C) (CSm.CovT.s C) (idx q) (upTo (wsz E) ++ wsz E ∷ []) (CSm.CovT.tc C) (CSm.CovT.fr′ C)))
+            (sym (Once.LinCore.VCode.Apex.Instance.I.Pv-def Mach bw ds f k ro entry-frame entry-regs image))
+            (trans (OF.find-prog q) (cong just (BWm.block-walk (idx q) {ds′ = ds′} {E} {G} {pa} {alg} _ C w)))
+
+    -- ★★ (W7) an owned walk's function's run at its name: where the cover reads the tree sum (`CoverSum.CS.covT?`, its
+    -- op an add, its terms plain, its first child's offset off the link word), the tree sum's
+    -- (`Arm.TreeWalk.FnRunOwn.FRO.Own.fnRunO`); elsewhere owed
+    walk-fn : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
+                (w : walkOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true) (fG : Flat G) (kids : (1 <ᵇ length (kidsOf G 0)) ≡ true) {z c : SV}
+                (nilS : normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just z)
+                (nodeT : normal ds′ alg (envOf E) (sv-inr (proj₁ (layIn G 0))) ≡ just c)
+            → (q : (bsig (just E) (μt (Kone ⊕f G)) (Bt int) , kfold {at = pa} ds′ (Kone ⊕f G) alg) ∈ allK U)
+            → RC.FnRunAt ds′ fG pa alg (walk-run ds′ pa alg fG kids nilS nodeT) (nameOf (idx q))
+    walk-fn {ds′ = ds′} {G} {E} {pa} {alg} w fG kids nilS nodeT q = pick (CSm.covT? ds′ G alg (wsz E) true fG kids)
+      where
+        off : CSm.CovT ds′ G alg (wsz E) true → Set
+        off C = Once.LinCore.VCode.Compile.Lower.Lowering.cellOff (fs-numerics Mach) bw (univ ds f) NCTY (wCT G) (CSm.CovT.p C) ≡ suc (CSm.CovT.p C)
+        pick3 : (C : CSm.CovT ds′ G alg (wsz E) true) → isAdd (CSm.CovT.s C) ≡ true → all EXM.plainE (CSm.CovT.es C) ≡ true → Dec (off C)
+              → RC.FnRunAt ds′ fG pa alg (walk-run ds′ pa alg fG kids nilS nodeT) (nameOf (idx q))
+        pick3 C ea eb (yes oq) =
+          FROm.Own.fnRunO OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) {ds′ = ds′} {G} {E} {pa} {alg} fG kids nilS nodeT C ea eb oq (idx q) (fW q w C)
+        pick3 C ea eb (no _) = walk-fn-owed w fG kids nilS nodeT q
+        pick2 : (C : CSm.CovT ds′ G alg (wsz E) true) → ∀ a → isAdd (CSm.CovT.s C) ≡ a → ∀ b → all EXM.plainE (CSm.CovT.es C) ≡ b
+              → RC.FnRunAt ds′ fG pa alg (walk-run ds′ pa alg fG kids nilS nodeT) (nameOf (idx q))
+        pick2 C true ea true eb =
+          pick3 C ea eb (Once.LinCore.VCode.Compile.Lower.Lowering.cellOff (fs-numerics Mach) bw (univ ds f) NCTY (wCT G) (CSm.CovT.p C) Data.Nat.≟ suc (CSm.CovT.p C))
+        {-# CATCHALL #-}
+        pick2 C a ea b eb = walk-fn-owed w fG kids nilS nodeT q
+        pick : Maybe (CSm.CovT ds′ G alg (wsz E) true) → RC.FnRunAt ds′ fG pa alg (walk-run ds′ pa alg fG kids nilS nodeT) (nameOf (idx q))
+        pick (just C) = pick2 C (isAdd (CSm.CovT.s C)) refl (all EXM.plainE (CSm.CovT.es C)) refl
+        pick nothing  = walk-fn-owed w fG kids nilS nodeT q
+
     -- ★ (W6) a covered lent tree sum's name finds its function, at the program `Pv` is (`Sim.Owed.Function.F.find-prog`
     -- at `Arm.TreeWalk.CoverSum.CS.block-walkB`, moved along the opaque `Pv-def`)
     fWB : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
@@ -129,11 +175,11 @@ module WL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
         → walkOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true → (C : CSm.CovT ds′ G alg (wsz E) false)
         → Machine.findFn {Mach} {ℕ} Data.Nat._≟_ ldConst frI PvI (e-fn (nameOf (idx q)))
           ≡ just (CSm.sumF false (wsz E) (wCT G) (CSm.CovT.p C) (CSm.CovT.qs C) (CSm.CovT.s C) (idx q) (wsz E ∷ upTo (wsz E)) (CSm.CovT.tc C) (CSm.CovT.fr′ C))
-    fWB {G = G} {E} q w C =
+    fWB {ds′ = ds′} {G} {E} {pa} {p} {alg} q w C =
       subst (λ P → Machine.findFn {Mach} {ℕ} Data.Nat._≟_ ldConst frI P (e-fn (nameOf (idx q)))
                    ≡ just (CSm.sumF false (wsz E) (wCT G) (CSm.CovT.p C) (CSm.CovT.qs C) (CSm.CovT.s C) (idx q) (wsz E ∷ upTo (wsz E)) (CSm.CovT.tc C) (CSm.CovT.fr′ C)))
             (sym (Once.LinCore.VCode.Apex.Instance.I.Pv-def Mach bw ds f k ro entry-frame entry-regs image))
-            (trans (OF.find-prog q) (cong just (CSm.block-walkB (idx q) (In.lookupA U (ProgramW.blocks-all ds f (univ ds f) refl) q) C w)))
+            (trans (OF.find-prog q) (cong just (CSm.block-walkB (idx q) {ds′ = ds′} {E} {G} {pa} {p} {alg} _ C w)))
 
     -- ★★ (W6) a lent walk's function's run at its name: where the cover reads the tree sum (`CoverSum.CS.covT?`, its op
     -- an add, its terms plain), the tree sum's (`Arm.TreeWalk.FnRunLent.FRL.Lent.fnRunL`); elsewhere owed
@@ -173,7 +219,7 @@ module WL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
               → BR.L.Land (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (StepI.i-call {κ = kfold {at = pa} ds′ (Kone ⊕f G) alg} {k = kc} {r = r} {es = es} {a = v} {os = os} {n = n}) σ k₀
     walk-ownM {ds′ = ds′} {pa = pa} {alg = alg} {es = es} {v = v} {n = n} w wd fG kids nilS (just c) nodeT inv C b =
       land-rec StepI.i-call inv C b wd (walk-run ds′ pa alg fG kids nilS nodeT (see es) v n)
-               (λ V iv ij → RC.rec-callAt fG (walk-run ds′ pa alg fG kids nilS nodeT) (walk-fn-owed w fG kids nilS nodeT) V iv ij (worded-of inv))
+               (λ V iv ij → RC.rec-callAt fG (walk-run ds′ pa alg fG kids nilS nodeT) (walk-fn w fG kids nilS nodeT) V iv ij (worded-of inv))
     walk-ownM w wd fG kids nilS nothing nodeT inv C b = arm-lands-owed (walk-key w) tt inv C b
 
     walk-own : ∀ {Γ′} {ds′ : Defs Γ′} {F E Es S U′ A} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F A) A}
