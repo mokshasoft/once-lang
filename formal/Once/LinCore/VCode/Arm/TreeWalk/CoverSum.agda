@@ -13,7 +13,7 @@
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _≡ᵇ_; _<ᵇ_)
 import Data.Nat
-open import Data.List using (List; []; _∷_; _++_; length)
+open import Data.List using (List; []; _∷_; _++_; length; filterᵇ)
 import Data.List.Properties
 open import Data.Maybe.Base using (Maybe; just; nothing; _>>=_; map)
 open import Data.Maybe using (_<∣>_)
@@ -30,9 +30,9 @@ open import Once.LinCore.Core.FlatTypes using (Base; int)
 module Once.LinCore.VCode.Arm.TreeWalk.CoverSum (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
 open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF; LF∙; μt; Bt; Kone; Idf; Kb; _⊕f_; _⊗f_; Sig)
-open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (TreeFold; tsum; treeFold?; sumOf; layIn; kidsOf; flatL; layerOf)
+open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (TreeFold; tsum; treeFold?; sumOf; layIn; kidsOf; flatL; layerOf; addends; isKid)
 import Once.LinCore.CoreOpt.Recognise.Tree
-open import Once.LinCore.CoreOpt.Normalise fmt using (SV; normal; envOf; sv-unit; sv-inl; sv-inr)
+open import Once.LinCore.CoreOpt.Normalise fmt using (SV; normal; envOf; sv-unit; sv-inl; sv-inr; sv-var)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; cty)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; vlit; _⨾_)
@@ -67,6 +67,17 @@ tf-sum {E = E} {G} {ds} {alg} fG kids {z} {c} {t} nilS nodeT se =
     READ G′ = normal ds alg (envOf E) (sv-inl sv-unit) >>= λ z′ → normal ds alg (envOf E) (sv-inr (proj₁ (layIn G′ 0))) >>= λ c′ →
               sumOf (kidsOf G′ 0) (proj₂ (layIn G′ 0)) z′ c′ <∣> Once.LinCore.CoreOpt.Recognise.Tree.Height.hgtOf fmt (kidsOf G′ 0) z′ c′
 
+-- ★ the fields a list of variables reads, in order
+kidIdx : List SV → Maybe (List ℕ)
+kidIdx []               = just []
+kidIdx (sv-var i ∷ xs)  = map (i ∷_) (kidIdx xs)
+{-# CATCHALL #-}
+kidIdx (x ∷ xs)         = nothing
+
+-- the node's addends that are children
+kidAdds : List ℕ → SV → List SV
+kidAdds ks c = filterᵇ (isKid ks) (addends c)
+
 -- the cell's width of a tree of layer `G`
 wCT : LF → ℕ
 wCT G = cellW (muLay (Kone ⊕f G)) (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))))
@@ -98,6 +109,7 @@ module CS (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       wE     : (proj₂ (layIn G 0) ≡ᵇ wCT G) ≡ true
       tc     : VCode ℕ
       fr′    : ℕ
+      kidV   : kidIdx (kidAdds (kidsOf G 0) c) ≡ just (kidsOf G 0)
       tcE    : TreeSumCode.terms own (wsz E) (wCT G) p qs s es (TreeNames.flds (wsz E) + wCT G) (λ _ → TreeSumCode.D.nextC own (wsz E) (wCT G) p qs s)
                ≡ just (tc , fr′)
 
@@ -142,6 +154,8 @@ module CS (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     got (normal ds′ alg (envOf E) (sv-inl sv-unit)) >>= λ Z →
     got (normal ds′ alg (envOf E) (sv-inr (proj₁ (layIn G 0)))) >>= λ Cn →
     sumV (sumOf (kidsOf G 0) (proj₂ (layIn G 0)) (proj₁ Z) (proj₁ Cn)) >>= λ S →
+    got (kidIdx (kidAdds (kidsOf G 0) (proj₁ Cn))) >>= λ KI →
+    eqL (proj₁ KI) (kidsOf G 0) >>= λ KE →
     got (treeOf (Kone ⊕f G)) >>= λ T →
     eqL (proj₁ (proj₁ T) ∷ proj₂ (proj₁ T)) (kidsOf G 0) >>= λ K →
     isT (proj₂ (layIn G 0) ≡ᵇ wCT G) >>= λ Wd →
@@ -150,4 +164,4 @@ module CS (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     just (record { fG = fG ; kids = kids ; z = proj₁ Z ; c = proj₁ Cn ; nilS = proj₂ Z ; nodeT = proj₂ Cn
                  ; s = proj₁ S ; es = proj₁ (proj₂ S) ; sumE = proj₂ (proj₂ S)
                  ; p = proj₁ (proj₁ T) ; qs = proj₂ (proj₁ T) ; tO = proj₂ T ; kE = K ; wE = Wd
-                 ; tc = proj₁ (proj₁ TC) ; fr′ = proj₂ (proj₁ TC) ; tcE = proj₂ TC })
+                 ; kidV = trans (proj₂ KI) (cong just KE) ; tc = proj₁ (proj₁ TC) ; fr′ = proj₂ (proj₁ TC) ; tcE = proj₂ TC })
