@@ -74,7 +74,7 @@ open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Recursion; recur
 import Data.Bool.ListAction
 import Once.LinCore.VCode.Compile.Lower
 import Once.LinCore.Core.Values
-open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layerOf; layIn; kidsOf; flatL)
+open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layerOf; layIn; kidsOf; flatL; treeFold?)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd; isMul)
 
 module RO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
@@ -810,6 +810,11 @@ module RO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     gate-shut true  (just x) r ()
     gate-shut true  nothing  r e = refl
 
+    -- (the other tree walks B0) the recursion's gate shuts a walk's
+    walk-shut : ∀ {X : Set} (m : Maybe X) r → Data.Maybe.Base.is-nothing m ∧ r ≡ true → Data.Maybe.Base.is-just m ≡ false
+    walk-shut (just x) r ()
+    walk-shut nothing  r e = refl
+
     -- a verdict a recursion's gate passed is `general`
     gen-arm : ∀ (P : Maybe Verdict → Set) v → Once.LinCore.VCode.Compile.Lower.genOf fmt bw v ≡ true → (∀ g → P (just (general g))) → P v
     gen-arm P (just (general g))        e h = h g
@@ -825,21 +830,25 @@ module RO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     rec-arm κ@(kfold ds F {E} {A} alg) r a low j ev =
       gen-arm (λ v → AllF OI′ (Lowering.armOr U ncty ds j F alg ev v)) (Once.LinCore.VCode.Compile.Lower.verdictOf fmt bw κ) (∧-l r)
         (λ g → wrap-ops j _ _ (form-ops true j (wsz E) (Data.List.Base.upTo (wsz E) ++ wsz E ∷ []) ds F alg (lay-in F) a)
+                 (Relation.Binary.PropositionalEquality.Core.subst (λ w → AllF OI′ (Lowering.listOr U ncty j w (Lowering.listOr U ncty j (Lowering.listArm? U ncty ds j F alg) (Lowering.lowBlock U ncty j κ ev))))
+                    (sym (Lowering.walkArm-off U ncty ds j F alg (walk-shut (treeFold? ds F alg) _ (∧-r (Once.LinCore.VCode.Compile.Lower.genOf fmt bw (Once.LinCore.VCode.Compile.Lower.verdictOf fmt bw κ)) r))))
                  (Relation.Binary.PropositionalEquality.Core.subst (λ l → AllF OI′ (Lowering.listOr U ncty j l (Lowering.lowBlock U ncty j κ ev)))
                     (sym (Lowering.listArm-off U ncty ds j F alg
                        (gate-shut _ (listWrite? ds F alg) _
                           (∧-r (Once.LinCore.VCode.Compile.Lower.genOf fmt bw (Once.LinCore.VCode.Compile.Lower.verdictOf fmt bw κ)) r))))
-                    (low j ev)))
+                    (low j ev))))
       , rec-more j (Once.LinCore.VCode.Compile.Lower.genOf fmt bw (Once.LinCore.VCode.Compile.Lower.verdictOf fmt bw κ)) (∧-l r) _
           (form-ops true j (wsz E) (Data.List.Base.upTo (wsz E) ++ wsz E ∷ []) ds F alg (lay-in F) a)
     rec-arm κ@(kbfold ds F {E} {A} p alg) r a low j ev =
       gen-arm (λ v → AllF OI′ (Lowering.lentArmOr U ncty ds j F p alg ev v)) (Once.LinCore.VCode.Compile.Lower.verdictOf fmt bw κ) (∧-l r)
         (λ g → wrap-ops j _ _ (form-ops false j (wsz E) (wsz E ∷ Data.List.Base.upTo (wsz E)) ds F alg (lay-inS F) a)
+                 (Relation.Binary.PropositionalEquality.Core.subst (λ w → AllF OI′ (Lowering.listOr U ncty j w (Lowering.listOr U ncty j (Lowering.lentListArm? U ncty ds j F alg) (Lowering.lowBlock U ncty j κ ev))))
+                    (sym (Lowering.lentWalkArm-off U ncty ds j F alg (walk-shut (treeFold? ds F alg) _ (∧-r (Once.LinCore.VCode.Compile.Lower.genOf fmt bw (Once.LinCore.VCode.Compile.Lower.verdictOf fmt bw κ)) r))))
                  (Relation.Binary.PropositionalEquality.Core.subst (λ l → AllF OI′ (Lowering.listOr U ncty j l (Lowering.lowBlock U ncty j κ ev)))
                     (sym (Lowering.lentListArm-off U ncty ds j F alg
                        (gate-shut _ (listWrite? ds F alg) _
                           (∧-r (Once.LinCore.VCode.Compile.Lower.genOf fmt bw (Once.LinCore.VCode.Compile.Lower.verdictOf fmt bw κ)) r))))
-                    (low j ev)))
+                    (low j ev))))
       , rec-more j (Once.LinCore.VCode.Compile.Lower.genOf fmt bw (Once.LinCore.VCode.Compile.Lower.verdictOf fmt bw κ)) (∧-l r) _
           (form-ops false j (wsz E) (wsz E ∷ Data.List.Base.upTo (wsz E)) ds F alg (lay-inS F) a)
     rec-arm (kbody1 _ _ _) () a low j ev

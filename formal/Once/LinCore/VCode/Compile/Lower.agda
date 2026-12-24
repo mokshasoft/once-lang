@@ -337,6 +337,18 @@ listOn κ@(kbfold ds F p alg) = genOf (verdictOf κ) Data.Bool.∧ listGate ds F
 {-# CATCHALL #-}
 listOn κ = Data.Bool.false
 
+-- ★ (plan 0.159, the other tree walks B0) a fold's algebra a tree walk takes (`Lowering.walkArm?`): a walk's
+-- (`Recognise.Tree.treeFold?`; the list write's and the recursion's gates are then shut: `listGate`, `recGate`)
+walkGate : ∀ {Γ E X A₀} → Defs Γ → LF → Tm Γ E X A₀ → Bool
+walkGate ds F alg = Data.Maybe.is-just (treeFold? ds F alg)
+
+-- …on a key: a fold of the `general` verdict, owned or lent, whose algebra is a walk's
+walkOn : ∀ {σ} → Key σ → Bool
+walkOn κ@(kfold ds F alg)    = genOf (verdictOf κ) Data.Bool.∧ walkGate ds F alg
+walkOn κ@(kbfold ds F p alg) = genOf (verdictOf κ) Data.Bool.∧ walkGate ds F alg
+{-# CATCHALL #-}
+walkOn κ = Data.Bool.false
+
 -- ★ plan 0.159 SHAPE 1: a tree's recursive fields (`Lowering.treeFreeOr`)
 -- the recursive fields' payload words, from word `o` on (`nothing`: a field of neither words nor the type itself)
 recWords : LTy → LF → ℕ → Maybe (List ℕ)
@@ -1286,6 +1298,9 @@ module Lowering (U : Univ)
   listArm? : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} (alg : Tm Γ E (LF∙ F A) A) → Maybe (VFun ℕ)
   listOr : ℕ → Maybe (VFun ℕ) → VFun ℕ → VFun ℕ
   lentListArm? : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) → Maybe (VFun ℕ)
+  -- (the other tree walks B0: a tree walk's arm, below: `walkArm?`, `lentWalkArm?`)
+  walkArm? : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} (alg : Tm Γ E (LF∙ F A) A) → Maybe (VFun ℕ)
+  lentWalkArm? : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) → Maybe (VFun ℕ)
 
   -- ★ plan 0.159 T3b S2 (D768): a fold block's function, by its key's verdict (`verdictOf`): the arm
   -- where it is `forward-monoid`, else the image's code (D695: top level, so a proof names it)
@@ -1294,7 +1309,7 @@ module Lowering (U : Univ)
   armOr ds j F {E} alg ev (just (forward-monoid r)) = monoidFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
   armOr ds j F {E} {A} {pa = pa} alg ev (just (general _))  =
     recWrap j (recForm Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) ds F A alg)
-      (listOr j (listArm? ds j F alg) (lowBlock j (kfold {at = pa} ds F alg) ev))
+      (listOr j (walkArm? ds j F alg) (listOr j (listArm? ds j F alg) (lowBlock j (kfold {at = pa} ds F alg) ev)))
   armOr ds j F {E} {pa = pa} alg ev (just (store-map m)) =
     backCode j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) (ownedAfter (cellW (muLay F) (wsz (LF∙ F (μt F)))) m) m (lowBlock j (kfold {at = pa} ds F alg) ev)
   armOr ds j F {pa = pa} alg ev nothing             = lowBlock j (kfold {at = pa} ds F alg) ev
@@ -1306,7 +1321,7 @@ module Lowering (U : Univ)
   lentArmOr ds j F {E} p alg ev (just (forward-monoid r)) = lentFoldFun j (wsz E) r
   lentArmOr ds j F {E} {A} {pa = pa} p alg ev (just (general _))  =
     recWrap j (recForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg)
-      (listOr j (lentListArm? ds j F alg) (lowBlock j (kbfold {at = pa} ds F p alg) ev))
+      (listOr j (lentWalkArm? ds j F alg) (listOr j (lentListArm? ds j F alg) (lowBlock j (kbfold {at = pa} ds F p alg) ev)))
   lentArmOr ds j F {E} {pa = pa} p alg ev (just (store-map m)) = lentBackOr j (wsz E) m (lowBlock j (kbfold {at = pa} ds F p alg) ev)
   lentArmOr ds j F {pa = pa} p alg ev nothing             = lowBlock j (kbfold {at = pa} ds F p alg) ev
 
@@ -2754,6 +2769,28 @@ module Lowering (U : Univ)
   listOr j (just w) d = w
   listOr j nothing  d = d
 
+  -- ★ (plan 0.159, the other tree walks B0) A TREE WALK, AN ARM OF THE LOWERING: as `listArm?`, where the fold's loop
+  -- form would be a walk's (`foldForm`: the gate `walkGate`, the loop `treeFoldLoop`), owned or lent, rebuilt under the
+  -- block's name
+  walkArm? ds j F {E} {A} alg =
+    if walkGate ds F alg then Data.Maybe.map (named j) (treeFoldLoop Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) F (treeFold? ds F alg))
+    else nothing
+  lentWalkArm? ds j F {E} {A} alg =
+    if walkGate ds F alg then Data.Maybe.map (named j) (treeFoldLoop Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) F (treeFold? ds F alg))
+    else nothing
+
+  -- where the gate is shut, no walk's arm
+  walkArm-off : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} (alg : Tm Γ E (LF∙ F A) A) → walkGate ds F alg ≡ Data.Bool.false
+              → walkArm? ds j F alg ≡ nothing
+  walkArm-off ds j F {E} {A} alg e =
+    Relation.Binary.PropositionalEquality.cong
+      (λ b → if b then Data.Maybe.map (named j) (treeFoldLoop Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) F (treeFold? ds F alg)) else nothing) e
+  lentWalkArm-off : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) → walkGate ds F alg ≡ Data.Bool.false
+                  → lentWalkArm? ds j F alg ≡ nothing
+  lentWalkArm-off ds j F {E} {A} alg e =
+    Relation.Binary.PropositionalEquality.cong
+      (λ b → if b then Data.Maybe.map (named j) (treeFoldLoop Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) F (treeFold? ds F alg)) else nothing) e
+
   -- where the gate is shut, no list write's arm
   listArm-off : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} (alg : Tm Γ E (LF∙ F A) A) → listGate ds F alg ≡ Data.Bool.false
               → listArm? ds j F alg ≡ nothing
@@ -2786,8 +2823,12 @@ module Lowering (U : Univ)
       or : List (VFun ℕ) → List (VFun ℕ)
       taken : Maybe (List (VFun ℕ)) → List (VFun ℕ)
       listed : Maybe (VFun ℕ) → List (VFun ℕ)
+      walked : Maybe (VFun ℕ) → List (VFun ℕ)
       taken (just _) = []
-      taken nothing  = listed (if genOf (verdictOf κ) then listArm? ds j F alg else nothing)
+      taken nothing  = walked (if genOf (verdictOf κ) then walkArm? ds j F alg else nothing)
+      -- (the other tree walks B0: where a walk is the block's arm, as a list write's)
+      walked (just g) = listed (just g)
+      walked nothing  = listed (if genOf (verdictOf κ) then listArm? ds j F alg else nothing)
       -- (plan 0.159 arm 5 B0: where the list write is the block's arm, `armOr`, none, but the program's lowering of the
       -- algebra where `shorter` takes it)
       listed (just g) = kept (anyMap ds j F alg ev)
@@ -2804,8 +2845,12 @@ module Lowering (U : Univ)
       or : List (VFun ℕ) → List (VFun ℕ)
       taken : Maybe (List (VFun ℕ)) → List (VFun ℕ)
       lentListed : Maybe (VFun ℕ) → List (VFun ℕ)
+      lentWalked : Maybe (VFun ℕ) → List (VFun ℕ)
       taken (just _) = []
-      taken nothing  = lentListed (if genOf (verdictOf κ) then lentListArm? ds j F alg else nothing)
+      taken nothing  = lentWalked (if genOf (verdictOf κ) then lentWalkArm? ds j F alg else nothing)
+      -- (the other tree walks B0: where a lent walk is the block's arm, none)
+      lentWalked (just g) = []
+      lentWalked nothing  = lentListed (if genOf (verdictOf κ) then lentListArm? ds j F alg else nothing)
       -- (plan 0.159 arm 6 B0: where the lent list write is the block's arm, `lentArmOr`, none)
       lentListed (just g) = []
       lentListed nothing  = or (foldForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg)

@@ -39,7 +39,7 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblo
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; normal; envOf; pureSig; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-hidden; sv-lit; sv-op;
   sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct; sv-in; sv-cond; sv-app)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Recursion; recursion; recursion?; module Layer; straight)
-open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layerOf; layIn)
+open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layerOf; layIn; treeFold?)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; general; forward-monoid; store-map)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; recOn; recGate; genOf; verdictOf; cellW; muLay; treeOf)
 open import Once.CCC.Label using (e-fn)
@@ -88,8 +88,13 @@ private
   ∧₂ true  e = e
   ∧₂ false ()
 
+  -- (the other tree walks B0) the recursion's gate shuts a walk's
+  walk-off : ∀ {X : Set} (m : Maybe X) r → Data.Maybe.Base.is-nothing m ∧ r ≡ true → Data.Maybe.Base.is-just m ≡ false
+  walk-off (just x) r ()
+  walk-off nothing  r e = refl
+
 module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
-  open Lowering U ncty using (blockFun; armOr; lentArmOr; recWrap; recForm; listOr; listArm?; listArm-off; lentListArm-off; treeRecursion; treeAt; treeFields; lowBlock; module TreeRecCode; seqI; Code; svCE; mkFun; readsF; cellOff)
+  open Lowering U ncty using (blockFun; armOr; lentArmOr; recWrap; recForm; listOr; listArm?; listArm-off; lentListArm-off; lentListArm?; walkArm-off; lentWalkArm-off; treeRecursion; treeAt; treeFields; lowBlock; module TreeRecCode; seqI; Code; svCE; mkFun; readsF; cellOff)
   open import Once.LinCore.Image.Universe fmt bw using (module In)
   open In U using (CIn)
   open import Once.LinCore.Image.Machine fmt bw using (blockᴵ)
@@ -124,8 +129,10 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
            ≡ recWrap j (recForm true j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ F A alg) (lowBlock j (kfold {at = pa} ds′ F alg) ev)
       go (just (general r))        q _ =
         trans (cong (armOr ds′ j F alg ev) q)
+         (trans (cong (λ w → recWrap j (recForm true j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ F A alg) (listOr j w (listOr j (listArm? ds′ j F alg) (lowBlock j (kfold {at = pa} ds′ F alg) ev))))
+                      (walkArm-off ds′ j F alg (walk-off (treeFold? ds′ F alg) _ (∧₂ (genOf (verdictOf (kfold {at = pa} ds′ F alg))) e))))
               (cong (λ l → recWrap j (recForm true j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ F A alg) (listOr j l (lowBlock j (kfold {at = pa} ds′ F alg) ev)))
-                    (listArm-off ds′ j F alg (gate-off _ (listWrite? ds′ F alg) _ (∧₂ (genOf (verdictOf (kfold {at = pa} ds′ F alg))) e))))
+                    (listArm-off ds′ j F alg (gate-off _ (listWrite? ds′ F alg) _ (∧₂ (genOf (verdictOf (kfold {at = pa} ds′ F alg))) e)))))
       go (just (forward-monoid r)) q ()
       go (just (store-map r))      q ()
       go nothing                   q ()
@@ -143,8 +150,10 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
            ≡ recWrap j (recForm false j (wsz E) (wsz E ∷ upTo (wsz E)) ds′ F A alg) (lowBlock j (kbfold {at = pa} ds′ F p alg) ev)
       go (just (general r))        q _ =
         trans (cong (lentArmOr ds′ j F p alg ev) q)
+         (trans (cong (λ w → recWrap j (recForm false j (wsz E) (wsz E ∷ upTo (wsz E)) ds′ F A alg) (listOr j w (listOr j (lentListArm? ds′ j F alg) (lowBlock j (kbfold {at = pa} ds′ F p alg) ev))))
+                      (lentWalkArm-off ds′ j F alg (walk-off (treeFold? ds′ F alg) _ (∧₂ (genOf (verdictOf (kbfold {at = pa} ds′ F p alg))) e))))
               (cong (λ l → recWrap j (recForm false j (wsz E) (wsz E ∷ upTo (wsz E)) ds′ F A alg) (listOr j l (lowBlock j (kbfold {at = pa} ds′ F p alg) ev)))
-                    (lentListArm-off ds′ j F alg (gate-off _ (listWrite? ds′ F alg) _ (∧₂ (genOf (verdictOf (kbfold {at = pa} ds′ F p alg))) e))))
+                    (lentListArm-off ds′ j F alg (gate-off _ (listWrite? ds′ F alg) _ (∧₂ (genOf (verdictOf (kbfold {at = pa} ds′ F p alg))) e)))))
       go (just (forward-monoid r)) q ()
       go (just (store-map r))      q ()
       go nothing                   q ()
