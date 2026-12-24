@@ -13,13 +13,13 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat.Base using (ℕ)
+open import Data.Nat.Base using (ℕ; _<ᵇ_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Bool.Base using (true)
 open import Data.Unit.Base using (tt)
 open import Data.Maybe.Base using (just; nothing)
-open import Data.List.Base using (_∷_)
+open import Data.List.Base using (_∷_; length)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.LinCore.Core.FlatTypes using (Base; int)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)
@@ -38,7 +38,10 @@ open import Once.LinCore.Image.HoldsImage (fs-numerics Mach) (fs-ffi Mach) bw us
 open import Once.LinCore.VCode.Compile.Lower (fs-numerics Mach) bw using (walkOn)
 open import Once.LinCore.VCode.Sim.Base.WhichCall (fs-numerics Mach) (fs-ffi Mach) bw using (ArmKey; walk-key; NonRec)
 open import Once.LinCore.VCode.Arm.Recursion.Words (fs-numerics Mach) (fs-ffi Mach) bw using (width-cnt; recursion-width)
-open import Once.LinCore.VCode.Arm.Recursion.CoreRun (fs-numerics Mach) (fs-ffi Mach) bw using (rec-run; runB-at; rec-inv; RecInv; rinv; layered; w-bt; Flat)
+open import Once.LinCore.VCode.Arm.Recursion.CoreRun (fs-numerics Mach) (fs-ffi Mach) bw using (atB; rec-inv; RecInv; rinv; layered; w-bt; Flat)
+open import Once.LinCore.VCode.Arm.TreeWalk.CoreRun (fs-numerics Mach) (fs-ffi Mach) bw using (walk-run; walk-runB)
+open import Once.LinCore.CoreOpt.Normalise (fs-numerics Mach) using (SV; normal; envOf; sv-inl; sv-inr; sv-unit)
+open import Once.LinCore.CoreOpt.Recognise.Tree (fs-numerics Mach) using (layIn; kidsOf)
 open import Once.LinCore.CoreOpt.Recognise.Recursion (fs-numerics Mach) using (Recursion; recursion?)
 open import Once.LinCore.Image.Pointwise (fs-numerics Mach) (fs-ffi Mach) bw using (pw-see)
 open import Once.LinCore.Image.Worded (fs-numerics Mach) (fs-ffi Mach) bw using (wordAt)
@@ -77,23 +80,42 @@ module WL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
          → BR.L.Land (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (StepI.i-call {κ = κ} {k = kc} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
 
   module Lands (arm-lands-owed : Owed) where
-    -- ★★ (W6) the walk function's run at its name, the recursion's contract (`Call.FnRun`, `CallB.FnRunB`): owed until the
-    -- walk's loop is proved
+    -- ★★ (W6) the walk function's run at its name, at the walk's core run (`Call.FnRunAt`, `CallB.FnRunBAt` at
+    -- `TreeWalk.CoreRun.walk-run`, `walk-runB`): owed until the walk's loop is proved
     postulate
       walk-fn-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
-                   → walkOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
+                       (w : walkOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true) (fG : Flat G) (kids : (1 <ᵇ length (kidsOf G 0)) ≡ true) {z c : SV}
+                       (nilS : normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just z)
+                       (nodeT : normal ds′ alg (envOf E) (sv-inr (proj₁ (layIn G 0))) ≡ just c)
                    → (q : (bsig (just E) (μt (Kone ⊕f G)) (Bt int) , kfold {at = pa} ds′ (Kone ⊕f G) alg) ∈ allK U)
-                   → RC.FnRun ds′ fG pa alg I (nameOf (idx q))
+                   → RC.FnRunAt ds′ fG pa alg (walk-run ds′ pa alg fG kids nilS nodeT) (nameOf (idx q))
       walk-fn-owedB : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
                         {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
-                    → walkOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
+                        (w : walkOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true) (fG : Flat G) {z c : SV}
+                        (nilS : normal ds′ alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inl sv-unit) ≡ just z)
+                        (nodeT : normal ds′ alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inr (proj₁ (layIn G 0))) ≡ just c)
                     → (q : (bsig (just (μt (Kone ⊕f G) ⊗t E)) One (Bt int) , kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ∈ allK U)
-                    → RCB.FnRunB ds′ fG pa {p} alg I (nameOf (idx q))
+                    → RCB.FnRunBAt ds′ fG pa {p} alg (walk-runB ds′ pa {p} alg fG nilS nodeT) (nameOf (idx q))
 
     -- a fold the recogniser read as a recursion: its answer holds no cell
     walk-words : ∀ {Γ′} {ds′ : Defs Γ′} {F E X A} {alg : Tm Γ′ E X A} {rc : Recursion} → recursion? ds′ F alg ≡ just rc
                → ∀ (w : MV A) i → cnt w i ≡ 0
     walk-words {ds′ = ds′} {F = F} {A = A} {alg = alg} er = width-cnt A (proj₂ (recursion-width ds′ F alg er))
+
+    -- ★ an owned walk at the reader's node form: `land-rec` over the walk's run and call
+    walk-ownM : ∀ {Γ′} {ds′ : Defs Γ′} {G E Es S U′} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
+                  {kc : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) U′} {r : Ret U′ VR.T₀}
+                  {es : Slots (E ∷ Es)} {v : MV (μt (Kone ⊕f G))} {os : Stk S} {n σ h k₀} {z : SV}
+              → walkOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true → (∀ (w : MV (Bt int)) i → cnt w i ≡ 0)
+              → (fG : Flat G) (kids : (1 <ᵇ length (kidsOf G 0)) ≡ true) → normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just z
+              → ∀ m → normal ds′ alg (envOf E) (sv-inr (proj₁ (layIn G 0))) ≡ m
+              → InvI (es ∥ v ∷ˢ os) r n h → In.CIn U (call (kfold {at = pa} ds′ (Kone ⊕f G) alg) ⨾ kc)
+              → BR.BaseR (call (kfold {at = pa} ds′ (Kone ⊕f G) alg) ⨾ kc) r (es ∥ v ∷ˢ os) n σ k₀
+              → BR.L.Land (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (StepI.i-call {κ = kfold {at = pa} ds′ (Kone ⊕f G) alg} {k = kc} {r = r} {es = es} {a = v} {os = os} {n = n}) σ k₀
+    walk-ownM {ds′ = ds′} {pa = pa} {alg = alg} {es = es} {v = v} {n = n} w wd fG kids nilS (just c) nodeT inv C b =
+      land-rec StepI.i-call inv C b wd (walk-run ds′ pa alg fG kids nilS nodeT (see es) v n)
+               (λ V iv ij → RC.rec-callAt fG (walk-run ds′ pa alg fG kids nilS nodeT) (walk-fn-owed w fG kids nilS nodeT) V iv ij (worded-of inv))
+    walk-ownM w wd fG kids nilS nothing nodeT inv C b = arm-lands-owed (walk-key w) tt inv C b
 
     walk-own : ∀ {Γ′} {ds′ : Defs Γ′} {F E Es S U′ A} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F A) A}
                  {kc : Codeᴵ (E ∷ Es ∣ A ∷ S) U′} {r : Ret U′ VR.T₀}
@@ -102,11 +124,10 @@ module WL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
              → InvI (es ∥ v ∷ˢ os) r n h → In.CIn U (call (kfold {at = pa} ds′ F alg) ⨾ kc)
              → BR.BaseR (call (kfold {at = pa} ds′ F alg) ⨾ kc) r (es ∥ v ∷ˢ os) n σ k₀
              → BR.L.Land (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (StepI.i-call {κ = kfold {at = pa} ds′ F alg} {k = kc} {r = r} {es = es} {a = v} {os = os} {n = n}) σ k₀
-    walk-own {ds′ = ds′} {pa = pa} {alg = alg} {es = es} {v = v} {n = n} w er I@(rinv (layered fG kids) (w-bt {int}) nilS nodeS) inv C b =
-      land-rec StepI.i-call inv C b er (rec-run ds′ pa alg I (see es) v n)
-               (λ V iv ij → RC.rec-call fG I (walk-fn-owed w fG I) V iv ij (worded-of inv))
+    walk-own {ds′ = ds′} {E = E} {alg = alg} w wd (rinv {G} (layered fG kids) (w-bt {int}) nilS nodeS) inv C b =
+      walk-ownM w wd fG kids nilS (normal ds′ alg (envOf E) (sv-inr (proj₁ (layIn G 0)))) refl inv C b
     {-# CATCHALL #-}
-    walk-own w er I inv C b = arm-lands-owed (walk-key w) tt inv C b
+    walk-own w wd I inv C b = arm-lands-owed (walk-key w) tt inv C b
 
     walk-ownR : ∀ {Γ′} {ds′ : Defs Γ′} {F E Es S U′ A} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F A) A}
                   {kc : Codeᴵ (E ∷ Es ∣ A ∷ S) U′} {r : Ret U′ VR.T₀}
@@ -118,6 +139,23 @@ module WL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
     walk-ownR {ds′ = ds′} {F = F} {alg = alg} w (just rc) er inv C b = walk-own w (walk-words {ds′ = ds′} {F = F} {alg = alg} er) (rec-inv ds′ F alg er) inv C b
     walk-ownR w nothing er inv C b = arm-lands-owed (walk-key w) tt inv C b
 
+    -- ★ a lent walk at the reader's node form: `land-rec` over the walk's lent run and call
+    walk-lentM : ∀ {Γ′} {ds′ : Defs Γ′} {G E Es S U′} {pa : SrcPath} {p : lentOn ≡ true}
+                   {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
+                   {kc : Codeᴵ ((μt (Kone ⊕f G) ⊗t E) ∷ Es ∣ Bt int ∷ S) U′} {r : Ret U′ VR.T₀}
+                   {es : Slots ((μt (Kone ⊕f G) ⊗t E) ∷ Es)} {a : MV One} {os : Stk S} {n σ h k₀} {z : SV}
+               → walkOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true → (∀ (w : MV (Bt int)) i → cnt w i ≡ 0)
+               → (fG : Flat G) → normal ds′ alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inl sv-unit) ≡ just z
+               → ∀ m → normal ds′ alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inr (proj₁ (layIn G 0))) ≡ m
+               → InvI (es ∥ a ∷ˢ os) r n h → In.CIn U (call (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ⨾ kc)
+               → BR.BaseR (call (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ⨾ kc) r (es ∥ a ∷ˢ os) n σ k₀
+               → BR.L.Land (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (StepI.i-call {κ = kbfold {at = pa} ds′ (Kone ⊕f G) p alg} {k = kc} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
+    walk-lentM {ds′ = ds′} {pa = pa} {p = p} {alg = alg} {es = es} {a = a} {n = n} w wd fG nilS (just c) nodeT inv C b =
+      land-rec {w = borrows p} StepI.i-call inv C b wd (atB (walk-runB ds′ pa {p} alg fG nilS nodeT) (see es) a n)
+               (λ V iv ij → RCB.rec-callBAt fG (walk-runB ds′ pa {p} alg fG nilS nodeT) (walk-fn-owedB w fG nilS nodeT) V
+                              (pw-see wordAt es (proj₁ (proj₁ (InvI.i-wd inv)))))
+    walk-lentM w wd fG nilS nothing nodeT inv C b = arm-lands-owed (walk-key w) tt inv C b
+
     walk-lent : ∀ {Γ′} {ds′ : Defs Γ′} {F E Es S U′ A} {pa : SrcPath} {p : lentOn ≡ true}
                   {alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A}
                   {kc : Codeᴵ ((μt F ⊗t E) ∷ Es ∣ A ∷ S) U′} {r : Ret U′ VR.T₀}
@@ -126,11 +164,10 @@ module WL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
               → InvI (es ∥ a ∷ˢ os) r n h → In.CIn U (call (kbfold {at = pa} ds′ F p alg) ⨾ kc)
               → BR.BaseR (call (kbfold {at = pa} ds′ F p alg) ⨾ kc) r (es ∥ a ∷ˢ os) n σ k₀
               → BR.L.Land (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (StepI.i-call {κ = kbfold {at = pa} ds′ F p alg} {k = kc} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
-    walk-lent {ds′ = ds′} {pa = pa} {p = p} {alg = alg} {es = es} {a = a} {n = n} w er I@(rinv (layered fG kids) (w-bt {int}) nilS nodeS) inv C b =
-      land-rec {w = borrows p} StepI.i-call inv C b er (runB-at ds′ pa {p} alg I (see es) a n)
-               (λ V iv ij → RCB.rec-callB fG I (walk-fn-owedB w fG I) V (pw-see wordAt es (proj₁ (proj₁ (InvI.i-wd inv)))))
+    walk-lent {ds′ = ds′} {E = E} {alg = alg} w wd (rinv {G} (layered fG kids) (w-bt {int}) nilS nodeS) inv C b =
+      walk-lentM w wd fG nilS (normal ds′ alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inr (proj₁ (layIn G 0)))) refl inv C b
     {-# CATCHALL #-}
-    walk-lent w er I inv C b = arm-lands-owed (walk-key w) tt inv C b
+    walk-lent w wd I inv C b = arm-lands-owed (walk-key w) tt inv C b
 
     walk-lentR : ∀ {Γ′} {ds′ : Defs Γ′} {F E Es S U′ A} {pa : SrcPath} {p : lentOn ≡ true}
                    {alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A}

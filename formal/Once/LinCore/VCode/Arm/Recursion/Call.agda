@@ -86,9 +86,10 @@ module RC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   -- ★ (R4b's) THE FOLD FUNCTION'S RUN at the name `g`: called with the environment's words and the tree's word, it returns
   -- R3's run's value's word, the tree's cells freed, every other word kept
-  FnRun : ∀ {Γ′} (ds′ : Defs Γ′) {G E} (fG : Flat G) (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
-        → RecInv ds′ (Kone ⊕f G) alg → CanonicalName → Set
-  FnRun ds′ {G} {E} fG pa alg I g =
+  -- (the other tree walks W6) at any run of the fold in the core (`run`): the recursion's (`FnRun`, below), a tree walk's
+  FnRunAt : ∀ {Γ′} (ds′ : Defs Γ′) {G E} (fG : Flat G) (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
+          → (∀ e v n → RecOut ds′ pa alg e v n) → CanonicalName → Set
+  FnRunAt ds′ {G} {E} fG pa alg run g =
     ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ as c wsE xw (θ : Id → ℕ) (e : MV E) (v : MV (μt (Kone ⊕f G))) n
     → Worded v
     → gets e₀ as ≡ just (wsE ++ xw ∷ [])
@@ -97,9 +98,13 @@ module RC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     → Cells (TC.wC {FS} U ncty wordOf ldConst fr Pv fG) (Mem.alloc m₀) (map (place θ) (TC.tids {FS} U ncty wordOf ldConst fr Pv fG v))
     → LocState.halted (Mem.loc m₀) ≡ false
     → Σ ℕ λ N → Σ Mem λ m′ → stepsS Pv N (vstate frm₀ bl₀ (vcall g as (c ∷ []) ⨾ cK) e₀ m₀ st₀)
-         ≡ vstate frm₀ bl₀ cK (set e₀ c (wordOf {int} (er (RecOut.w (rec-run ds′ pa alg I e v n))))) m′ st₀
+         ≡ vstate frm₀ bl₀ cK (set e₀ c (wordOf {int} (er (RecOut.w (run e v n))))) m′ st₀
          × Freed m₀ m′ (map (place θ) (TC.tids {FS} U ncty wordOf ldConst fr Pv fG v))
          × Tr N (vstate frm₀ bl₀ (vcall g as (c ∷ []) ⨾ cK) e₀ m₀ st₀)
+
+  FnRun : ∀ {Γ′} (ds′ : Defs Γ′) {G E} (fG : Flat G) (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
+        → RecInv ds′ (Kone ⊕f G) alg → CanonicalName → Set
+  FnRun ds′ fG pa alg I g = FnRunAt ds′ fG pa alg (rec-run ds′ pa alg I) g
 
   private
     serials-place : ∀ (θ : Id → ℕ) js → serials (map (place θ) js) ≡ map θ js
@@ -113,21 +118,22 @@ module RC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     vb : (w : MV (Bt int)) → ∀ {R} → VV R w (wordOf {int} (er w) ∷ [])
     vb (mbase x) = vbase
 
-  -- ★★ THE CALL: from the related call point to the related next point, R3's run's value bound
-  rec-call : ∀ {Γ′} {ds′ : Defs Γ′} {G E Es S U′} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
-               {k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) U′} {r : Ret U′ T₀}
-               {es : Slots (E ∷ Es)} {v : MV (μt (Kone ⊕f G))} {os : Stk S} {n σ h}
-           → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
-           → (∀ (p : (bsig (just E) (μt (Kone ⊕f G)) (Bt int) , kfold {at = pa} ds′ (Kone ⊕f G) alg) ∈ allK U) → FnRun ds′ fG pa alg I (nameOf (idx p)))
-           → (V : VRelated (call (kfold {at = pa} ds′ (Kone ⊕f G) alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ)
-           → InvH (es ∥ (v ∷ˢ os)) r n h → Inj (VRelated.v-θ V) h → Worded v
-           → ∀ n″ → Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′
-               × Σ (VRelated k r (es ∥ RecOut.w (rec-run ds′ pa alg I (see es) v n) ∷ˢ os) n″ σ′) (λ W′ → VRelated.v-θ W′ ≡ VRelated.v-θ V)
-               × LocState.ev-log (Mem.loc (VState.vmem σ′)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
-               × FrameKeep σ σ′
-               × Tr N σ
-  rec-call {ds′ = ds′} {G = G} {pa = pa} {alg = alg} {k = k} {r = r} {es = es} {v = v} {os = os} {n = n} {σ = σ} {h = h}
-           fG I fn V inv inj wv n″ =
+  -- ★★ THE CALL, at any run: from the related call point to the related next point, the run's value bound
+  -- (the other tree walks W6) at any run of the fold in the core (`run`): the recursion's (`rec-call`, below), a tree walk's
+  rec-callAt : ∀ {Γ′} {ds′ : Defs Γ′} {G E Es S U′} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
+                 {k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) U′} {r : Ret U′ T₀}
+                 {es : Slots (E ∷ Es)} {v : MV (μt (Kone ⊕f G))} {os : Stk S} {n σ h}
+             → (fG : Flat G) (run : ∀ e v n → RecOut ds′ pa alg e v n)
+             → (∀ (p : (bsig (just E) (μt (Kone ⊕f G)) (Bt int) , kfold {at = pa} ds′ (Kone ⊕f G) alg) ∈ allK U) → FnRunAt ds′ fG pa alg run (nameOf (idx p)))
+             → (V : VRelated (call (kfold {at = pa} ds′ (Kone ⊕f G) alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ)
+             → InvH (es ∥ (v ∷ˢ os)) r n h → Inj (VRelated.v-θ V) h → Worded v
+             → ∀ n″ → Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′
+                 × Σ (VRelated k r (es ∥ RecOut.w (run (see es) v n) ∷ˢ os) n″ σ′) (λ W′ → VRelated.v-θ W′ ≡ VRelated.v-θ V)
+                 × LocState.ev-log (Mem.loc (VState.vmem σ′)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
+                 × FrameKeep σ σ′
+                 × Tr N σ
+  rec-callAt {ds′ = ds′} {G = G} {pa = pa} {alg = alg} {k = k} {r = r} {es = es} {v = v} {os = os} {n = n} {σ = σ} {h = h}
+             fG run fn V inv inj wv n″ =
     case CR of λ where
       (N , m′ , RUN , FD , T) → N , σ′ m′
                           , trans (cong (λ cd → stepsS Pv N (vstate (VState.frame σ) (VState.blocks σ) cd (VState.env σ) (VState.vmem σ) (VState.stack σ))) at-code) RUN
@@ -144,7 +150,7 @@ module RC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       OffE′ = λ L → OffE θ L es
       OffS′ = λ L → OffS θ L os
       OffR′ = λ L → OffR θ L r
-      RO = rec-run ds′ pa alg I (see es) v n
+      RO = run (see es) v n
       w = RecOut.w RO
       -- the arguments: the environment's words, the tree's one word
       wsE = proj₁ argE
@@ -156,7 +162,7 @@ module RC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       gA = gets-++⁺ (VState.env σ) aE aV (proj₁ (proj₂ argE)) (trans (proj₁ (proj₂ argV)) (cong just (proj₂ XW)))
       is = map (place θ) (tids v)
       CL = tcells-of h inj (top-le es v os r inv) (InvH.i-le1 inv) vvV
-      CR = subst (λ q → FnRun ds′ fG pa alg I q) (sym g-at) (fn κ∈)
+      CR = subst (λ q → FnRunAt ds′ fG pa alg run q) (sym g-at) (fn κ∈)
              (VState.frame σ) (VState.blocks σ) cK (VState.stack σ) (VState.env σ) (VState.vmem σ) (aE ++ aV) cc
              wsE xw θ (see es) v n wv gA (proj₂ (proj₂ argE)) vvV CL (VRelated.v-run V)
       -- (D729) the frees mark only the cells, all below the counter
@@ -176,3 +182,18 @@ module RC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       REL-θ : ∀ m′ (FD : Freed (VState.vmem σ) m′ is) → VRelated.v-θ (REL m′ FD) ≡ θ
       REL-θ m′ FD = after-θ w (wordOf {int} (er w)) (vb w) m′ n″ (freed-frm FD) (subst OffE′ (sym SP) (proj₁ OFF)) (subst OffS′ (sym SP) (proj₁ (proj₂ OFF)))
                       (subst OffR′ (sym SP) (proj₂ (proj₂ OFF))) (Freed.f-hlt FD)
+
+  -- ★★ THE CALL: from the related call point to the related next point, R3's run's value bound
+  rec-call : ∀ {Γ′} {ds′ : Defs Γ′} {G E Es S U′} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
+               {k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) U′} {r : Ret U′ T₀}
+               {es : Slots (E ∷ Es)} {v : MV (μt (Kone ⊕f G))} {os : Stk S} {n σ h}
+           → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
+           → (∀ (p : (bsig (just E) (μt (Kone ⊕f G)) (Bt int) , kfold {at = pa} ds′ (Kone ⊕f G) alg) ∈ allK U) → FnRun ds′ fG pa alg I (nameOf (idx p)))
+           → (V : VRelated (call (kfold {at = pa} ds′ (Kone ⊕f G) alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ)
+           → InvH (es ∥ (v ∷ˢ os)) r n h → Inj (VRelated.v-θ V) h → Worded v
+           → ∀ n″ → Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′
+               × Σ (VRelated k r (es ∥ RecOut.w (rec-run ds′ pa alg I (see es) v n) ∷ˢ os) n″ σ′) (λ W′ → VRelated.v-θ W′ ≡ VRelated.v-θ V)
+               × LocState.ev-log (Mem.loc (VState.vmem σ′)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
+               × FrameKeep σ σ′
+               × Tr N σ
+  rec-call {ds′ = ds′} {pa = pa} {alg = alg} fG I = rec-callAt fG (rec-run ds′ pa alg I)
