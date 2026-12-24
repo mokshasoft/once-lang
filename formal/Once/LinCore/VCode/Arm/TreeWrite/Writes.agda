@@ -116,6 +116,14 @@ module WR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     wrH-cong e []             l = e l
     wrH-cong e ((j , w) ∷ ws) l = wrH-cong (wh-cong e (cellLoc i (off j)) w) ws l
 
+    -- (the writes read the heap only where they are read)
+    wh-pt : ∀ {hp hp′ : Heap} hl w l → hp l ≡ hp′ l → writeHeapMem hp hl w l ≡ writeHeapMem hp′ hl w l
+    wh-pt hl w l e = cong (λ v → MemOps.writeHeapMem-aux {FS} (Once.Memory.HeapAddress._≟HL_ hl l) v w) e
+
+    wrH-pt : ∀ {hp hp′ : Heap} ws l → hp l ≡ hp′ l → wrH hp ws l ≡ wrH hp′ ws l
+    wrH-pt []             l e = e
+    wrH-pt {hp} {hp′} ((j , w) ∷ ws) l e = wrH-pt {writeHeapMem hp (cellLoc i (off j)) w} {writeHeapMem hp′ (cellLoc i (off j)) w} ws l (wh-pt {hp} {hp′} (cellLoc i (off j)) w l e)
+
     -- the writes miss every word at another field's offset; a child's field is not written
     wrH-miss : ∀ (hp : Heap) ws l → (∀ {j w} → (j , w) ∈ ws → ¬ cellLoc i (off j) ≡ l) → wrH hp ws l ≡ hp l
     wrH-miss hp []             l d = refl

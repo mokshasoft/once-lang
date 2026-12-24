@@ -90,12 +90,12 @@ module NL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
   -- ★ THE POP BLOCK (`vpop x ⨾ brt x 3 [] 1 []`): the top word into `x`, to the end block at the null, to the node
   -- block at a node
-  pop-run : ∀ frm bl st x (endC nodeC : VCode ℕ) → blockAt bl 3 ≡ just (vblock [] endC) → blockAt bl 1 ≡ just (vblock [] nodeC)
+  pop-runL : ∀ frm bl st x (endL : ℕ) (endC nodeC : VCode ℕ) → blockAt bl endL ≡ just (vblock [] endC) → blockAt bl 1 ≡ just (vblock [] nodeC)
           → ∀ (e : Env) m {a₀ M w rs z} → Stk a₀ M (w ∷ rs) m → tag-test (just w) ≡ just z
-          → (stepsS P 2 (vstate frm bl (vpop x ⨾ brt x 3 [] 1 []) e m st) ≡ vstate frm bl (if z then endC else nodeC) (set e x w) (popM m) st)
-            × Stk a₀ M rs (popM m) × Same m (popM m) × Tr 2 (vstate frm bl (vpop x ⨾ brt x 3 [] 1 []) e m st)
-  pop-run frm bl st x endC nodeC b3 b1 e m {a₀} {M} {w} {rs} {z} S tz =
-    step+ 1 σ₀ σ₁ L (step+ 0 σ₁ σ₂ (trans (brt-step frm bl st x 3 [] 1 [] e₁ m₁ (set-hit e x w) tz (Stk.hlt S₁)) (jmp z)) refl)
+          → (stepsS P 2 (vstate frm bl (vpop x ⨾ brt x endL [] 1 []) e m st) ≡ vstate frm bl (if z then endC else nodeC) (set e x w) (popM m) st)
+            × Stk a₀ M rs (popM m) × Same m (popM m) × Tr 2 (vstate frm bl (vpop x ⨾ brt x endL [] 1 []) e m st)
+  pop-runL frm bl st x endL endC nodeC b3 b1 e m {a₀} {M} {w} {rs} {z} S tz =
+    step+ 1 σ₀ σ₁ L (step+ 0 σ₁ σ₂ (trans (brt-step frm bl st x endL [] 1 [] e₁ m₁ (set-hit e x w) tz (Stk.hlt S₁)) (jmp z)) refl)
     , S₁ , same-pop m S
     , tr-step (λ _ → Data.Unit.Base.tt) (subst (Tr 1) (sym L) (tr-step (λ _ → Data.Unit.Base.tt) (λ _ ())))
     where
@@ -106,14 +106,20 @@ module NL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       S₁ : Stk a₀ M rs m₁
       S₁ = stk-pop m S
       σ₀ σ₁ σ₂ : VState
-      σ₀ = vstate frm bl (vpop x ⨾ brt x 3 [] 1 []) e m st
-      σ₁ = vstate frm bl (brt x 3 [] 1 []) e₁ m₁ st
+      σ₀ = vstate frm bl (vpop x ⨾ brt x endL [] 1 []) e m st
+      σ₁ = vstate frm bl (brt x endL [] 1 []) e₁ m₁ st
       σ₂ = vstate frm bl (if z then endC else nodeC) e₁ m₁ st
       L : stepS P σ₀ ≡ σ₁
-      L = trans (pop-step frm bl (brt x 3 [] 1 []) st x e m (Stk.hlt S)) (cong (λ v → vstate frm bl (brt x 3 [] 1 []) (set e x v) m₁ st) (out-pop m S))
-      jmp : ∀ b → (if b then jumpS σ₁ 3 [] else jumpS σ₁ 1 []) ≡ vstate frm bl (if b then endC else nodeC) e₁ m₁ st
-      jmp true  = jump-eq σ₁ 3 [] b3 refl
+      L = trans (pop-step frm bl (brt x endL [] 1 []) st x e m (Stk.hlt S)) (cong (λ v → vstate frm bl (brt x endL [] 1 []) (set e x v) m₁ st) (out-pop m S))
+      jmp : ∀ b → (if b then jumpS σ₁ endL [] else jumpS σ₁ 1 []) ≡ vstate frm bl (if b then endC else nodeC) e₁ m₁ st
+      jmp true  = jump-eq σ₁ endL [] b3 refl
       jmp false = jump-eq σ₁ 1 [] b1 refl
+
+  pop-run : ∀ frm bl st x (endC nodeC : VCode ℕ) → blockAt bl 3 ≡ just (vblock [] endC) → blockAt bl 1 ≡ just (vblock [] nodeC)
+          → ∀ (e : Env) m {a₀ M w rs z} → Stk a₀ M (w ∷ rs) m → tag-test (just w) ≡ just z
+          → (stepsS P 2 (vstate frm bl (vpop x ⨾ brt x 3 [] 1 []) e m st) ≡ vstate frm bl (if z then endC else nodeC) (set e x w) (popM m) st)
+            × Stk a₀ M rs (popM m) × Same m (popM m) × Tr 2 (vstate frm bl (vpop x ⨾ brt x 3 [] 1 []) e m st)
+  pop-run frm bl st x = pop-runL frm bl st x 3
 
   module Node (lok : LitOK) (oV : OpC) (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp)
               (x wC p : ℕ) (qs : List ℕ) (add : Sig) (addA : isAdd add ≡ true) (n : ℕ) (ks : List ℕ) where
