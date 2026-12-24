@@ -33909,6 +33909,10 @@ says the closure register holds the flat state's closure at EVERY step; every ar
   arch's simulation re-proved at the steps between. The more precise model; a change to the generic layer.
 - PROPOSED: (a) now (x86-32 is no embedded target of GOAL.md's; the measure: its rows' instructions before and after),
   (b) with the register-pressure work of a later plan. For the user, with D914.
+- DECIDED (2026-12-24, night): (b). The user: every arch at x86-64's maturity before the master merge, so x86-32's
+  faster loops stay and are proved, not reverted. The closure register holds the closure from the save to the call
+  (`clos-eq` under the flat state's flag); every arch's simulation re-proved at the steps between. No Spec change, no
+  codegen change.
 
 ### D918 — Plan 0.159, the lent list-map A: a map of a list read again writes a fresh list as it walks, the hand's borrowed loop (2026-12-24)
 
