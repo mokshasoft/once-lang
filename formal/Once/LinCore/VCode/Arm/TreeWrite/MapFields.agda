@@ -10,7 +10,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc)
+open import Data.Nat using (ℕ; zero; suc; _+_)
 open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.Maybe.Base using (Maybe; just; nothing; _>>=_)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₂)
@@ -43,6 +43,7 @@ open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (nth; module
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (σS₀; σS; atW)
 open import Once.LinCore.VCode.Arm.TreeWalk.CoreRun fmt ans bw using (layInSyms)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoreRun fmt ans bw using (layInT; σT₀; σT)
+open import Once.LinCore.VCode.Arm.TreeWalk.Fields fmt ans bw using (module FL; nth-++ˡ; nth-++ʳ)
 
 private
   -- (two independent reads, then their join)
@@ -140,3 +141,22 @@ module MF {G : LF} where
                                              in z , bh , Data.List.Membership.Propositional.Properties.∈-++⁺ˡ mm , aw
       by (inj₂ my) (hx , hy) = let (z , bh , mm , aw) = own-tr fb (proj₂ (layIn G₁ i)) y y′ sy my hy
                                              in z , bh , Data.List.Membership.Propositional.Properties.∈-++⁺ʳ (layInSyms fa i x′) mm , aw
+
+  -- ★ a child's symbol, as the core numbers a layer: its field's slot, the symbol that slot's tree
+  kid-entry : ∀ {H} (fH : Flat H) i (y : MV (LF∙ H T)) {k d} → (k , (T , d)) ∈ layInT fH i y
+            → Σ ℕ λ j → (k ≡ i + j) × (Σ (MV T) λ v → (nth (slots fH y) j ≡ just (sk v)) × (d ≡ er v))
+  kid-entry f-id i y (here refl) = 0 , sym (Data.Nat.Properties.+-identityʳ i) , y , refl , refl
+  kid-entry f-id i y (there ())
+  kid-entry f-one i y ()
+  kid-entry f-b i (mbase h) (here ())
+  kid-entry f-b i (mbase h) (there ())
+  kid-entry (f-pair {G₁} fa fb) i (mpair x z) {k} m = by (Data.List.Membership.Propositional.Properties.∈-++⁻ (layInT fa i x) m)
+    where
+      by : _ → Σ ℕ λ j → (k ≡ i + j) × (Σ (MV T) λ v → (nth (slots fa x ++ slots fb z) j ≡ just (sk v)) × (_ ≡ er v))
+      by (inj₁ mx) = let (j , e , v , nv , dv) = kid-entry fa i x mx in j , e , v , nth-++ˡ (slots fa x) (slots fb z) nv , dv
+      by (inj₂ mz) =
+        let (j , e , v , nv , dv) = kid-entry fb (proj₂ (layIn G₁ i)) z mz
+            L = length (slots fa x)
+        in L + j
+         , trans e (trans (cong (_+ j) (FL.layIn-len fa i x)) (Data.Nat.Properties.+-assoc i L j))
+         , v , trans (nth-++ʳ (slots fa x) (slots fb z) j) nv , dv
