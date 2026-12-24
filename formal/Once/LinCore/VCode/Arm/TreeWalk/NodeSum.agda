@@ -145,39 +145,20 @@ li-uniq (f-pair {G₁} fa fb) i (mpair x y) {k} {bh} {bh′} m m′ = by (∈-++
 -- 3. ★ The walk's run at a node: its terms' sum and its children's answers
 ------------------------------------------------------------------------
 
-module WS {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
-          (fG : Flat G) (kids : (1 <ᵇ length (kidsOf G 0)) ≡ true) {z c : SV}
-          (nilS : normal ds alg (envOf E) (sv-inl sv-unit) ≡ just z)
-          (nodeT : normal ds alg (envOf E) (sv-inr (proj₁ (layIn G 0))) ≡ just c)
-          (e : MV E) where
+-- ★ over any fold's answer and counter at a tree, where nil's normal form stands for nil's answer and a node's for the
+-- node's, at the layer's symbols (the owned walk's: `WS`; the lent one's: `SumLent`)
+module WG {E G} (fG : Flat G) (ansF : MV E → MV (μt (Kone ⊕f G)) → ℕ → MV (Bt int))
+          (cntF : MV E → MV (μt (Kone ⊕f G)) → ℕ → ℕ) (e : MV E) {z c : SV}
+          (nil-mtG : ∀ j n → Mt (σS []) z (Bt int) (ansF e (mmu j (minl mone)) n))
+          (node-mtG : ∀ i p n → Mt (σS (layInSyms fG 0 (NVG.mapY fG ansF cntF e fG p n))) c (Bt int) (ansF e (mmu i (minr p)) n)) where
 
   T = μt (Kone ⊕f G)
 
-  -- the walk's answer and counter at a tree
-  ansF : MV E → MV T → ℕ → MV (Bt int)
-  ansF e′ v n = RecOut.w (walk-run ds pa alg fG kids nilS nodeT e′ v n)
-
-  cntF : MV E → MV T → ℕ → ℕ
-  cntF e′ v n = RecOut.n′ (walk-run ds pa alg fG kids nilS nodeT e′ v n)
-
   open NVG fG ansF cntF e using (mapY; mapN; kidsN)
-
-  module IG = InductionG ds pa alg fG kids nilS (proj₁ (layIn G 0)) (layInSyms fG 0) (λ y → mt-layIn fG 0 y (layInSyms fG 0 y) (λ m → m)) nodeT e
 
   -- a child's answer's word
   ansW : MV T × ℕ → Word
   ansW (v , n) = er (ansF e v n)
-
-  -- the run's map: the layer of the children's answers, at the counters
-  map-eqG : ∀ {H} (fH : Flat H) (x : MV (LF∙ H T)) n → (mapY fH x n ≡ IG.MapOut.y (IG.mapL fH x n)) × (mapN fH x n ≡ IG.MapOut.n′ (IG.mapL fH x n))
-  map-eqG f-id x n = refl , refl
-  map-eqG f-one x n = refl , refl
-  map-eqG f-b x n = refl , refl
-  map-eqG (f-pair fa fb) (mpair x y) n =
-    let ea = map-eqG fa x n
-        eb = map-eqG fb y (mapN fa x n)
-    in cong₂ mpair (proj₁ ea) (trans (proj₁ eb) (cong (λ m → IG.MapOut.y (IG.mapL fb y m)) (proj₂ ea)))
-       , trans (proj₂ eb) (cong (λ m → IG.MapOut.n′ (IG.mapL fb y m)) (proj₂ ea))
 
   private
     mb-view : ∀ {b} (y : MV (Bt b)) → Σ ⟦ b ⟧b λ h → y ≡ mbase h
@@ -222,8 +203,7 @@ module WS {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone �
       ks = kidsOf G 0
       ss = layInSyms fG 0 (mapY fG p n)
       MT : Mt (σS ss) c (Bt int) (ansF e (mmu i (minr p)) n)
-      MT = subst (λ y → Mt (σS (layInSyms fG 0 y)) c (Bt int) (ansF e (mmu i (minr p)) n)) (sym (proj₁ (map-eqG fG p n)))
-                 (walk-node-mt ds pa alg fG kids nilS nodeT e i p n)
+      MT = node-mtG i p n
       AV = add-val c MT
       vs = proj₁ AV
       V = proj₁ (proj₂ AV)
@@ -238,7 +218,7 @@ module WS {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone �
 
   -- ★ nil's answer: the sum's unit, where nil's normal form is the literal 0 (`isZero`)
   nil-zero : isZero z ≡ true → ∀ j n → er (ansF e (mmu j (minl mone)) n) ≡ norm 0
-  nil-zero iz j n = lit0 z iz (Out.mt (normal-sound {σS []} (noS []) alg n nilS (env-mt e) (m-inl m-unit)))
+  nil-zero iz j n = lit0 z iz (nil-mtG j n)
     where
       lit0 : ∀ z′ → isZero z′ ≡ true → ∀ {w : MV (Bt int)} → Mt (σS []) z′ (Bt int) w → er w ≡ norm 0
       lit0 (sv-lit {int} (+ zero)) refl m-lit = refl
@@ -247,4 +227,42 @@ module WS {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone �
   ans-normed : ∀ {s es} → SumInv (kidsOf G 0) (proj₂ (layIn G 0)) z c s es → ∀ v n → norm (er (ansF e v n)) ≡ er (ansF e v n)
   ans-normed SI (mmu j (minl mone)) n =
     trans (cong norm (nil-zero (SumInv.zero0 SI) j n)) (trans (norm-norm 0) (sym (nil-zero (SumInv.zero0 SI) j n)))
-  ans-normed SI (mmu i (minr p)) n = top-normed c (SumInv.addE SI) (walk-node-mt ds pa alg fG kids nilS nodeT e i p n)
+  ans-normed SI (mmu i (minr p)) n = top-normed c (SumInv.addE SI) (node-mtG i p n)
+
+-- ★ the owned walk's (`CoreRun.walk-run`)
+module WS {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
+          (fG : Flat G) (kids : (1 <ᵇ length (kidsOf G 0)) ≡ true) {z c : SV}
+          (nilS : normal ds alg (envOf E) (sv-inl sv-unit) ≡ just z)
+          (nodeT : normal ds alg (envOf E) (sv-inr (proj₁ (layIn G 0))) ≡ just c)
+          (e : MV E) where
+
+  T = μt (Kone ⊕f G)
+
+  -- the walk's answer and counter at a tree
+  ansF : MV E → MV T → ℕ → MV (Bt int)
+  ansF e′ v n = RecOut.w (walk-run ds pa alg fG kids nilS nodeT e′ v n)
+
+  cntF : MV E → MV T → ℕ → ℕ
+  cntF e′ v n = RecOut.n′ (walk-run ds pa alg fG kids nilS nodeT e′ v n)
+
+  open NVG fG ansF cntF e using (mapY; mapN)
+
+  module IG = InductionG ds pa alg fG kids nilS (proj₁ (layIn G 0)) (layInSyms fG 0) (λ y → mt-layIn fG 0 y (layInSyms fG 0 y) (λ m → m)) nodeT e
+
+  -- the run's map: the layer of the children's answers, at the counters
+  map-eqG : ∀ {H} (fH : Flat H) (x : MV (LF∙ H T)) n → (mapY fH x n ≡ IG.MapOut.y (IG.mapL fH x n)) × (mapN fH x n ≡ IG.MapOut.n′ (IG.mapL fH x n))
+  map-eqG f-id x n = refl , refl
+  map-eqG f-one x n = refl , refl
+  map-eqG f-b x n = refl , refl
+  map-eqG (f-pair fa fb) (mpair x y) n =
+    let ea = map-eqG fa x n
+        eb = map-eqG fb y (mapN fa x n)
+    in cong₂ mpair (proj₁ ea) (trans (proj₁ eb) (cong (λ m → IG.MapOut.y (IG.mapL fb y m)) (proj₂ ea)))
+       , trans (proj₂ eb) (cong (λ m → IG.MapOut.n′ (IG.mapL fb y m)) (proj₂ ea))
+
+  nil-mtW : ∀ j n → Mt (σS []) z (Bt int) (ansF e (mmu j (minl mone)) n)
+  nil-mtW j n = Out.mt (normal-sound {σS []} (noS []) alg n nilS (env-mt e) (m-inl m-unit))
+
+  node-mtW : ∀ i p n → Mt (σS (layInSyms fG 0 (mapY fG p n))) c (Bt int) (ansF e (mmu i (minr p)) n)
+  node-mtW i p n = subst (λ y → Mt (σS (layInSyms fG 0 y)) c (Bt int) (ansF e (mmu i (minr p)) n)) (sym (proj₁ (map-eqG fG p n)))
+                         (walk-node-mt ds pa alg fG kids nilS nodeT e i p n)
