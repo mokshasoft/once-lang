@@ -126,7 +126,7 @@ module LM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Lowering U ncty using (cellOff; seqI; module TreeNames; module TreeWrite)
 
   -- ★ the loop's fixed facts: the node block's code (the reads, the writes' code, the waits), the walk's start
-  record Setup : Set₁ where
+  record Setup (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (θ : Id → ℕ) (hp₀ : HeapLocation → Maybe W) (al₀ : AllocState {FS}) : Set₁ where
     field
       lok   : LitOK
       oV    : OpC
@@ -139,9 +139,6 @@ module LM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       kE    : p ∷ qs ≡ kidsOf G 0
       nE    : proj₂ (layIn G 0) ≡ wC
       wlen  : wsz (LF∙ G (μt (Kone ⊕f G))) ≡ wC
-      frm   : ℕ
-      bl    : List (VBlock ℕ)
-      st    : List Susp
       popL waitL : ℕ
       nodeC : VCode ℕ
       R     : List ℕ
@@ -154,11 +151,9 @@ module LM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                         frm bl st x (TreeNames.t x) wC (vld x x (cellOff wC p) ⨾ brt x popL [] 1 []) waitL qs))
       ipl   : Data.Bool.ListAction.all (λ j → TreeWrite.src x wC p qs fs j Data.Nat.≡ᵇ j) (p ∷ qs) ≡ true
       rown  : ∀ {k} → k ∈ R → OwnF (kidsOf G 0) (proj₂ (layIn G 0)) k
-      θ     : Id → ℕ
-      hp₀   : HeapLocation → Maybe W
-      al₀   : AllocState {FS}
 
-  module Loop (S : Setup) where
+  module Loop {frm : ℕ} {bl : List (VBlock ℕ)} {st : List Susp} {θ : Id → ℕ} {hp₀ : HeapLocation → Maybe W} {al₀ : AllocState {FS}}
+              (S : Setup frm bl st θ hp₀ al₀) where
     open Setup S
     open SM fG using (T; sz; szL; szs)
     open SM.LayerSem LS using (kidsN; syms; kids-len; sz-kids)

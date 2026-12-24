@@ -36,6 +36,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Codegen.AllocExpandRen using (ref-of)
+open import Once.Memory.HeapAddress using (HeapLocation)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; LocState; module LocState; AllocState; module AllocState)
 
@@ -82,7 +83,8 @@ module LR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open LM {FS} U ncty wordOf ldConst fr P using (Setup; module Loop)
   open Once.LinCore.VCode.Arm.TreeWrite.Writes.WR fmt ans bw {FS} U ncty wordOf ldConst fr P using (Heap)
 
-  module Run (S : Setup) where
+  module Run {frm : ℕ} {bl : List (VBlock ℕ)} {st : List Susp} {θ : Id → ℕ} {hp₀ : HeapLocation → Maybe W} {al₀ : AllocState {FS}}
+             (S : Setup frm bl st θ hp₀ al₀) where
     open Setup S
     open Loop S
     open SM fG using (T; sz; szL; szs)
