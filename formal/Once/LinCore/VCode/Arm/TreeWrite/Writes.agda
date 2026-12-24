@@ -21,6 +21,10 @@ open import Data.List using (List; []; _∷_; _++_; map; filterᵇ)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 import Data.Maybe.Base
 import Data.List.Properties
+import Data.List.Relation.Unary.AllPairs
+import Data.List.Relation.Unary.All
+import Data.List.Membership.Propositional.Properties
+open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 import Data.Empty
 open import Relation.Nullary using (¬_)
 import Relation.Nullary.Decidable.Core
@@ -67,7 +71,7 @@ module WR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; tr-step; tr-+; steps-+)
   open Once.LinCore.VCode.Arm.Recursion.Expr.EX fmt ans bw {FS} U ncty wordOf ldConst fr P
     using (plainE; BelowE; EnvS; XOut; module XOut; seqI-++; gets-inv; OpC; module Run)
-  open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (LitOK; st-step; inb; stM; wh-miss)
+  open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (LitOK; st-step; inb; stM; wh-miss; wh-hit)
   open Once.LinCore.VCode.Arm.TreeWalk.TermRun.TM fmt ans bw {FS} U ncty wordOf ldConst fr P using (OwnF; hd-eq; vw-base)
   open Lowering U ncty using (svCE; envF; seqI; module TreeWrite; module TreeNames)
   open EC U ncty using (svCE-own)
@@ -156,6 +160,25 @@ module WR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     wrs-kid w[] ()
     wrs-kid (w∷ b y _ _ _ _ kj ok) (here refl) = kj
     wrs-kid (w∷ b y _ _ _ _ kj ok) (there m) = wrs-kid ok m
+
+    -- the writes' fields: the changed words' fields, in order
+    wrs-fst : ∀ {ws} (ok : WOk ws) → map proj₁ (wrs ok) ≡ map proj₁ ws
+    wrs-fst w[] = refl
+    wrs-fst (w∷ {j} b y _ _ _ _ _ ok) = cong (j ∷_) (wrs-fst ok)
+
+    wrs-in : ∀ {ws} (ok : WOk ws) {j w} → (j , w) ∈ wrs ok → Σ SV λ e → (j , e) ∈ ws
+    wrs-in (w∷ {j} {e} b y _ _ _ _ _ ok) (here refl) = e , here refl
+    wrs-in (w∷ b y _ _ _ _ _ ok) (there m) = let (e′ , m′) = wrs-in ok m in e′ , there m′
+
+    -- ★ a written field holds its word, the fields distinct
+    wrH-hit : ∀ (hp : Heap) (ws : List (ℕ × W)) → Unique (map proj₁ ws) → ∀ {j w} → (j , w) ∈ ws → wrH hp ws (cellLoc i (off j)) ≡ just w
+    wrH-hit hp ((j , w) ∷ ws) (u Data.List.Relation.Unary.AllPairs.∷ us) (here refl) =
+      trans (wrH-miss (writeHeapMem hp (cellLoc i (off j)) w) ws (cellLoc i (off j))
+               (λ {j₂} m q → Data.List.Relation.Unary.All.lookup u (Data.List.Membership.Propositional.Properties.∈-map⁺ proj₁ m)
+                               (sym (off-inj j₂ j (loc-inj q)))))
+            (wh-hit hp (cellLoc i (off j)) w)
+    wrH-hit hp ((j′ , w′) ∷ ws) (u Data.List.Relation.Unary.AllPairs.∷ us) (there m) =
+      wrH-hit (writeHeapMem hp (cellLoc i (off j′)) w′) ws us m
 
     -- ★ what the writes' run gives
     record WOut (code : List (VIns ℕ)) (K : VCode ℕ) (e₀ : Env) (m₀ : Mem) (c : ℕ) {ws} (ok : WOk ws) : Set where

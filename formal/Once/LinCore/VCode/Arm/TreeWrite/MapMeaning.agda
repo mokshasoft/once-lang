@@ -115,7 +115,7 @@ module MM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (C : CN.CovN U ncty ds′ G alg x) (nA : NotFn (μt (Kone ⊕f G))) (e : MV E) where
   open CN.CovN C using (fG; kids; nilS; nodeT; fs; p; qs; kE; wE; inPl; kidV; ok; nz; cE; fsE)
   open Lowering U ncty using (module TreeWrite; module TreeNames; cellOff)
-  open TreeWrite x (wCT G) p qs fs using (changed; reads; goW)
+  open TreeWrite x (wCT G) p qs fs using (changed; reads; goW; kid)
   open MS U ncty x (wCT G) p qs fs G kE using (rown-ch; mem-changed; word-split; uniq-ch; reads-sub; kid-var; kid-has; module Placed)
   open Lowering U ncty using (fieldAt)
   open SlotsOf {G} using (sb; sk; slots)
@@ -140,14 +140,16 @@ module MM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     NM = Once.LinCore.VCode.Arm.TreeWrite.Shape.mt-node fmt ans bw
            (subst (λ c′ → Mt σc c′ (μt (Kone ⊕f G)) (RecOutW.w (map-run (mmu i (minr pv)) nv))) cE (map-node-mt i pv nv))
 
-    p′ : MV (LF∙ G (μt (Kone ⊕f G)))
-    p′ = proj₁ (proj₂ NM)
 
-    wEq : RecOutW.w (map-run (mmu i (minr pv)) nv) ≡ mmu (proj₁ NM) (minr p′)
-    wEq = proj₁ (proj₂ (proj₂ NM))
+    opaque
+      p′ : MV (LF∙ G (μt (Kone ⊕f G)))
+      p′ = proj₁ (proj₂ NM)
 
-    FM : FMts σc fs (slots fG p′)
-    FM = mt-fields fG fsE (proj₂ (proj₂ (proj₂ NM)))
+      wEq : RecOutW.w (map-run (mmu i (minr pv)) nv) ≡ mmu (proj₁ NM) (minr p′)
+      wEq = proj₁ (proj₂ (proj₂ NM))
+
+      FM : FMts σc fs (slots fG p′)
+      FM = mt-fields fG fsE (proj₂ (proj₂ (proj₂ NM)))
 
     -- an own symbol: the machine's for the core's
     tr-at : ∀ {k A d} → own (kidsOf G 0) (proj₂ (layIn G 0)) (sv-var k) ≡ true
@@ -155,14 +157,17 @@ module MM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     tr-at o (nf , m) = own-tr fG 0 (yOf fG pv nv) (mapY fG pv nv) (same-y fG pv nv nv) m (not-t (∧-r o))
 
     -- ★ a changed word's slot: a word, the core's value of its term
-    wslot : ∀ {j e} → (j , e) ∈ changed → Σ Base λ b → Σ ⟦ b ⟧b λ d → (nth (slots fG p′) j ≡ just (sb {b} d)) × Mt σc e (Bt b) (mbase d)
-    wslot {j} {e} m = by (nth-some (slots fG p′) j (subst (j <_) (fmts-len FM) lt))
-      where
-        MC = mem-changed m
-        lt = proj₂ (proj₂ MC)
-        by : (Σ _ λ s → nth (slots fG p′) j ≡ just s) → Σ Base λ b → Σ ⟦ b ⟧b λ d → (nth (slots fG p′) j ≡ just (sb {b} d)) × Mt σc e (Bt b) (mbase d)
-        by (sb {b} d , q) = b , d , q , subst (λ e′ → Mt σc e′ (Bt b) (mbase d)) (sym (proj₁ (proj₂ MC))) (fmts-nth FM (nth-fieldAt fs j lt) q)
-        by (sk v , q) = Data.Empty.⊥-elim (t≢f (trans (sym (sk-kid fG 0 p′ q)) (trans (sym (kid-has j)) (proj₁ MC))))
+    opaque
+      wslot : ∀ {j e} → (j , e) ∈ changed → Σ Base λ b → Σ ⟦ b ⟧b λ d → (nth (slots fG p′) j ≡ just (sb {b} d)) × Mt σc e (Bt b) (mbase d)
+      wslot {j} {e} m = by (nth-some (slots fG p′) j (subst (j <_) (fmts-len FM) lt))
+        where
+          MC : (kid j ≡ false) × (e ≡ fieldAt fs j) × (j < length fs)
+          MC = mem-changed m
+          lt : j < length fs
+          lt = proj₂ (proj₂ MC)
+          by : (Σ _ λ s → nth (slots fG p′) j ≡ just s) → Σ Base λ b → Σ ⟦ b ⟧b λ d → (nth (slots fG p′) j ≡ just (sb {b} d)) × Mt σc e (Bt b) (mbase d)
+          by (sb {b} d , q) = b , d , q , subst (λ e′ → Mt σc e′ (Bt b) (mbase d)) (sym (proj₁ (proj₂ MC))) (fmts-nth FM (nth-fieldAt fs j lt) q)
+          by (sk v , q) = Data.Empty.⊥-elim (t≢f (trans (sym (sk-kid fG 0 p′ q)) (trans (sym (kid-has j)) (proj₁ MC))))
 
   T : LTy
   T = μt (Kone ⊕f G)
