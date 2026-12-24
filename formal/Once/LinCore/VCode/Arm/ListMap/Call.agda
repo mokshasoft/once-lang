@@ -94,6 +94,27 @@ module MC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         log : LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc m₀)
         tr  : Tr N (vstate frm₀ bl₀ (vcall g as (r₀ ∷ []) ⨾ cK) e₀ m₀ st₀)
 
+    -- the frame's end, at a variable count and state (a numeral's `stepsS`, or the entry state spelled two ways, would
+    -- run the machine in conversion: `CallFresh.finish`'s form)
+    finish : ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ as r₀ ws is xs xw → gets e₀ as ≡ just ws → LocState.halted (Mem.loc m₀) ≡ false
+           → ∀ N₁ e′ m′ σs → σs ≡ vstate (fr F) (VFun.blocks F) (VFun.entry F) (sets ∅ (VFun.params F) ws) (enterM (fr F) m₀) (susp frm₀ bl₀ e₀ cK (r₀ ∷ []) ∷ st₀)
+           → stepsS P N₁ σs ≡ vstate (fr F) (VFun.blocks F) (ret (r ∷ [])) e′ m′ (susp frm₀ bl₀ e₀ cK (r₀ ∷ []) ∷ st₀)
+           → e′ r ≡ just xw → LocState.halted (Mem.loc m′) ≡ false
+           → (∀ l → LocState.heapMem (Mem.loc m′) l ≡ mapH (LocState.heapMem (Mem.loc m₀)) is (map gw xs) l)
+           → Mem.alloc m′ ≡ Mem.alloc (enterM (fr F) m₀)
+           → LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc m₀)
+           → Tr N₁ σs
+           → Res frm₀ bl₀ cK st₀ e₀ m₀ as r₀ xw is xs
+    finish frm₀ bl₀ cK st₀ e₀ m₀ as r₀ ws is xs xw eg hm N₁ e′ m′ σs refl RN EA HL HP AL LG TR = record
+      { N = suc (N₁ + 1) ; m′ = mem (Mem.loc m′) (FlatMachine.leave-frame {FS} (Mem.alloc m′)) ; run = proj₁ WR
+      ; hp = HP ; al = cong (FlatMachine.leave-frame {FS}) {x = Mem.alloc m′} {y = Mem.alloc (enterM (fr F) m₀)} AL
+      ; hlt = HL ; log = LG ; tr = proj₂ WR }
+      where
+        WR = WC.wrap frm₀ bl₀ cK st₀ e₀ m₀ as r₀ ws eg hm N₁ e′ m′ RN EA HL
+               (cong AllocState.frame-slots AL)
+               (cong (λ a → FlatMachine.by-call {FS} (AllocState.marks a)) AL)
+               TR
+
     callRun : ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ as r₀ ws xs is {xw}
             → gets e₀ as ≡ just ws → sets ∅ (VFun.params F) ws x ≡ just xw
             → LSeg (LocState.heapMem (Mem.loc m₀)) xw (map hw xs) is → Cells 2 (Mem.alloc m₀) is → All Ok xs
@@ -106,29 +127,34 @@ module MC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         stF = susp frm₀ bl₀ e₀ cK (r₀ ∷ []) ∷ st₀
         eP = sets ∅ (VFun.params F) ws
         mE = enterM (fr F) m₀
-        σE = vstate (fr F) (VFun.blocks F) (brt x 3 [] 0 []) eP mE stF
-        B : stepS P σE ≡ vstate (fr F) (VFun.blocks F) (ret (x ∷ [])) eP mE stF
-        B = trans (brt-step (fr F) (VFun.blocks F) stF x 3 [] 0 [] eP mE ex refl hm) (jump-eq σE 3 [] b3 refl)
-        WR = WN.wrap frm₀ bl₀ cK st₀ e₀ m₀ as r₀ ws eg hm 1 eP mE
-               (trans (cong (λ cd → stepsS P 1 (vstate (fr F) (VFun.blocks F) cd eP mE stF)) eF) (step+ 0 σE _ B refl)) ex hm refl refl
-               (subst (λ cd → Tr 1 (vstate (fr F) (VFun.blocks F) cd eP mE stF)) (sym eF) (tr-step (λ _ → tt) (subst (Tr 0) (sym B) (λ _ ()))))
-    callRun frm₀ bl₀ cK st₀ e₀ m₀ as r₀ ws (x₀ ∷ xs) (i ∷ is) {xw} eg ex sg@(refl , _) C oks hm = record
-      { N = suc (N₁ + 1) ; m′ = mem (Mem.loc m′) (FlatMachine.leave-frame {FS} (Mem.alloc m′)) ; run = proj₁ WR
-      ; hp = AsBut.a-heap (Out.asb O)
-      ; al = cong (FlatMachine.leave-frame {FS}) {x = Mem.alloc m′} {y = Mem.alloc mE} (AsBut.a-al (Out.asb O))
-      ; hlt = AsBut.a-hlt (Out.asb O) ; log = AsBut.a-log (Out.asb O) ; tr = proj₂ WR }
+        σE = vstate (fr F) (VFun.blocks F) (VFun.entry F) eP mE stF
+        σR = vstate (fr F) (VFun.blocks F) (ret (x ∷ [])) eP mE stF
+        σb = vstate (fr F) (VFun.blocks F) (brt x 3 [] 0 []) eP mE stF
+        Bb : stepS P σb ≡ σR
+        Bb = trans (brt-step (fr F) (VFun.blocks F) stF x 3 [] 0 [] eP mE ex refl hm) (jump-eq σb 3 [] b3 refl)
+        B : stepS P σE ≡ σR
+        B = trans (cong (λ cd → stepS P (vstate (fr F) (VFun.blocks F) cd eP mE stF)) {x = VFun.entry F} {y = brt x 3 [] 0 []} eF) Bb
+        WR = WN.wrap frm₀ bl₀ cK st₀ e₀ m₀ as r₀ ws eg hm 1 eP mE (step+ 0 σE σR B refl) ex hm refl refl
+               (subst (λ cd → Tr 1 (vstate (fr F) (VFun.blocks F) cd eP mE stF)) (sym eF) (tr-step (λ _ → tt) (subst (Tr 0) (sym Bb) (λ _ ()))))
+    callRun frm₀ bl₀ cK st₀ e₀ m₀ as r₀ ws (x₀ ∷ xs) (i ∷ is) {xw} eg ex sg@(refl , _) C oks hm =
+      finish frm₀ bl₀ cK st₀ e₀ m₀ as r₀ ws (i ∷ is) (x₀ ∷ xs) xw eg hm (suc (suc (suc (Out.N O)))) (Out.e′ O) (Out.m′ O) σE refl RN
+        (trans (Out.r-e O) (set-hit eP r xw)) (AsBut.a-hlt (Out.asb O)) (AsBut.a-heap (Out.asb O)) (AsBut.a-al (Out.asb O))
+        (AsBut.a-log (Out.asb O)) TR
       where
         stF = susp frm₀ bl₀ e₀ cK (r₀ ∷ []) ∷ st₀
         eP = sets ∅ (VFun.params F) ws
         mE = enterM (fr F) m₀
         open Map.Body (fr F) (VFun.blocks F) stF x r stepC drx hw gw Ok (stepM (fr F) (VFun.blocks F) stF) (ret (r ∷ [])) b1 b2 using (Out; module Out; loop; cbody)
-        σE = vstate (fr F) (VFun.blocks F) (brt x 3 [] 0 []) eP mE stF
+        σE = vstate (fr F) (VFun.blocks F) (VFun.entry F) eP mE stF
+        σb = vstate (fr F) (VFun.blocks F) (brt x 3 [] 0 []) eP mE stF
         σ0 = vstate (fr F) (VFun.blocks F) (vmov r x ⨾ jmp 1 []) eP mE stF
         e₁ = set eP r xw
         σ1 = vstate (fr F) (VFun.blocks F) (jmp 1 []) e₁ mE stF
         σ2 = vstate (fr F) (VFun.blocks F) cbody e₁ mE stF
+        Bb : stepS P σb ≡ σ0
+        Bb = trans (brt-step (fr F) (VFun.blocks F) stF x 3 [] 0 [] eP mE ex refl hm) (jump-eq σb 0 [] b0 refl)
         B : stepS P σE ≡ σ0
-        B = trans (brt-step (fr F) (VFun.blocks F) stF x 3 [] 0 [] eP mE ex refl hm) (jump-eq σE 0 [] b0 refl)
+        B = trans (cong (λ cd → stepS P (vstate (fr F) (VFun.blocks F) cd eP mE stF)) {x = VFun.entry F} {y = brt x 3 [] 0 []} eF) Bb
         M : stepS P σ0 ≡ σ1
         M = mov-step (fr F) (VFun.blocks F) (jmp 1 []) stF r x eP mE ex hm
         J : stepS P σ1 ≡ σ2
@@ -136,16 +162,10 @@ module MC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         O : Out e₁ mE (i ∷ is) (x₀ ∷ xs)
         O = loop xs is {x₀} {i} e₁ mE (trans (set-miss eP r xw x (λ q → drx (sym q))) ex) sg
               (Cells.c-uniq C) oks (live-of {al = Mem.alloc mE} (cells-enter {n = fr F} C)) hm
-        N₁ = suc (suc (suc (Out.N O)))
-        m′ = Out.m′ O
-        RN : stepsS P N₁ σE ≡ vstate (fr F) (VFun.blocks F) (ret (r ∷ [])) (Out.e′ O) m′ stF
+        RN : stepsS P (suc (suc (suc (Out.N O)))) σE ≡ vstate (fr F) (VFun.blocks F) (ret (r ∷ [])) (Out.e′ O) (Out.m′ O) stF
         RN = step+ (suc (suc (Out.N O))) σE σ0 B (step+ (suc (Out.N O)) σ0 σ1 M (step+ (Out.N O) σ1 σ2 J (Out.run O)))
-        WR = WC.wrap frm₀ bl₀ cK st₀ e₀ m₀ as r₀ ws eg hm N₁ (Out.e′ O) m′
-               (trans (cong (λ cd → stepsS P N₁ (vstate (fr F) (VFun.blocks F) cd eP mE stF)) eF) RN)
-               (trans (Out.r-e O) (set-hit eP r xw)) (AsBut.a-hlt (Out.asb O))
-               (cong AllocState.frame-slots (AsBut.a-al (Out.asb O)))
-               (cong (λ a → FlatMachine.by-call {FS} (AllocState.marks a)) (AsBut.a-al (Out.asb O)))
-               (subst (λ cd → Tr N₁ (vstate (fr F) (VFun.blocks F) cd eP mE stF)) (sym eF)
-                 (tr-step (λ _ → tt) (subst (Tr (suc (suc (Out.N O)))) (sym B)
-                   (tr-step (λ _ → tt) (subst (Tr (suc (Out.N O))) (sym M)
-                     (tr-step (λ _ → tt) (subst (Tr (Out.N O)) (sym J) (Out.tr O))))))))
+        TR : Tr (suc (suc (suc (Out.N O)))) σE
+        TR = subst (λ cd → Tr (suc (suc (suc (Out.N O)))) (vstate (fr F) (VFun.blocks F) cd eP mE stF)) (sym eF)
+               (tr-step (λ _ → tt) (subst (Tr (suc (suc (Out.N O)))) (sym Bb)
+                 (tr-step (λ _ → tt) (subst (Tr (suc (Out.N O))) (sym M)
+                   (tr-step (λ _ → tt) (subst (Tr (Out.N O)) (sym J) (Out.tr O)))))))
