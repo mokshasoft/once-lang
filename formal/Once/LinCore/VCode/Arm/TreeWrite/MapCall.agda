@@ -100,6 +100,7 @@ import Data.List.Membership.Propositional.Properties
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
 
 open import Once.LinCore.VCode.Arm.TreeWrite.MapMeaning fmt ans bw using (module MM)
+open import Once.LinCore.VCode.Arm.TreeWrite.CoverRead fmt ans bw using (module CR)
 open import Once.LinCore.VCode.Arm.TreeWrite.CellWords fmt ans bw using (module CW)
 open import Once.LinCore.VCode.Arm.TreeWalk.Fields fmt ans bw using (module FL)
 open import Once.LinCore.Core.Syntax fmt using (coh)
@@ -126,7 +127,7 @@ module MCl {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
            (P : List (VFun ℕ))
            {Γ′} (ds′ : Defs Γ′) {E G} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G)))
            (C : CN.CovN U ncty ds′ G alg (wsz E)) (nA : NotFn (μt (Kone ⊕f G))) (e : MV E) where
-  open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg (wsz E) C nA e using (T; wC; mapCode; ansOf; module At)
+  open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg (wsz E) (CR.ofN U ncty C) nA e using (T; wC; mapCode; ansOf; module At)
   open CN.CovN C using (fG; kids; nilS; nodeT; fs; p; qs; kE; inPl)
   open Lowering U ncty using (module TreeWrite; module TreeNames; seqI)
   open TreeNames (wsz E) using (flds; t; acc)
@@ -191,7 +192,7 @@ module MCl {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
       CL.callRun frm₀ bl₀ cK st₀ e₀ m₀ as r₀ (wsE ++ xw ∷ []) θ (v , n) eg EX TVv UQ hm θ (ansOf)
         (Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF.TV fmt ans bw {FS} U ncty wordOf ldConst fr P fG (layerSem fG cntM e) θ hp₀ al₀)
         (At.meaning lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL 2 nodeC wcode c′ goE plW (setup stF) θ hp₀ al₀
-          (Once.LinCore.VCode.Arm.TreeWrite.MapNode.MN.AtN.mnode fmt ans bw {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nA e
+          (Once.LinCore.VCode.Arm.TreeWrite.MapNode.MN.AtN.mnode fmt ans bw {FS} U ncty wordOf ldConst fr P ds′ pa alg x (CR.ofN U ncty C) nA e
              lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL 2 nodeC wcode c′ goE plW (setup stF) θ hp₀ al₀))
         TVv (B.bp []) refl (B.be []) (B.wb2 stF inPl)
         (cong (Data.Bool.Base._∨ Data.Bool.ListAction.any (p ≡ᵇ_) qs) (≡ᵇ-refl p))

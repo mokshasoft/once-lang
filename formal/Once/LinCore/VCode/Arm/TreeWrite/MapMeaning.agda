@@ -4,7 +4,7 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Arm.TreeWrite.MapMeaning — plan 0.159, the other tree walks, map B14: ★★ WHAT THE OWNED MAP'S
 -- NODE WRITES MEAN (`LoopSetup.LM.Loop.Meaning`), from the core's run. Where the cover read the map
--- (`Cover.CN.CovN`), its loop's code (`mapCode`: the changed words, the fields they read, the map's layer meaning
+-- (`CoverRead.CR.CovR`), its loop's code (`mapCode`: the changed words, the fields they read, the map's layer meaning
 -- `MapSem.layerSem` at the run's counter `MapRunFacts.MRF.cntM`); the answer at a subtree is the run's, at the walked
 -- tree's names (`Relab.RL.relab`), its placement the tree's; the subtrees good where they are related (`TV`):
 -- m-nil a nil's word, m-kids a node's children related, m-cells its cells the tree's, m-bnd each write in the cell;
@@ -59,7 +59,7 @@ open import Once.LinCore.VCode.Arm.Walk.CoreRun fmt ans bw using (NotFn)
 open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum fmt ans bw using (wCT)
 open import Once.LinCore.VCode.Arm.TreeWalk.FnRunLent fmt ans bw using (wsz-layIn)
 open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs)
-open import Once.LinCore.VCode.Arm.TreeWrite.Cover fmt ans bw using (module CN)
+open import Once.LinCore.VCode.Arm.TreeWrite.CoverRead fmt ans bw using (module CR)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoreRun fmt ans bw using (module MapRun)
 open import Once.LinCore.VCode.Arm.TreeWrite.MapSem fmt ans bw using (layerSem)
 open import Once.LinCore.VCode.Arm.TreeWrite.MapRunFacts fmt ans bw using (module MRF)
@@ -112,8 +112,8 @@ module MM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (P : List (VFun ℕ))
           {Γ′} (ds′ : Defs Γ′) {E G} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))) (x : ℕ)
-          (C : CN.CovN U ncty ds′ G alg x) (nA : NotFn (μt (Kone ⊕f G))) (e : MV E) where
-  open CN.CovN C using (fG; kids; nilS; nodeT; fs; p; qs; kE; wE; inPl; kidV; ok; nz; cE; fsE)
+          (C : CR.CovR U ncty ds′ G alg x) (nA : NotFn (μt (Kone ⊕f G))) (e : MV E) where
+  open CR.CovR C using (fG; kids; nilS; nodeT; fs; p; qs; kE; wE; inPl; kidV; ok; nz; cE; fsE)
   open Lowering U ncty using (module TreeWrite; module TreeNames; cellOff)
   open TreeWrite x (wCT G) p qs fs using (changed; reads; goW; kid)
   open MS U ncty x (wCT G) p qs fs G kE using (rown-ch; mem-changed; word-split; uniq-ch; reads-sub; kid-var; kid-has; module Placed)

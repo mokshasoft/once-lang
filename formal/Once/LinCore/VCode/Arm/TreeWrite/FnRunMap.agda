@@ -100,6 +100,7 @@ import Data.List.Membership.Propositional.Properties
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
 
 open import Once.LinCore.VCode.Arm.TreeWrite.MapMeaning fmt ans bw using (module MM)
+open import Once.LinCore.VCode.Arm.TreeWrite.CoverRead fmt ans bw using (module CR)
 open import Once.LinCore.VCode.Arm.TreeWrite.CellWords fmt ans bw using (module CW)
 open import Once.LinCore.VCode.Arm.TreeWalk.Fields fmt ans bw using (module FL)
 open import Once.LinCore.Core.Syntax fmt using (coh)
@@ -177,7 +178,7 @@ module FRM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         open TCs fG using (cs)
 
         w = RecOutW.w (orunT C nA e v n)
-        AG = Once.LinCore.VCode.Arm.TreeWrite.MapAgree.MA.run-ag fmt ans bw {FS} U ncty wordOf ldConst fr Pv ds′ pa alg (wsz E) C nA e v n
+        AG = Once.LinCore.VCode.Arm.TreeWrite.MapAgree.MA.run-ag fmt ans bw {FS} U ncty wordOf ldConst fr Pv ds′ pa alg (wsz E) (CR.ofN U ncty C) nA e v n
 
         -- ★ the answer's placement: its nodes at the walked nodes' blocks in order, its nils at 0
         Bv = map θ (tids v)
