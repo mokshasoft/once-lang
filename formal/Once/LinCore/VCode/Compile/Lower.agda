@@ -1685,27 +1685,38 @@ module Lowering (U : Univ)
     -- is pushed where the child is not null. Then on to the first child, its hole the copy's word for it, or where it is
     -- null to the last hole pushed, whose word is the child. The root's copy waits under the null that ends the walk.
     -- A test comes before a node's copy; a cut node's hole is nulled.
+    -- (the lent copy's walk, its first block, its function at the tests, the root's label and the blocks after, named,
+    -- so that a proof inverts them: the other tree walks, map B, lent)
+    module CopyD (hs : ℕ) = TreeDown x 0 hs (apart t (λ q k → vld t x (off (src q)) ⨾ vst m (off q) t ⨾ k) (pushAddr m))
+                                     (λ k → vaddr h m (off p) ⨾ vld x x (off (src p)) ⨾ k) (λ k → vst h 0 x ⨾ k)
+                                     h (just (λ k → vld x h 0 ⨾ k)) qs noLeaf
+
+    copyStart : ℕ → VCode ℕ
+    copyStart n = valloc m wC ⨾ vpush m ⨾ vtag t nullTag ⨾ vpush t ⨾ jmp n []
+
+    -- `tests`: the blocks before a node's copy, `root`: the first label, `more`: the blocks after
+    copyMk : ℕ → Nm → (tests : List (VCode ℕ)) → (root : ℕ) → List (VCode ℕ) → List (VIns ℕ) × ℕ → VFun ℕ
+    copyMk j ps tests rootL more (is , fr) = fun j ps (brt x W.afterL [] rootL []) fr
+      (W.blocks copyStart
+                (tests ++ (valloc m wC ⨾ vst h 0 m ⨾ jmp W.nodeL []) ∷ [])
+                (seqI is W.nextC) (vpop m ⨾ ret (m ∷ []))
+       ++ bs (ret (x ∷ []) ∷ more))
+      where module W = CopyD (suc (Data.List.length tests))
+
+    -- (every node kept: the lent map's, and the lent mirror's)
+    copyFun : ℕ → Nm → List (VIns ℕ) × ℕ → VFun ℕ
+    copyFun j ps = copyMk j ps [] 0 []
+
     copied : ℕ → Nm → Maybe (SV × Bool) → Maybe (VFun ℕ)
     copied j ps keep = by keep
       where
-        module D (hs : ℕ) = TreeDown x 0 hs (apart t (λ q k → vld t x (off (src q)) ⨾ vst m (off q) t ⨾ k) (pushAddr m))
-                                     (λ k → vaddr h m (off p) ⨾ vld x x (off (src p)) ⨾ k) (λ k → vst h 0 x ⨾ k)
-                                     h (just (λ k → vld x h 0 ⨾ k)) qs noLeaf
-        -- `tests`: the blocks before a node's copy, `root`: the first label, `more`: the blocks after
-        mk : (tests : List (VCode ℕ)) → (root : ℕ) → List (VCode ℕ) → List (VIns ℕ) × ℕ → VFun ℕ
-        mk tests rootL more (is , fr) = fun j ps (brt x W.afterL [] rootL []) fr
-          (W.blocks (λ n → valloc m wC ⨾ vpush m ⨾ vtag t nullTag ⨾ vpush t ⨾ jmp n [])
-                    (tests ++ (valloc m wC ⨾ vst h 0 m ⨾ jmp W.nodeL []) ∷ [])
-                    (seqI is W.nextC) (vpop m ⨾ ret (m ∷ []))
-           ++ bs (ret (x ∷ []) ∷ more))
-          where module W = D (suc (Data.List.length tests))
         tested : SV → Bool → Maybe (VFun ℕ)
         tested c inr =
           code1 (svCE c (envF flds) (flds + wC)) λ rs rg fr →
           code1 (svCE c (envF flds) fr) λ ts g fr′ →
-          Data.Maybe.map (mk (test ts g 2 cutL ∷ []) rtestL (more rs rg)) (intoCopy (readsF c []) words fr′)
+          Data.Maybe.map (copyMk j ps (test ts g 2 cutL ∷ []) rtestL (more rs rg)) (intoCopy (readsF c []) words fr′)
           where
-            module W = D 2
+            module W = CopyD 2
             rtestL cutL rcutL : ℕ
             rtestL = suc W.afterL ; cutL = suc rtestL ; rcutL = suc cutL
             test : List (VIns ℕ) → ℕ → ℕ → ℕ → VCode ℕ
@@ -1713,7 +1724,7 @@ module Lowering (U : Univ)
             more : List (VIns ℕ) → ℕ → List (VCode ℕ)
             more rs rg = test rs rg 0 rcutL ∷ (vtag x nullTag ⨾ jmp W.popL []) ∷ (vtag x nullTag ⨾ ret (x ∷ [])) ∷ []
         by : Maybe (SV × Bool) → Maybe (VFun ℕ)
-        by nothing          = Data.Maybe.map (mk [] 0 []) (intoCopy [] words (flds + wC))
+        by nothing          = Data.Maybe.map (copyFun j ps) (intoCopy [] words (flds + wC))
         by (just (c , inr)) = tested c inr
 
     written : Bool → ℕ → Nm → Maybe (SV × Bool) → Maybe (VFun ℕ)
