@@ -57,7 +57,7 @@ d_flat'45'exec'45'instr_164 ::
   MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120
 d_flat'45'exec'45'instr_164 v0
   = coe
-      MAlonzo.Code.Once.CCC.Machine.Flat.d_flat'45'exec'45'instr_2502
+      MAlonzo.Code.Once.CCC.Machine.Flat.d_flat'45'exec'45'instr_2500
       (coe v0)
 -- Once.Adequacy.FlatEvents.FlatEventTrace._.FlatState.falloc
 d_falloc_444 ::
@@ -259,7 +259,7 @@ d_flat'45'events'45'fetch_744 v0 v1 v2 v3 v4
              (coe
                 d_flat'45'events_740 (coe v0) (coe v2) (coe v3)
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.Flat.d_flat'45'exec'45'instr_2502 v0
+                   MAlonzo.Code.Once.CCC.Machine.Flat.d_flat'45'exec'45'instr_2500 v0
                    v5 v3 v4))
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
         -> coe MAlonzo.Code.Once.IR.Semantics.Out.d_stop_38
@@ -314,7 +314,7 @@ du_chain'45'events_880 v0 v1 v2 v3
              (coe
                 du_chain'45'events_880 (coe v0) (coe v1)
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.Flat.d_flat'45'exec'45'instr_2502 v0
+                   MAlonzo.Code.Once.CCC.Machine.Flat.d_flat'45'exec'45'instr_2500 v0
                    v7 v1 v2)
                 (coe v9))
       _ -> MAlonzo.RTE.mazUnreachableError
@@ -632,7 +632,7 @@ d_flat'45'ctrls'45'fetch_1170 v0 v1 v2 v3 v4
              (coe
                 d_flat'45'ctrls_1166 (coe v0) (coe v2) (coe v3)
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.Flat.d_flat'45'exec'45'instr_2502 v0
+                   MAlonzo.Code.Once.CCC.Machine.Flat.d_flat'45'exec'45'instr_2500 v0
                    v5 v3 v4))
              (coe du_ctrl'45'of_1030 (coe v5))
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe (0 :: Integer)

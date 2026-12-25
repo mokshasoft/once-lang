@@ -268,7 +268,7 @@ du_cellsOf_918 v0 v1 v2
                          -> coe
                               MAlonzo.Code.Data.Maybe.Base.du__'62''62''61'__72
                               (coe
-                                 MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Tree.du_fieldsOf_1194
+                                 MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Tree.du_fieldsOf_1068
                                  (coe v1) (coe v6))
                               (coe
                                  (\ v8 ->
@@ -277,14 +277,14 @@ du_cellsOf_918 v0 v1 v2
                                       (coe
                                          MAlonzo.Code.Data.Bool.ListAction.du_all_18
                                          (coe
-                                            MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Tree.du_own_928
+                                            MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Tree.du_own_920
                                             (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
                                             (coe v0))
                                          (coe v8))
                                       (coe
                                          MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                                          (coe
-                                            MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Tree.du_isVar_1000
+                                            MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Tree.du_isVar_992
                                             (coe v0) (coe v7))
                                          (coe
                                             MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
@@ -376,7 +376,7 @@ du_sides_950 v0 v1 v2 v3 v4
                -> coe
                     MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                     (coe
-                       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Tree.du_own_928
+                       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Tree.du_own_920
                        (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16) (coe v1)
                        (coe v5))
                     (coe
@@ -423,13 +423,13 @@ d_consOf_964 v0 v1 v2 v3
            -> coe
                 MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                 (coe
-                   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Tree.du_own_928
+                   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Tree.du_own_920
                    (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16) (coe v1)
                    (coe v5))
                 (coe
                    MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                    (coe
-                      MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Tree.du_isVar_1000
+                      MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Tree.du_isVar_992
                       (coe v1) (coe v7))
                    (coe
                       du_kept_930 (coe v1) (coe v2)
@@ -442,7 +442,7 @@ d_consOf_964 v0 v1 v2 v3
                    (coe
                       MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                       (coe
-                         MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Tree.du_isVar_1000
+                         MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Tree.du_isVar_992
                          (coe v1) (coe v6))
                       (coe
                          du_kept_930 (coe v1) (coe v2)
@@ -479,7 +479,7 @@ d_listWrite'63'_984 v0 v1 v2 v3 v4 v5 v6 v7
                  du_read_1000 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
                  (coe v7)
                  (coe
-                    MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Tree.d_layIn_862
+                    MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Tree.d_layIn_854
                     (coe v0)
                     (coe
                        MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855'f__150 (coe v8)
@@ -542,7 +542,7 @@ du_read_1000 v0 v1 v2 v3 v4 v5 v6 v7 v8
                            coe
                              MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                              (coe
-                                MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Tree.du_isNil_1220
+                                MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Tree.du_isNil_1094
                                 (coe v11))
                              (coe
                                 d_consOf_964 (coe v0)

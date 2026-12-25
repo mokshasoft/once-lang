@@ -364,7 +364,7 @@ d_flat'45'exec'45'instr_546 ::
   MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120
 d_flat'45'exec'45'instr_546 v0
   = coe
-      MAlonzo.Code.Once.CCC.Machine.Flat.d_flat'45'exec'45'instr_2502
+      MAlonzo.Code.Once.CCC.Machine.Flat.d_flat'45'exec'45'instr_2500
       (coe v0)
 -- Once.CCC.Machine.FlatLeft.LeftPres._.FlatState.falloc
 d_falloc_826 ::
@@ -1045,7 +1045,7 @@ d_flat'45'exec'45'instr_2406 ::
   MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120
 d_flat'45'exec'45'instr_2406 v0
   = coe
-      MAlonzo.Code.Once.CCC.Machine.Flat.d_flat'45'exec'45'instr_2502
+      MAlonzo.Code.Once.CCC.Machine.Flat.d_flat'45'exec'45'instr_2500
       (coe v0)
 -- Once.CCC.Machine.FlatLeft.FaultPres._.pop-mem
 d_pop'45'mem_2528 ::
@@ -1061,7 +1061,7 @@ du_pop'45'mem_2528 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1098 ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1098
 du_pop'45'mem_2528
-  = coe MAlonzo.Code.Once.CCC.Machine.Flat.du_pop'45'mem_2430
+  = coe MAlonzo.Code.Once.CCC.Machine.Flat.du_pop'45'mem_2428
 -- Once.CCC.Machine.FlatLeft.FaultPres._.FlatState.falloc
 d_falloc_2686 ::
   MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120 ->

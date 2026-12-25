@@ -59,7 +59,7 @@ d_flat'45'exec'45'instr_18 ::
   MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120
 d_flat'45'exec'45'instr_18 v0
   = coe
-      MAlonzo.Code.Once.CCC.Machine.Flat.d_flat'45'exec'45'instr_2502
+      MAlonzo.Code.Once.CCC.Machine.Flat.d_flat'45'exec'45'instr_2500
       (coe v0)
 -- Once.CCC.Codegen.AllocExpandRun._.FlatState.falloc
 d_falloc_22 ::
@@ -1365,3 +1365,31 @@ d_suc'45'inj_1128 ::
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_suc'45'inj_1128 = erased
+-- Once.CCC.Codegen.AllocExpandRun._.run-allocB
+d_run'45'allocB_1166 ::
+  MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
+  MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120 ->
+  Bool ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractReg_54 ->
+  Integer ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
+  MAlonzo.Code.Once.CCC.Codegen.FlatStepLemmas.T_FlatSteps_486
+d_run'45'allocB_1166 ~v0 ~v1 ~v2 v3 v4 v5 ~v6 ~v7 ~v8
+  = du_run'45'allocB_1166 v3 v4 v5
+du_run'45'allocB_1166 ::
+  Bool ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractReg_54 ->
+  Integer ->
+  MAlonzo.Code.Once.CCC.Codegen.FlatStepLemmas.T_FlatSteps_486
+du_run'45'allocB_1166 v0 v1 v2
+  = if coe v0
+      then coe
+             du_one_312
+             (coe
+                MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_allocI_64 (coe v0)
+                (coe v1) (coe v2))
+             erased erased
+      else coe du_run'45'alloc_740 (coe v1) (coe v2)

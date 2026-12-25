@@ -244,7 +244,7 @@ du_foldLine_154 v0 v1 v2
         -> coe
              du_lineOf_142 (coe du_placeOf_136 (coe v3) (coe v4))
              (coe
-                MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_verdictOf_2580
+                MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_verdictOf_2590
                 (coe v0) (coe v3) (coe v4))
              (coe v2)
       _ -> MAlonzo.RTE.mazUnreachableError

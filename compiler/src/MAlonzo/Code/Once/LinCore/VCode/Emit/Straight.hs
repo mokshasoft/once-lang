@@ -52,7 +52,7 @@ d_flat'45'exec'45'instr_20 ::
   MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120
 d_flat'45'exec'45'instr_20 v0
   = coe
-      MAlonzo.Code.Once.CCC.Machine.Flat.d_flat'45'exec'45'instr_2502
+      MAlonzo.Code.Once.CCC.Machine.Flat.d_flat'45'exec'45'instr_2500
       (coe v0)
 -- Once.LinCore.VCode.Emit.Straight._.flat-step-straight
 d_flat'45'step'45'straight_22 ::

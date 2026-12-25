@@ -352,7 +352,7 @@ d_flat'45'exec'45'instr_546 ::
   MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120
 d_flat'45'exec'45'instr_546 v0
   = coe
-      MAlonzo.Code.Once.CCC.Machine.Flat.d_flat'45'exec'45'instr_2502
+      MAlonzo.Code.Once.CCC.Machine.Flat.d_flat'45'exec'45'instr_2500
       (coe v0)
 -- Once.CCC.Machine.FlatLog.LogPres._.FlatState.falloc
 d_falloc_826 ::

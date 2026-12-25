@@ -540,7 +540,7 @@ du_dflt_108
          MAlonzo.Code.Once.LinCore.Compile.Driver.C_vcode_502
          (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8))
       (coe
-         MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'slab_418)
+         MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'slab_430)
       (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
 -- Once.Measure._.tbl
 d_tbl_110 ::
@@ -591,7 +591,7 @@ d_imc_114 v0 v1 v2 v3
       MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.du_expandV_216
       (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
       (coe
-         MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'pool_420)
+         MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'pool_432)
       (coe d_im_112 (coe v0) (coe v1) (coe v2) (coe v3))
 -- Once.Measure.stats-src
 d_stats'45'src_120 ::
