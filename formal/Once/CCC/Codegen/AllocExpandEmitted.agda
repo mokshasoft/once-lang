@@ -33,7 +33,7 @@ open FlatMachine {FS} using (fetch)
 open import Once.CCC.Machine.ZeroFlag using (Guard; ZfGuard; NoZf; Knows; zfBranch; after; forgets; guard-++)
 open import Once.CCC.Codegen.AllocExpand
 open Classes
-open import Once.CCC.Codegen.AllocExpandPc {FS} using (off; exp-view; ExpView; ev-alloc; ev-free; ev-chain; ev-list; ev-start; ev-same)
+open import Once.CCC.Codegen.AllocExpandPc {FS} using (off; exp-view; ExpView; ev-alloc; ev-allocT; ev-free; ev-chain; ev-list; ev-start; ev-same)
 
 ------------------------------------------------------------------------
 -- A fetch from an append: from its left part, or past it
@@ -148,6 +148,16 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
     ∷ g-ctrl _ (gc-jmp site) ∷ g-ctrl _ (gc-lbl _) ∷ g-alloc d _ (≤-trans one (fits k)) ∷ g-ctrl _ (gc-lbl _) ∷ []
     where hl = head< (cls C k) (in-range k)
 
+  -- (D833 option a) an allocation with words pushed: the same, its bump `l-bumpt` (what is known of it given)
+  alloc-genT : ∀ {H} site d k → Gen H (instr-list (l-bumpt d (bsz C k))) → All (Gen H) (alloc-codeB C true site d k)
+  alloc-genT site d k gb =
+    g-lrecᵣ _ _ hl ∷ g-ctrl _ (gc-br site) ∷ g-lat0 ∷ g-srec _ hl ∷ g-mov d ∷ g-dead d
+    ∷ g-ctrl _ (gc-jmp site) ∷ g-ctrl _ (gc-lbl _) ∷ gb ∷ g-ctrl _ (gc-lbl _) ∷ []
+    where hl = head< (cls C k) (in-range k)
+
+  all-hd : ∀ {P : AbstractInstr → Set} {x xs} → All P (x ∷ xs) → P x
+  all-hd (p ∷ _) = p
+
   free-gen : ∀ {H} k → All (Gen H) (free-code C k)
   free-gen k = g-srec _ w1 ∷ g-lrec _ hl ∷ g-sat0 ∷ g-out ∷ g-srec _ hl ∷ g-lrec _ w1 ∷ []
     where hl = head< (cls C k) (in-range k)
@@ -191,7 +201,8 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
       by (ev-alloc d k) am f = inj₂ (all-fetch (alloc-code C s d k) r (alloc-gen s d k am) f)
       by (ev-free k)  _ f = inj₂ (all-fetch (free-code C k) r (free-gen k) f)
       by (ev-chain k cf cl) _ f = inj₂ (all-fetch (chain-code C k cf cl) r (chain-gen k cf cl) f)
-      by (ev-list o)  am f = inj₂ (all-fetch (list-code C o) r (list-gen tt o am) f)
+      by (ev-allocT d k) am f = inj₂ (all-fetch (alloc-codeB C true s d k) r (alloc-genT s d k (g-list tt _ (≤-trans am (fits k)))) f)
+      by (ev-list o e) am f = inj₂ (all-fetch (list-code C o) r (list-gen tt o am) (subst (λ xs → fetch xs r ≡ just j) e f))
       by (ev-start b rsv) _ f = st r f
         where
           st : ∀ r′ → fetch (instr-ctrl (c-start b rsv) ∷ setup C) r′ ≡ just j → ((r′ ≡ 0) × (j ≡ instr-ctrl (c-start b rsv)) × Kept s (instr-ctrl (c-start b rsv))) ⊎ Gen ⊤ j
@@ -314,7 +325,8 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
       one (ev-alloc d k) _ a = All′.map gq (alloc-gen s d k a)
       one (ev-free k)  _ _ = All′.map gq (free-gen k)
       one (ev-chain k cf cl) _ _ = All′.map gq (chain-gen k cf cl)
-      one (ev-list o)  i a = All′.map gq (hl o i a)
+      one (ev-allocT d k) i a = All′.map gq (alloc-genT s d k (all-hd (hl (l-bumpt d k) i a)))
+      one (ev-list o e) i a = subst (All Q) (sym e) (All′.map gq (hl o i a))
       one (ev-start b _) i a = kq _ i a ∷ All′.map gq setup-gen
       one (ev-same eq) i a = subst (All Q) (sym eq) (kq x i a ∷ [])
 
@@ -355,7 +367,9 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
       one (ev-alloc d n) a k′ r = none z _ (alloc-gen s d n a) (past (instr-alloc-heap d n) (forgets (instr-alloc-heap d n) refl (λ _ → refl) z) r)
       one (ev-free n)    _ k′ r = none z _ (free-gen n) (past (instr-free-heap n) (forgets (instr-free-heap n) refl (λ _ → refl) z) r)
       one (ev-chain n cf cl) _ k′ r = none z _ (chain-gen n cf cl) (past (instr-free-chain n cf cl) (forgets (instr-free-chain n cf cl) refl (λ _ → refl) z) r)
-      one (ev-list o)    a k′ r = none z _ (list-gen tt o a) (past (instr-list o) (forgets (instr-list o) refl (λ _ → refl) z) r)
+      one (ev-allocT d n) a k′ r = none z _ (alloc-genT s d n (g-list tt _ (≤-trans a (fits n)))) (past (instr-list (l-bumpt d n)) (forgets (instr-list (l-bumpt d n)) refl (λ _ → refl) z) r)
+      one (ev-list o e)  a k′ r =
+        subst (λ xs → Guard z (xs ++ expand-from C (suc s) P)) (sym e) (none z _ (list-gen tt o a) (past (instr-list o) (forgets (instr-list o) refl (λ _ → refl) z) r))
       one (ev-start b w) _ k′ r = k′ , none (after z x) _ setup-gen (past (instr-ctrl (c-start b w)) (forgets (instr-ctrl (c-start b w)) refl (λ _ → refl) z) r)
       one (ev-same eq)   _ k′ r = subst (λ xs → Guard z (xs ++ expand-from C (suc s) P)) (sym eq) (k′ , r)
 
@@ -488,7 +502,8 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
       at (ev-alloc d k) one m′ = Data.Empty.⊥-elim (no-gen-sig (All′.lookup (alloc-gen s d k one) m′))
       at (ev-free k)  _ m′ = Data.Empty.⊥-elim (no-gen-sig (All′.lookup (free-gen k) m′))
       at (ev-chain k cf cl) _ m′ = Data.Empty.⊥-elim (no-gen-sig (All′.lookup (chain-gen k cf cl) m′))
-      at (ev-list o)  one m′ = Data.Empty.⊥-elim (no-gen-sig (All′.lookup (list-gen tt o one) m′))
+      at (ev-allocT d k) one m′ = Data.Empty.⊥-elim (no-gen-sig (All′.lookup (alloc-genT s d k (g-list tt _ (≤-trans one (fits k)))) m′))
+      at (ev-list o e) one m′ = Data.Empty.⊥-elim (no-gen-sig (All′.lookup (list-gen tt o one) (subst (instr-sigop si ∈_) e m′)))
       at (ev-start b _) _ (here ())
       at (ev-start b _) _ (there m′) = Data.Empty.⊥-elim (no-gen-sig (All′.lookup setup-gen m′))
       at (ev-same eq) _ m′ = in-one (subst (instr-sigop si ∈_) eq m′)

@@ -47,7 +47,7 @@ module Once.LinCore.VCode.Machine.LoadCell
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Values fmt bw using (serial)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; vld; vst; vtag; vlit; valloc; vfree; vcode; _⨾_; module Step; module Machine)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; vld; vst; vtag; vlit; valloc; vbumpt; vfits; vfree; vcode; _⨾_; module Step; module Machine)
 import Once.CCC.Codegen.AllocExpandRen
 import Once.CCC.Codegen.ChainFreeOk
 import Once.LinCore.Core.Syntax
@@ -262,6 +262,17 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
              → stepS P (vstate frm bl (valloc d k ⨾ c) e m st)
                ≡ vstate frm bl c (set e d (cellPtr (0 , AllocState.next-heap-ref (Mem.alloc m)))) (allocM m k) st
   alloc-step frm bl c st d k e (mem s al) h = step-run refl h
+
+  -- (D833 option a) an allocation with words pushed: on this machine the same block, its pointer, the counter bumped
+  bumpt-step : ∀ frm bl c st d k (e : Env) m → LocState.halted (Mem.loc m) ≡ false
+             → stepS P (vstate frm bl (vbumpt d k ⨾ c) e m st)
+               ≡ vstate frm bl c (set e d (cellPtr (0 , AllocState.next-heap-ref (Mem.alloc m)))) (allocM m k) st
+  bumpt-step frm bl c st d k e (mem s al) h = step-run refl h
+
+  -- (D833 option a) the frontier checked against the limit: nothing changes on this machine
+  fits-step : ∀ frm bl c st (e : Env) m → LocState.halted (Mem.loc m) ≡ false
+            → stepS P (vstate frm bl (vfits ⨾ c) e m st) ≡ vstate frm bl c e m st
+  fits-step frm bl c st e (mem s al) h = step-run refl h
 
   -- ★ (D732) a step writing `Output` alone (a tag's, a literal's load)
   outM : Mem → W → Mem

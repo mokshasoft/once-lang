@@ -16,7 +16,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 
 module Once.CCC.Codegen.AllocExpandPc {FS : FrameSemantics} where
 
-open import Data.Bool.Base using (true; false)
+open import Data.Bool.Base using (Bool; true; false)
 open import Data.List.Base using ([]; _∷_; _++_; length)
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Maybe
@@ -77,11 +77,13 @@ module _ (C : Classes) where
 
   data ExpView (s : ℕ) : AbstractInstr → Set where
     ev-alloc : ∀ ar k → ExpView s (instr-alloc-heap ar k)
+    -- (D833 option a) an allocation with words pushed, expanded as any, its bump `l-bumpt`
+    ev-allocT : ∀ ar k → ExpView s (instr-list (l-bumpt ar k))
     ev-free  : ∀ k → ExpView s (instr-free-heap k)
     -- D633: the chain free, spliced
     ev-chain : ∀ k cf cl → ExpView s (instr-free-chain k cf cl)
     -- plan 0.159: a loop's hold on a list, one instruction
-    ev-list  : ∀ o → ExpView s (instr-list o)
+    ev-list  : ∀ o → expand-at C s (instr-list o) ≡ list-code C o → ExpView s (instr-list o)
     ev-start : ∀ b r → ExpView s (instr-ctrl (c-start b r))
     ev-same  : ∀ {i} → expand-at C s i ≡ i ∷ [] → ExpView s i
 
@@ -105,7 +107,13 @@ module _ (C : Classes) where
   exp-view s (instr-ctrl c-leave)       = ev-same refl
   exp-view s (instr-ctrl (c-branch-reg r z l)) = ev-same refl
   exp-view s (instr-free-chain k cf cl)       = ev-chain k cf cl
-  exp-view s (instr-list o)             = ev-list o
+  exp-view s (instr-list (l-bumpt ar k)) = ev-allocT ar k
+  exp-view s (instr-list (l-take d k))  = ev-list _ refl
+  exp-view s (instr-list (l-give r k))  = ev-list _ refl
+  exp-view s (instr-list (l-bump d k))  = ev-list _ refl
+  exp-view s (instr-list l-fits)        = ev-list _ refl
+  exp-view s (instr-list (l-room n))    = ev-list _ refl
+  exp-view s (instr-list (l-link r h))  = ev-list _ refl
   exp-view s (instr-ctrl (c-push _)) = ev-same refl
   exp-view s (instr-ctrl (c-pop _)) = ev-same refl
   exp-view s (instr-ctrl (c-push-at _ _)) = ev-same refl
@@ -174,13 +182,21 @@ module _ (C : Classes) where
   heads-nol zero    = []ᴺ
   heads-nol (suc c) = plain refl ∷ᴺ heads-nol c
 
-  alloc-nol : ∀ site d k L → ImgL L → AllNoL L (alloc-code C site d k)
-  alloc-nol site d k L pe =
+  -- (an allocation's bump, of either kind, is no label and no entry)
+  bump-lab : ∀ b d n → label-of? (bumpI b d n) ≡ nothing
+  bump-lab false d n = refl
+  bump-lab true  d n = refl
+
+  alloc-nolB : ∀ b site d k L → ImgL L → AllNoL L (alloc-codeB C b site d k)
+  alloc-nolB b site d k L pe =
       plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl
-    ∷ᴺ lbl 0 ∷ᴺ plain refl ∷ᴺ lbl 1 ∷ᴺ []ᴺ
+    ∷ᴺ lbl 0 ∷ᴺ plain (bump-lab b d (bsz C k)) ∷ᴺ lbl 1 ∷ᴺ []ᴺ
     where
       lbl : ∀ n → NoL L (instr-ctrl (c-label (alloc-label site n)))
       lbl n = nol (λ { .(alloc-label site n) refl → lb-false site n L pe })
+
+  alloc-nol : ∀ site d k L → ImgL L → AllNoL L (alloc-code C site d k)
+  alloc-nol site d k L pe = alloc-nolB false site d k L pe
 
   free-nol : ∀ k L → AllNoL L (free-code C k)
   free-nol k L = plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ []ᴺ
@@ -245,7 +261,8 @@ module _ (C : Classes) where
       fl-cons (ev-alloc d k) = past (alloc-code C s d k) (alloc-nol s d k L pe) refl refl
       fl-cons (ev-free k)  = past (free-code C k) (free-nol k L) refl refl
       fl-cons (ev-chain k f l) = past (chain-code C k f l) (chain-nol k f l L) refl refl
-      fl-cons (ev-list o)  = past (list-code C o) (list-nol o L) refl refl
+      fl-cons (ev-allocT d k) = past (alloc-codeB C true s d k) (alloc-nolB true s d k L pe) refl refl
+      fl-cons (ev-list o e) = trans (cong (λ xs → fl-go (xs ++ E′) L i) e) (past (list-code C o) (list-nol o L) (cong length e) refl)
       fl-cons (ev-start b rsv) = past (instr-ctrl (c-start b rsv) ∷ setup C) (plain refl ∷ᴺ start-nol L) refl refl
       fl-cons (ev-same ex) =
         trans (cong (λ xs → fl-go (xs ++ E′) L i) ex) (kept-at (label-of? x) refl ex)
@@ -293,10 +310,17 @@ module _ (C : Classes) where
   heads-noe zero    = []ᴱ
   heads-noe (suc c) = noe refl ∷ᴱ heads-noe c
 
-  alloc-noe : ∀ site d k → AllNoE (alloc-code C site d k)
-  alloc-noe site d k =
+  bump-ent : ∀ b d n → entry-of? (bumpI b d n) ≡ nothing
+  bump-ent false d n = refl
+  bump-ent true  d n = refl
+
+  alloc-noeB : ∀ b site d k → AllNoE (alloc-codeB C b site d k)
+  alloc-noeB b site d k =
       noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl
-    ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ []ᴱ
+    ∷ᴱ noe refl ∷ᴱ noe (bump-ent b d (bsz C k)) ∷ᴱ noe refl ∷ᴱ []ᴱ
+
+  alloc-noe : ∀ site d k → AllNoE (alloc-code C site d k)
+  alloc-noe site d k = alloc-noeB false site d k
 
   free-noe : ∀ k → AllNoE (free-code C k)
   free-noe k = noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ []ᴱ
@@ -350,7 +374,8 @@ module _ (C : Classes) where
       ft-cons (ev-alloc d k) = past (alloc-code C s d k) (alloc-noe s d k) refl refl
       ft-cons (ev-free k)  = past (free-code C k) (free-noe k) refl refl
       ft-cons (ev-chain k f l) = past (chain-code C k f l) (chain-noe k f l) refl refl
-      ft-cons (ev-list o)  = past (list-code C o) (list-noe o) refl refl
+      ft-cons (ev-allocT d k) = past (alloc-codeB C true s d k) (alloc-noeB true s d k) refl refl
+      ft-cons (ev-list o e) = trans (cong (λ xs → ft-go (xs ++ E′) E i) e) (past (list-code C o) (list-noe o) (cong length e) refl)
       ft-cons (ev-start b rsv) = past (instr-ctrl (c-start b rsv) ∷ setup C) (noe refl ∷ᴱ start-noe) refl refl
       ft-cons (ev-same ex) = trans (cong (λ xs → ft-go (xs ++ E′) E i) ex) (kept-at (entry-of? x) ex)
 
@@ -379,16 +404,29 @@ module _ (C : Classes) where
   idx-ne s = dec-false (alloc-label s 0 ≟ᴵ alloc-label s 1) (λ e → Data.Nat.Properties.<-irrefl (cong LabelId.idx e) (Data.Nat.Properties.n<1+n (s + s)))
 
   -- the alloc's code past its bump label
+  alloc-tailB : Bool → ℕ → AbstractReg → ℕ → AbstractTrace
+  alloc-tailB b s d k = bumpI b d (bsz C k) ∷ instr-ctrl (c-label (lb-done s)) ∷ []
+
   alloc-tail : ℕ → AbstractReg → ℕ → AbstractTrace
-  alloc-tail s d k = instr-alloc-heap d (bsz C k) ∷ instr-ctrl (c-label (lb-done s)) ∷ []
+  alloc-tail s d k = alloc-tailB false s d k
+
+  scan-bumpB : ∀ b s d k i → fl-go (alloc-codeB C b s d k) (lb-bump s) i ≡ just (7 + i)
+  scan-bumpB b s d k i = cong (λ c → fl-label-match c (alloc-tailB b s d k) (lb-bump s) (7 + i)) (lb-true (lb-bump s))
 
   scan-bump : ∀ s d k i → fl-go (alloc-code C s d k) (lb-bump s) i ≡ just (7 + i)
-  scan-bump s d k i = cong (λ b → fl-label-match b (alloc-tail s d k) (lb-bump s) (7 + i)) (lb-true (lb-bump s))
+  scan-bump s d k i = scan-bumpB false s d k i
+
+  scan-doneB : ∀ b s d k i → fl-go (alloc-codeB C b s d k) (lb-done s) i ≡ just (9 + i)
+  scan-doneB b s d k i =
+    trans (cong (λ c → fl-label-match c (alloc-tailB b s d k) (lb-done s) (7 + i)) (idx-ne s))
+          (trans (scan-past b) (cong (λ c → fl-label-match c [] (lb-done s) (9 + i)) (lb-true (lb-done s))))
+    where
+      scan-past : ∀ b′ → fl-go (alloc-tailB b′ s d k) (lb-done s) (8 + i) ≡ fl-go (instr-ctrl (c-label (lb-done s)) ∷ []) (lb-done s) (9 + i)
+      scan-past false = refl
+      scan-past true  = refl
 
   scan-done : ∀ s d k i → fl-go (alloc-code C s d k) (lb-done s) i ≡ just (9 + i)
-  scan-done s d k i =
-    trans (cong (λ b → fl-label-match b (alloc-tail s d k) (lb-done s) (7 + i)) (idx-ne s))
-          (cong (λ b → fl-label-match b [] (lb-done s) (9 + i)) (lb-true (lb-done s)))
+  scan-done s d k i = scan-doneB false s d k i
 
   open FlatMachine {FS} using (label-of?-sound)
 
@@ -418,30 +456,36 @@ module _ (C : Classes) where
              → (alloc-label s n ≡ᵇᴵ L) ≡ false
   other-site s s′ n L nb (b , bb , refl) ne = dec-false (alloc-label s n ≟ᴵ alloc-label s′ b) (λ e → ne (site-of s s′ n b nb bb (cong LabelId.idx e)))
 
-  alloc-nol′ : ∀ site d k (L : LabelId) s′ → SiteL L s′ → ¬ site ≡ s′ → AllNoL L (alloc-code C site d k)
-  alloc-nol′ site d k L s′ pe ne =
+  alloc-nol′B : ∀ b site d k (L : LabelId) s′ → SiteL L s′ → ¬ site ≡ s′ → AllNoL L (alloc-codeB C b site d k)
+  alloc-nol′B b site d k L s′ pe ne =
       plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl
-    ∷ᴺ lbl 0 z≤n ∷ᴺ plain refl ∷ᴺ lbl 1 (s≤s z≤n) ∷ᴺ []ᴺ
+    ∷ᴺ lbl 0 z≤n ∷ᴺ plain (bump-lab b d (bsz C k)) ∷ᴺ lbl 1 (s≤s z≤n) ∷ᴺ []ᴺ
     where
       lbl : ∀ n → n ≤ 1 → NoL L (instr-ctrl (c-label (alloc-label site n)))
       lbl n nb = nol (λ { .(alloc-label site n) refl → other-site site s′ n L nb pe ne })
+
+  alloc-nol′ : ∀ site d k (L : LabelId) s′ → SiteL L s′ → ¬ site ≡ s′ → AllNoL L (alloc-code C site d k)
+  alloc-nol′ site d k L s′ pe ne = alloc-nol′B false site d k L s′ pe ne
 
   -- an image instruction kept as it is holds no label of a site's
   kept-nol : ∀ x (L : LabelId) s′ → SiteL L s′ → (∀ m → x ≡ instr-ctrl (c-label m) → ImgL m) → NoL L x
   kept-nol x L s′ (b , _ , refl) img = nol λ m e → dec-false (m ≟ᴵ alloc-label s′ b) (λ eq → img m (label-of?-sound x m e) (cong LabelId.owner eq))
 
   -- ★ the expanded program's scan of an alloc's label: at its site's mapped pc
-  own-label : ∀ t Q n d k (L : LabelId) j → fetch Q n ≡ just (instr-alloc-heap d k) → SiteL L (n + t)
-            → (∀ i → fl-go (alloc-code C (n + t) d k) L i ≡ just (j + i))
+  own-labelB : ∀ t Q n b d k (L : LabelId) j → fetch Q n ≡ just (allocI b d k) → SiteL L (n + t)
+            → (∀ i → fl-go (alloc-codeB C b (n + t) d k) L i ≡ just (j + i))
             → (∀ n′ m → fetch Q n′ ≡ just (instr-ctrl (c-label m)) → ImgL m)
             → ∀ i → fl-go (expand-from C t Q) L i ≡ just (j + (i + off t Q n))
-  own-label t []      n d k L j () pe sc img i
-  own-label t (x ∷ Q) zero d k L j refl pe sc img i =
+  own-labelB t []      n b d k L j () pe sc img i
+  own-labelB t (x ∷ Q) zero false d k L j refl pe sc img i =
     trans (fl-prefix (alloc-code C t d k) (expand-from C (suc t) Q) L i (j + i) (sc i))
           (cong (λ z → just (j + z)) (sym (+-identityʳ i)))
-  own-label t (x ∷ Q) (suc n) d k L j f pe sc img i =
+  own-labelB t (x ∷ Q) zero true d k L j refl pe sc img i =
+    trans (fl-prefix (alloc-codeB C true t d k) (expand-from C (suc t) Q) L i (j + i) (sc i))
+          (cong (λ z → just (j + z)) (sym (+-identityʳ i)))
+  own-labelB t (x ∷ Q) (suc n) b d k L j f pe sc img i =
     trans (fl-go-++-miss (expand-at C t x) (expand-from C (suc t) Q) L i (nol-go (expand-at C t x) i (here-nol (exp-view t x))))
-      (trans (own-label (suc t) Q n d k L j f (shift pe) (λ i′ → trans (cong (λ z → fl-go (alloc-code C z d k) L i′) (+-suc n t)) (sc i′))
+      (trans (own-labelB (suc t) Q n b d k L j f (shift pe) (λ i′ → trans (cong (λ z → fl-go (alloc-codeB C b z d k) L i′) (+-suc n t)) (sc i′))
                 (λ n′ m e → img (suc n′) m e) (length (expand-at C t x) + i))
              (cong (λ z → just (j + z)) (trans (cong (_+ off (suc t) Q n) (+-comm (length (expand-at C t x)) i))
                                                (+-assoc i (length (expand-at C t x)) (off (suc t) Q n)))))
@@ -457,9 +501,16 @@ module _ (C : Classes) where
       here-nol (ev-alloc d′ k′) = alloc-nol′ t d′ k′ L (suc n + t) pe t≢
       here-nol (ev-free k′)  = free-nol k′ L
       here-nol (ev-chain k′ f l) = chain-nol k′ f l L
-      here-nol (ev-list o) = list-nol o L
+      here-nol (ev-allocT d′ k′) = alloc-nol′B true t d′ k′ L (suc n + t) pe t≢
+      here-nol (ev-list o e) = subst (AllNoL L) (sym e) (list-nol o L)
       here-nol (ev-start b _)  = plain refl ∷ᴺ start-nol L
       here-nol (ev-same ex)  = subst (AllNoL L) (sym ex) (kept-nol x L (suc n + t) pe (λ m e → img 0 m (cong just e)) ∷ᴺ []ᴺ)
+
+  own-label : ∀ t Q n d k (L : LabelId) j → fetch Q n ≡ just (instr-alloc-heap d k) → SiteL L (n + t)
+            → (∀ i → fl-go (alloc-code C (n + t) d k) L i ≡ just (j + i))
+            → (∀ n′ m → fetch Q n′ ≡ just (instr-ctrl (c-label m)) → ImgL m)
+            → ∀ i → fl-go (expand-from C t Q) L i ≡ just (j + (i + off t Q n))
+  own-label t Q n = own-labelB t Q n false
 
   -- a pc off the primitive program maps off the expanded one
   fetch-none : ∀ s P n → fetch P n ≡ nothing → fetch (expand-from C s P) (off s P n) ≡ nothing

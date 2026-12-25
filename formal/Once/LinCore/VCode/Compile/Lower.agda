@@ -1671,6 +1671,8 @@ module Lowering (U : Univ)
     -- is pushed where the child is not null. Then on to the first child, its hole the copy's word for it, or where it is
     -- null to the last hole pushed, whose word is the child. The root's copy waits under the null that ends the walk.
     -- A test comes before a node's copy; a cut node's hole is nulled.
+    -- (D833 option a: words pushed, so a copy's block is asked of the stack pointer (`vbumpt`: popped from its list, else
+    -- bumped below the stack pointer, the hand's `ALLOC3`), and the frontier of the limit once, where the walk ends (`vfits`))
     -- (the lent copy's walk, its first block, its function at the tests, the root's label and the blocks after, named,
     -- so that a proof inverts them: the other tree walks, map B, lent)
     module CopyD (hs : ℕ) = TreeDown x 0 hs (apart t (λ q k → vld t x (off (src q)) ⨾ vst m (off q) t ⨾ k) (pushAddr m))
@@ -1678,14 +1680,14 @@ module Lowering (U : Univ)
                                      h (just (λ k → vld x h 0 ⨾ k)) qs noLeaf
 
     copyStart : ℕ → VCode ℕ
-    copyStart n = valloc m wC ⨾ vpush m ⨾ vtag t nullTag ⨾ vpush t ⨾ jmp n []
+    copyStart n = vbumpt m wC ⨾ vpush m ⨾ vtag t nullTag ⨾ vpush t ⨾ jmp n []
 
     -- `tests`: the blocks before a node's copy, `root`: the first label, `more`: the blocks after
     copyMk : ℕ → Nm → (tests : List (VCode ℕ)) → (root : ℕ) → List (VCode ℕ) → List (VIns ℕ) × ℕ → VFun ℕ
     copyMk j ps tests rootL more (is , fr) = fun j ps (brt x W.afterL [] rootL []) fr
       (W.blocks copyStart
-                (tests ++ (valloc m wC ⨾ vst h 0 m ⨾ jmp W.nodeL []) ∷ [])
-                (seqI is W.nextC) (vpop m ⨾ ret (m ∷ []))
+                (tests ++ (vbumpt m wC ⨾ vst h 0 m ⨾ jmp W.nodeL []) ∷ [])
+                (seqI is W.nextC) (vpop m ⨾ vfits ⨾ ret (m ∷ []))
        ++ bs (ret (x ∷ []) ∷ more))
       where module W = CopyD (suc (Data.List.length tests))
 

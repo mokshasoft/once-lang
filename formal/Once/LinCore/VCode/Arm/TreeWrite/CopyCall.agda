@@ -43,7 +43,7 @@ open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Syntax fmt using (LTy)
 open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minl; minr; mone)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VCode; valloc; vtag; vpush; vpop; brt; jmp; ret; _⨾_; vcall; module Step; module Machine)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VCode; vbumpt; vfits; vtag; vpush; vpop; brt; jmp; ret; _⨾_; vcall; module Step; module Machine)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; nullTag)
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
@@ -76,7 +76,7 @@ module CC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; set; sets; gets; popM; pushM)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; stepsS; blockAt; findFn; Susp; susp; ∅; enterM; jumpS)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-miss; set-hit)
-  open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (tag-step; tagM; allocM; alloc-step)
+  open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (tag-step; tagM; allocM; bumpt-step)
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (step+; jmp-step; brt-step; jump-eq)
   open Once.LinCore.VCode.Arm.Recursion.Push.PP fmt ans bw {FS} U ncty wordOf ldConst fr P
     using (Stk; module Stk; stk-push; stk-pop; out-pop; pop-step; Same; module Same; same-pop; same-trans)
@@ -93,10 +93,10 @@ module CC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
   module Call (C : CCode) (F : VFun ℕ) (g : CanonicalName) (fF : findFn P (e-fn g) ≡ just F) (afterL : ℕ)
               (eF : VFun.entry F ≡ brt (CCode.x C) afterL [] 0 [])
-              (b0 : blockAt (VFun.blocks F) 0 ≡ just (vblock [] (valloc (TreeNames.acc (CCode.x C)) (CCode.wC C) ⨾ vpush (TreeNames.acc (CCode.x C))
+              (b0 : blockAt (VFun.blocks F) 0 ≡ just (vblock [] (vbumpt (TreeNames.acc (CCode.x C)) (CCode.wC C) ⨾ vpush (TreeNames.acc (CCode.x C))
                                                                  ⨾ vtag (TreeNames.t (CCode.x C)) nullTag ⨾ vpush (TreeNames.t (CCode.x C)) ⨾ jmp 2 [])))
               (ba : blockAt (VFun.blocks F) afterL ≡ just (vblock [] (ret (CCode.x C ∷ []))))
-              (be : blockAt (VFun.blocks F) (CCode.endL C) ≡ just (vblock [] (vpop (TreeNames.acc (CCode.x C)) ⨾ ret (TreeNames.acc (CCode.x C) ∷ []))))
+              (be : blockAt (VFun.blocks F) (CCode.endL C) ≡ just (vblock [] (vpop (TreeNames.acc (CCode.x C)) ⨾ vfits ⨾ ret (TreeNames.acc (CCode.x C) ∷ []))))
               (SC : ∀ st → CSetup C (fr F) (VFun.blocks F) st) where
     open CCode C
     open TreeNames x using (t; acc; d)
@@ -233,7 +233,7 @@ module CC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         σE σb σ0 σ1 σ2 σ3 σ4 σ5 : VState
         σE = vstate (fr F) (VFun.blocks F) (VFun.entry F) eP mE stF
         σb = vstate (fr F) (VFun.blocks F) (brt x afterL [] 0 []) eP mE stF
-        σ0 = vstate (fr F) (VFun.blocks F) (valloc acc wC ⨾ vpush acc ⨾ vtag t nullTag ⨾ vpush t ⨾ jmp 2 []) eP mE stF
+        σ0 = vstate (fr F) (VFun.blocks F) (vbumpt acc wC ⨾ vpush acc ⨾ vtag t nullTag ⨾ vpush t ⨾ jmp 2 []) eP mE stF
         σ1 = vstate (fr F) (VFun.blocks F) (vpush acc ⨾ vtag t nullTag ⨾ vpush t ⨾ jmp 2 []) e₁ m₁ stF
         σ2 = vstate (fr F) (VFun.blocks F) (vtag t nullTag ⨾ vpush t ⨾ jmp 2 []) e₁ m₂ stF
         σ3 = vstate (fr F) (VFun.blocks F) (vpush t ⨾ jmp 2 []) e₃ m₃ stF
@@ -244,7 +244,7 @@ module CC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         B : stepS P σE ≡ σ0
         B = trans (cong (λ cd → stepS P (vstate (fr F) (VFun.blocks F) cd eP mE stF)) {x = VFun.entry F} {y = brt x afterL [] 0 []} eF) Bb
         L1 : stepS P σ0 ≡ σ1
-        L1 = alloc-step (fr F) (VFun.blocks F) (vpush acc ⨾ vtag t nullTag ⨾ vpush t ⨾ jmp 2 []) stF acc wC eP mE hm
+        L1 = bumpt-step (fr F) (VFun.blocks F) (vpush acc ⨾ vtag t nullTag ⨾ vpush t ⨾ jmp 2 []) stF acc wC eP mE hm
         L2 : stepS P σ1 ≡ σ2
         L2 = push-step (fr F) (VFun.blocks F) (vtag t nullTag ⨾ vpush t ⨾ jmp 2 []) stF acc e₁ m₁ (set-hit eP acc c) hm
         L3 : stepS P σ2 ≡ σ3

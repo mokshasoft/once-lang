@@ -38,7 +38,7 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (fetch; find-label; find-label-sound; find-fn; find-entry-sound)
 open import Once.CCC.Codegen.AllocExpand
 open Classes
-open import Once.CCC.Codegen.AllocExpandPc {FS} using (off; off-suc; fl-exp; ft-exp; exp-view; ExpView; ev-alloc; ev-free; ev-chain; ev-list; ev-start; ev-same; site-of)
+open import Once.CCC.Codegen.AllocExpandPc {FS} using (off; off-suc; fl-exp; ft-exp; exp-view; ExpView; ev-alloc; ev-allocT; ev-free; ev-chain; ev-list; ev-start; ev-same; site-of)
 open import Once.CCC.Codegen.AllocExpandEmitted {FS}
   using (From; from; fetch-inv; all-fetch; Gen; g-ctrl; gc-br; gc-jmp; gc-lbl; module Code)
 open import Once.CCC.Machine.LeafPoints {FS} using (Multiple; Falls; Leaves; module Leaves; Words; wd-push; wd-pop)
@@ -108,7 +108,8 @@ module _ (C : Classes) where
         go (ev-alloc d k) = s≤s z≤n
         go (ev-free k)    = s≤s z≤n
         go (ev-chain k _ _) = s≤s z≤n
-        go (ev-list o)    = list-pos o
+        go (ev-allocT d k) = s≤s z≤n
+        go (ev-list o e)  = subst (λ t → 0 < length t) (sym e) (list-pos o)
         go (ev-start b r) = s≤s z≤n
         go (ev-same e)    = subst (λ t → 0 < length t) (sym e) (s≤s z≤n)
 
@@ -162,7 +163,9 @@ module _ (C : Classes) where
                                  ∷ (λ _ → bump s) ∷ (λ _ ()) ∷ (λ _ → done s) ∷ [])
         go (ev-free k)  = inj₂ ((λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ [])
         go (ev-chain k _ _) = inj₂ ((λ _ ()) ∷ (λ _ ()) ∷ [])
-        go (ev-list o) = inj₂ (list-own s o)
+        go (ev-allocT d k) = inj₂ ( (λ _ ()) ∷ (λ _ → bump s) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ → done s)
+                                  ∷ (λ _ → bump s) ∷ (λ _ ()) ∷ (λ _ → done s) ∷ [])
+        go (ev-list o e) = inj₂ (subst (All (Own s)) (sym e) (list-own s o))
         go (ev-start b r) = inj₂ ((λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ ++⁺ (heads-own s (count C)) ((λ _ ()) ∷ []))
         go (ev-same e)  = inj₁ e
 
@@ -174,7 +177,8 @@ module _ (C : Classes) where
         go (ev-alloc d k) _ = (λ _ ()) , (λ _ ()) , (λ ())
         go (ev-free k)    _ = (λ _ ()) , (λ _ ()) , (λ ())
         go (ev-chain k _ _) _ = (λ _ ()) , (λ _ ()) , (λ ())
-        go (ev-list o)    _ = (λ _ ()) , (λ _ ()) , (λ ())
+        go (ev-allocT d k) _ = (λ _ ()) , (λ _ ()) , (λ ())
+        go (ev-list o e)  _ = (λ _ ()) , (λ _ ()) , (λ ())
         go (ev-start b x) _ = (λ _ ()) , (λ _ ()) , (λ ())
         go (ev-same e)    f′ = subst Falls (sym (fetch-one r (subst (λ t → fetch t r ≡ just j) e f′))) fj
 

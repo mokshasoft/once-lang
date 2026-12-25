@@ -3,7 +3,7 @@
 
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Arm.TreeWrite.CopySteps — plan 0.159, the other tree walks, map B31: the lent copy's small blocks
--- run. The head (`valloc m wC ⨾ vst h 0 m ⨾ jmp 2`): a fresh cell, its pointer into the hole, to the node block
+-- run. The head (`vbumpt m wC ⨾ vst h 0 m ⨾ jmp 2`, D833 option a): a fresh cell, its pointer into the hole, to the node block
 -- (`head-run`); a nil child's fill (`vst h 0 x`, the pop block's first: `fill-run`); the pop and the take (`vpop h ⨾
 -- brt h endL takeL`, `vld x h 0 ⨾ jmp 1`): the next hole off the stack, its walked child (the word the waits left in
 -- it) into `x`, to the head (`take-run`).
@@ -34,7 +34,7 @@ module Once.LinCore.VCode.Arm.TreeWrite.CopySteps (fmt : TargetNum) (ans : FFIAn
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Values fmt bw using (Id; serial)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; VCode; vld; vst; valloc; vpop; brt; jmp; _⨾_; module Step; module Machine)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; VCode; vld; vst; vbumpt; vpop; brt; jmp; _⨾_; module Step; module Machine)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Machine.LoadCell
@@ -53,7 +53,7 @@ module CS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; module Mem; set; popM)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; stepsS; Susp; blockAt)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-miss; set-hit)
-  open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (allocM; alloc-step; stM; ldM; inb)
+  open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (allocM; bumpt-step; stM; ldM; inb)
   open Once.LinCore.VCode.Machine.AddrCell.AC fmt ans bw {FS} U ncty wordOf ldConst fr P using (addrPtr; st-addr-step; ld-addr-step)
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (brt-step; jump-eq; jmp-step; step+)
   open Once.LinCore.VCode.Arm.Recursion.Push.PP fmt ans bw {FS} U ncty wordOf ldConst fr P using (Stk; module Stk; stk-pop; out-pop; same-pop; pop-step; Same; module Same)
@@ -75,7 +75,7 @@ module CS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   module Blocks (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (x m h wC endL takeL : ℕ) (nodeB : VCode ℕ)
                 (h≢m : ¬ h ≡ m) (x≢h : ¬ x ≡ h) where
     headC popT takeC : VCode ℕ
-    headC = valloc m wC ⨾ vst h 0 m ⨾ jmp 2 []
+    headC = vbumpt m wC ⨾ vst h 0 m ⨾ jmp 2 []
     popT  = vpop h ⨾ brt h endL [] takeL []
     takeC = vld x h 0 ⨾ jmp 1 []
 
@@ -121,7 +121,7 @@ module CS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         σ₂ = vstate frm bl (jmp 2 []) e₁ m₂ st
         σ₃ = vstate frm bl nodeB e₁ m₂ st
         L1 : stepS P σ₀ ≡ σ₁
-        L1 = alloc-step frm bl (vst h 0 m ⨾ jmp 2 []) st m wC e mm (Stk.hlt S)
+        L1 = bumpt-step frm bl (vst h 0 m ⨾ jmp 2 []) st m wC e mm (Stk.hlt S)
         old′ : serial i < AllocState.next-heap-ref (Mem.alloc mm)
         old′ = subst (serial i <_) (sym (next-stk S)) (Hole.old H)
         L2 : stepS P σ₁ ≡ σ₂

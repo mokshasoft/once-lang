@@ -32,7 +32,7 @@ module Once.LinCore.VCode.Arm.TreeWrite.CopyCode (fmt : TargetNum) (ans : FFIAns
 open import Data.List.Membership.Propositional using (_∈_)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; VCode; VIns; vld; vst; vaddr; valloc; vtag; brt; vpush; vpop; jmp; ret; _⨾_; module Machine)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; VCode; VIns; vld; vst; vaddr; vbumpt; vfits; vtag; brt; vpush; vpop; jmp; ret; _⨾_; module Machine)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.Core.Syntax fmt using (LF)
 open import Once.LinCore.Core.FlatTypes using (⟦_⟧b; Lit)
@@ -54,10 +54,10 @@ module CC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   stepC = vaddr h m (off p) ⨾ vld x x (off p) ⨾ brt x popL [] 1 []
 
   headC popC takeC endC : VCode ℕ
-  headC = valloc m wC ⨾ vst h 0 m ⨾ jmp 2 []
+  headC = vbumpt m wC ⨾ vst h 0 m ⨾ jmp 2 []
   popC  = vst h 0 x ⨾ vpop h ⨾ brt h endL [] takeL []
   takeC = vld x h 0 ⨾ jmp 1 []
-  endC  = vpop m ⨾ ret (m ∷ [])
+  endC  = vpop m ⨾ vfits ⨾ ret (m ∷ [])
 
   private
     ∧-l : ∀ {a b} → a ∧ b ≡ true → a ≡ true

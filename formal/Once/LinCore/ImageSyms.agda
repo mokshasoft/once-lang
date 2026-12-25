@@ -21,6 +21,7 @@
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊔_; _≤_)
 import Data.Nat.Properties
+open import Data.Bool.Base using (true; false)
 open import Data.List using (List; []; _∷_; _++_; map; length)
 import Data.List.Properties
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
@@ -869,12 +870,17 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         AllR : AbstractInstr → Set
         AllR i = All Gˣ (instr-refs i)
 
-        alloc-refs : ∀ n r k → fetch image n ≡ just (instr-alloc-heap r k) → All AllR (Once.CCC.Codegen.AllocExpand.alloc-code C (n + 0) r k)
-        alloc-refs n r k f =
-            (rec-G ∷ []) ∷ (bump ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ (done ∷ []) ∷ [] ∷ [] ∷ [] ∷ []
+        -- (an allocation's bump of either kind: the plain one names nothing, the pushed one's room check the stack's)
+        bump-refs : ∀ b r n → AllR (Once.CCC.Codegen.AllocExpand.bumpI b r n)
+        bump-refs false r n = []
+        bump-refs true  r n = rec-G ∷ inj₂ (there (here refl)) ∷ []
+
+        alloc-refs : ∀ b n r k → fetch image n ≡ just (Once.CCC.Codegen.AllocExpand.allocI b r k) → All AllR (Once.CCC.Codegen.AllocExpand.alloc-codeB C b (n + 0) r k)
+        alloc-refs b n r k f =
+            (rec-G ∷ []) ∷ (bump ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ (done ∷ []) ∷ [] ∷ bump-refs b r _ ∷ [] ∷ []
           where
-            bump = lab-Gˣ (XX.alloc-in 0 image n r k f (there (there (there (there (there (there (there (here refl)))))))))
-            done = lab-Gˣ (XX.alloc-in 0 image n r k f (there (there (there (there (there (there (there (there (there (here refl)))))))))))
+            bump = lab-Gˣ (XX.alloc-in 0 image n b r k f (there (there (there (there (there (there (there (here refl)))))))))
+            done = lab-Gˣ (XX.alloc-in 0 image n b r k f (there (there (there (there (there (there (there (there (there (here refl)))))))))))
 
         free-refs : ∀ k → All AllR (Once.CCC.Codegen.AllocExpand.free-code C k)
         free-refs k = (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
@@ -903,7 +909,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
           where
             by : XX.InExp 0 image i → AllR i
             by (XX.in-kept q _ _ _) = Data.List.Relation.Unary.All.map toˣ (refs-ok i (ref-of q) (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) q) q)
-            by (XX.in-alloc n r k f q) = Data.List.Relation.Unary.All.lookup (alloc-refs n r k f) q
+            by (XX.in-alloc b n r k f q) = Data.List.Relation.Unary.All.lookup (alloc-refs b n r k f) q
             by (XX.in-free k q) = Data.List.Relation.Unary.All.lookup (free-refs k) q
             by (XX.in-chain k f l q) = Data.List.Relation.Unary.All.lookup (chain-refs k f l) q
             by (XX.in-list o q) = Data.List.Relation.Unary.All.lookup (list-refs o) q
@@ -1081,12 +1087,17 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         AllR : AbstractInstr → Set
         AllR i = All Gᶜ (instr-refs i)
 
-        alloc-refs : ∀ n r k → fetch imageᵒ n ≡ just (instr-alloc-heap r k) → All AllR (Once.CCC.Codegen.AllocExpand.alloc-code C (n + 0) r k)
-        alloc-refs n r k f =
-            (rec-G ∷ []) ∷ (bump ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ (done ∷ []) ∷ [] ∷ [] ∷ [] ∷ []
+        -- (an allocation's bump of either kind: the plain one names nothing, the pushed one's room check the stack's)
+        bump-refs : ∀ b r n → AllR (Once.CCC.Codegen.AllocExpand.bumpI b r n)
+        bump-refs false r n = []
+        bump-refs true  r n = rec-G ∷ inj₂ (there (here refl)) ∷ []
+
+        alloc-refs : ∀ b n r k → fetch imageᵒ n ≡ just (Once.CCC.Codegen.AllocExpand.allocI b r k) → All AllR (Once.CCC.Codegen.AllocExpand.alloc-codeB C b (n + 0) r k)
+        alloc-refs b n r k f =
+            (rec-G ∷ []) ∷ (bump ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ (done ∷ []) ∷ [] ∷ bump-refs b r _ ∷ [] ∷ []
           where
-            bump = lab-Gᶜ (XX.alloc-in 0 imageᵒ n r k f (there (there (there (there (there (there (there (here refl)))))))))
-            done = lab-Gᶜ (XX.alloc-in 0 imageᵒ n r k f (there (there (there (there (there (there (there (there (there (here refl)))))))))))
+            bump = lab-Gᶜ (XX.alloc-in 0 imageᵒ n b r k f (there (there (there (there (there (there (there (here refl)))))))))
+            done = lab-Gᶜ (XX.alloc-in 0 imageᵒ n b r k f (there (there (there (there (there (there (there (there (there (here refl)))))))))))
 
         free-refs : ∀ k → All AllR (Once.CCC.Codegen.AllocExpand.free-code C k)
         free-refs k = (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
@@ -1170,7 +1181,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
           where
             by : XX.InExp 0 imageᵒ i → AllR i
             by (XX.in-kept q nA nF _) = kept-refs i q nA nF
-            by (XX.in-alloc n r k f q) = Data.List.Relation.Unary.All.lookup (alloc-refs n r k f) q
+            by (XX.in-alloc b n r k f q) = Data.List.Relation.Unary.All.lookup (alloc-refs b n r k f) q
             by (XX.in-free k q) = Data.List.Relation.Unary.All.lookup (free-refs k) q
             by (XX.in-chain k f l q) = Data.List.Relation.Unary.All.lookup (chain-refs k f l) q
             by (XX.in-list o q) = Data.List.Relation.Unary.All.lookup (list-refs o) q
