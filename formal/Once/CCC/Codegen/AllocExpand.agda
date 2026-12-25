@@ -105,8 +105,11 @@ module _ (C : Classes) where
   -- hand's `BUMP2 dst`). The scratch registers other than `d` are left dropped, the primitive's contract
   -- (`SMCore.dropScratch`): the bump path by the primitive itself, the pop path by the ghost `r-dead d`
   -- after its move (no machine code), so no save and restore through the record's scratch words
-  alloc-code : ℕ → AbstractReg → ℕ → AbstractTrace
-  alloc-code site d k =
+  -- (its bump given: the frontier's next block checked against the limit (`instr-alloc-heap`, the room checks before
+  -- it), or, in a function with words pushed, against the stack pointer itself (`l-bumpt`, D833 option a: the hand's
+  -- `ALLOC3`; the limit checked where the function is left, `l-fits`))
+  alloc-with : AbstractInstr → ℕ → AbstractReg → ℕ → AbstractTrace
+  alloc-with bump site d k =
       instr-load (s-word (p-rec h)) Input1                   -- Input1 := the head
     ∷ instr-ctrl (c-branch-reg (cd-tag Input1) true (lb-bump site)) -- null: the list is empty
     ∷ load-at 0 ∷ store-rec h                                -- head := the block's link
@@ -114,10 +117,13 @@ module _ (C : Classes) where
     ∷ instr-reg-op (r-dead d)                                -- the scratch words not to be read
     ∷ instr-ctrl (c-jmp (lb-done site))
     ∷ instr-ctrl (c-label (lb-bump site))
-    ∷ instr-alloc-heap d (bsz C k)                           -- the frontier's next block
+    ∷ bump                                                   -- the frontier's next block
     ∷ instr-ctrl (c-label (lb-done site))
     ∷ []
     where h = head-word (cls C k)
+
+  alloc-code : ℕ → AbstractReg → ℕ → AbstractTrace
+  alloc-code site d k = alloc-with (instr-alloc-heap d (bsz C k)) site d k
 
   -- free of a size-`k` block (Input1 := it; Output and Input1 kept)
   free-code : ℕ → AbstractTrace
@@ -168,7 +174,14 @@ module _ (C : Classes) where
   expand-at site (instr-alloc-heap d k)   = alloc-code site d k
   expand-at site (instr-free-heap k)      = free-code k
   expand-at site (instr-free-chain k f l) = chain-code k f l
-  expand-at site (instr-list o)           = list-code o
+  -- (D833 option a: an allocation with words pushed, popped or bumped as any, its bump against the stack pointer)
+  expand-at site (instr-list (l-bumpt d k)) = alloc-with (instr-list (l-bumpt d (bsz C k))) site d k
+  expand-at site (instr-list (l-take d k)) = list-code (l-take d k)
+  expand-at site (instr-list (l-give r k)) = list-code (l-give r k)
+  expand-at site (instr-list (l-bump d k)) = list-code (l-bump d k)
+  expand-at site (instr-list l-fits)       = list-code l-fits
+  expand-at site (instr-list (l-room n))   = list-code (l-room n)
+  expand-at site (instr-list (l-link r h)) = list-code (l-link r h)
   expand-at site (instr-ctrl (c-start b rsv)) = instr-ctrl (c-start b rsv) ∷ setup
   {-# CATCHALL #-}
   expand-at site i                        = i ∷ []
