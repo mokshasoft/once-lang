@@ -1,0 +1,43 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.159, the other tree walks: tree-map's B program: the arm's fold, owned, and the tree sum's (proved) to see it
+-- (the user, 2026-12-20: the arm's loop, not the bench row's harness). The tree is grown in the unfold's state, one
+-- node a round (no fold builds it), each node's right child a leaf; mapped in place (each payload + 1), then summed:
+-- 2 + 3 + … + 13 = 90.
+-- Expected: exit 90
+
+import I.Linux.Syscalls as S
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+sumN : Int * (Int * Int) -> Int
+sumN t = fst t + (fst (snd t) + snd (snd t))
+
+sumT : Mu (K Unit + Id * (K Int * Id)) -> Int
+sumT = cata (case zeroI sumN)
+
+leafT : Unit -> Mu (K Unit + Id * (K Int * Id))
+leafT _ = In (inl unit)
+
+incNode : (Mu (K Unit + Id * (K Int * Id))) * (Int * Mu (K Unit + Id * (K Int * Id))) -> Mu (K Unit + Id * (K Int * Id))
+incNode t = In (inr (fst t, (fst (snd t) + 1, snd (snd t))))
+
+mapT : Mu (K Unit + Id * (K Int * Id)) -> Mu (K Unit + Id * (K Int * Id))
+mapT = cata (case leafT incNode)
+
+stop : Int * Mu (K Unit + Id * (K Int * Id)) -> Unit -> Int + Void
+stop p _ = inl (sumT (mapT (snd p)) % 256)
+
+next : Int * Mu (K Unit + Id * (K Int * Id)) -> Unit -> Void + Int * Mu (K Unit + Id * (K Int * Id))
+next p _ = inr (fst p + 1, In (inr (snd p, (fst p, In (inl unit)))))
+
+step : Int * Mu (K Unit + Id * (K Int * Id)) -> Int + Int * Mu (K Unit + Id * (K Int * Id))
+step p = case (next p) (stop p) (fst p == 13)
+
+build : Eff (Int * Mu (K Unit + Id * (K Int * Id))) Int
+build = ana step
+
+main : Eff Unit Void
+main = exit@S . (build . (\_ -> (1, In (inl unit))))

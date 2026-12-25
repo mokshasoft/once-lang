@@ -19,17 +19,17 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Bool.Base using (true; false)
 open import Data.Unit.Base using (tt)
-open import Data.Maybe.Base using (Maybe; just; nothing; _>>=_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.List.Base using ([]; _∷_; _++_; length; upTo)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
-open import Once.LinCore.Core.FlatTypes using (Base; int; float)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)
 open import Once.CCC.Machine.SMCore using (Registers; AbstractTrace; RegOps)
 open import Once.SourcePath using (SrcPath)
 
 module Once.LinCore.VCode.Shape.TreeMapLands (Mach : FrameSemantics) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Syntax (fs-numerics Mach) using (One; Defs; LTm; Tm; LF; LF∙; μt; Kone; _⊕f_; _⊗f_; Idf; Kzero; Kb; Kμ)
+open import Once.LinCore.Core.Syntax (fs-numerics Mach) using (One; Defs; LTm; Tm; LF∙; μt; Kone; _⊕f_)
 open import Once.LinCore.Image.Machine (fs-numerics Mach) bw using (Codeᴵ; _⨾_; call; Key; BSig; _⊳_; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf; bsig)
 open import Once.LinCore.Lower (fs-numerics Mach) bw using (nameOf; idx)
 open BSig using (top; dom; cod)
@@ -61,19 +61,8 @@ import Once.LinCore.VCode.Sim.Step.TreeCall
 import Once.LinCore.VCode.Arm.TreeWrite.Cover
 import Once.LinCore.VCode.Arm.TreeWrite.BlockMap
 import Once.LinCore.VCode.Arm.TreeWrite.FnRunMap
+open import Once.LinCore.VCode.Arm.TreeWrite.SameLayer (fs-numerics Mach) using (eqF?)
 
--- two flat layers the same, decided (no other answer is needed: `nothing` elsewhere)
-eqF? : (G H : LF) → Maybe (G ≡ H)
-eqF? Idf        Idf        = just refl
-eqF? Kone       Kone       = just refl
-eqF? Kzero      Kzero      = just refl
-eqF? (Kb int)   (Kb int)   = just refl
-eqF? (Kb float) (Kb float) = just refl
-eqF? (Kμ G)     (Kμ H)     = eqF? G H >>= λ e → just (cong Kμ e)
-eqF? (G ⊕f H)   (I ⊕f J)   = eqF? G I >>= λ e₁ → eqF? H J >>= λ e₂ → just (cong₂ _⊕f_ e₁ e₂)
-eqF? (G ⊗f H)   (I ⊗f J)   = eqF? G I >>= λ e₁ → eqF? H J >>= λ e₂ → just (cong₂ _⊗f_ e₁ e₂)
-{-# CATCHALL #-}
-eqF? G H = nothing
 
 module TML {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
            (entry-frame : FrameSemantics.Frame Mach) (entry-regs : Registers Mach) (image : AbstractTrace)
