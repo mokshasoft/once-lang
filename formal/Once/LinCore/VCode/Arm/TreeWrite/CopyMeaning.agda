@@ -5,9 +5,10 @@
 -- Once.LinCore.VCode.Arm.TreeWrite.CopyMeaning — plan 0.159, the other tree walks, map B40: ★★ WHAT THE LENT COPY'S
 -- NODE WRITES MEAN (`CopySetup.CSU.Loop.CMeaning`), from the core's run, as `MapMeaning` for the owned map. Where the
 -- lent cover read the map (`CoverB.CNB.CovNB`, its reader's part `CoverRead.CR.ofNB`), its loop's code (`copyCode`: every
--- own word, the copy's code of them); the answer at a subtree is the core's run's (`MapMeaning.MM.ansOf`), placed by
+-- own word, the copy's code of them); the answer at a subtree is the core's run's (`CopyCore.CA.ansOf`, any run's
+-- `CopyCore.MapCore`: the lent map's), placed by
 -- `φ` (a node's copy where it is allocated, a nil where the walked tree has it: at 0); the subtrees good where they are
--- related (`TV`): mc-ok each word the core's value of its field (`wslot`, `cwok`, as `MM.At.OkAt.wok` for all the own
+-- related (`TV`): mc-ok each word the core's value of its field (`CA.CoreAt.wslot`, `cwok`, as `MM.At.OkAt.wok` for all the own
 -- words), mc-nil a nil's word, mc-kids a node's children related, mc-cells the answer's cells the copies of the tree's,
 -- mc-node the copy's cell the answer's node (`CopyNode`).
 ------------------------------------------------------------------------
@@ -57,10 +58,8 @@ open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoverB fmt ans bw using (module CNB)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoverRead fmt ans bw using (module CR)
-open import Once.LinCore.VCode.Arm.TreeWrite.MapSem fmt ans bw using (layerSem)
-open import Once.LinCore.VCode.Arm.TreeWrite.MapRunFacts fmt ans bw using (module MRF)
 open import Once.LinCore.VCode.Arm.TreeWrite.MapStatic fmt ans bw using (module MS)
-open import Once.LinCore.VCode.Arm.TreeWrite.MapMeaning fmt ans bw using (module MM)
+open import Once.LinCore.VCode.Arm.TreeWrite.CopyCore fmt ans bw using (MapCore; module CA)
 open import Once.LinCore.VCode.Arm.TreeWrite.Relab fmt ans bw using (module RL)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopySetup fmt ans bw using (module CSU)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyStatic fmt ans bw using (kids-in; kids-uniq; module CS)
@@ -90,24 +89,19 @@ private
       ∧-r : ∀ {a b} → a ∧ b ≡ true → b ≡ true
       ∧-r {true} e = e
 
-  nth-some : ∀ {X : Set} (xs : List X) j → j < length xs → Σ X λ y → nth xs j ≡ just y
-  nth-some (y ∷ ys) zero    _         = y , refl
-  nth-some (y ∷ ys) (suc j) (s≤s lt) = nth-some ys j lt
 
 module CM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (P : List (VFun ℕ))
-          {Γ′} (ds′ : Defs Γ′) {E G} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))) (x : ℕ)
-          (CB : CNB.CovNB U ncty ds′ G alg x) (nA : NotFn (μt (Kone ⊕f G))) (e : MV E) where
-  open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg x (CR.ofNB U ncty CB) nA e using (T; wC; nE; ansOf; module CoreAt; nth-fieldAt; off-in)
-  open CNB.CovNB CB using (fG; kids; nilS; nodeT; fs; p; qs; kE; kidV; ok; is; cpE; fsE)
-  open Lowering U ncty using (module TreeWrite; module TreeNames; cellOff; fieldAt)
-  open TreeWrite x wC p qs fs using (words; kid)
-  open MS U ncty x wC p qs fs G kE using (kid-has; module Placed)
-  open CS U ncty x wC p qs fs using (mem-words; uniq-words)
-  open MRF ds′ pa alg nA fG kids nilS nodeT e using (cntM)
-  open SlotsOf {G} using (sb; sk; slots)
-  open Once.LinCore.VCode.Arm.TreeWrite.MapFields.MF fmt ans bw {G} using (fmts-nth; fmts-len; sk-kid)
+          {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x : ℕ}
+          (CB : CNB.CovNB U ncty ds′ G alg x) {E′} {e : MV E′} (Mc : MapCore (CNB.CovNB.fG CB) e (CNB.CovNB.c CB))
+          (nA : NotFn (μt (Kone ⊕f G))) where
+  open CA U ncty (CR.ofNB U ncty CB) Mc nA using (T; wC; nE; LS; ansOf; module CoreAt; off-in)
+  open CNB.CovNB CB using (fG; fs; p; qs; kE; ok; is; cpE; fsE)
+  open Lowering U ncty using (module TreeWrite; module TreeNames; cellOff)
+  open TreeWrite x wC p qs fs using (words)
+  open MS U ncty x wC p qs fs G kE using (module Placed)
+  open CS U ncty x wC p qs fs using (mem-words)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (LitOK)
   open Once.LinCore.VCode.Arm.Recursion.Expr.EX fmt ans bw {FS} U ncty wordOf ldConst fr P using (OpC; plainE)
   open CSU {FS} U ncty wordOf ldConst fr P using (CCode; CSetup; module Loop)
@@ -115,9 +109,6 @@ module CM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   -- (a field's offset in a cell of `w` words, inside it)
   off-lt : ∀ {j w} → j < w → cellOff w j < w
   off-lt {j} {w} lt = subst (cellOff w j <_) (Data.Nat.Properties.m≤n⇒m⊔n≡n (Data.Nat.Properties.≤-trans (s≤s z≤n) lt)) (off-in lt)
-
-  LS : SM.LayerSem fG
-  LS = layerSem fG cntM e
 
   -- ★ the copy's loop code, from the lent cover
   copyCode : LitOK → OpC → (popL takeL endL : ℕ) → CCode
@@ -131,26 +122,12 @@ module CM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     ; wB = λ m → off-lt (subst (_ <_) (trans (sym (Once.LinCore.VCode.Arm.TreeWrite.MapFields.fields-len fmt ans bw fG 0 _ fsE)) nE)
                                        (proj₂ (proj₂ (mem-words m)))) }
 
-  -- ★ a copy word's slot in the core's answer: a word, the core's value of its term (`MM.CoreAt.wslot`, every own word)
-  module SlotAt (i : Id) (pv : MV (LF∙ G (μt (Kone ⊕f G)))) (nv : ℕ) where
-    open CoreAt i pv nv using (σc; p′; FM)
-
-    wslot : ∀ {j e′} → (j , e′) ∈ words → Σ Base λ b → Σ ⟦ b ⟧b λ d → (nth (slots fG p′) j ≡ just (sb {b} d)) × Mt σc e′ (Bt b) (mbase d)
-    wslot {j} {e′} m = by (nth-some (slots fG p′) j (subst (j <_) (fmts-len FM) lt))
-      where
-        MC : (kid j ≡ false) × (e′ ≡ fieldAt fs j) × (j < length fs)
-        MC = mem-words m
-        lt : j < length fs
-        lt = proj₂ (proj₂ MC)
-        by : (Σ _ λ s → nth (slots fG p′) j ≡ just s) → Σ Base λ b → Σ ⟦ b ⟧b λ d → (nth (slots fG p′) j ≡ just (sb {b} d)) × Mt σc e′ (Bt b) (mbase d)
-        by (sb {b} d , q) = b , d , q , subst (λ e″ → Mt σc e″ (Bt b) (mbase d)) (sym (proj₁ (proj₂ MC))) (fmts-nth FM (nth-fieldAt fs j lt) q)
-        by (sk v , q) = Data.Empty.⊥-elim (t≢f (trans (sym (sk-kid fG 0 p′ q)) (trans (sym (kid-has j)) (proj₁ MC))))
-
   module At (lok : LitOK) (oV : OpC) (popL takeL endL : ℕ)
             (plWB : all (λ w → plainE (proj₂ w)) words ≡ true)
             {frm : ℕ} {bl : List (VBlock ℕ)} {st} (S : CSetup (copyCode lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL takeL endL) frm bl st)
             (θ : Id → ℕ) (hp₀ : HeapLocation → Maybe (Rel.W {FS} U wordOf)) (al₀ : AllocState {FS}) where
-    open Loop {copyCode lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL takeL endL} {frm} {bl} {st} S θ hp₀ al₀
+    module LP = Loop {copyCode lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL takeL endL} {frm} {bl} {st} S θ hp₀ al₀
+    open LP
     open VRelW {FS} U wordOf using (VV; vnil; vcons; vmuC; place; LiveB)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG LS using (TV)
     open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW; KidsAt)
@@ -160,8 +137,7 @@ module CM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     module OkAt {i} {pv : MV (LF∙ G T)} {wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : Rel.At {FS} U wordOf hp₀ (place θ i) 0 (ordW wp))
                 (nv : ℕ) (c : Id) where
       open NodeAt vvp at nv c
-      open CoreAt i pv nv using (tr-at)
-      open SlotAt i pv nv using (wslot)
+      open CoreAt i pv nv using (tr-at; wslot)
 
       cwok : ∀ (ws′ : List (ℕ × SV)) → (∀ {j e′} → (j , e′) ∈ ws′ → (j , e′) ∈ words) → CO.CWOk ws′
       cwok []               inc = CO.c[]
