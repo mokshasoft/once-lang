@@ -95,9 +95,9 @@ private
   words2 : ∀ (p q : Maybe (StoredValue FS)) {w₁ w₂ rest} → consW p (consW q (just [])) ≡ just (w₁ ∷ w₂ ∷ rest) → p ≡ just w₁ × q ≡ just w₂
   words2 (just w₁) (just w₂) refl = refl , refl
 
-  fit-tail : ∀ b r os → opnds-fit b (ro-reg r ∷ os) ≡ true → opnds-fit b os ≡ true
-  fit-tail true  r os q = refl
-  fit-tail false r os q = q
+  fit-tail : ∀ b i r os → opnds-fit b i (ro-reg r ∷ os) ≡ true → opnds-fit b i os ≡ true
+  fit-tail true  i r os q = refl
+  fit-tail false i r os q = q
 
 module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
                  (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
@@ -281,7 +281,7 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                 (trans (Loaded.words Ld) (cong just wsq))
     RT : reg-test (falloc fsL) (floc fsL) (cd-cmp o r x) ≡ just (not cw)
     RT = trans (cong (λ b → ifRd b (cmpTest o (opndWord (floc fsL) (ro-reg r)) (opndWord (floc fsL) x)))
-                     (cong₂ _∧_ (Loaded.gated Ld) (fit-tail (FrameSemantics.fs-memop FS) r (x ∷ []) (Loaded.fit Ld))))
+                     (cong₂ _∧_ (Loaded.gated Ld) (fit-tail (FrameSemantics.fs-memop FS) (FrameSemantics.fs-immop FS) r (x ∷ []) (Loaded.fit Ld))))
                (cong₂ (cmpTest o) (proj₁ W2) (proj₂ W2))
     tst : ∀ z′ ℓ → flat-exec-instr (instr-ctrl (c-branch-reg (cd-cmp o r x) z′ ℓ)) image fsP ≡ do-branch-test (polar z′ (just (not cw))) ℓ image fsP
     tst z′ ℓ = subst (λ f → flat-exec-instr (instr-ctrl (c-branch-reg (cd-cmp o r x) z′ ℓ)) image f ≡ do-branch-test (polar z′ (just (not cw))) ℓ image f)

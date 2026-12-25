@@ -426,7 +426,7 @@ module Ops (Σι : ISig) where
     ok-appL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : S.Expr Γ Ψ₁ (A ST.⇒[ G.mk-kind G.Many G.pure ] B)) (x : S.Expr Γ Ψ₂ A)
               (d : Maybe (CP f)) → DRefs f → DRefs x → OK De (appL rs {Γ = Γ} f x d)
     ok-appR : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : S.Expr Γ Ψ₁ (A ST.⇒[ G.mk-kind G.Many G.pure ] B)) (x : S.Expr Γ Ψ₂ A)
-              (p : Maybe (Pth f)) (d : Maybe (Rd x)) → DRefs f → DRefs x → OK De (appR rs {Γ = Γ} f x p d)
+              (p : Maybe (Pth f)) (d : Maybe (Rd x)) (e : Maybe (Rd f)) → DRefs f → DRefs x → OK De (appR rs {Γ = Γ} f x p d e)
     ok-Lq {Γ = Γ} (S.var i) r = ok-rt (vatR {d = false} {Γ = Γ} i whole)
     ok-Lq {Γ = Γ} (S.lam {q' = G.Zero} G.Zero _ e) r = ok-clo (ok-Lq e r , (ok-bind0 {Γ = Γ} (pu e) (agree-hd0 (agree e)) , _))
     ok-Lq {Γ = Γ} (S.lam {q' = G.Zero} G.One  _ e) r = ok-clo (ok-Lq e r , (ok-bind0 {Γ = Γ} (pu e) (agree-hd0 (agree e)) , _))
@@ -510,17 +510,19 @@ module Ops (Σι : ISig) where
     ok-appD {Γ = Γ} f x nothing rf rx = ok-appC {Γ = Γ} f x (cl? f) rf rx
 
     ok-appβ {Γ = Γ} f x (just l) rf rx = ok-lamB l rf , ((_ , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x)))
-    ok-appβ {Γ = Γ} f x nothing rf rx = ok-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x) rf rx
+    ok-appβ {Γ = Γ} f x nothing rf rx = ok-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x) (rdx? (pu x) (pu f) f) rf rx
 
     ok-lamB (bl-lam {q' = G.Zero} p e) r = ok-Lq (S.lam {π = G.pure} G.Many p e) r
     ok-lamB (bl-lam {q' = G.One} p e)  r = ok-orBody G.pure (rdl? (tlP (pu e)) e) (ok-Lq (S.lam {π = G.pure} G.Many p e) r)
     ok-lamB (bl-lam {q' = G.Many} p e) r = ok-orBody G.pure (rdl? (tlP (pu e)) e) (ok-Lq (S.lam {π = G.pure} G.Many p e) r)
 
     -- ★ D495: an argument read in place, or the split
-    ok-appR {Γ = Γ} f x (just p) (just d) rf rx =
+    ok-appR {Γ = Γ} f x (just p) (just d) me rf rx =
       _ , ((ok-Lq f rf , tt) , ok-scrutA {Γ = Γ} {Φ = pu f} x (just d) rx)
-    ok-appR {Γ = Γ} f x (just p) nothing rf rx = ok-appS {Γ = Γ} f x rf rx
-    ok-appR {Γ = Γ} f x nothing  md      rf rx = ok-appS {Γ = Γ} f x rf rx
+    ok-appR {Γ = Γ} f x (just p) nothing (just e) rf rx = _ , ((tt , ok-Lq x rx) , (tt , ok-lentS {Γ = Γ} {Φ = pu x} {s = f} e rf))
+    ok-appR {Γ = Γ} f x (just p) nothing nothing rf rx = ok-appS {Γ = Γ} f x rf rx
+    ok-appR {Γ = Γ} f x nothing  md (just e) rf rx = _ , ((tt , ok-Lq x rx) , (tt , ok-lentS {Γ = Γ} {Φ = pu x} {s = f} e rf))
+    ok-appR {Γ = Γ} f x nothing  md nothing rf rx = ok-appS {Γ = Γ} f x rf rx
 
 ------------------------------------------------------------------------
 -- 3. ★ THE BRIDGE'S PROGRAM (`Bridge.Program.Build`): its table and its `main` run

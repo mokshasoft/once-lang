@@ -51,6 +51,7 @@ open FlatEventTrace {FS} using (flat-events; flat-events-step; flat-events-fetch
 
 private
   M = FrameSemantics.fs-memop FS
+  I = FrameSemantics.fs-immop FS
 
 ------------------------------------------------------------------------
 -- THE POINTWISE RELATION
@@ -58,7 +59,7 @@ private
 
 data Same (m : Bool) : AbstractInstr → AbstractInstr → Set where
   same-≡  : ∀ {i} → Same m i i
-  same-zf : ∀ {o g z z′ ℓ} → zfPol o z ≡ just z′ → ropnds-fit m (ro-lit zero ∷ []) ≡ true
+  same-zf : ∀ {o g z z′ ℓ} → zfPol o z ≡ just z′ → ropnds-fit m m (ro-lit zero ∷ []) ≡ true
           → Same m (instr-ctrl (c-branch-reg (cd-cmp o (Gp g) (ro-lit zero)) z ℓ))
                    (instr-ctrl (c-branch-reg (cd-zf (Gp g)) z′ ℓ))
 
@@ -67,13 +68,13 @@ private
   ∧-r true  b e = e
   ∧-r false b ()
 
-  zfMk-same : ∀ m g o z ℓ (p : Maybe Bool) → zfPol o z ≡ p → ropnds-fit m (ro-lit zero ∷ []) ≡ true
+  zfMk-same : ∀ m g o z ℓ (p : Maybe Bool) → zfPol o z ≡ p → ropnds-fit m m (ro-lit zero ∷ []) ≡ true
             → Same m (instr-ctrl (c-branch-reg (cd-cmp o (Gp g) (ro-lit zero)) z ℓ))
                      (zfMk g p ℓ (instr-ctrl (c-branch-reg (cd-cmp o (Gp g) (ro-lit zero)) z ℓ)))
   zfMk-same m g o z ℓ (just z′) e f = same-zf e f
   zfMk-same m g o z ℓ nothing   e f = same-≡
 
-  zfIf-same : ∀ m b g o z ℓ → (b ≡ true → ropnds-fit m (ro-lit zero ∷ []) ≡ true)
+  zfIf-same : ∀ m b g o z ℓ → (b ≡ true → ropnds-fit m m (ro-lit zero ∷ []) ≡ true)
             → Same m (instr-ctrl (c-branch-reg (cd-cmp o (Gp g) (ro-lit zero)) z ℓ))
                      (zfIf b g (zfPol o z) ℓ (instr-ctrl (c-branch-reg (cd-cmp o (Gp g) (ro-lit zero)) z ℓ)))
   zfIf-same m true  g o z ℓ f = zfMk-same m g o z ℓ (zfPol o z) refl (f refl)
@@ -81,7 +82,7 @@ private
 
   zfFire-same : ∀ m g {j} (c : CmpZero j) → Same m j (zfFire m g c)
   zfFire-same m g (cz o g′ z ℓ) =
-    zfIf-same m (Data.Nat.Base._≡ᵇ_ g g′ ∧ ropnds-fit m (ro-lit zero ∷ [])) g′ o z ℓ (∧-r (Data.Nat.Base._≡ᵇ_ g g′) _)
+    zfIf-same m (Data.Nat.Base._≡ᵇ_ g g′ ∧ ropnds-fit m m (ro-lit zero ∷ [])) g′ o z ℓ (∧-r (Data.Nat.Base._≡ᵇ_ g g′) _)
 
   zfAtV-same : ∀ m k j (c : Maybe (CmpZero j)) → Same m j (zfAtV m k j c)
   zfAtV-same m (just g) j (just c) = zfFire-same m g c
@@ -238,7 +239,7 @@ exec-same : ∀ {i i′} → Same M i i′ → ∀ t t′ fs
 exec-same {i} same-≡ t t′ fs fl fe = sym (flat-exec-instr-agree i t t′ fs fl fe)
 exec-same (same-zf {o} {g} {z} {z′} {ℓ} e f) t t′ fs fl fe =
   sym (trans (cong (λ q → do-branch-test (polar z q) ℓ t fs)
-                   (ifRd-true (opnds-gated (falloc fs) (floc fs) (ro-lit zero ∷ []) ∧ opnds-fit M (ro-lit zero ∷ [])) _ f))
+                   (ifRd-true (opnds-gated (falloc fs) (floc fs) (ro-lit zero ∷ []) ∧ opnds-fit M I (ro-lit zero ∷ [])) _ (ropnds-fit-mm M I (ro-lit zero ∷ []) f)))
              (trans (cong (λ q → do-branch-test q ℓ t fs) (pol-same o z z′ (opndWord (floc fs) (ro-reg (Gp g))) (opndWord (floc fs) (ro-lit zero)) e))
                     (test-agree (polar z′ (zfTest (floc fs) (Gp g))) ℓ t t′ fs (fl ℓ))))
 
@@ -346,7 +347,7 @@ private
 
   fire-knows : ∀ m g {j} (c : CmpZero j) → Knows (just g) (zfBranch j) → Knows (just g) (zfBranch (zfFire m g c))
   fire-knows m g (cz o g′ z ℓ) k =
-    if-knows g g′ (zfPol o z) ℓ (instr-ctrl (c-branch-reg (cd-cmp o (Gp g′) (ro-lit zero)) z ℓ)) (Data.Nat.Base._≡ᵇ_ g g′ ∧ ropnds-fit m (ro-lit zero ∷ []))
+    if-knows g g′ (zfPol o z) ℓ (instr-ctrl (c-branch-reg (cd-cmp o (Gp g′) (ro-lit zero)) z ℓ)) (Data.Nat.Base._≡ᵇ_ g g′ ∧ ropnds-fit m m (ro-lit zero ∷ []))
       (λ e → Data.Nat.Properties.≡ᵇ⇒≡ g g′ (subst Data.Bool.Base.T (sym (∧-l (Data.Nat.Base._≡ᵇ_ g g′) _ e)) Data.Unit.Base.tt)) k
 
   atV-knows : ∀ m k j (c : Maybe (CmpZero j)) → Knows k (zfBranch j) → Knows k (zfBranch (zfAtV m k j c))

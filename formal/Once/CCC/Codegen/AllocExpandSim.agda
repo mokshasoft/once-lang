@@ -1305,7 +1305,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
                                     (tag-rv (ρ R) (just (readReg (LocState.regs (floc fs)) r)))))
                    e)
     test-rel (cd-cmp o r x) e =
-      let F = opnds-fit (FrameSemantics.fs-memop FS) (x ∷ [])
+      let F = opnds-fit (FrameSemantics.fs-memop FS) (FrameSemantics.fs-immop FS) (x ∷ [])
           S = ifRd-split (opnds-gated (falloc fs) (floc fs) (x ∷ []) Data.Bool.∧ F) e
           W = cmp-read o (ifRd (regRd (floc fs) r) (just (readReg (LocState.regs (floc fs)) r))) (opndWord (floc fs) x) (proj₂ S)
           T = cmpI-rel o _ _ _ _ (int-rel (opndWord (floc fs) (ro-reg r)) (opndWord (floc gs) (ro-reg r)) (word-rel R (ro-reg r)))
@@ -1373,14 +1373,14 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       ∧-tt : ∀ x y → (x Data.Bool.∧ y) ≡ true → (x ≡ true) × (y ≡ true)
       ∧-tt true  y e = refl , e
       ∧-tt false y ()
-      allT = gate-true (opnds-gated (falloc fs) (floc fs) as Data.Bool.∧ (present (decodeM b (opndWords (floc fs) as)) Data.Bool.∧ (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si (Once.CCC.Machine.Flat.litsOf as) Data.Bool.∧ (FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) as Data.Bool.∧ Once.CCC.Machine.Flat.rk-ok (FrameSemantics.fs-rkill FS si (Once.CCC.Machine.Flat.litsOf as)) as d))))) nf
+      allT = gate-true (opnds-gated (falloc fs) (floc fs) as Data.Bool.∧ (present (decodeM b (opndWords (floc fs) as)) Data.Bool.∧ (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si (Once.CCC.Machine.Flat.litsOf as) Data.Bool.∧ (FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) (FrameSemantics.fs-immop FS) as Data.Bool.∧ Once.CCC.Machine.Flat.rk-ok (FrameSemantics.fs-rkill FS si (Once.CCC.Machine.Flat.litsOf as)) as d))))) nf
       gT : opnds-gated (falloc fs) (floc fs) as ≡ true
       gT = proj₁ (∧-tt (opnds-gated (falloc fs) (floc fs) as) _ allT)
-      rest : (present (decodeM b (opndWords (floc fs) as)) Data.Bool.∧ (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si (Once.CCC.Machine.Flat.litsOf as) Data.Bool.∧ (FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) as Data.Bool.∧ Once.CCC.Machine.Flat.rk-ok (FrameSemantics.fs-rkill FS si (Once.CCC.Machine.Flat.litsOf as)) as d)))) ≡ true
+      rest : (present (decodeM b (opndWords (floc fs) as)) Data.Bool.∧ (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si (Once.CCC.Machine.Flat.litsOf as) Data.Bool.∧ (FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) (FrameSemantics.fs-immop FS) as Data.Bool.∧ Once.CCC.Machine.Flat.rk-ok (FrameSemantics.fs-rkill FS si (Once.CCC.Machine.Flat.litsOf as)) as d)))) ≡ true
       rest = proj₂ (∧-tt (opnds-gated (falloc fs) (floc fs) as) _ allT)
       xT : present (decodeM b (opndWords (floc fs) as)) ≡ true
       xT = proj₁ (∧-tt (present (decodeM b (opndWords (floc fs) as))) _ rest)
-      dIn : (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si (Once.CCC.Machine.Flat.litsOf as) Data.Bool.∧ (FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) as Data.Bool.∧ Once.CCC.Machine.Flat.rk-ok (FrameSemantics.fs-rkill FS si (Once.CCC.Machine.Flat.litsOf as)) as d))) ≡ true
+      dIn : (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si (Once.CCC.Machine.Flat.litsOf as) Data.Bool.∧ (FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) (FrameSemantics.fs-immop FS) as Data.Bool.∧ Once.CCC.Machine.Flat.rk-ok (FrameSemantics.fs-rkill FS si (Once.CCC.Machine.Flat.litsOf as)) as d))) ≡ true
       dIn = proj₂ (∧-tt (present (decodeM b (opndWords (floc fs) as))) _ rest)
       go : ∀ m → opndWords (floc fs) as ≡ m → Rel C P Sz (flat-step-straight i fs) (flat-step-straight i gs)
       go nothing  e = Data.Empty.⊥-elim (t≢f (trans (sym xT) (cong (λ z → present (decodeM b z)) e)))

@@ -301,6 +301,7 @@ riscv64-sem prog = record
   ; liN-step  = λ s t n dt → wrote {prog} s t _ dt (λ _ f → st-li {prog} f) _ refl
   ; mvR-step  = λ s t a dt → wrote {prog} s t _ dt (λ _ f → st-mv {prog} f) _ refl
   ; mulR-step = λ s t a b dt → wrote {prog} s t _ dt (λ _ f → st-mul {prog} f) _ refl
+  ; shlN-step = λ s t a k dt → wrote {prog} s t _ dt (λ _ f → fetch-exec {prog} f) _ refl
   ; divR-step = λ s t a b dt → wrote {prog} s t _ dt (λ _ f → fetch-exec {prog} f) _ refl
   ; remR-step = λ s t a b dt → wrote {prog} s t _ dt (λ _ f → fetch-exec {prog} f) _ refl
   ; cmpR-step = λ s o t a b dt va vb → cmp-step prog s o t a b dt va vb

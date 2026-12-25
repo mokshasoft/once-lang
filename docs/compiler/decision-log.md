@@ -33845,3 +33845,149 @@ A (D911) and B (D912) hold. The arm's one gate:
 
 Plan 0.159's owned list-map is DONE, its last arm (the user, 2026-12-24). Next, before the master merge (plan 0.159
 "BEFORE THE MASTER MERGE"): NoCopy's and NoLeak's flat forms (`Certified.Owed`), then MERGE.md's gates. No Spec change.
+
+### D914 — Plan 0.159, before the master merge: the flat NoCopy at `--vcode` needs the per-step facility; its size, for the user (proposed, 2026-12-24)
+
+The pre-merge list (plan 0.159) has NoCopy's flat form first, "image level done". The image-level proofs (D501's
+`CopyCode`, `CopyRun`, `NoCopyImage`, the bridge `LinearCF`/`NoCopyCore`) were the slot path's, deleted in T4b
+(D782): at `--vcode` nothing of NoCopy is proved.
+- A shortcut tried and refuted: "no warning ⇒ the image has no cell copy block" (then `Run.CopyFree` holds with
+  nothing to avoid). False: the universe gives every type it holds a copy and a free key (`Universe.allK`), so every
+  list program's image has `kcopy (μt …)`. The claim is D501's: the blocks are there, no run enters one.
+- What decides which entry a run enters: a closure is called through its cell's code word (`VCode.Syntax.vcallc c
+  w`), and the cell holds its copy trampoline's word too (`Lower.trampCm`, "a fresh cell with the same code words").
+  A load in the program's code reads a cell's header word only if the cell's type says so: typing, which only the
+  simulation's memory relation has. So no static route (D514's, which gave `BoundedStack`) and no relation-free
+  per-instruction invariant reach it (D515/D516's finding, unchanged at `--vcode`).
+- The layers carry observables only: `Layers.VLowered` (the core run's events, whole or cut runs) and `EmitSim`
+  (`match`: N VCode steps are SOME flat chain with the same observables, the chain opaque). The flat claim needs the
+  entries entered, so: (1) `EmitSim.match` gains "along the chain, a flat `c-entry e` is the first step of a VCode
+  call of `e`" (every emission proof: one fact per call instruction's chunk); (2) `VLowered` gains "a VCode call of a
+  cell copy function is a core copy of cells" (every simulation, the arms' included); (3) a `CF` core run (no warning,
+  through the core passes and `--inline`) performs no copy of cells. NoLeak's `reachable` threads more (every live
+  block reachable at every flat step).
+- SIZE: weeks (D516 counted 61 simulation modules then; the arms added more), NoLeak after it. The branch's other
+  pre-merge items (the x86-32 and riscv64 roots, inherited since D818 (D823); MERGE.md's gates) are days.
+- PROPOSED, for the user (the merge waits on it): the master merge with both flat forms owed as today
+  (`Certified.Owed`, named, not premises), the per-step facility a plan of its own; or both on this branch first.
+
+### D915 — BoundedStack restated: the active calls' frames with the words each pushed; everything pushed is popped (2026-12-24)
+
+The user (2026-12-17): BoundedStack is not a constant bound but "everything put on the stack is at some point taken
+off", `NoLeak`'s property for the stack. D502's statement (the stack is exactly the active calls' frames, each a static
+size) is false where a loop pushes words (a tree's walk, plan 0.159 arm 2), and `Resources.StackBound` did not cover
+the push instructions (`c-push`, `c-pop`, `c-push-at`, `c-keep`, `c-call-top`) since they were added.
+- `Implementation.FramesAt F fs` is now `CallStack F pc fret slots marks` over the frames top first with what entered
+  each (`AllocState.marks`): an outermost frame `F p`; a pushed word's frame of one slot, at its call's point; a call's
+  frame `F p`, its caller below at the return it is owed. A return leaves only a call's frame (the machine's gate,
+  `Flat.do-ret`), so nothing a call pushes outlives it; with no push it is D502's first statement. An implementation
+  claim; no Spec change.
+- `Resources.StackBound`: the invariant `Frames` is `CallStack` with "a pushed word is never at an opener" (so an
+  entry's frame is a call's, `reopen`); every instruction keeps it or halts: push/keep/push-at (`push`, its null
+  skip), pop (`pop`: the gate's `by-push` gives the pushed frame and a saved one under it), call with words pushed
+  (`call-fn` at `c-call-top`), return (`under-call`, `left`). `marks-ea`: a straight instruction keeps the marks.
+- Found on the way: `Implementation` had not checked since D821 (`Allocates` over `instr-alloc-heap ar`, `FreedBy`
+  without `instr-list`), so neither had `Certified`; `StackSegments` read names `EmittedFields`/`ImageFacts.Body` no
+  longer export. Both fixed. Open: `Image.StackCompiled` over the deleted `Image.Equation` (the `--vcode` case, to
+  `Passes.Compiled`/`Image.OfProgram` at `PushCovered`), the x86-32 and riscv64 arch layers (plan 0.159 "BEFORE THE
+  MASTER MERGE" 3b).
+- Checks: `make agda` on `Implementation`, `Resources.StackBound`, `StackTag`, `VCode.Image.StackSegments`,
+  `ArchCorrectness/RiscV64/RegFacts` exit 0.
+
+### D916 — x86-32's closure pointer in `edx` (plan 0.159 C11) against the flat correspondence's closure register (proposed, 2026-12-24)
+
+Found by `Certified`'s sweep: C11 (to give x86-32 loops a third register, as the hand's) moved the closure call to
+`edx` and gave `ebx` to the allocator (`PhysReg.gp-order`), while the proofs' role table keeps `role-clos = ebx`
+(`ArchCorrectness/X86-32/RegFacts.distinct` fails: `ebx` is both). `edx` is also the scratch an external SigOp's answer
+and the start's limit go through (`no-role-edx`). The generic correspondence (`FlatCore.FlatCorrespondence.clos-eq`)
+says the closure register holds the flat state's closure at EVERY step; every arch's simulation reads it (x86-32's
+`FlatSimulation`, a copy of x86-64's, at each step).
+- (a) Revert C11 on x86-32: the closure in `ebx` again, `gp-order` two registers. A codegen change (x86-32 rows only),
+  the proofs as they were; x86-32 loops with three names spill one.
+- (b) Keep C11 and say what is true: the closure register holds the closure from `instr-save-closure-reg` to the
+  call only (`clos-eq` under a flat flag set by the save, cleared by the call, or per arch as D818's `hd-on`); every
+  arch's simulation re-proved at the steps between. The more precise model; a change to the generic layer.
+- PROPOSED: (a) now (x86-32 is no embedded target of GOAL.md's; the measure: its rows' instructions before and after),
+  (b) with the register-pressure work of a later plan. For the user, with D914.
+
+### D918 — Plan 0.159, the lent list-map A: a map of a list read again writes a fresh list as it walks, the hand's borrowed loop (2026-12-24)
+
+The program `compiler/test/list-map-lent-b.once` (`both xs = foldlL (mapL xs) (foldlL xs 0)`, exit 199). Before, the
+elaborator split `xs` by a `dup` (the D513 copy loop) wherever an application's function was not a path, and the map ran
+owned, in place, on the copy: ~9 + an allocator call + 6 an element, two passes. Now:
+
+- **The read first** (65652276c, `Translate.appF`): an application whose function is a read (a closed fold of a lent
+  fold's answer, `foldsA`) reads the function in place first, then the argument owned (the pair's `pr-fst` at the
+  application's shares; its meaning `appF-U` over `rel-pairLU`; its ops in `ExternalOps`/`OpsDeclared`;
+  `Linear.appSite` no split). The map of a list read again is a lent fold: no copy.
+- **Not where it builds** (4c214a70f, `Translate.buildsRd`): a pair's first-component read whose answer owns cells is
+  taken only where the second's is none. Without this, the bench row's borrowed `chkL (mapL xs) + 1000 * sumL xs` went
+  44 → 58 (rows.sh; with it 44 of 44 bench/cata rows equal to the D917 compiler).
+- **The lent list write's own function** (c4376d7d3, `Lower.ListWriteCode.plain`'s `freshF`, `own = false`): the link
+  block falls into the round, whose test is one branch back. This is `hand/list-map.s`'s borrowed loop, line by line:
+  16 an element at `--inline-alloc` (the bump 8, the round 8), the hand's 16; 9 + the allocator's call by default.
+- **An arm of the lowering** (e57a2fda9, `Lowering.lentListArm?` at `lentArmOr`'s general case, as `listArm?` at
+  `armOr`'s), so no pass picks its loop.
+
+Allocation order: the loop allocates the first element's cell first, the lent cata's semantics the last first. Heap
+events are not the observable trace (Spec: non-pure SigOp calls only), so no Spec change; the arm's simulation relates
+the heaps by the fresh cells' serials (D919).
+
+`codegen-freeze --build` against D917's build (f82bc0435): 408 of 10,608 rows differ, in 10 programs (a copy now a lent
+read), 48 new (list-map-lent-b); every bench/cata row's run equal. stepcount x86-64 default: list-write-lent
+18,885 → 15,157, tree-write 131,761 → 123,855, tree-walk 37,758 → 37,295, copy-tree-ternary 292,115 → 291,504,
+free-tree-{binary,ternary,word-last} −1.5k each, tree-fold equal. Emitted code changes, for approval at the master merge.
+
+### D919 — Plan 0.159, the lent list-map B: list-map-lent-b's root closed — the destination-passing loop at a lent fold (2026-12-24)
+
+Top-down, the owned list-map's route (D912) at the lent pair:
+
+- **B0, the arm** (74cafa872, 3c5ab6472): `Lower.listOn` at `kbfold` (the gate as the owned fold's); `WhichCall.arm?`/
+  `list-rec` decide it; `BlockChoice.lent-rest` and `Arm.Recursion.Ops.rec-arm` shut its gate (`lentListArm-off`);
+  `ArmCases.lentListArm-p` names its loop. Emitted code unchanged.
+- **The landing** (d62d04c74, 10a684d28): `Sim.Base.ListArm.ListOwedW` over the fold's hold (owned or lent; `ListOwed`
+  the owned case); `o-call` takes the frames in force (`FrameOK`), since the lent map allocates and its fresh cells
+  live past the counter.
+- **The core** (4f212166b): `Arm.ListMap.CoreRunB.InductionB.foldMB`, the lent fold's run on any list (`r-bcata`, the
+  node beside the environment).
+- **The machine** (8e3ec1604, da4f73d58, c88fab416): `Arm.ListMap.LoopFresh` (the `freshF` loop for any step that
+  writes the fresh cell's head), `Arm.ListMap.StepRunB.MSB.WordB.stepF` (the walked head loaded, `h`'s code, its word
+  stored in the fresh cell), `Arm.ListMap.CallFresh.MCF.Call.callRun` (the entry's branch, nil's return of the word,
+  otherwise the first fresh cell then the loop, the answer the first fresh cell, the allocator grown one cell an
+  element).
+- **The caller's side** (eb3dbb900): `Sim.Step.ListCall.ListFnRunB`, `list-callB` (the lent pair's words in, the
+  counter in force, the answer's word out).
+- **The run at the name** (73a2110c4): `Arm.ListMap.FnRunMapB.FMB.Lent.fnRunMapB` (the answer's cells at the fresh
+  serials, `assign (ids w) (serials (freshs …))`).
+- **The cover** (aaba16149, 2c7770501, 96f151c2e): `Arm.ListMap.CoverB.CMB` (`CovMB`: the owned map's reader at the
+  lent pair, `h`'s code at the inner environment's fields; `block-mapB`: the key's block is the destination-passing
+  loop); `Arm.ListMap.CoverDec.CD.listCovB` (`keyCov` at `kbfold`); `Sim.Owed.Function.F.find-mapB`;
+  `Shape.ListMapLands.LL.list-covB`; `Shape.OwedArmLands.list-owedB` narrowed to keys `listCovB` does not read;
+  `Arm.ListMap.Ops.LO.map-armB` with `Passes.OpsKept.covkB` (`ops-kept-owed` narrowed off a covered lent map).
+
+Agda cost, found on the way (memory `agda-perf-conversion-and-splits`): a concrete state spelled two ways (a where-alias
+and its inline form) meeting under `stepsS` makes conversion run the machine — pass the state as a variable with
+`σs ≡ inline` (`CallFresh.finish`); a lambda as a module argument is evaluated at each use — a named where-function
+(`FnRunMapB.stepW`). `CallFresh` 28 s, `FnRunMapB` 37 s. The owned `Arm.ListMap.Call` (412 s, over the cap) has the
+first pattern: open.
+
+`decided-check` on list-map-lent-b, x86-64, slab/pool, with and without `.ia`, plain and `--inline`: `noPass yes
+listArms yes mapArms yes listCov yes covered yes nodes yes accCov yes pushCovered yes`, push `yes` (`noArm no`,
+`recArms no`: the map's key an arm key, which `listArms` decides; `lentRec no` a presence report, D902). No codegen
+change since D918; no Spec change.
+
+### D920 — Plan 0.159, the lent list-map DONE: the gate (2026-12-24)
+
+A (D918) and B (D919) hold. The arm's one gate:
+
+- **MAlonzo** regenerated over B (`Arm.ListMap.CoverB` new, decided-check only); `cabal build exe:once` exit 0.
+- **Freeze** `--build`: 10,656 rows, equal to D918's build (f82bc0435) row by row (0 differ). Not approved; the freeze
+  files untouched.
+- **Exit tests** 270/270 on x86-64, x86-32 and riscv64; **seL4** on all three.
+- **`VCodeCorrect/X86-64`** exit 0 (5500M); `decided-check` on list-map-lent-b all decisions on the root's path `yes`
+  (D919).
+- INHERITED (D823): the x86-32 and riscv64 roots at their `RegFacts`. Open for the master merge: D907's static size;
+  the emitted-code changes of D797, D904–D907, D908, D911, D918. Open: `Arm.ListMap.Call` over the module cap.
+
+Plan 0.159's lent list-map is DONE. Next: the other tree walks (`hand/tree-*.s`), then ana finished (the user,
+2026-12-24). No Spec change.

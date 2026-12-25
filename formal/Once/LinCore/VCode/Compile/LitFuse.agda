@@ -95,7 +95,7 @@ module Pass (m : Bool) (ro : RegOps) (size : AbstractInstr → ℕ) where
   -- a register op the target computes inline, killing no fixed register, at operands it reads
   good : AbstractInstr → Bool
   good (instr-reg-op (r-sigop si as d)) =
-    (RegOps.inline ro si ∨ RegOps.inlineL ro si (ropndLits as)) ∧ (not (RegOps.rkill ro si (ropndLits as)) ∧ ropnds-fit m as)
+    (RegOps.inline ro si ∨ RegOps.inlineL ro si (ropndLits as)) ∧ (not (RegOps.rkill ro si (ropndLits as)) ∧ ropnds-fit m m as)
   {-# CATCHALL #-}
   good _ = false
 

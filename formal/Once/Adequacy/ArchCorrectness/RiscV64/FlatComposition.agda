@@ -49,8 +49,9 @@ open import Once.Type using (fits-int; fits-float)
 import Once.CCC.Target.RiscV64.Semantics as R
 import Once.CCC.Target.RiscV64.Syntax as RS
 open import Once.CCC.Target.RiscV64.Syntax
-  using (Program; ld; sd; add; sub; mul; sltu; divr; remr; slt; seqz; xori1; blt; bge; addi; li; auipc; lla; lla-sym; mv; beq; bne; jal; jalr; j; ret; call; call-sym; nop; unimp; bgeu-fwd; local-1; bgeu-fwd2; local-2; label; slots)
-open import Once.Target.RiscV64.PhysReg using (sp; ra)
+  using (Program; ld; sd; add; sub; mul; sltu; divr; remr; slt; seqz; xori1; blt; bge; addi; li; auipc; lla; lla-sym; mv; beq; bne; jal; jalr; j; ret; call; call-sym; nop; unimp; bgeu-fwd; local-1; bgeu-fwd2; local-2; slli; bltu-fwd2; beqz-fwd3; local-3; label; slots)
+open import Once.Target.RiscV64.PhysReg using (sp; ra; t1; t2; s2)
+import Once.Target.SymbolFresh
 open import Once.CCC.Target.RiscV64.AbstractToRiscV using (compile-abstract; regs-of; rsigop-or; reg-for; compile-trace; fits-or-out; room-code; room-fits?; start-tail; part; heap-room; heap-code; room-code′; lower-pick; lower-room-c; sigop-code)
 open import Once.CCC.Codegen.SigOpCall using (block-answer)
 open import Once.SigOp.Info using (SigOpInfo; SigOpSem; Internal; External; sigop-owner)
@@ -96,6 +97,10 @@ is-label? (bgeu-fwd _ _) = false
 is-label? local-1 = false
 is-label? (bgeu-fwd2 _ _) = false
 is-label? local-2 = false
+is-label? (slli _ _ _) = false
+is-label? (bltu-fwd2 _ _) = false
+is-label? (beqz-fwd3 _) = false
+is-label? local-3 = false
 
 skip-law : ∀ (t : Label) (i : RS.Instr) (rest : Program) (xi : ℕ)
          → is-label? i ≡ false
@@ -134,6 +139,10 @@ skip-law t (bgeu-fwd _ _) rest xi _ = refl
 skip-law t local-1 rest xi _ = refl
 skip-law t (bgeu-fwd2 _ _) rest xi _ = refl
 skip-law t local-2 rest xi _ = refl
+skip-law t (slli _ _ _) rest xi _ = refl
+skip-law t (bltu-fwd2 _ _) rest xi _ = refl
+skip-law t (beqz-fwd3 _) rest xi _ = refl
+skip-law t local-3 rest xi _ = refl
 
 label-hit : ∀ (ℓ t : Label) (rest : Program) (xi : ℕ)
           → (ℓ ≡ᵇᴸ t) ≡ true
@@ -163,55 +172,41 @@ cmp-nl c-gt d a b = refl Data.List.Relation.Unary.All.∷ Data.List.Relation.Una
 cmp-nl c-le d a b = refl Data.List.Relation.Unary.All.∷ refl Data.List.Relation.Unary.All.∷ Data.List.Relation.Unary.All.[]
 
 -- (plan 0.165 C1) the compare-and-branch: one `b<cc>`, or the trap off its register operands — no label
-cmpBr-nl : ∀ o z a x ℓ → has-label (Once.CCC.Target.RiscV64.AbstractToRiscV.cmpBr o z a (regs-of (x ∷ [])) ℓ) ≡ false
-cmpBr-nl c-eq true a (ro-reg r) ℓ = refl
-cmpBr-nl c-eq true a (ro-at r k) ℓ = refl
-cmpBr-nl c-eq true a (ro-lit n) ℓ = refl
-cmpBr-nl c-eq false a (ro-reg r) ℓ = refl
-cmpBr-nl c-eq false a (ro-at r k) ℓ = refl
-cmpBr-nl c-eq false a (ro-lit n) ℓ = refl
-cmpBr-nl c-ne true a (ro-reg r) ℓ = refl
-cmpBr-nl c-ne true a (ro-at r k) ℓ = refl
-cmpBr-nl c-ne true a (ro-lit n) ℓ = refl
-cmpBr-nl c-ne false a (ro-reg r) ℓ = refl
-cmpBr-nl c-ne false a (ro-at r k) ℓ = refl
-cmpBr-nl c-ne false a (ro-lit n) ℓ = refl
-cmpBr-nl c-lt true a (ro-reg r) ℓ = refl
-cmpBr-nl c-lt true a (ro-at r k) ℓ = refl
-cmpBr-nl c-lt true a (ro-lit n) ℓ = refl
-cmpBr-nl c-lt false a (ro-reg r) ℓ = refl
-cmpBr-nl c-lt false a (ro-at r k) ℓ = refl
-cmpBr-nl c-lt false a (ro-lit n) ℓ = refl
-cmpBr-nl c-ge true a (ro-reg r) ℓ = refl
-cmpBr-nl c-ge true a (ro-at r k) ℓ = refl
-cmpBr-nl c-ge true a (ro-lit n) ℓ = refl
-cmpBr-nl c-ge false a (ro-reg r) ℓ = refl
-cmpBr-nl c-ge false a (ro-at r k) ℓ = refl
-cmpBr-nl c-ge false a (ro-lit n) ℓ = refl
-cmpBr-nl c-gt true a (ro-reg r) ℓ = refl
-cmpBr-nl c-gt true a (ro-at r k) ℓ = refl
-cmpBr-nl c-gt true a (ro-lit n) ℓ = refl
-cmpBr-nl c-gt false a (ro-reg r) ℓ = refl
-cmpBr-nl c-gt false a (ro-at r k) ℓ = refl
-cmpBr-nl c-gt false a (ro-lit n) ℓ = refl
-cmpBr-nl c-le true a (ro-reg r) ℓ = refl
-cmpBr-nl c-le true a (ro-at r k) ℓ = refl
-cmpBr-nl c-le true a (ro-lit n) ℓ = refl
-cmpBr-nl c-le false a (ro-reg r) ℓ = refl
-cmpBr-nl c-le false a (ro-at r k) ℓ = refl
-cmpBr-nl c-le false a (ro-lit n) ℓ = refl
+cmpBr-r : ∀ o z a b ℓ → has-label (Once.CCC.Target.RiscV64.AbstractToRiscV.cmpBr o z a b ℓ) ≡ false
+cmpBr-r c-eq false a b ℓ = refl
+cmpBr-r c-ne false a b ℓ = refl
+cmpBr-r c-lt false a b ℓ = refl
+cmpBr-r c-ge false a b ℓ = refl
+cmpBr-r c-gt false a b ℓ = refl
+cmpBr-r c-le false a b ℓ = refl
+cmpBr-r c-eq true  a b ℓ = refl
+cmpBr-r c-ne true  a b ℓ = refl
+cmpBr-r c-lt true  a b ℓ = refl
+cmpBr-r c-ge true  a b ℓ = refl
+cmpBr-r c-gt true  a b ℓ = refl
+cmpBr-r c-le true  a b ℓ = refl
+
+-- (plan 0.159 C11) …its second operand a register, a literal (the zero register, or one formed by `li`), or none
+cmpBr-nl : ∀ o z a x ℓ → has-label (Once.CCC.Target.RiscV64.AbstractToRiscV.cmpBrO o z a x ℓ) ≡ false
+cmpBr-nl o z a (ro-reg b)       ℓ = cmpBr-r o z a (reg-for b) ℓ
+cmpBr-nl o z a (ro-lit zero)    ℓ = cmpBr-r o z a Once.Target.RiscV64.PhysReg.zero ℓ
+cmpBr-nl o z a (ro-lit (suc n)) ℓ = cmpBr-r o z a Once.Target.RiscV64.PhysReg.t3 ℓ
+cmpBr-nl o z a (ro-at _ _)      ℓ = refl
 
 reg-op-no-label : ∀ (op : RegOp) → has-label (compile-abstract (instr-reg-op op)) ≡ false
 reg-op-no-label out-nz = refl
 reg-op-no-label out-z = refl
 reg-op-no-label (r-dead _) = refl
+reg-op-no-label (r-bit _) = refl
 -- D637: the three-address chain: adds, subs, `li`, `mv`, the trap — no label
 reg-op-no-label (r-sigop si as d) = ro (regs-of as)
   where
     ro : ∀ m → has-label (rsigop-or si (reg-for d) m) ≡ false
-    ro (just rs) = no-label-all _ (ThreeAddr.Only.rsigop-all RSig.arch (λ i → is-label? i ≡ false)
-                     (λ _ _ _ → refl) (λ _ _ _ → refl) (λ _ _ _ → refl) (λ _ _ _ → refl) (λ _ _ _ → refl) (λ _ _ → refl) (λ _ _ → refl) refl
-                     (λ _ _ _ → refl) (λ _ _ _ → refl) cmp-nl si rs (reg-for d))
+    ro (just rs) = no-label-all _ (ThreeAddr.Only.rsigop-all RSig.arch {P = λ i → is-label? i ≡ false}
+                     (record { par = λ _ _ _ → refl ; psr = λ _ _ _ → refl ; pmr = λ _ _ _ → refl ; pdr = λ _ _ _ → refl
+                             ; prr = λ _ _ _ → refl ; pan = λ _ _ _ → refl ; psn = λ _ _ _ → refl ; psh = λ _ _ _ → refl
+                             ; pli = λ _ _ → refl ; pmv = λ _ _ → refl ; pt = refl ; pcm = cmp-nl })
+                     si rs (reg-for d))
     ro nothing   = refl
 
 -- plan 0.111 S2.1 (D769): a SigOp's call, after the moves when external: no label
@@ -237,6 +232,17 @@ fo-no-label false k = refl
 start-no-label : ∀ (c : Bool) k b r → has-label (fits-or-out c (room-code k) ++ start-tail b r) ≡ false
 start-no-label true  k b r = refl
 start-no-label false k b r = refl
+
+-- (plan 0.159 C4) a fresh block's room with words pushed (its code or the call), then code with no label: no label
+top-nl : ∀ (c : Bool) n rest → has-label rest ≡ false
+       → has-label (part c (sub t1 sp s2 ∷ li t2 (+ slots n) ∷ bgeu-fwd t1 t2 ∷ call-sym Once.Target.SymbolFresh.host-exhausted-symbol ∷ local-1 ∷ []) ++ rest) ≡ false
+top-nl true  n rest e = e
+top-nl false n rest e = e
+
+top-nl0 : ∀ (c : Bool) n
+        → has-label (part c (sub t1 sp s2 ∷ li t2 (+ slots n) ∷ bgeu-fwd t1 t2 ∷ call-sym Once.Target.SymbolFresh.host-exhausted-symbol ∷ local-1 ∷ [])) ≡ false
+top-nl0 true  n = refl
+top-nl0 false n = refl
 
 -- D488 (a3): a check's two parts (each its code or the call) have no label
 part-no-label : ∀ (c : Bool) (code : Program) → has-label code ≡ false → has-label (part c code) ≡ false
@@ -301,6 +307,23 @@ headView (instr-ctrl (c-branch-reg (cd-zf r) false m)) = hv-plain refl (λ _ _ _
 -- (plan 0.165 C1) the compare-and-branch
 headView (instr-ctrl (c-branch-reg (cd-cmp o r x) z m)) = hv-plain (cmpBr-nl o z (reg-for r) x (once m)) (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-free-chain _ _ _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+-- (plan 0.159) a register's memory word tested, and the push mode's words and calls: no label (their local `2:`/`3:`
+-- are not labels)
+headView (instr-ctrl (c-branch-reg (cd-mem r k) true m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-ctrl (c-branch-reg (cd-mem r k) false m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-ctrl (c-push r)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-ctrl (c-pop r)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-ctrl (c-push-at r k)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-ctrl (c-keep r)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-ctrl (c-call-top f)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+-- (plan 0.159 C3) a loop's hold on its free list
+headView (instr-list (l-take r n)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-list (l-give r n)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-list (l-bump r n)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-list (l-bumpt r n)) = hv-plain (top-nl (room-fits? n) n _ refl) (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-list l-fits) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-list (l-room n)) = hv-plain (top-nl0 (room-fits? n) n) (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-list (l-link r h)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 
 ------------------------------------------------------------------------
 -- …and the whole block-offset and scan-preservation development comes back.

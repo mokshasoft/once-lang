@@ -138,8 +138,8 @@ record Inst (ro : RegOps) : Set where
     inlL-ext   : ∀ {A B} (si : SigOpInfo A B) ls ls′ → (∀ i → ls i ≡ ls′ i) → RegOps.inlineL ro si ls ≡ RegOps.inlineL ro si ls′
     inlL-noimm : RegOps.imm-opnd ro ≡ false → ∀ {A B} (si : SigOpInfo A B) ls → RegOps.inlineL ro si ls ≡ RegOps.inline ro si
     memop : RegOps.mem-opnd ro ≡ true → FrameSemantics.fs-memop FS ≡ true
-    -- (plan 0.159) an immediate operand where the machine reads one (the flat machine's fit flag, `opnds-fit`)
-    immop : RegOps.imm-opnd ro ≡ true → FrameSemantics.fs-memop FS ≡ true
+    -- (plan 0.159) an immediate operand where the machine reads one (the flat machine's immediate flag, `opnds-fit`, D917)
+    immop : RegOps.imm-opnd ro ≡ true → FrameSemantics.fs-immop FS ≡ true
     -- plan 0.166 (D788): the machine clears at a buffer SigOp no more of the block than the checker keeps names out of
     sclob : FrameSemantics.fs-sclob FS ≤ RegOps.sig-clob ro
     -- (plan 0.159, the x86 divide) the machine's kill of `Output`/`Input1` is the target's (`RegOps.rkill`, what

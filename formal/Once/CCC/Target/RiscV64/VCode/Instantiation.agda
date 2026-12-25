@@ -13,7 +13,10 @@
 
 open import Data.Nat.Base using (_≤_)
 open import Data.Nat.Properties using (≤-refl)
-open import Relation.Binary.PropositionalEquality.Core using (refl)
+open import Relation.Binary.PropositionalEquality.Core using (refl; cong)
+import Once.Arith.Machine.ThreeAddr
+import Once.Arith.Machine.ChainLits
+import Once.SigOp.Info
 open import Once.IR.Semantics.Trace using (Interp)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics)
 open import Once.CCC.Target.RiscV64.FrameInstantiation using (rv64-frame-semantics)
@@ -28,8 +31,11 @@ module Once.CCC.Target.RiscV64.VCode.Instantiation where
 
 -- ★ the instantiation at the arch's register SigOps
 inst-riscv64 : ∀ (ι : Interp) (rooms : CanonicalName → ℕ) → Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics (rv64-frame-semantics ι rooms)) {rv64-frame-semantics ι rooms} Once.CCC.Target.RiscV64.RegSigop.reg-ops
-inst-riscv64 ι rooms = Once.LinCore.VCode.Apex.Instantiation.inst-of (fs-numerics (rv64-frame-semantics ι rooms)) {rv64-frame-semantics ι rooms} Once.CCC.Target.RiscV64.RegSigop.reg-ops (λ si ls → refl) (λ si ls ls′ q → refl) (λ _ si ls → refl) refl (λ ()) refl
-    (λ si ls → refl) (λ si ls ls′ q → refl) (λ _ si ls ls′ → refl)
+inst-riscv64 ι rooms = Once.LinCore.VCode.Apex.Instantiation.inst-of (fs-numerics (rv64-frame-semantics ι rooms)) {rv64-frame-semantics ι rooms} Once.CCC.Target.RiscV64.RegSigop.reg-ops (λ si ls → refl)
+    (λ si ls ls′ q → cong (Once.Arith.Machine.ThreeAddr.ThreeAddr.isChain Once.CCC.Target.RiscV64.RegSigop.arch)
+                          (Once.Arith.Machine.ChainLits.chainSemL-ext _ ls ls′ q (Once.SigOp.Info.SigOpInfo.sem si))) (λ ())
+    refl refl refl
+    (λ si ls → refl) (λ si ls ls′ q → refl) (λ ())
 
 -- ★ the emission's register count (`arch-gp`) within the frame semantics'
 kg-riscv64 : ∀ (ι : Interp) (rooms : CanonicalName → ℕ) → arch-gp riscv64 ≤ FrameSemantics.fs-gp (rv64-frame-semantics ι rooms)

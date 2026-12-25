@@ -565,15 +565,26 @@ ropndLits []       i       = nothing
 ropndLits (o ∷ os) zero    = ropndLit o
 ropndLits (o ∷ os) (suc i) = ropndLits os i
 
--- D646: operands the target reads: on a target that reads no word in memory (memop false), registers
--- alone (prototype: an immediate likewise, until the fit flag says the target takes one). Here, not in
+-- D646, D917: operands the target reads, at its two flags: `m`, a word in memory (`RegOps.mem-opnd`), and
+-- `i`, an immediate (`RegOps.imm-opnd`). A target that reads a word in memory reads an immediate (x86: every
+-- operand form; riscv64 an immediate alone, `addi`'s; one that reads neither, registers alone). Here, not in
 -- `Flat`, so that the file's symbol walk (`Target/<arch>/FileSymbols`) states its premise over it.
-ropnds-fit : Bool → List ROpnd → Bool
-ropnds-fit true  as                = true
-ropnds-fit false []                = true
-ropnds-fit false (ro-reg r ∷ os)   = ropnds-fit false os
-ropnds-fit false (ro-at r k ∷ os)  = false
-ropnds-fit false (ro-lit n ∷ os)   = false
+ropnds-fit : Bool → Bool → List ROpnd → Bool
+ropnds-fit true  i     as                = true
+ropnds-fit false i     []                = true
+ropnds-fit false i     (ro-reg r ∷ os)   = ropnds-fit false i os
+ropnds-fit false i     (ro-at r k ∷ os)  = false
+ropnds-fit false true  (ro-lit n ∷ os)   = ropnds-fit false true os
+ropnds-fit false false (ro-lit n ∷ os)   = false
+
+-- a fit at one flag for both (a pass's, which reads the memop flag alone: `VCode.Compile.LitFuse`, `ZfJoin`)
+-- is one at the target's two
+ropnds-fit-mm : ∀ m i as → ropnds-fit m m as ≡ true → ropnds-fit m i as ≡ true
+ropnds-fit-mm true  i as                f = refl
+ropnds-fit-mm false i []                f = refl
+ropnds-fit-mm false i (ro-reg r ∷ os)   f = ropnds-fit-mm false i os f
+ropnds-fit-mm false i (ro-at r k ∷ os)  ()
+ropnds-fit-mm false i (ro-lit n ∷ os)   ()
 
 -- ★ (plan 0.165 C1) A BRANCH'S CONDITION: a register's word as a tag (D629: the tag 0 or not), or a
 -- comparison of two words, signed at the target's width (`CmpOp.cmp-word`) — a compare whose `Bool` is
@@ -1926,12 +1937,12 @@ data ZfWriter : AbstractInstr → AbstractReg → Set where
   zw : ∀ {A B} (si : SigOpInfo A B) (as : List ROpnd) (g : ℕ) → zfRoot (SigOpInfo.sem si) (ropndLits as) ≡ true
      → ZfWriter (instr-reg-op (r-sigop si as (Gp g))) (Gp g)
 
-FitAt : Bool → Maybe ROpnd → Set
-FitAt m nothing  = ⊤
-FitAt m (just x) = ropnds-fit m (x ∷ []) ≡ true
+FitAt : Bool → Bool → Maybe ROpnd → Set
+FitAt m i nothing  = ⊤
+FitAt m i (just x) = ropnds-fit m i (x ∷ []) ≡ true
 
-CmpFit : Bool → AbstractInstr → Set
-CmpFit m i = FitAt m (cmp-opnd i)
+CmpFit : Bool → Bool → AbstractInstr → Set
+CmpFit m i j = FitAt m i (cmp-opnd j)
 
 ------------------------------------------------------------------------
 -- D159 / plan 0.89 Phase B: A PROGRAM IS A COMPILATION UNIT.

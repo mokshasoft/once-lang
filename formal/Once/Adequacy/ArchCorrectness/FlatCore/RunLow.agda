@@ -303,10 +303,10 @@ branch-mem-wf prog fs r k z m run h ftq =
 -- (plan 0.165 C1) the compare-and-branch of the run: its words `Int`s (`RunWF.branch-cmp-ok`)
 branch-cmp-wf : ∀ prog (fs : FlatState) o r x z m → RunLow prog fs → LocState.halted (floc fs) ≡ false
               → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg (cd-cmp o r x) z m))
-              → (FlatMachine.opnds-gated {FS} (falloc fs) (floc fs) (x ∷ []) Data.Bool.∧ FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) (x ∷ []) ≡ true)
+              → (FlatMachine.opnds-gated {FS} (falloc fs) (floc fs) (x ∷ []) Data.Bool.∧ FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) (FrameSemantics.fs-immop FS) (x ∷ []) ≡ true)
                 × (regRd (floc fs) r ≡ true) × Σ ℕ λ a → Σ ℕ λ y → RW.IntW (readReg (LocState.regs (floc fs)) r) a × (opndWord (floc fs) x ≡ just (SV-Lit fits-int y))
 branch-cmp-wf prog fs o r x z m run h ftq =
-  RW.branch-cmp-ok prog fs m z o (FlatMachine.opnds-gated {FS} (falloc fs) (floc fs) (x ∷ []) Data.Bool.∧ FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) (x ∷ []))
+  RW.branch-cmp-ok prog fs m z o (FlatMachine.opnds-gated {FS} (falloc fs) (floc fs) (x ∷ []) Data.Bool.∧ FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) (FrameSemantics.fs-immop FS) (x ∷ []))
     (regRd (floc fs) r) (readReg (LocState.regs (floc fs)) r) (opndWord (floc fs) x)
     (step-ok prog fs (instr-ctrl (c-branch-reg (cd-cmp o r x) z m)) run h ftq)
 

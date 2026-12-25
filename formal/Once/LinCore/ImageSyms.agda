@@ -707,9 +707,9 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
       refs-ok (instr-list (l-take _ _)) r jin m = []
       refs-ok (instr-list (l-give _ _)) r jin m = []
       refs-ok (instr-list (l-bump _ _)) r jin m = []
-      refs-ok (instr-list (l-bumpt _ _)) r jin m = inj₂ (there (here refl)) ∷ []
+      refs-ok (instr-list (l-bumpt _ _)) r jin m = inj₁ (there (here refl)) ∷ inj₂ (there (here refl)) ∷ []
       refs-ok (instr-list l-fits) r jin m = inj₁ (there (here refl)) ∷ inj₂ (there (here refl)) ∷ []
-      refs-ok (instr-list (l-room _)) r jin m = inj₂ (there (here refl)) ∷ []
+      refs-ok (instr-list (l-room _)) r jin m = inj₁ (there (here refl)) ∷ inj₂ (there (here refl)) ∷ []
       refs-ok (instr-list (l-link _ _)) r jin m = inj₁ (there (here refl)) ∷ []
       refs-ok (instr-ctrl (c-start _ _)) r jin m = inj₂ (there (here refl)) ∷ inj₁ (there (here refl)) ∷ []
       refs-ok (instr-ctrl c-leave) r jin m = inj₂ (here refl) ∷ []
@@ -886,9 +886,9 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         list-refs (Once.CCC.Machine.SMCore.l-take d k)  = (rec-G ∷ []) ∷ []
         list-refs (Once.CCC.Machine.SMCore.l-give d k)  = (rec-G ∷ []) ∷ []
         list-refs (Once.CCC.Machine.SMCore.l-bump d k)  = [] ∷ []
-        list-refs (Once.CCC.Machine.SMCore.l-bumpt d k) = (inj₂ (there (here refl)) ∷ []) ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-bumpt d k) = (rec-G ∷ inj₂ (there (here refl)) ∷ []) ∷ []
         list-refs Once.CCC.Machine.SMCore.l-fits        = (rec-G ∷ inj₂ (there (here refl)) ∷ []) ∷ []
-        list-refs (Once.CCC.Machine.SMCore.l-room n)    = (inj₂ (there (here refl)) ∷ []) ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-room n)    = (rec-G ∷ inj₂ (there (here refl)) ∷ []) ∷ []
         list-refs (Once.CCC.Machine.SMCore.l-link r h)  = (rec-G ∷ []) ∷ []
 
         heads-refs : ∀ c → All AllR (Once.CCC.Codegen.AllocExpand.heads C c)
@@ -1098,9 +1098,9 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         list-refs (Once.CCC.Machine.SMCore.l-take d k)  = (rec-G ∷ []) ∷ []
         list-refs (Once.CCC.Machine.SMCore.l-give d k)  = (rec-G ∷ []) ∷ []
         list-refs (Once.CCC.Machine.SMCore.l-bump d k)  = [] ∷ []
-        list-refs (Once.CCC.Machine.SMCore.l-bumpt d k) = (inj₂ (there (here refl)) ∷ []) ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-bumpt d k) = (rec-G ∷ inj₂ (there (here refl)) ∷ []) ∷ []
         list-refs Once.CCC.Machine.SMCore.l-fits        = (rec-G ∷ inj₂ (there (here refl)) ∷ []) ∷ []
-        list-refs (Once.CCC.Machine.SMCore.l-room n)    = (inj₂ (there (here refl)) ∷ []) ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-room n)    = (rec-G ∷ inj₂ (there (here refl)) ∷ []) ∷ []
         list-refs (Once.CCC.Machine.SMCore.l-link r h)  = (rec-G ∷ []) ∷ []
 
         heads-refs : ∀ c → All AllR (Once.CCC.Codegen.AllocExpand.heads C c)

@@ -161,6 +161,9 @@ record FrameSemantics : Set₁ where
     -- where it does not, a register SigOp with a word in memory faults, where the arch would emit
     -- its trap.
     fs-memop : Bool
+    -- | D917: whether the target reads a register SigOp's operand as an immediate (`RegOps.imm-opnd`): where
+    -- it does not (and reads none in memory, `SMCore.ropnds-fit`), a literal operand faults.
+    fs-immop : Bool
 
     -- | Slots are LINEAR from the frame base — the target's `[sp + k·word]`.
     -- This is what lets a stack POINTER (`AtStack f k`) be given an address.

@@ -33,7 +33,7 @@ module Once.CCC.Target.X86-64.VCode.Instantiation where
 inst-x86-64 : ∀ (ι : Interp) (rooms : CanonicalName → ℕ) → Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics (x86-64-frame-semantics ι rooms)) {x86-64-frame-semantics ι rooms} Once.CCC.Target.X86-64.RegSigop.reg-ops
 inst-x86-64 ι rooms = Once.LinCore.VCode.Apex.Instantiation.inst-of (fs-numerics (x86-64-frame-semantics ι rooms)) {x86-64-frame-semantics ι rooms} Once.CCC.Target.X86-64.RegSigop.reg-ops (λ si ls → refl)
     (λ si ls ls′ q → cong Once.Arith.Machine.Chain.safeDiv (Once.Arith.Machine.ChainLits.chainSemL-ext _ ls ls′ q (Once.SigOp.Info.SigOpInfo.sem si))) (λ ())
-    refl (λ _ → refl) refl
+    refl refl refl
     (λ si ls → refl) (λ si ls ls′ q → cong Once.Arith.Machine.Chain.divides (Once.Arith.Machine.ChainLits.chainSemL-ext _ ls ls′ q (Once.SigOp.Info.SigOpInfo.sem si))) (λ ())
 
 -- ★ the emission's register count (`arch-gp`) within the frame semantics'

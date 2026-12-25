@@ -85,6 +85,7 @@ import Once.LinCore.VCode.Sim.Base.Relation
 import Once.LinCore.VCode.Sim.Base.Recursion
 import Once.LinCore.VCode.Sim.Base.ListArm
 import Once.LinCore.VCode.Arm.ListMap.Cover
+import Once.LinCore.VCode.Arm.ListMap.CoverB
 import Once.LinCore.VCode.Arm.ListMap.CoverDec
 import Once.LinCore.VCode.Shape.ListMapLands
 open import Once.LinCore.VCode.Arm.ListMap.CoverDec (fs-numerics Mach) (fs-ffi Mach) bw using (ListView; listView; isMap; other)
@@ -143,6 +144,7 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
     module LAM = Once.LinCore.VCode.Sim.Base.ListArm.LA (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)
     module CMm = Once.LinCore.VCode.Arm.ListMap.Cover.CM (fs-numerics Mach) bw (univ ds f) NCTY
     module CDm = Once.LinCore.VCode.Arm.ListMap.CoverDec.CD (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst (univ ds f) NCTY
+    module CMB = Once.LinCore.VCode.Arm.ListMap.CoverB.CMB (fs-numerics Mach) bw (univ ds f) NCTY
     module RCB = Once.LinCore.VCode.Arm.Recursion.CallB.RCB (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)
 
   private
@@ -172,12 +174,20 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
   listCov : ∀ {Γ′} (ds′ : Defs Γ′) (F : LF) (A : LTy) {E} (alg : Tm Γ′ E (LF∙ F A) A) → Data.Bool.Base.Bool
   listCov = CDm.listCov
 
+  -- (plan 0.159 arm 6) …and a lent list write's key the lent cover reads (`CoverDec.CD.listCovB`)
+  listCovB : ∀ {Γ′} (ds′ : Defs Γ′) (F : LF) (A : LTy) {E} (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) → Data.Bool.Base.Bool
+  listCovB = CDm.listCovB
+
   -- ★★ what a list write's key owes (`Sim.Base.ListArm.ListOwed`: the core's run, the machine's call), where the cover
   -- does not read it
   postulate
     list-owed : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F A) A}
               → (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg) ∈ allK U → listOn (kfold {at = pa} ds′ F alg) ≡ true
               → listCov ds′ F A alg ≡ false → LAM.ListOwed ds′ pa alg
+    -- (plan 0.159 arm 6) …and a lent list write's key, where the lent cover does not read it
+    list-owedB : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {pa : SrcPath} {p : lentOn ≡ true} {alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A}
+               → (bsig (just (μt F ⊗t E)) One A , kbfold {at = pa} ds′ F p alg) ∈ allK U → listOn (kbfold {at = pa} ds′ F p alg) ≡ true
+               → listCovB ds′ F A alg ≡ false → LAM.ListOwedW ds′ pa (borrows p) alg
 
   -- ★★ (arm 2 B, R4) what the tree recursion's call owes, at a fold the recursion takes (`recOn`): the machine's call
   -- computes the core's run's value (R4); a lent fold's landing whole. (R2, its answer holds no cell:
@@ -688,12 +698,40 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
                  → LAM.ListOwed ds′ pa alg
     list-owed-at {F = F} {A = A} p l = list-owedV (listView F A) l (list-owed p l)
 
+    -- (plan 0.159 arm 6) the covered lent map's landing (`Shape.ListMapLands.LL.list-covB`); elsewhere `list-owedB`
+    list-covB : ∀ {Γ′} {ds′ : Defs Γ′} {E b₁ b₂} {pa : SrcPath} {p : lentOn ≡ true}
+                  {alg : Tm Γ′ (LF∙ (Kone ⊕f (Kb b₁ ⊗f Idf)) (μt (Kone ⊕f (Kb b₁ ⊗f Idf))) ⊗t E) (LF∙ (Kone ⊕f (Kb b₁ ⊗f Idf)) (μt (Kone ⊕f (Kb b₂ ⊗f Idf)))) (μt (Kone ⊕f (Kb b₂ ⊗f Idf)))}
+              → listOn (kbfold {at = pa} ds′ (Kone ⊕f (Kb b₁ ⊗f Idf)) p alg) ≡ true
+              → (C : CMB.CovMB ds′ alg) → EXM.plainE (Once.LinCore.VCode.Arm.ListMap.Cover.MapRead.h (CMB.CovMB.R C)) ≡ true
+              → LAM.ListOwedW ds′ pa (borrows {Kone ⊕f (Kb b₁ ⊗f Idf)} {E} p) alg
+    list-covB = Once.LinCore.VCode.Shape.ListMapLands.LL.list-covB Mach bw ds f k ro entry-frame entry-regs image (λ {s} {x} {y₀} → oV {s} {x} {y₀})
+
+    list-owedVB : ∀ {Γ′} {ds′ : Defs Γ′} {F A E} {pa : SrcPath} {p : lentOn ≡ true} {alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} (w : ListView F A)
+                → listOn (kbfold {at = pa} ds′ F p alg) ≡ true → (CDm.covVB ds′ w alg ≡ false → LAM.ListOwedW ds′ pa (borrows p) alg)
+                → LAM.ListOwedW ds′ pa (borrows p) alg
+    list-owedVB {ds′ = ds′} {alg = alg} (isMap b₁ b₂) l k′ = byC (CMB.covMB? ds′ alg) refl
+      where
+        byC : ∀ m → CMB.covMB? ds′ alg ≡ m → LAM.ListOwedW _ _ _ alg
+        byC nothing  e = k′ (cong CDm.covOfB e)
+        byC (just C) e = byP (EXM.plainE (Once.LinCore.VCode.Arm.ListMap.Cover.MapRead.h (CMB.CovMB.R C))) refl
+          where
+            byP : ∀ b → EXM.plainE (Once.LinCore.VCode.Arm.ListMap.Cover.MapRead.h (CMB.CovMB.R C)) ≡ b → LAM.ListOwedW _ _ _ alg
+            byP true  q = list-covB l C q
+            byP false q = k′ (trans (cong CDm.covOfB e) q)
+    list-owedVB other l k′ = k′ refl
+
+    list-owed-atB : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {pa : SrcPath} {p : lentOn ≡ true} {alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A}
+                  → (bsig (just (μt F ⊗t E)) One A , kbfold {at = pa} ds′ F p alg) ∈ allK U → listOn (kbfold {at = pa} ds′ F p alg) ≡ true
+                  → LAM.ListOwedW ds′ pa (borrows p) alg
+    list-owed-atB {F = F} {A = A} q l = list-owedVB (listView F A) l (list-owedB q l)
+
     list-lands : ∀ {σ′ : BSig} {Es S U′} {κ : Key σ′} {kc : Codeᴵ (top σ′ ⊳ Es ∣ cod σ′ ∷ S) U′} {r : Ret U′ VR.T₀}
                    {es : Slots (top σ′ ⊳ Es)} {a : MV (dom σ′)} {os : Stk S} {n σ h k₀}
                → listOn κ ≡ true → InvI (es ∥ a ∷ˢ os) r n h → In.CIn U (call κ ⨾ kc) → BR.BaseR (call κ ⨾ kc) r (es ∥ a ∷ˢ os) n σ k₀
                → BR.L.Land (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (StepI.i-call {κ = κ} {k = kc} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
     list-lands {κ = kfold {at = pa} ds′ F alg} l inv C b = LAM.land-list (list-owed-at (proj₁ C) l) StepI.i-call inv C b
-    list-lands {κ = kbfold _ _ _ _} () inv C b
+    -- (plan 0.159 arm 6) a lent list write's: the covered lent map's landing, elsewhere what its key owes
+    list-lands {κ = kbfold {at = pa} ds′ F p alg} l inv C b = LAM.land-list (list-owed-atB (proj₁ C) l) StepI.i-call inv C b
     list-lands {κ = kbody1 _ _ _} () inv C b
     list-lands {κ = kbodyω _ _ _} () inv C b
     list-lands {κ = kobs _ _ _}   () inv C b
@@ -734,7 +772,13 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
         ∧-ll false ()
         gs : ∀ {v m} → v ≡ just (store-map m) → genOf v ≡ true → ⊥
         gs refl ()
-    store-list {κ = kbfold _ _ _ _} q ()
+    store-list {κ = κ@(kbfold _ _ _ _)} q l = gs q (∧-ll (genOf (verdictOf κ)) l)
+      where
+        ∧-ll : ∀ a {b} → a Data.Bool.Base.∧ b ≡ true → a ≡ true
+        ∧-ll true  e = refl
+        ∧-ll false ()
+        gs : ∀ {v m} → v ≡ just (store-map m) → genOf v ≡ true → ⊥
+        gs refl ()
     store-list {κ = kbody1 _ _ _} () l
     store-list {κ = kbodyω _ _ _} () l
     store-list {κ = kobs _ _ _}   () l

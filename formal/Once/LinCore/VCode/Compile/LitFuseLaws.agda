@@ -73,6 +73,7 @@ open FlatStepsAPI {FS} using (FlatSteps; []; _∷_; Sound)
 
 private
   M = FrameSemantics.fs-memop FS
+  Im = FrameSemantics.fs-immop FS
 
 ------------------------------------------------------------------------
 -- WHAT THE PASS'S TEST GIVES, at the frame semantics
@@ -80,7 +81,7 @@ private
 
 FzGood : AbstractInstr → Set
 FzGood (instr-reg-op (r-sigop si as d)) =
-  (FrameSemantics.fs-rsig FS si (ropndLits as) ≡ true) × ((FrameSemantics.fs-rkill FS si (ropndLits as) ≡ false) × (ropnds-fit M as ≡ true))
+  (FrameSemantics.fs-rsig FS si (ropndLits as) ≡ true) × ((FrameSemantics.fs-rkill FS si (ropndLits as) ≡ false) × (ropnds-fit M Im as ≡ true))
 {-# CATCHALL #-}
 FzGood _ = ⊥
 
@@ -104,11 +105,11 @@ good-rs : ∀ {A B} (si : SigOpInfo A B) as d → good (instr-reg-op (r-sigop si
 good-rs si as d e =
   trans (rsig-eq si (ropndLits as)) (∧-l a (b ∧ c) e)
   , trans (rkill-eq si (ropndLits as)) (not-t _ (∧-l b c (∧-r a (b ∧ c) e)))
-  , subst (λ x → ropnds-fit x as ≡ true) memop (∧-r b c (∧-r a (b ∧ c) e))
+  , ropnds-fit-mm M Im as (subst (λ x → ropnds-fit x x as ≡ true) memop (∧-r b c (∧-r a (b ∧ c) e)))
   where
     a = RegOps.inline ro si ∨ RegOps.inlineL ro si (ropndLits as)
     b = not (RegOps.rkill ro si (ropndLits as))
-    c = ropnds-fit m as
+    c = ropnds-fit m m as
 
 ------------------------------------------------------------------------
 -- THE REWRITE AS A RELATION

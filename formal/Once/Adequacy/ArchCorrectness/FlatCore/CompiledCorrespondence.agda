@@ -185,7 +185,7 @@ CondW s (cd-tag r)     = ⊤
 CondW s (cd-cmp o r x) =
   (rreg s (RegRoles.areg roles r) < Once.SigOp.Words.IM (Once.CCC.FrameSemantics.fs-numerics FS))
   × (∀ w → opndM s x ≡ just w → w < Once.SigOp.Words.IM (Once.CCC.FrameSemantics.fs-numerics FS))
-  × (FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) (x ∷ []) ≡ true)
+  × (FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) (FrameSemantics.fs-immop FS) (x ∷ []) ≡ true)
 -- (bit equality with 0 needs no bound)
 CondW s (cd-zf r)      = ⊤
 CondW s (cd-mem r k)   = ⊤

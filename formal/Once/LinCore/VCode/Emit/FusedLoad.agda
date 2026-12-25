@@ -359,7 +359,7 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   module LitAt (d n : ℕ) (c₁ : VCode ℕ) (frm : ℕ) (bl : List (VBlock ℕ)) (e : Env) (m : Mem) (st : List Susp) (fs : FlatState)
                (Rn : Run (vstate frm bl (vlit {b = int} d (+ n) ⨾ c₁) e m st) fs)
                (lc : ldConst {int} (+ n) ≡ instr-load-const fits-int (+ n))
-               (im : RegOps.imm-opnd ro ≡ true → FrameSemantics.fs-memop FS ≡ true) where
+               (im : RegOps.imm-opnd ro ≡ true → FrameSemantics.fs-immop FS ≡ true) where
     i₀ = vlit {b = int} d (+ n)
     m₁ = run (ldConst {int} (+ n)) m
     lm = Mem.loc m

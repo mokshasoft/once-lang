@@ -332,6 +332,8 @@ listGate ds F alg = Data.Maybe.is-nothing (treeFold? ds F alg) Data.Bool.∧ Dat
 -- …on a key: an owned fold of the `general` verdict whose algebra writes a list
 listOn : ∀ {σ} → Key σ → Bool
 listOn κ@(kfold ds F alg) = genOf (verdictOf κ) Data.Bool.∧ listGate ds F alg
+-- (plan 0.159 arm 6 B0) …and a lent fold's (`Lowering.lentListArm?`)
+listOn κ@(kbfold ds F p alg) = genOf (verdictOf κ) Data.Bool.∧ listGate ds F alg
 {-# CATCHALL #-}
 listOn κ = Data.Bool.false
 
@@ -1283,6 +1285,7 @@ module Lowering (U : Univ)
 
   listArm? : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} (alg : Tm Γ E (LF∙ F A) A) → Maybe (VFun ℕ)
   listOr : ℕ → Maybe (VFun ℕ) → VFun ℕ → VFun ℕ
+  lentListArm? : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) → Maybe (VFun ℕ)
 
   -- ★ plan 0.159 T3b S2 (D768): a fold block's function, by its key's verdict (`verdictOf`): the arm
   -- where it is `forward-monoid`, else the image's code (D695: top level, so a proof names it)
@@ -1302,7 +1305,8 @@ module Lowering (U : Univ)
             → Maybe Verdict → VFun ℕ
   lentArmOr ds j F {E} p alg ev (just (forward-monoid r)) = lentFoldFun j (wsz E) r
   lentArmOr ds j F {E} {A} {pa = pa} p alg ev (just (general _))  =
-    recWrap j (recForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg) (lowBlock j (kbfold {at = pa} ds F p alg) ev)
+    recWrap j (recForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg)
+      (listOr j (lentListArm? ds j F alg) (lowBlock j (kbfold {at = pa} ds F p alg) ev))
   lentArmOr ds j F {E} {pa = pa} p alg ev (just (store-map m)) = lentBackOr j (wsz E) m (lowBlock j (kbfold {at = pa} ds F p alg) ev)
   lentArmOr ds j F {pa = pa} p alg ev nothing             = lowBlock j (kbfold {at = pa} ds F p alg) ev
 
@@ -1819,7 +1823,7 @@ module Lowering (U : Univ)
         lk : ℕ
         lk = if inpl then bodyL else linkL
         mk : List (VIns ℕ) × ℕ → VFun ℕ
-        mk (is , fr) = if inpl then inPlaceF is fr else fun j ps fr
+        mk (is , fr) = if inpl then inPlaceF is fr else if own then fun j ps fr
           ( when chain (vmov x₀ x ∷ []) (jmp firstL [])
           ∷ ret [] ∷ ret []
           ∷ firstC (jmp bodyL [])
@@ -1828,6 +1832,7 @@ module Lowering (U : Univ)
           ∷ linkC (jmp bodyL [])
           ∷ ret []
           ∷ ends (Data.Bool.not inpl))
+          else freshF is fr
           where
             -- ★ in place (bench/cata/hand/list-map.s): 0 the first cell kept, falling into 1 the round, whose test is one
             -- branch back, falling into 2 the end; 3 nil. Every way out returns the one word.
@@ -1837,6 +1842,17 @@ module Lowering (U : Univ)
                  ( (vmov r x ⨾ jmp 1 [])
                  ∷ seqI is (brt x 2 [] 1 [])
                  ∷ ret (r ∷ [])
+                 ∷ ret (x ∷ []) ∷ [])))
+            -- ★ (plan 0.159 arm 6) lent, destination passing (bench/cata/hand/list-map.s's borrowed loop): 0 the first
+            -- cell, the answer, on to 2; 1 a later cell, linked from the one before, falling into 2 the round, whose test
+            -- is one branch back to 1, falling into 3 the end: the last cell's link nil; 4 nil.
+            freshF : List (VIns ℕ) → ℕ → VFun ℕ
+            freshF is fr = mkFun (e-fn (nameOf j)) ps
+              (brt x 4 [] 0 [] , st fr (Data.List.map (vblock [])
+                 ( (valloc m wO ⨾ vmov r m ⨾ jmp 2 [])
+                 ∷ (valloc t wO ⨾ vst m cellLink t ⨾ vmov m t ⨾ jmp 2 [])
+                 ∷ seqI is (brt x 3 [] 1 [])
+                 ∷ (vtag t nullTag ⨾ vst m cellLink t ⨾ ret (r ∷ []))
                  ∷ ret (x ∷ []) ∷ [])))
 
     -- ★ C12 (bench/cata/hand/list-mapb.s): an element's work that asks tests. Each side ends in the step itself, so a
@@ -2726,6 +2742,13 @@ module Lowering (U : Univ)
     if listGate ds F alg then Data.Maybe.map (named j) (listLoop Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) F A (listWrite? ds F alg))
     else nothing
 
+  -- ★ (plan 0.159 arm 6 B0) THE LENT LIST WRITE, AN ARM OF THE LOWERING: as `listArm?`, at a lent fold's key
+  -- (`lentArmOr`'s `general` case): the written list's loop over the lent list (`ListWriteCode own = false`, its
+  -- `freshF`), the parameters `foldForm`'s at a lent fold (the list, then the environment's words)
+  lentListArm? ds j F {E} {A} alg =
+    if listGate ds F alg then Data.Maybe.map (named j) (listLoop Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) F A (listWrite? ds F alg))
+    else nothing
+
   listOr j (just w) d = w
   listOr j nothing  d = d
 
@@ -2735,6 +2758,13 @@ module Lowering (U : Univ)
   listArm-off ds j F {E} {A} alg e =
     Relation.Binary.PropositionalEquality.cong
       (λ b → if b then Data.Maybe.map (named j) (listLoop Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) F A (listWrite? ds F alg)) else nothing) e
+
+  -- …and at a lent fold's key
+  lentListArm-off : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) → listGate ds F alg ≡ Data.Bool.false
+                  → lentListArm? ds j F alg ≡ nothing
+  lentListArm-off ds j F {E} {A} alg e =
+    Relation.Binary.PropositionalEquality.cong
+      (λ b → if b then Data.Maybe.map (named j) (listLoop Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) F A (listWrite? ds F alg)) else nothing) e
 
   -- a fold that an arm of `blockFun` has already (a forward loop, a store-map's walk back)
   armed : ∀ {σ} → Key σ → Bool
@@ -2771,8 +2801,12 @@ module Lowering (U : Univ)
     where
       or : List (VFun ℕ) → List (VFun ℕ)
       taken : Maybe (List (VFun ℕ)) → List (VFun ℕ)
+      lentListed : Maybe (VFun ℕ) → List (VFun ℕ)
       taken (just _) = []
-      taken nothing  = or (foldForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg)
+      taken nothing  = lentListed (if genOf (verdictOf κ) then lentListArm? ds j F alg else nothing)
+      -- (plan 0.159 arm 6 B0: where the lent list write is the block's arm, `lentArmOr`, none)
+      lentListed (just g) = []
+      lentListed nothing  = or (foldForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg)
       or []       = formOf (one? (if armed κ then nothing else anyLent ds j F alg ev))
       or (g ∷ gs) = g ∷ gs
   {-# CATCHALL #-}

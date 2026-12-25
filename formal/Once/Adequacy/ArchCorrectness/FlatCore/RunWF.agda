@@ -1577,10 +1577,10 @@ branch-cmp-ok prog fs m z o g b v w nf =
 
 branch-cmp-wf : ∀ prog (fs : FlatState) o r x z m → RunAt prog fs → halted (floc fs) ≡ false
               → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg (cd-cmp o r x) z m))
-              → (opnds-gated (falloc fs) (floc fs) (x ∷ []) ∧ opnds-fit (FrameSemantics.fs-memop FS) (x ∷ []) ≡ true)
+              → (opnds-gated (falloc fs) (floc fs) (x ∷ []) ∧ opnds-fit (FrameSemantics.fs-memop FS) (FrameSemantics.fs-immop FS) (x ∷ []) ≡ true)
                 × (regRd (floc fs) r ≡ true) × Σ ℕ λ a → Σ ℕ λ y → IntW (readReg (regs (floc fs)) r) a × (opndWord (floc fs) x ≡ just (SV-Lit fits-int y))
 branch-cmp-wf prog fs o r x z m run h ftq =
-  branch-cmp-ok prog fs m z o (opnds-gated (falloc fs) (floc fs) (x ∷ []) ∧ opnds-fit (FrameSemantics.fs-memop FS) (x ∷ []))
+  branch-cmp-ok prog fs m z o (opnds-gated (falloc fs) (floc fs) (x ∷ []) ∧ opnds-fit (FrameSemantics.fs-memop FS) (FrameSemantics.fs-immop FS) (x ∷ []))
     (regRd (floc fs) r) (readReg (regs (floc fs)) r) (opndWord (floc fs) x)
     (step-ok prog fs (instr-ctrl (c-branch-reg (cd-cmp o r x) z m)) run h ftq)
 

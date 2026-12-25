@@ -69,7 +69,7 @@ open import Once.LinCore.Core.Meaning fmt ans
 open Sem using (Lᶜ; cataC; travC)
 open import Once.LinCore.Bridge.Expr.Translate fmt using (ty; Co⁺; apω; Rs; Lq; opL; numL; sigL; cast; clo; callM; k-callM; refL; mapT; layerEq; dist; coeL; coeR; pu; agree; split⁺; bindP; bind0; atEmpty; Lfst; Lsnd; Lmorph; mpath?; agree-or)
 open import Once.LinCore.Bridge.Expr.Translate fmt using (Pth; Rd; rd-path; rd-int; rd-float; rd-num; rd-pair; rd-coe; rd-app; rd-call; rd-fold; rd-foldA; rd-foldN; rd-closed; FDA; fda; CN; cn-unit; cn-closed; cn-coe; cn-app; foldOf; faRt; Lcn; fdc; fdc-coe; fc; fa-path; fa-coe; foldRd; PairRd; pr-fst; pr-snd; pairRd?; coeRd; k-Rt; rdw?; rdx?; pth?; Rt; scrutL; pairL; pthS)
-open import Once.LinCore.Bridge.Expr.Translate fmt using (Im; CP; cp; cp?; CL; cl-def; cl-poly; cl-coe; cl-coeC; cl?; appC; fnCast; CD; cd-β; cd?; appD; BL; bl-lam; bl?; appβ; lamB; k-lamB; orBody; atEmpty⊗; readClo; readB; appL; appR; appS; scrutA; lamOr; rdl?)
+open import Once.LinCore.Bridge.Expr.Translate fmt using (Im; CP; cp; cp?; CL; cl-def; cl-poly; cl-coe; cl-coeC; cl?; appC; fnCast; CD; cd-β; cd?; appD; BL; bl-lam; bl?; appβ; lamB; k-lamB; orBody; atEmpty⊗; readClo; readB; appL; appR; appF; appS; scrutA; lamOr; rdl?)
 open import Once.LinCore.Bridge.Expr.Translate fmt using (IsPj; pj-id; pj-fst; pj-snd; pjl; Arm; arm-map; arm-comp; arm?; ArmD; armOf; forkB)
 open import Once.Context using (⊑ᵘ-⊔ˡ; ⊑ᵘ-⊔ʳ; ⊑ᵘ-refl)
 open import Once.Surface.Map using (mp-id; mp-fst; mp-snd; mp-terminal; mp-inl; mp-inr; mp-initial; mp-apply; mp-In; mp-Out; mp-toFloat)
@@ -892,6 +892,18 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
       (rel-pairU Γ (pu f) (pu x) (agree (app {q = G.Many} f x)) (agree f) (agree x)
                  (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂)) (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))) rf rx)
 
+  -- ★ (plan 0.159 arm 6) AN APPLICATION whose function is read in place first (`appF`): the pair's first component
+  -- read (`rel-pairLU`) at the application's shares, then applied
+  appF-U : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m}
+             (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A) (me : Maybe (Rd f))
+         → Goal f → Goal x → RO f → RelU (agree (app {q = G.Many} f x)) (appF rs {Γ = Γ} f x me) (elaborate am (app {q = G.Many} f x))
+  appF-U {Γ = Γ} {Ψ₁} {Ψ₂} {A} {B} f x (just e) rf rx rrf =
+    rel-∘G (rel-apω {π = G.pure} {⌊ A ⌋} {⌊ B ⌋})
+      (rel-pairLU (⊑ᵖ-+ʳ (pu f) (pu x)) (agree x) (agree (app {q = G.Many} f x)) (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂)) (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂)))
+                  {r = Rt rs e (⊑ᵖ-+ˡ (pu f) (pu x))} {a′ = elaborate am f} {t = Lq rs x} {b′ = elaborate am x}
+                  (read-ok e (⊑ᵖ-+ˡ (pu f) (pu x)) (agree (app {q = G.Many} f x)) (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂)) rrf) rx)
+  appF-U f x nothing rf rx rrf = appS-U f x rf rx
+
   ≡→≈ : ∀ {X : Set} {m m′ : T∞ X} → m ≡ m′ → m ≈ m′
   ≡→≈ refl = ≈-refl
 
@@ -1047,9 +1059,9 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   -- ★ D495: a function off a path, its argument read in place first, against the
   -- IR's function-then-argument: the function's elaboration returns at once
   rel-appR : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m}
-               (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A) (mp : Maybe (Pth f)) (md : Maybe (Rd x))
-           → Goal f → Goal x → RO x → RelU (agree (app {q = G.Many} f x)) (appR rs {Γ = Γ} f x mp md) (elaborate am (app {q = G.Many} f x))
-  rel-appR {Γ = Γ} {Ψ₁} {Ψ₂} {A} {B} f x (just p) (just d) rf rx rrx =
+               (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A) (mp : Maybe (Pth f)) (md : Maybe (Rd x)) (me : Maybe (Rd f))
+           → Goal f → Goal x → RO f → RO x → RelU (agree (app {q = G.Many} f x)) (appR rs {Γ = Γ} f x mp md me) (elaborate am (app {q = G.Many} f x))
+  rel-appR {Γ = Γ} {Ψ₁} {Ψ₂} {A} {B} f x (just p) (just d) me rf rx rrf rrx =
     rel-≈ʳG (rel-∘G (rel-apω {π = G.pure} {⌊ A ⌋} {⌊ B ⌋}) (rel-∘GG {Rm = WPA (agree f) ⌊ A ⌋} (rel-sideU {Γ = Γ} {P = pu f} {Ψ = Ψ₁} {a = agree f} {A = ⌊ A ⌋} {B = ⌊ A ⌋ I.⇛[ G.pure ] ⌊ B ⌋} rf) (rel-scrutA {Γ = Γ} {Φ = pu f} x (just d) (agree f) rx rrx))) eq
     where
       q₁ = ⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂)
@@ -1071,8 +1083,8 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
           (≈-trans (bind-assoc _ _ _) (>>=-cong ≈-refl (λ _ → ret-bind)))
       eq : ∀ y → _ ≈ _
       eq y = ≈-trans (lhs y) (≈-sym (rhs y))
-  rel-appR {Γ = Γ} {Ψ₁} {Ψ₂} f x (just p) nothing rf rx rrx = appS-U f x rf rx
-  rel-appR {Γ = Γ} {Ψ₁} {Ψ₂} f x nothing md rf rx rrx  = appS-U f x rf rx
+  rel-appR {Γ = Γ} {Ψ₁} {Ψ₂} f x (just p) nothing me rf rx rrf rrx = appF-U f x me rf rx rrf
+  rel-appR {Γ = Γ} {Ψ₁} {Ψ₂} f x nothing md me rf rx rrf rrx  = appF-U f x me rf rx rrf
 
   -- ★ A PAIR: split by parts, or its first component read in place
   rel-pairLq : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (a : Expr Γ Ψ₁ A) (b : Expr Γ Ψ₂ B) (md : Maybe (PairRd a b))
@@ -1459,4 +1471,4 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
     let r = appS-U {Γ = Γ} f x (Lq-ok f rf) (Lq-ok x rx)
     in mkRelG λ {c} w → ≈-≈R (βLB l (Lq rs x) (split⁺ Γ (pu f) (pu x)) c) (relGOf r w)
   ok-appβ {Γ = Γ} f x nothing rf rx =
-    rel-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x) (Lq-ok f rf) (Lq-ok x rx) rx
+    rel-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x) (rdx? (pu x) (pu f) f) (Lq-ok f rf) (Lq-ok x rx) rf rx

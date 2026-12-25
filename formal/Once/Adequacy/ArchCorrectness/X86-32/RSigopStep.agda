@@ -294,7 +294,7 @@ block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rl rr gk = go
     g₂ = ∧-tt (present (decodeM b (opndWords (floc fs) as))) (proj₂ g₁)
     g₃ = ∧-tt (regIn FS d) (proj₂ g₂)
     g₄ = ∧-tt (FrameSemantics.fs-rsig FS si ls) (proj₂ g₃)
-    g₅ = ∧-tt (opnds-fit (FrameSemantics.fs-memop FS) as) (proj₂ g₄)
+    g₅ = ∧-tt (opnds-fit (FrameSemantics.fs-memop FS) (FrameSemantics.fs-immop FS) as) (proj₂ g₄)
     gT : opnds-gated (falloc fs) (floc fs) as ≡ true
     gT = proj₁ g₁
     xT : present (decodeM b (opndWords (floc fs) as)) ≡ true

@@ -809,6 +809,8 @@ fda? e                      = nothing
 -- a read that is a lent fold's answer, called with its accumulator (or a closed function of one)
 foldsA : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} → Rd e → Bool
 foldsA (rd-foldA c d)  = true
+-- (plan 0.159 arm 6: a lent fold's answer is fresh as an accumulator fold's is: `foldlL (mapL xs)` a read)
+foldsA (rd-fold c p)   = true
 foldsA (rd-foldN c d)  = true
 foldsA (rd-closed c d) = true
 foldsA (rd-coe c d)    = foldsA d
@@ -1230,8 +1232,30 @@ prSnd : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} {a : Expr 
 prSnd (just d) = Data.Maybe.map (pr-snd d) (prd? d)
 prSnd nothing  = nothing
 
+-- ★ (plan 0.159 arm 6) a read that BUILDS: a lent fold whose answer owns cells, somewhere in it (each such read allocates
+-- the answer afresh, where the other order would consume the structure in place)
+buildsRd : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} → Rd e → Bool
+buildsRd (rd-path d)           = false
+buildsRd (rd-int z)            = false
+buildsRd (rd-float d)          = false
+buildsRd (rd-num h o d)        = buildsRd d
+buildsRd (rd-pair da db)       = buildsRd da ∨ buildsRd db
+buildsRd (rd-coe c d)          = buildsRd d
+buildsRd (rd-app p d)          = buildsRd d
+buildsRd (rd-call c d)         = buildsRd d
+buildsRd {A = B} (rd-fold c p) = not (flat? B)
+buildsRd (rd-foldA c d)        = buildsRd d
+buildsRd (rd-foldN c d)        = false
+buildsRd (rd-closed c d)       = buildsRd d
+
 prFst : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} {a : Expr Γ Ψ₁ A} (b : Expr Γ Ψ₂ B) → Maybe (Rd a) → Maybe (PairRd a b)
-prFst b (just d) = just (pr-fst d)
+-- (a first component's read that builds is taken only where the second's is none: `chkL (mapL xs) + sumL xs` reads
+-- the sum first, the map then in place)
+prFst {a = a} b (just d) = if buildsRd d then orFst (prSnd (rdw? b)) else just (pr-fst d)
+  where
+    orFst : Maybe (PairRd a b) → Maybe (PairRd a b)
+    orFst (just q) = just q
+    orFst nothing  = just (pr-fst d)
 prFst b nothing  = prSnd (rdw? b)
 
 pairRd? : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (a : Expr Γ Ψ₁ A) (b : Expr Γ Ψ₂ B) → Maybe (PairRd a b)
@@ -1671,9 +1695,13 @@ module _ {L : Cx} (rs : Rs L) where
   k-appL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
          (d : Maybe (CP f)) → Blk (appL {Γ = Γ} f x d)
   appR : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
-       → Maybe (Pth f) → Maybe (Rd x) → LTm L (Co⁺ Γ (pu f +ᵖ pu x)) (ty B)
+       → Maybe (Pth f) → Maybe (Rd x) → Maybe (Rd f) → LTm L (Co⁺ Γ (pu f +ᵖ pu x)) (ty B)
+  appF : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
+       → Maybe (Rd f) → LTm L (Co⁺ Γ (pu f +ᵖ pu x)) (ty B)
+  k-appF : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
+         (e : Maybe (Rd f)) → Blk (appF {Γ = Γ} f x e)
   k-appR : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
-         (p : Maybe (Pth f)) (d : Maybe (Rd x)) → Blk (appR {Γ = Γ} f x p d)
+         (p : Maybe (Pth f)) (d : Maybe (Rd x)) (e : Maybe (Rd f)) → Blk (appR {Γ = Γ} f x p d e)
   appS : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
        → LTm L (Co⁺ Γ (pu f +ᵖ pu x)) (ty B)
   appD : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
@@ -1708,12 +1736,19 @@ module _ {L : Cx} (rs : Rs L) where
   -- ★ D495: a function read off a path, its argument read in place over the lent
   -- context first (the function evaluates at once, so the order is the IR's),
   -- then the function's share: a part both use is lent to the argument, not copied
-  appR {Γ = Γ} f x (just p) (just d) = apω ∘l (Lq f ⊗l lid) ∘l scrutA {Γ = Γ} {Φ = pu f} x (just d)
-  appR {Γ = Γ} f x (just p) nothing  = appS {Γ = Γ} f x
-  appR {Γ = Γ} f x nothing  md       = appS {Γ = Γ} f x
-  k-appR {Γ = Γ} f x (just p) (just d) = k-∘ k-apω (k-∘ (k-⊗ (Lq-blk f) k-id) (k-scrutA {Γ = Γ} {Φ = pu f} x (just d)))
-  k-appR {Γ = Γ} f x (just p) nothing  = k-appS {Γ = Γ} f x
-  k-appR {Γ = Γ} f x nothing  md       = k-appS {Γ = Γ} f x
+  appR {Γ = Γ} f x (just p) (just d) me = apω ∘l (Lq f ⊗l lid) ∘l scrutA {Γ = Γ} {Φ = pu f} x (just d)
+  appR {Γ = Γ} f x (just p) nothing  me = appF {Γ = Γ} f x me
+  appR {Γ = Γ} f x nothing  md       me = appF {Γ = Γ} f x me
+  k-appR {Γ = Γ} f x (just p) (just d) me = k-∘ k-apω (k-∘ (k-⊗ (Lq-blk f) k-id) (k-scrutA {Γ = Γ} {Φ = pu f} x (just d)))
+  k-appR {Γ = Γ} f x (just p) nothing  me = k-appF {Γ = Γ} f x me
+  k-appR {Γ = Γ} f x nothing  md       me = k-appF {Γ = Γ} f x me
+  -- ★ (plan 0.159 arm 6) a function that is itself a read (`foldlL (mapL xs)`: a closed fold of a lent fold's answer)
+  -- read in place FIRST over the lent context, as a pair's first component (`pairL`'s `pr-fst`), the argument then on
+  -- the context whole: the IR's order, and a part both use lent to the function, not copied (the lent map)
+  appF {Γ = Γ} f x (just e) = apω ∘l (lid ⊗l Lq x) ∘l lswap ∘l lentS {Γ = Γ} {Φ = pu x} {s = f} e
+  appF {Γ = Γ} f x nothing  = appS {Γ = Γ} f x
+  k-appF {Γ = Γ} f x (just e) = k-∘ k-apω (k-∘ (k-⊗ k-id (Lq-blk x)) (k-∘ k-swap (k-lentS {Γ = Γ} {Φ = pu x} {s = f} e)))
+  k-appF {Γ = Γ} f x nothing  = k-appS {Γ = Γ} f x
   -- ★ D522: a definition applied: its label called directly on the argument (the context split
   -- with the reference's empty share: a move), no closure built, no call through a code word
   -- ★ D522: a linked definition applied: β on its closed lambda (no captures: the context's
@@ -1735,7 +1770,7 @@ module _ {L : Cx} (rs : Rs L) where
   -- ★ D522: β — a lambda applied at once is its body, on the captures (split off as the closure
   -- would have taken them) and the argument; the body the closure would hold (`lamOr`'s choice)
   appβ {Γ = Γ} f x (just l) = lamB l ∘l (lid ⊗l Lq x) ∘l split⁺ Γ (pu f) (pu x)
-  appβ {Γ = Γ} f x nothing = appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x)
+  appβ {Γ = Γ} f x nothing = appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x) (rdx? (pu x) (pu f) f)
   lamB {Γ = Γ} (bl-lam {q' = G.Zero} p e) = Lq e ∘l bind0 {Γ = Γ} (pu e) (PU.agree-hd0 (agree e)) ∘l ρl ∘l (lid ⊗l drop)
   lamB {Γ = Γ} (bl-lam {q' = G.One} p e)  = orBody (Lq e ∘l bindP {Γ = Γ} (pu e)) (rdl? (tlP (pu e)) e) (λ d → Rt d (⊑ᵖ-hdw (pu e)))
   lamB {Γ = Γ} (bl-lam {q' = G.Many} p e) = orBody (Lq e ∘l bindP {Γ = Γ} (pu e)) (rdl? (tlP (pu e)) e) (λ d → Rt d (⊑ᵖ-hdw (pu e)))
@@ -1754,7 +1789,7 @@ module _ {L : Cx} (rs : Rs L) where
         (k-∘ k-lul (k-∘ (k-⊗ k-drop (Lq-blk x)) (k-split⁺ Γ (pu f) (pu x))))
   k-appC {Γ = Γ} f x nothing = k-appβ {Γ = Γ} f x (bl? f)
   k-appβ {Γ = Γ} f x (just l) = k-∘ (k-lamB l) (k-∘ (k-⊗ k-id (Lq-blk x)) (k-split⁺ Γ (pu f) (pu x)))
-  k-appβ {Γ = Γ} f x nothing = k-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x)
+  k-appβ {Γ = Γ} f x nothing = k-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x) (rdx? (pu x) (pu f) f)
   k-lamB {Γ = Γ} (bl-lam {q' = G.Zero} p e) =
     k-∘ (Lq-blk e) (k-∘ (k-bind0 {Γ = Γ} (pu e) (PU.agree-hd0 (agree e))) (k-∘ k-ρ (k-⊗ k-id k-drop)))
   k-lamB {Γ = Γ} (bl-lam {q' = G.One} p e) =

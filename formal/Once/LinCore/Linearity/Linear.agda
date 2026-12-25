@@ -127,7 +127,7 @@ module _ (lc : LTy → Bool) where
   appSite f x (just _) =
     if isJust (rdw? x) then [] else splitSiteP "a case combinator and its argument" (pu f) (pu x)
   appSite f x nothing =
-    if isJust (pth? f) ∧ isJust (rdx? (pu f) (pu x) x) then []
+    if (isJust (pth? f) ∧ isJust (rdx? (pu f) (pu x) x)) ∨ isJust (rdx? (pu x) (pu f) f) then []
     else splitSiteP "the function and the argument of an application" (pu f) (pu x)
 
   -- a closure whose environment holds a closure or a ν (so owns cells), at type `T`

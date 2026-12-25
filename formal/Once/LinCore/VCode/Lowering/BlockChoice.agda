@@ -60,7 +60,7 @@ private
   lentKey ds′ F p alg q (lent-nat _ _)  = ln q
 
 module Choice (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
-  open Lowering U ncty using (blockFun; armOr; lentArmOr; treeFreeOr; lowBlock; monoidFoldFun; lentFoldFun; recWrap; recForm; recForm-off; listOr; listArm?; listArm-off)
+  open Lowering U ncty using (blockFun; armOr; lentArmOr; treeFreeOr; lowBlock; monoidFoldFun; lentFoldFun; recWrap; recForm; recForm-off; listOr; listArm?; listArm-off; lentListArm-off)
   open In U using (CIn)
 
   -- ★ a recognised fold's block function is the arm's
@@ -112,11 +112,17 @@ module Choice (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F
     where
       go : ∀ s → lentBack ds′ (lent? F) alg ≡ s
          → lentArmOr ds′ j F {pa = pa} p alg e (just (storeOr s (monoidVerdict nothing lent-no-arm))) ≡ lowBlock j (kbfold {at = pa} ds′ F p alg) e
-      go nothing  q′ = cong (λ m → recWrap j m (lowBlock j (kbfold {at = pa} ds′ F p alg) e)) (recForm-off _ j _ _ ds′ F A alg (shut (recGate ds′ F alg) refl))
+      go nothing  q′ = cong₂ (λ m l → recWrap j m (listOr j l (lowBlock j (kbfold {at = pa} ds′ F p alg) e)))
+                             (recForm-off _ j _ _ ds′ F A alg (shut (recGate ds′ F alg) refl))
+                             (lentListArm-off ds′ j F alg (shutL (listGate ds′ F alg) refl))
         where
           shut : ∀ b → recGate ds′ F alg ≡ b → recGate ds′ F alg ≡ false
           shut false g = g
           shut true  g = ⊥-elim (na (rec-key (trans (cong₂ (λ s m → genOf (just (storeOr s (monoidVerdict m lent-no-arm))) ∧ recGate ds′ F alg) q′ q) g)))
+          -- (…and the lent list write's, plan 0.159 arm 6 B0)
+          shutL : ∀ b → listGate ds′ F alg ≡ b → listGate ds′ F alg ≡ false
+          shutL false g = g
+          shutL true  g = ⊥-elim (na (list-key (trans (cong₂ (λ s m → genOf (just (storeOr s (monoidVerdict m lent-no-arm))) ∧ listGate ds′ F alg) q′ q) g)))
       go (just x) q′ = ⊥-elim (na (store-key (cong₂ (λ s m → just (storeOr s (monoidVerdict m lent-no-arm))) q′ q)))
 
   -- ★ a type's free that is no tree's loop

@@ -71,12 +71,12 @@ open Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size word-eq us
 -- (`file-wf` at a room-checked image: the pass keeps its start first)
 wf-room : ∀ b rsv (t : AbstractTrace) (bs : List ArithBlock) (ex : List String)
         → ImageWF (Rooms.room-checks (FrameSemantics.fs-rooms FS) (instr-ctrl (c-start b rsv) ∷ t)) bs ex
-        → Data.List.Relation.Unary.All.All (CmpFit (FrameSemantics.fs-memop FS)) (Rooms.room-checks (FrameSemantics.fs-rooms FS) (instr-ctrl (c-start b rsv) ∷ t))
+        → Data.List.Relation.Unary.All.All (CmpFit (FrameSemantics.fs-memop FS) (FrameSemantics.fs-immop FS)) (Rooms.room-checks (FrameSemantics.fs-rooms FS) (instr-ctrl (c-start b rsv) ∷ t))
         → Backend.AsmWF B (Backend.file B (Rooms.room-checks (FrameSemantics.fs-rooms FS) (instr-ctrl (c-start b rsv) ∷ t)) (file-table (Backend.payload B) bs) ex)
 wf-room b rsv t bs ex w f =
   subst (λ p → Backend.AsmWF B (Backend.file B p (file-table (Backend.payload B) bs) ex)) (sym (Rooms.room-checks-∷ (FrameSemantics.fs-rooms FS) _ t))
         (file-wf b (Rooms.rsv-of (FrameSemantics.fs-rooms FS) (instr-ctrl (c-start b rsv) ∷ t)) (Rooms.room-rest (FrameSemantics.fs-rooms FS) _ t) bs ex (subst (λ p → ImageWF p bs ex) (Rooms.room-checks-∷ (FrameSemantics.fs-rooms FS) _ t) w)
-          (subst (Data.List.Relation.Unary.All.All (CmpFit (FrameSemantics.fs-memop FS))) (Rooms.room-checks-∷ (FrameSemantics.fs-rooms FS) _ t) f))
+          (subst (Data.List.Relation.Unary.All.All (CmpFit (FrameSemantics.fs-memop FS) (FrameSemantics.fs-immop FS))) (Rooms.room-checks-∷ (FrameSemantics.fs-rooms FS) _ t) f))
 
 -- a fetched instruction is a member, a member is fetched somewhere (both modes' tables: `Apex.Arch.Expansion`, `Apex.Arch.CallMode`)
 fetch-∈ : ∀ (xs : AbstractTrace) k {i} → fetch xs k ≡ just i → i ∈ xs

@@ -89,7 +89,7 @@ private
   ∧₂ false ()
 
 module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
-  open Lowering U ncty using (blockFun; armOr; lentArmOr; recWrap; recForm; listOr; listArm?; listArm-off; treeRecursion; treeAt; treeFields; lowBlock; module TreeRecCode; seqI; Code; svCE; mkFun; readsF; cellOff)
+  open Lowering U ncty using (blockFun; armOr; lentArmOr; recWrap; recForm; listOr; listArm?; listArm-off; lentListArm-off; treeRecursion; treeAt; treeFields; lowBlock; module TreeRecCode; seqI; Code; svCE; mkFun; readsF; cellOff)
   open import Once.LinCore.Image.Universe fmt bw using (module In)
   open In U using (CIn)
   open import Once.LinCore.Image.Machine fmt bw using (blockᴵ)
@@ -141,7 +141,10 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       go : ∀ m → verdictOf (kbfold {at = pa} ds′ F p alg) ≡ m → genOf m ≡ true
          → lentArmOr ds′ j F p alg ev (verdictOf (kbfold {at = pa} ds′ F p alg))
            ≡ recWrap j (recForm false j (wsz E) (wsz E ∷ upTo (wsz E)) ds′ F A alg) (lowBlock j (kbfold {at = pa} ds′ F p alg) ev)
-      go (just (general r))        q _ = cong (lentArmOr ds′ j F p alg ev) q
+      go (just (general r))        q _ =
+        trans (cong (lentArmOr ds′ j F p alg ev) q)
+              (cong (λ l → recWrap j (recForm false j (wsz E) (wsz E ∷ upTo (wsz E)) ds′ F A alg) (listOr j l (lowBlock j (kbfold {at = pa} ds′ F p alg) ev)))
+                    (lentListArm-off ds′ j F alg (gate-off _ (listWrite? ds′ F alg) _ (∧₂ (genOf (verdictOf (kbfold {at = pa} ds′ F p alg))) e))))
       go (just (forward-monoid r)) q ()
       go (just (store-map r))      q ()
       go nothing                   q ()

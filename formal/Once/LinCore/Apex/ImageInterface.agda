@@ -89,7 +89,7 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
       -- (decision c) its compares' operands are ones the target reads (`SMCore.CmpFit`): what the file's
       -- symbol walk reads (`Interface.file-wf`; riscv64 lowers any other compare to the trap). Owed by the
       -- emitter, like `Emitted.em-alloc`
-      core-fit : Data.List.Relation.Unary.All.All (CmpFit (FrameSemantics.fs-memop FS)) (shaped budget tail)
+      core-fit : Data.List.Relation.Unary.All.All (CmpFit (FrameSemantics.fs-memop FS) (FrameSemantics.fs-immop FS)) (shaped budget tail)
       -- (plan 0.159) by call every allocation writes Output, the register the routine answers in (`AllocTo`):
       -- what the call mode's simulation reads (`ArchCorrectness.ExpandSimCall`'s `out`)
       alloc-to : Data.List.Relation.Unary.All.All (AllocTo inl) (shaped budget tail)
