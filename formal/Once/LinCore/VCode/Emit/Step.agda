@@ -244,9 +244,9 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     stepIns (vtake _ _) L ()
     stepIns (vgive _ _) L ()
     stepIns (vbump _ _) L ()
-    stepIns (vbumpt _ _) L ()
+    stepIns (vbumpt d j) L _ _ q = syn L (CF.s-bumpt {Live.P L} d j) (λ _ _ ()) q refl
     stepIns (vroom n) L _ _ q = let r = step-vroom L q in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
-    stepIns vfits L ()
+    stepIns vfits L _ _ q = let r = step-vfits L q in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
 
     -- ★ a running state's step, its case's assumptions given (D652: a fused load and SigOp, their segment)
     stepLive : ∀ {σ fs} (L : Live σ fs) → Hyp L → ArmSeg σ fs

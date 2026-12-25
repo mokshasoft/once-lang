@@ -1398,10 +1398,20 @@ du_pushzM_602 v0 v1 v2 v3
   = coe
       du_pushIf_586 (coe v0)
       (coe
-         MAlonzo.Code.Once.CCC.Machine.Flat.du_tag'45'test_166
+         MAlonzo.Code.Once.CCC.Machine.SMCore.du_ifRd_1286
          (coe
-            MAlonzo.Code.Once.CCC.Machine.SMCore.du_atWord_1236
-            (coe d_loc_346 (coe v3)) (coe v1) (coe v2)))
+            MAlonzo.Code.Once.CCC.Machine.Flat.du_present_1054
+            (coe
+               MAlonzo.Code.Once.CCC.Machine.SMCore.d_frame'45'gate_2794 (coe v0)
+               (coe d_alloc_348 (coe v3)) (coe v1)
+               (coe
+                  MAlonzo.Code.Once.CCC.Machine.SMCore.du_sv'45'as'45'loc_2462
+                  (coe v2))))
+         (coe
+            MAlonzo.Code.Once.CCC.Machine.Flat.du_tag'45'test_166
+            (coe
+               MAlonzo.Code.Once.CCC.Machine.SMCore.du_atWord_1236
+               (coe d_loc_346 (coe v3)) (coe v1) (coe v2))))
       (coe
          MAlonzo.Code.Once.CCC.Machine.SMCore.du_atWord_1236
          (coe d_loc_346 (coe v3)) (coe v1) (coe v2))
@@ -1442,7 +1452,7 @@ du_popM_612 v0
              (coe
                 C_mem_350
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.Flat.du_pop'45'mem_2430
+                   MAlonzo.Code.Once.CCC.Machine.Flat.du_pop'45'mem_2428
                    (coe MAlonzo.Code.Once.CCC.Machine.SMCore.C_Output_58)
                    (coe
                       MAlonzo.Code.Once.CCC.Machine.SMCore.d_stackMem_1120 v1

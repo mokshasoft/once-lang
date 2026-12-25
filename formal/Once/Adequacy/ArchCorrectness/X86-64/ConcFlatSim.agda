@@ -174,6 +174,9 @@ module FlatSimulation = Once.Adequacy.ArchCorrectness.X86-64.FlatSimulation o FS
   using (ZeroFlag; b-cmp-reg-imm; room-step-x86; zroom-step-x86; lroom-step-x86; cpush-step-x86; cpush-at-null-x86; cpush-at-word-x86; brc-taken; mem-taken; zf-taken; start-step-x86; x86-64-block-steps; x86-64-link-claim; xrreg; module C; module CompiledCorrespondence)
 open FlatSimulation
 open FlatSimulation.CompiledCorrespondence using (CompiledCorr; module CompiledCorr)
+-- (D833 option a) a push function's allocation and its limit's read
+import Once.Adequacy.ArchCorrectness.X86-64.PushAlloc
+module PushAlloc = Once.Adequacy.ArchCorrectness.X86-64.PushAlloc o FS word-eq fmt-eq using (bumpt-step-x86; fits-step-x86)
 import Once.Adequacy.ArchCorrectness.X86-64.RSigopStep
 module RSigopStep = Once.Adequacy.ArchCorrectness.X86-64.RSigopStep o FS word-eq fmt-eq rsig-eq rkill-eq using (block-step-r-sigop; block-step-r-sigop-zf)
 open FlatSimulation.CompiledCorrespondence.CompiledCorr using (dataCorr; pc-off)
@@ -1015,13 +1018,15 @@ module InS = InSpace frame-range
 x86-64-supply : EE.Supply
 x86-64-supply = record
   { bss = x86-64-block-steps RSigopStep.block-step-r-sigop RSigopStep.block-step-r-sigop-zf ; sts = x86-64-stuck-steps
-  ; room-step = λ prog fs s k run cc st ls h ft → room-step-x86 prog fs s k cc st ls h ft (InS.sp-range (dataCorr cc))
+  ; room-step = λ prog fs s k run cc st ls fl h ft → room-step-x86 prog fs s k cc st ls fl h ft (InS.sp-range (dataCorr cc))
   ; zroom-step = zroom-step-x86
   ; lroom-step = lroom-step-x86
   ; cpush-step = cpush-step-x86
   ; cpush-at-step = λ { prog fs s r k (EE.pa-null om e) cc h ft sl ln →
                           Data.Sum.inj₁ (_ , refl , refl , refl , Data.Unit.tt , cpush-at-null-x86 prog fs s r k cc h ft om e)
                       ; prog fs s r k (EE.pa-word v om nz e) cc h ft sl ln → cpush-at-word-x86 prog fs s r k v cc h ft om nz e sl ln }
+  ; bumpt-step = PushAlloc.bumpt-step-x86
+  ; fits-step = PushAlloc.fits-step-x86
   ; start-step = λ prog fs s b rsv run cc h ft → start-step-x86 prog fs s b rsv cc h ft (InS.sp-range (dataCorr cc))
   ; frame-range = frame-range ; mod-eq = cong (λ n → 2 Data.Nat.Base.^ Once.Spec.Numerics.TargetNum.int-bits n) num-eq
   ; tag-fits = tag-fits ; lit-fits = lit-fits ; float-fits = float-fits

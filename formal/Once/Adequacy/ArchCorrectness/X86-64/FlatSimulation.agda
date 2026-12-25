@@ -3040,33 +3040,41 @@ block-step-alloc-heap : ∀ {hv : HeapView} prog fs s ar n → (cc : CompiledCor
   → BlockStep (C.FlatCorrespondence.extend-view hv (next-heap-ref (falloc fs)) n (C.FlatCorrespondence.FlatCorr.dom-fresh (dataCorr cc)) rm)
               prog fs s (instr-alloc-heap ar n)
 -- (plan 0.159) `mov d, r15 ; add r15, n*8`, the destination any register: the frontier is no abstract
--- register's (`alloc-not-heap`), so the `mov` keeps `%r15` (`r15-kept`) and the bump reads the old frontier
-block-step-alloc-heap {hv} prog fs s ar n cc h ft gk rr wf1 wfcl wfgp wf-heap wf-stack fresh-abs rm sp-fits =
-  post-add , exec-eq
-  , subst (λ t → CompiledCorr (C.FlatCorrespondence.extend-view hv (next-heap-ref (falloc fs)) n (C.FlatCorrespondence.FlatCorr.dom-fresh (dataCorr cc)) rm) prog t post-add)
-          (sym (straight-pass (instr-alloc-heap ar n) fs gk))
-          (record { dataCorr = dataPost ; pc-off = pco' ; ret-eq = ret-eq cc ; code-eq = code-eq cc })
+-- register's (`alloc-not-heap`), so the `mov` keeps `%r15` (`r15-kept`) and the bump reads the old frontier.
+-- (D833 option a) THE CORE, wherever its two instructions sit: an alloc-heap's block, or past a bump's check
+alloc-post : X.State → AbstractReg → ℕ → X.State
+alloc-post s ar n = record s { regs = xwriteReg (xwriteReg (xregs s) (reg-for ar) v₁) r15 (v₁ + slots n)
+                             ; flags = updateFlags (v₁ + slots n) v₁
+                             ; pc = pc s + 1 + 1 }
+  where v₁ = xreadReg (xregs s) r15
+
+alloc-core : ∀ {hv : HeapView} (cp : Program) fs (s : X.State) ar n
+  → (dc : C.FlatCorrespondence.FlatCorr hv fs s) → xhalted s ≡ false
+  → X.fetch cp (X.State.pc s) ≡ just (mov (reg (reg-for ar)) (reg r15))
+  → X.fetch cp (X.State.pc s + 1) ≡ just (add (reg r15) (imm (slots n)))
+  → Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.Realised x86-64-roles (role-of ar)
+  → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) Input1)
+  → sv-below (next-heap-ref (falloc fs)) (fclosure fs)
+  → (∀ i → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) (Gp i)))
+  → (∀ hl → HDom hv hl → svm-below (next-heap-ref (falloc fs)) (heapMem (floc fs) hl))
+  → (∀ (f : FrameSemantics.Frame FS) (k : Slot) → svm-below (next-heap-ref (falloc fs)) (stackMem (floc fs) f k))
+  → (∀ hl → ref-id (heap-ref hl) ≡ next-heap-ref (falloc fs) → heapMem (floc fs) hl ≡ nothing)
+  → (rm : C.FlatCorrespondence.Fresh hv n (X.readReg (xregs s) rsp))
+  → X.readReg (xregs s) rsp < X.W.modulus
+  → (X.exec 2 cp s ≡ just (alloc-post s ar n))
+    × C.FlatCorrespondence.FlatCorr (C.FlatCorrespondence.extend-view hv (next-heap-ref (falloc fs)) n (C.FlatCorrespondence.FlatCorr.dom-fresh dc) rm) (straight-go (instr-alloc-heap ar n) fs) (alloc-post s ar n)
+alloc-core {hv} cp fs s ar n dc halt-s fetch-mov fetch-add re wf1 wfcl wfgp wf-heap wf-stack fresh-abs rm sp-fits =
+  exec-eq , dataPost
   where
-    dc = dataCorr cc ; po = pc-off cc
-    re : Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.Realised x86-64-roles (role-of ar)
-    re = rr ar gk
-    halt-s : X.State.halted s ≡ false
-    halt-s = trans (C.FlatCorrespondence.FlatCorr.halt-eq dc) h
     v₁ : ℕ
     v₁ = xreadReg (xregs s) r15
-    fetch-mov : X.fetch (compile-trace prog) (X.State.pc s) ≡ just (mov (reg (reg-for ar)) (reg r15))
-    fetch-mov = trans (cong (X.fetch (compile-trace prog)) po)
-                      (fetch-block-head prog (fpc fs) (instr-alloc-heap ar n) ft)
     post-mov : X.State
     post-mov = record s { regs = xwriteReg (xregs s) (reg-for ar) v₁ ; pc = pc s + 1 }
-    step1 : X.step-not-halted (compile-trace prog) s ≡ just post-mov
-    step1 = step-mov-rr {compile-trace prog} {s} {reg-for ar} {r15} fetch-mov
+    step1 : X.step-not-halted cp s ≡ just post-mov
+    step1 = step-mov-rr {cp} {s} {reg-for ar} {r15} fetch-mov
     r15-kept : xreadReg (xregs post-mov) r15 ≡ v₁
     r15-kept = C.FlatCorrespondence.SetsRole.off-role (C.sets-role-at s ar v₁ (X.State.flags s) (pc s + 1) {re}) role-heap
                  (λ e → alloc-not-heap ar (sym e))
-    fetch-add : X.fetch (compile-trace prog) (X.State.pc post-mov) ≡ just (add (reg r15) (imm (slots n)))
-    fetch-add = trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) po)
-                      (fetch-block-2nd prog (fpc fs) (instr-alloc-heap ar n) ft)
     post-add : X.State
     post-add = record s { regs = xwriteReg (xwriteReg (xregs s) (reg-for ar) v₁) r15 (v₁ + slots n)
                         ; flags = updateFlags (v₁ + slots n) v₁
@@ -3079,21 +3087,21 @@ block-step-alloc-heap {hv} prog fs s ar n cc h ft gk rr wf1 wfcl wfgp wf-heap wf
                         sp-fits
     wrap-free : v₁ X.W.⊕ X.W.norm (slots n) ≡ v₁ + slots n
     wrap-free = trans (X.WL.⊕-normʳ v₁ (slots n)) (X.WL.⊕≡+ v₁ (slots n) no-wrap)
-    step2 : X.step-not-halted (compile-trace prog) post-mov ≡ just post-add
-    step2 = subst (λ w → X.step-not-halted (compile-trace prog) post-mov
+    step2 : X.step-not-halted cp post-mov ≡ just post-add
+    step2 = subst (λ w → X.step-not-halted cp post-mov
                          ≡ just (record post-mov { regs = xwriteReg (xregs post-mov) r15 w
                                                  ; flags = updateFlags w v₁
                                                  ; pc = pc post-mov + 1 }))
                   wrap-free
-                  (subst (λ u → X.step-not-halted (compile-trace prog) post-mov
+                  (subst (λ u → X.step-not-halted cp post-mov
                                 ≡ just (record post-mov { regs = xwriteReg (xregs post-mov) r15 (u X.W.⊕ X.W.norm (slots n))
                                                         ; flags = updateFlags (u X.W.⊕ X.W.norm (slots n)) u
                                                         ; pc = pc post-mov + 1 }))
                          r15-kept
-                         (step-add-ri {compile-trace prog} {post-mov} {r15} {slots n} fetch-add))
-    exec-eq : X.exec 2 (compile-trace prog) s ≡ just post-add
-    exec-eq = trans (exec-1 {compile-trace prog} {1} {s} {post-mov} halt-s step1 halt-s)
-                    (exec-1 {compile-trace prog} {0} {post-mov} {post-add} halt-s step2 halt-s)
+                         (step-add-ri {cp} {post-mov} {r15} {slots n} fetch-add))
+    exec-eq : X.exec 2 cp s ≡ just post-add
+    exec-eq = trans (exec-1 {cp} {1} {s} {post-mov} halt-s step1 halt-s)
+                    (exec-1 {cp} {0} {post-mov} {post-add} halt-s step2 halt-s)
     two : C.FlatCorrespondence.Sets2Roles s post-add (role-of ar) role-heap v₁ (v₁ + slots n)
     two = subst (λ q → C.FlatCorrespondence.Sets2Roles s (record s { regs = xwriteReg (xwriteReg (xregs s) q v₁) r15 (v₁ + slots n)
                                                                    ; flags = updateFlags (v₁ + slots n) v₁ ; pc = pc s + 1 + 1 })
@@ -3101,79 +3109,99 @@ block-step-alloc-heap {hv} prog fs s ar n cc h ft gk rr wf1 wfcl wfgp wf-heap wf
                 (sym (C.reg-for-areg ar))
                 (C.sets-2roles-x86 s (role-of ar) role-heap v₁ (v₁ + slots n) (updateFlags (v₁ + slots n) v₁) (pc s + 1 + 1) {re}
                    (alloc-not-heap ar))
-    dataPost : C.FlatCorrespondence.FlatCorr (C.FlatCorrespondence.extend-view hv (next-heap-ref (falloc fs)) n (C.FlatCorrespondence.FlatCorr.dom-fresh dc) rm)
-                          (straight-go (instr-alloc-heap ar n) fs) post-add
+    dataPost : C.FlatCorrespondence.FlatCorr (C.FlatCorrespondence.extend-view hv (next-heap-ref (falloc fs)) n (C.FlatCorrespondence.FlatCorr.dom-fresh dc) rm) (straight-go (instr-alloc-heap ar n) fs) post-add
     dataPost = C.FlatCorrespondence.sim-alloc-heap ar n fs s _ dc wf1 wfcl wfgp wf-heap wf-stack fresh-abs rm two
-    pco' : X.State.pc post-add ≡ blk-off prog (fpc (straight-go (instr-alloc-heap ar n) fs))
-    pco' = trans (trans (cong (λ p → (p + 1) + 1) po) (+-assoc (blk-off prog (fpc fs)) 1 1))
-                 (sym (blk-off-suc prog (fpc fs) (instr-alloc-heap ar n) ft))
+
+block-step-alloc-heap {hv} prog fs s ar n cc h ft gk rr wf1 wfcl wfgp wf-heap wf-stack fresh-abs rm sp-fits =
+  go (alloc-core (compile-trace prog) fs s ar n dc halt-s fetch-mov fetch-add (rr ar gk) wf1 wfcl wfgp wf-heap wf-stack fresh-abs rm sp-fits)
+  where
+    dc = dataCorr cc ; po = pc-off cc
+    halt-s : X.State.halted s ≡ false
+    halt-s = trans (C.FlatCorrespondence.FlatCorr.halt-eq dc) h
+    fetch-mov : X.fetch (compile-trace prog) (X.State.pc s) ≡ just (mov (reg (reg-for ar)) (reg r15))
+    fetch-mov = trans (cong (X.fetch (compile-trace prog)) po)
+                      (fetch-block-head prog (fpc fs) (instr-alloc-heap ar n) ft)
+    fetch-add : X.fetch (compile-trace prog) (X.State.pc s + 1) ≡ just (add (reg r15) (imm (slots n)))
+    fetch-add = trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) po)
+                      (fetch-block-2nd prog (fpc fs) (instr-alloc-heap ar n) ft)
+    post = alloc-post s ar n
+    go : (X.exec 2 (compile-trace prog) s ≡ just post)
+           × C.FlatCorrespondence.FlatCorr (C.FlatCorrespondence.extend-view hv (next-heap-ref (falloc fs)) n (C.FlatCorrespondence.FlatCorr.dom-fresh dc) rm) (straight-go (instr-alloc-heap ar n) fs) post
+       → BlockStep (C.FlatCorrespondence.extend-view hv (next-heap-ref (falloc fs)) n (C.FlatCorrespondence.FlatCorr.dom-fresh dc) rm) prog fs s (instr-alloc-heap ar n)
+    go (ex , d) =
+      post , ex
+      , subst (λ t → CompiledCorr (C.FlatCorrespondence.extend-view hv (next-heap-ref (falloc fs)) n (C.FlatCorrespondence.FlatCorr.dom-fresh dc) rm) prog t post) (sym (straight-pass (instr-alloc-heap ar n) fs gk))
+          (record { dataCorr = d ; pc-off = pco' ; ret-eq = ret-eq cc ; code-eq = code-eq cc })
+      where
+        pco' : X.State.pc post ≡ blk-off prog (fpc (straight-go (instr-alloc-heap ar n) fs))
+        pco' = trans (trans (cong (λ p → (p + 1) + 1) po) (+-assoc (blk-off prog (fpc fs)) 1 1))
+                     (sym (blk-off-suc prog (fpc fs) (instr-alloc-heap ar n) ft))
 
 -- Plan 0.123 A.4: THE ROOM CHECK, `leaq 8k(%r15), %r11 ; cmpq %rsp, %r11 ;
 -- jbe 1f ; call once_exhausted ; 1:`. The flat step is a no-op. If the sum is
 -- at or below the stack pointer the skip is taken: four steps, and only `r11`
 -- and the flags changed (`keeps-r11-x86`), so the correspondence carries over
 -- to the instruction past `1:`. If not, three steps reach the call, running.
-private
-  room-a2 : ∀ p → (p + 1) + 1 ≡ p + 2
-  room-a2 zero    = refl
-  room-a2 (suc p) = cong suc (room-a2 p)
-  room-a3 : ∀ p → ((p + 1) + 1) + 1 ≡ p + 3
-  room-a3 zero    = refl
-  room-a3 (suc p) = cong suc (room-a3 p)
-  room-a4 : ∀ p → suc (((p + 1) + 1) + 1) ≡ p + 4
-  room-a4 zero    = refl
-  room-a4 (suc p) = cong suc (room-a4 p)
-  room-a5 : ∀ p → suc (((p + 1) + 1) + 1) + 1 ≡ p + 5
-  room-a5 zero    = refl
-  room-a5 (suc p) = cong suc (room-a5 p)
-  -- the skip's flags (`jbe`: carry or zero) say below-or-equal, unsigned
-  be-≤ : ∀ a b → (a <ᵇ b) ∨ (a ≡ᵇ b) ≡ true → a ≤ b
-  be-≤ zero    b       _ = z≤n
-  be-≤ (suc a) zero    ()
-  be-≤ (suc a) (suc b) e = s≤s (be-≤ a b e)
+room-a2 : ∀ p → (p + 1) + 1 ≡ p + 2
+room-a2 zero    = refl
+room-a2 (suc p) = cong suc (room-a2 p)
+room-a3 : ∀ p → ((p + 1) + 1) + 1 ≡ p + 3
+room-a3 zero    = refl
+room-a3 (suc p) = cong suc (room-a3 p)
+room-a4 : ∀ p → suc (((p + 1) + 1) + 1) ≡ p + 4
+room-a4 zero    = refl
+room-a4 (suc p) = cong suc (room-a4 p)
+room-a5 : ∀ p → suc (((p + 1) + 1) + 1) + 1 ≡ p + 5
+room-a5 zero    = refl
+room-a5 (suc p) = cong suc (room-a5 p)
+-- the skip's flags (`jbe`: carry or zero) say below-or-equal, unsigned
+be-≤ : ∀ a b → (a <ᵇ b) ∨ (a ≡ᵇ b) ≡ true → a ≤ b
+be-≤ zero    b       _ = z≤n
+be-≤ (suc a) zero    ()
+be-≤ (suc a) (suc b) e = s≤s (be-≤ a b e)
 
 -- D488 (a3): THE CHECK IS TWO PARTS against the limit `L`, record word 0: the
 -- cells' (`frontier + 8h ≤ L`) and the stack's (`L + 8s ≤ %rsp`). Each part, run
 -- from a state whose code there is the part's, either keeps every role, memory
 -- and the halt flag and moves past it (and says its compare), or reaches the
 -- call of `once_exhausted`.
-private
-  CodeAt : Program → ℕ → Program → Set
-  CodeAt cp p R = ∀ n → X.fetch cp (p + n) ≡ X.fetch (drop n R) zero
+CodeAt : Program → ℕ → Program → Set
+CodeAt cp p R = ∀ n → X.fetch cp (p + n) ≡ X.fetch (drop n R) zero
 
-  kr-refl : ∀ (s : X.State) → C.FlatCorrespondence.KeepsRoles s s
-  kr-refl s = record { kr-role = λ _ → refl ; kr-mem = refl ; kr-halt = refl }
+kr-refl : ∀ (s : X.State) → C.FlatCorrespondence.KeepsRoles s s
+kr-refl s = record { kr-role = λ _ → refl ; kr-mem = refl ; kr-halt = refl }
 
-  kr-trans : ∀ {a b c : X.State} → C.FlatCorrespondence.KeepsRoles a b → C.FlatCorrespondence.KeepsRoles b c
-           → C.FlatCorrespondence.KeepsRoles a c
-  kr-trans k₁ k₂ = record
-    { kr-role = λ ρ {re} → trans (C.FlatCorrespondence.KeepsRoles.kr-role k₂ ρ {re}) (C.FlatCorrespondence.KeepsRoles.kr-role k₁ ρ {re})
-    ; kr-mem  = trans (C.FlatCorrespondence.KeepsRoles.kr-mem k₂) (C.FlatCorrespondence.KeepsRoles.kr-mem k₁)
-    ; kr-halt = trans (C.FlatCorrespondence.KeepsRoles.kr-halt k₂) (C.FlatCorrespondence.KeepsRoles.kr-halt k₁) }
+kr-trans : ∀ {a b c : X.State} → C.FlatCorrespondence.KeepsRoles a b → C.FlatCorrespondence.KeepsRoles b c
+         → C.FlatCorrespondence.KeepsRoles a c
+kr-trans k₁ k₂ = record
+  { kr-role = λ ρ {re} → trans (C.FlatCorrespondence.KeepsRoles.kr-role k₂ ρ {re}) (C.FlatCorrespondence.KeepsRoles.kr-role k₁ ρ {re})
+  ; kr-mem  = trans (C.FlatCorrespondence.KeepsRoles.kr-mem k₂) (C.FlatCorrespondence.KeepsRoles.kr-mem k₁)
+  ; kr-halt = trans (C.FlatCorrespondence.KeepsRoles.kr-halt k₂) (C.FlatCorrespondence.KeepsRoles.kr-halt k₁) }
 
-  -- what a part's run gives: past it, roles kept, its compare (`P`) — or the call
-  PartRun : Program → X.State → ℕ → Set → Set
-  PartRun cp s len P =
-      Σ ℕ (λ c → Σ X.State (λ s' → (∀ n → X.exec (c + n) cp s ≡ X.exec n cp s')
-                × C.FlatCorrespondence.KeepsRoles s s' × pc s' ≡ pc s + len × P))
-    ⊎ Σ ℕ (λ c → Σ X.State (λ s' → (X.exec c cp s ≡ just s') × xhalted s' ≡ false
-                × X.fetch cp (pc s') ≡ just (call-sym host-exhausted-symbol)))
+-- what a part's run gives: past it, roles kept, its compare (`P`) — or the call
+PartRun : Program → X.State → ℕ → Set → Set
+PartRun cp s len P =
+    Σ ℕ (λ c → Σ X.State (λ s' → (∀ n → X.exec (c + n) cp s ≡ X.exec n cp s')
+              × C.FlatCorrespondence.KeepsRoles s s' × pc s' ≡ pc s + len × P))
+  ⊎ Σ ℕ (λ c → Σ X.State (λ s' → (X.exec c cp s ≡ just s') × xhalted s' ≡ false
+              × X.fetch cp (pc s') ≡ just (call-sym host-exhausted-symbol)))
 
-  -- the limit's word, read at the record's symbol
-  lim-read : ∀ {hv : HeapView} {fs : FlatState} (s : X.State) → C.FlatCorrespondence.FlatCorr hv fs s
-           → C.FlatCorrespondence.HeapView.hstarted hv ≡ true
-           → X.readMem (memory s) (X.effectiveAddr s (rip+sym alloc-record-symbol 0)) ≡ just (C.FlatCorrespondence.HeapView.hlim hv)
-  lim-read {hv} s dc st = trans (cong (X.readMem (memory s)) (+-identityʳ X.heap-base)) (C.FlatCorrespondence.FlatCorr.lim-eq dc st)
+-- the limit's word, read at the record's symbol
+lim-read : ∀ {hv : HeapView} {fs : FlatState} (s : X.State) → C.FlatCorrespondence.FlatCorr hv fs s
+         → C.FlatCorrespondence.HeapView.hstarted hv ≡ true
+         → X.readMem (memory s) (X.effectiveAddr s (rip+sym alloc-record-symbol 0)) ≡ just (C.FlatCorrespondence.HeapView.hlim hv)
+lim-read {hv} s dc st = trans (cong (X.readMem (memory s)) (+-identityʳ X.heap-base)) (C.FlatCorrespondence.FlatCorr.lim-eq dc st)
 
 heap-part : ∀ {hv : HeapView} {fs : FlatState} (cp : Program) (s : X.State) (h : ℕ) (R : Program)
-  → C.FlatCorrespondence.FlatCorr hv fs s → C.FlatCorrespondence.HeapView.hstarted hv ≡ true → xhalted s ≡ false
+  → C.FlatCorrespondence.FlatCorr hv fs s → C.FlatCorrespondence.HeapView.hstarted hv ≡ true
+  → C.FlatCorrespondence.HeapView.hfront hv ≤ C.FlatCorrespondence.HeapView.hlim hv → xhalted s ≡ false
   → CodeAt cp (pc s) (heap-code h ++ R)
   → PartRun cp s (length (heap-code h))
       (C.FlatCorrespondence.HeapView.hfront hv + slots h ≤ C.FlatCorrespondence.HeapView.hlim hv)
-heap-part {hv} cp s zero R dc st halt-s code =
+heap-part {hv} cp s zero R dc st fl halt-s code =
   inj₁ (0 , s , (λ n → refl) , kr-refl s , sym (+-identityʳ (pc s))
-       , subst (_≤ C.FlatCorrespondence.HeapView.hlim hv) (sym (+-identityʳ _)) (C.FlatCorrespondence.HeapView.front-lim hv st))
-heap-part {hv} cp s h@(suc _) R dc st halt-s code = go (X.Flags.cf (flags s2) ∨ X.Flags.zf (flags s2)) refl
+       , subst (_≤ C.FlatCorrespondence.HeapView.hlim hv) (sym (+-identityʳ _)) fl)
+heap-part {hv} cp s h@(suc _) R dc st _ halt-s code = go (X.Flags.cf (flags s2) ∨ X.Flags.zf (flags s2)) refl
   where
     L = C.FlatCorrespondence.HeapView.hlim hv
     m = rip+sym alloc-record-symbol 0
@@ -3228,19 +3256,18 @@ heap-part {hv} cp s h@(suc _) R dc st halt-s code = go (X.Flags.cf (flags s2) �
                     (exec-1 {cp} {0} {s2} {s3} halt-s st2 halt-s))
 
 -- ★ (the other tree walks W4) A CHECKED PUSH'S CHECK (`push-room`): the frontier below the stack pointer
-private
-  push-a3 : ∀ p → suc ((p + 1) + 1) ≡ p + 3
-  push-a3 zero    = refl
-  push-a3 (suc p) = cong suc (push-a3 p)
-  push-a4 : ∀ p → suc ((p + 1) + 1) + 1 ≡ p + 4
-  push-a4 zero    = refl
-  push-a4 (suc p) = cong suc (push-a4 p)
-  -- the skip's flag (`jb`: carry) says below, unsigned
-  b-< : ∀ a b → (a <ᵇ b) ≡ true → a < b
-  b-< zero    zero    ()
-  b-< zero    (suc b) _ = s≤s z≤n
-  b-< (suc a) zero    ()
-  b-< (suc a) (suc b) e = s≤s (b-< a b e)
+push-a3 : ∀ p → suc ((p + 1) + 1) ≡ p + 3
+push-a3 zero    = refl
+push-a3 (suc p) = cong suc (push-a3 p)
+push-a4 : ∀ p → suc ((p + 1) + 1) + 1 ≡ p + 4
+push-a4 zero    = refl
+push-a4 (suc p) = cong suc (push-a4 p)
+-- the skip's flag (`jb`: carry) says below, unsigned
+b-< : ∀ a b → (a <ᵇ b) ≡ true → a < b
+b-< zero    zero    ()
+b-< zero    (suc b) _ = s≤s z≤n
+b-< (suc a) zero    ()
+b-< (suc a) (suc b) e = s≤s (b-< a b e)
 
 -- …past it: the state with the compare's flags, four instructions on (every register, memory, the halt flag kept)
 PushRoom : Program → X.State → Set → Set
@@ -3465,6 +3492,8 @@ private
     Σ HeapView (λ hv′ → (C.FlatCorrespondence.HeapView.hfront hv′ ≡ C.FlatCorrespondence.HeapView.hfront hv)
       × (C.FlatCorrespondence.HeapView.hstarted hv′ ≡ C.FlatCorrespondence.HeapView.hstarted hv)
       × (C.FlatCorrespondence.HeapView.hlim hv′ ≤ C.FlatCorrespondence.HeapView.hlim hv)
+      -- (D833 option a) the frontier below the limit, kept: the view no longer says it
+      × (C.FlatCorrespondence.HeapView.hfront hv ≤ C.FlatCorrespondence.HeapView.hlim hv → C.FlatCorrespondence.HeapView.hfront hv′ ≤ C.FlatCorrespondence.HeapView.hlim hv′)
       × (∀ ℓ → C.FlatCorrespondence.HeapView.caddr hv′ ℓ ≡ C.FlatCorrespondence.HeapView.caddr hv ℓ)
       × Σ ℕ (λ c → Σ X.State (λ s′ → (∀ n → X.exec (c + n) cp s ≡ X.exec n cp s′)
           × C.FlatCorrespondence.FlatCorr hv′ fs s′
@@ -3518,7 +3547,7 @@ lower-part {hv} {fs} cp s h k R dc st halt-s rsp<mod code = go (X.Flags.cf (flag
     idx n = trans (cong (n +_) e4) (trans (+-comm n (p + 4)) (+-assoc p 4 n))
     go : ∀ bb → (X.Flags.cf (flags s3) ∨ X.Flags.zf (flags s3)) ≡ bb → LowerRun hv fs cp s k ⊎ Exhausts cp s
     -- the stack fits above the limit: on, past the slow path
-    go true be = inj₁ (hv , refl , refl , ≤-refl , (λ _ → refl) , 5 , s5 , ex , C.FlatCorrespondence.keep-all dc kr5
+    go true be = inj₁ (hv , refl , refl , ≤-refl , (λ x → x) , (λ _ → refl) , 5 , s5 , ex , C.FlatCorrespondence.keep-all dc kr5
                       , C.FlatCorrespondence.KeepsRoles.kr-halt kr5
                       , (λ a _ → cong (λ mm → mm a) (C.FlatCorrespondence.KeepsRoles.kr-mem kr5))
                       , nx p 12 (idx 8)
@@ -3581,7 +3610,7 @@ lower-part {hv} {fs} cp s h k R dc st halt-s rsp<mod code = go (X.Flags.cf (flag
                  (trans (exec-1 {cp} {2} {s4} {s5} halt-s st4 halt-s)
                  (trans (exec-1 {cp} {1} {s5} {s6} halt-s st5 halt-s)
                         (exec-1 {cp} {0} {s6} {s7} halt-s st6 halt-s))))))
-        fit true be′ = inj₁ (hv′ , refl , sym st , L′≤L , (λ _ → refl) , 12 , s12 , ex , d12 , refl , mem12 , e13 , lim12)
+        fit true be′ = inj₁ (hv′ , refl , sym st , L′≤L , (λ _ → fl) , (λ _ → refl) , 12 , s12 , ex , d12 , refl , mem12 , e13 , lim12)
           where
             lf : hf + slots (h + k) ≤ rsp0
             lf = subst (λ z → z + slots (h + k) ≤ rsp0) (C.FlatCorrespondence.FlatCorr.frontier-eq dc)
@@ -3596,7 +3625,7 @@ lower-part {hv} {fs} cp s h k R dc st halt-s rsp<mod code = go (X.Flags.cf (flag
                      (subst (rsp0 ≤_) (+-comm L (slots k)) (Data.Nat.Properties.<⇒≤ below))
             fl : hf ≤ L′
             fl = m+n≤o⇒m≤o∸n hf fit′
-            hv′ = C.FlatCorrespondence.start-view hv L′ fl
+            hv′ = C.FlatCorrespondence.start-view hv L′
             s7 : X.State
             s7 = record s6 { pc = suc (pc s6 + 1) }
             st6 : X.step-not-halted cp s6 ≡ just s7
@@ -3647,7 +3676,7 @@ lower-part {hv} {fs} cp s h k R dc st halt-s rsp<mod code = go (X.Flags.cf (flag
                     (C.keeps-r11-x86 s9 _ _ _)
             sm : C.FlatCorrespondence.SetsMem s10 s11 X.heap-base L′
             sm = subst₂ (λ a v → C.FlatCorrespondence.SetsMem s10 s11 a v) (+-identityʳ X.heap-base) Lw-eq (C.sets-mem-x86 s10 _ _ _ _)
-            d11 = C.FlatCorrespondence.sim-set-lim fs s10 s11 L′ fl d10 sm
+            d11 = C.FlatCorrespondence.sim-set-lim fs s10 s11 L′ d10 sm
             d12 : C.FlatCorrespondence.FlatCorr hv′ fs s12
             d12 = C.FlatCorrespondence.keep-all d11 (record { kr-role = λ _ → refl ; kr-mem = refl ; kr-halt = refl })
             mem12 : ∀ a → C.FlatCorrespondence.HeapView.lo hv ≤ a → X.State.memory s12 a ≡ X.State.memory s a
@@ -4013,6 +4042,7 @@ cpush-at-word-x86 {hv} prog fs s r k v cc h ft om nz step-eq sl no-link = by (pu
 room-step-x86 : ∀ {hv : HeapView} prog fs s k → CompiledCorr hv prog fs s
   → C.FlatCorrespondence.HeapView.hstarted hv ≡ true
   → C.FlatCorrespondence.HeapView.hlim hv ≤ X.readReg (xregs s) rsp
+  → C.FlatCorrespondence.HeapView.hfront hv ≤ C.FlatCorrespondence.HeapView.hlim hv
   → halted (floc fs) ≡ false
   → fetch prog (fpc fs) ≡ just (instr-room k)
   → xreadReg (xregs s) rsp < X.W.modulus
@@ -4026,7 +4056,7 @@ room-step-x86 : ∀ {hv : HeapView} prog fs s k → CompiledCorr hv prog fs s
     ⊎ Σ ℕ (λ c → Σ X.State (λ s' → (X.exec c (compile-trace prog) s ≡ just s')
                 × xhalted s' ≡ false
                 × X.fetch (compile-trace prog) (pc s') ≡ just (call-sym host-exhausted-symbol)))
-room-step-x86 {hv} prog fs s k cc st ls h ft rsp<mod = by-s (Room.room-s k) refl
+room-step-x86 {hv} prog fs s k cc st ls fl h ft rsp<mod = by-s (Room.room-s k) refl
   where
     dc = dataCorr cc ; po = pc-off cc
     cp = compile-trace prog
@@ -4060,7 +4090,7 @@ room-step-x86 {hv} prog fs s k cc st ls h ft rsp<mod = by-s (Room.room-s k) refl
     land = room-land prog fs s k cc ft
     by-s : ∀ q → Room.room-s k ≡ q → Res
     -- no stack words: the cells' part, at the same view
-    by-s zero e = by-h (heap-part cp s hh rest dc st halt-s code-h)
+    by-s zero e = by-h (heap-part cp s hh rest dc st fl halt-s code-h)
       where
         code-h : CodeAt cp (pc s) (H ++ rest)
         code-h n = trans (code-at n) (cong (λ q → X.fetch (drop n (room-code hh q ++ rest)) zero) e)
@@ -4084,8 +4114,8 @@ room-step-x86 {hv} prog fs s k cc st ls h ft rsp<mod = by-s (Room.room-s k) refl
                      (trans (cong (λ r → room-code hh r ++ rest) e) (++-assoc W H rest)))
         by-w : LowerRun hv fs cp s (suc q) ⊎ Exhausts cp s → Res
         by-w (inj₂ r) = inj₂ r
-        by-w (inj₁ (hv′ , hf , hs , ll , ca₂ , c₂ , s₂ , ex₂ , d₂ , halt₂ , mem₂ , pc₂ , lim₂)) =
-          by-h (heap-part cp s₂ hh rest d₂ (trans hs st) halt₂′ code-h)
+        by-w (inj₁ (hv′ , hf , hs , ll , fl′ , ca₂ , c₂ , s₂ , ex₂ , d₂ , halt₂ , mem₂ , pc₂ , lim₂)) =
+          by-h (heap-part cp s₂ hh rest d₂ (trans hs st) (fl′ fl) halt₂′ code-h)
           where
             halt₂′ : xhalted s₂ ≡ false
             halt₂′ = trans halt₂ halt-s
@@ -4137,6 +4167,7 @@ start-step-x86 : ∀ {hv : HeapView} prog fs s b rsv → CompiledCorr hv prog fs
   → C.FlatCorrespondence.HeapView.lo hv ≡ X.readReg (xregs s) rsp
   → Σ ℕ (λ c → Σ X.State (λ s' → (X.exec (suc c) (compile-trace prog) s ≡ just s')
                 × Σ HeapView (λ hv′ → (C.FlatCorrespondence.HeapView.hstarted hv′ ≡ true)
+                    × (C.FlatCorrespondence.HeapView.hfront hv′ ≤ C.FlatCorrespondence.HeapView.hlim hv′)
                     × (C.FlatCorrespondence.HeapView.hlim hv′ + slots rsv ≤ X.readReg (xregs s') rsp)
                     × CompiledCorr hv′ prog (flat-exec-instr (instr-ctrl (c-start b rsv)) prog fs) s')))
     ⊎ Σ ℕ (λ c → Σ X.State (λ s' → (X.exec c (compile-trace prog) s ≡ just s')
@@ -4178,12 +4209,13 @@ start-step-x86 {hv} prog fs s b rsv cc h ft rsp<mod _ nf nst lo-eq = go (X.Flags
     go : ∀ bb → (X.Flags.cf (flags s2) ∨ X.Flags.zf (flags s2)) ≡ bb
        → Σ ℕ (λ c → Σ X.State (λ s' → (X.exec (suc c) cp s ≡ just s')
                 × Σ HeapView (λ hv′ → (C.FlatCorrespondence.HeapView.hstarted hv′ ≡ true)
+                    × (C.FlatCorrespondence.HeapView.hfront hv′ ≤ C.FlatCorrespondence.HeapView.hlim hv′)
                     × (C.FlatCorrespondence.HeapView.hlim hv′ + slots rsv ≤ X.readReg (xregs s') rsp)
                     × CompiledCorr hv′ prog (flat-exec-instr i prog fs) s')))
          ⊎ Σ ℕ (λ c → Σ X.State (λ s' → (X.exec c cp s ≡ just s')
                 × xhalted s' ≡ false
                 × X.fetch cp (pc s') ≡ just (call-sym host-exhausted-symbol)))
-    go true be = inj₁ (7 , s8 , exec8 , C.FlatCorrespondence.start-view dv L fl , refl , lim8
+    go true be = inj₁ (7 , s8 , exec8 , C.FlatCorrespondence.start-view dv L , refl , fl , lim8
                       , record { dataCorr = d8 ; pc-off = pco ; ret-eq = retPost ; code-eq = code-eq cc })
       where
         rsp0 = xreadReg (xregs s) rsp
@@ -4307,7 +4339,7 @@ start-step-x86 {hv} prog fs s b rsv cc h ft rsp<mod _ nf nst lo-eq = go (X.Flags
                                            (C.keeps-r11-x86 s6 _ _ _)
         sm : C.FlatCorrespondence.SetsMem s7 s8 X.heap-base L
         sm = subst (λ a → C.FlatCorrespondence.SetsMem s7 s8 a L) (+-identityʳ X.heap-base) (C.sets-mem-x86 s7 _ _ _ _)
-        d8 = C.FlatCorrespondence.sim-set-lim fs₁ s7 s8 L fl d7 sm
+        d8 = C.FlatCorrespondence.sim-set-lim fs₁ s7 s8 L d7 sm
         pco : pc s8 ≡ blk-off prog (fpc fs₁)
         pco = trans e8 (trans (cong (_+ 9) po) (sym (blk-off-suc prog (fpc fs) i ft)))
         retPost : C.FlatCorrespondence.RetAddrs (blk-off prog) (X.State.memory s8) (x86-64-link-claim s8)

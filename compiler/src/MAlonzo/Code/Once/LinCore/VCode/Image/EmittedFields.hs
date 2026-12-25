@@ -1947,7 +1947,7 @@ du_em'45'calls_1516 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13
       (coe
          d_call_852
          (coe
-            MAlonzo.Code.Once.CCC.Machine.Flat.du_fetch'45'All_5688
+            MAlonzo.Code.Once.CCC.Machine.Flat.du_fetch'45'All_5690
             (coe
                MAlonzo.Code.Once.LinCore.VCode.Image.EveryInstruction.du_tailOf_1292
                (coe v0) (coe v2) (coe v4) (coe v5) (coe v6) (coe v7) (coe v8)
@@ -2005,7 +2005,7 @@ du_em'45'code_1538 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12
       (coe
          d_code_854
          (coe
-            MAlonzo.Code.Once.CCC.Machine.Flat.du_fetch'45'All_5688
+            MAlonzo.Code.Once.CCC.Machine.Flat.du_fetch'45'All_5690
             (coe
                MAlonzo.Code.Once.LinCore.VCode.Image.EveryInstruction.du_tailOf_1292
                (coe v0) (coe v2) (coe v4) (coe v5) (coe v6) (coe v7) (coe v8)

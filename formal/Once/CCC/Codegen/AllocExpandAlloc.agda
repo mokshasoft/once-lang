@@ -17,7 +17,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 module Once.CCC.Codegen.AllocExpandAlloc {FS : FrameSemantics} where
 
 open import Data.Bool using (Bool; true; false)
-open import Data.List using (List; []; _∷_)
+open import Data.List using (List; []; _∷_; length)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
@@ -99,12 +99,12 @@ module Pop (prog : AbstractTrace) (x : FlatState) (h b n j₀ : ℕ) (d : Abstra
 -- The bump: the list empty (its head null), the counter's block
 ------------------------------------------------------------------------
 
-module Bump (prog : AbstractTrace) (x : FlatState) (h n j₁ m : ℕ) (d : AbstractReg) (Lb Ld : LabelId)
+module Bump (prog : AbstractTrace) (x : FlatState) (h n j₁ m : ℕ) (t : Bool) (d : AbstractReg) (Lb Ld : LabelId)
             (f₀ : fetch prog (fpc x) ≡ just (instr-load (s-word (p-rec h)) Input1))
             (f₁ : fetch prog (1 + fpc x) ≡ just (instr-ctrl (c-branch-reg (cd-tag Input1) true Lb)))
             (fl : find-label prog Lb ≡ just j₁)
             (f₂ : fetch prog j₁ ≡ just (instr-ctrl (c-label Lb)))
-            (f₃ : fetch prog (1 + j₁) ≡ just (instr-alloc-heap d m))
+            (f₃ : fetch prog (1 + j₁) ≡ just (allocI t d m))
             (f₄ : fetch prog (2 + j₁) ≡ just (instr-ctrl (c-label Ld)))
             (hx : LocState.halted (floc x) ≡ false) (nx : AllocState.next-heap-ref (falloc x) ≡ suc n) (rd : regIn FS d ≡ true)
             (hd : LocState.heapMem (floc x) (rec-loc h) ≡ just (SV-Tag 0)) where
@@ -122,7 +122,7 @@ module Bump (prog : AbstractTrace) (x : FlatState) (h n j₁ m : ℕ) (d : Abstr
   run = FlatSteps-++ (run-load-rec-in prog x h n (SV-Tag 0) nx hx f₀ hd)
        (FlatSteps-++ (run-branch-taken prog x₁ (cd-tag Input1) true Lb j₁ refl fl hx f₁)
        (FlatSteps-++ (run-label prog x₂ Lb hx f₂)
-       (FlatSteps-++ (run-alloc prog x₃ d m rd hx f₃)
+       (FlatSteps-++ (run-allocB prog x₃ t d m rd hx f₃)
                      (run-label prog x₄ Ld hx f₄))))
 
   -- the registers as the primitive's
@@ -201,7 +201,7 @@ lrel-ρ {ρ} {ρ′} {Lv} {s = s} {t} n ag wf lb R = record
 ------------------------------------------------------------------------
 
 open import Once.CCC.Codegen.AllocExpandRel {FS} using (Rel; module Rel; Chain; chain-frame)
-open import Once.CCC.Codegen.AllocExpandPc {FS} using (off; off-suc; fetch-exp; own-label; scan-bump; scan-done)
+open import Once.CCC.Codegen.AllocExpandPc {FS} using (off; off-suc; fetch-exp; own-labelB; scan-bumpB; scan-doneB)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (All)
@@ -248,7 +248,7 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
              (uniform  : ∀ k k′ → Sz k → Sz k′ → cls C k ≡ cls C k′ → bsz C k ≡ bsz C k′)
              (fits     : ∀ k → k ≤ bsz C k)
              (in-range : ∀ k → cls C k < count C)
-             (sz-alloc : ∀ n r k → fetch P n ≡ just (instr-alloc-heap r k) → Sz k)
+             (sz-alloc : ∀ n t r k → fetch P n ≡ just (allocI t r k) → Sz k)
              (img      : ∀ n m → fetch P n ≡ just (instr-ctrl (c-label m)) → ImgL m) where
   open Rel
 
@@ -258,7 +258,17 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
   succ-of : ∀ {a m} → a < m → Σ ℕ λ n → m ≡ suc n
   succ-of {m = suc n} _ = n , refl
 
-  module Setup {fs gs} (R : Rel C P Sz fs gs) (d : AbstractReg) (k : ℕ) (f : fetch P (fpc fs) ≡ just (instr-alloc-heap d k))
+  -- (D833 option a) either allocation's code, by its kind: the class's bump (`false`) or the pushed one (`true`)
+  exp-alloc : ∀ t site d k → expand-at C site (allocI t d k) ≡ alloc-codeB C t site d k
+  exp-alloc false site d k = refl
+  exp-alloc true  site d k = refl
+
+  -- …and either one's primitive step, its write check passed: the same update
+  exec-alloc : ∀ {fs} t d k → regIn FS d ≡ true → flat-exec-instr (allocI t d k) P fs ≡ FlatMachine.straight-at {FS} true (instr-alloc-heap d k) fs
+  exec-alloc {fs} false d k rd = cong (λ b′ → FlatMachine.straight-at {FS} b′ (instr-alloc-heap d k) fs) rd
+  exec-alloc {fs} true  d k rd = cong (λ b′ → FlatMachine.straight-at {FS} b′ (instr-list (l-bumpt d k)) fs) rd
+
+  module Setup {fs gs} (R : Rel C P Sz fs gs) (t : Bool) (d : AbstractReg) (k : ℕ) (f : fetch P (fpc fs) ≡ just (allocI t d k))
                (hx : LocState.halted (floc fs) ≡ false) where
     c₀ = cls C k
     h = head-word c₀
@@ -266,18 +276,18 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
     site = pc + 0
     p = AllocState.next-heap-ref (falloc fs)
 
-    fe : ∀ j i → fetch (alloc-code C site d k) j ≡ just i → fetch E (j + fpc gs) ≡ just i
+    fe : ∀ j i → fetch (alloc-codeB C t site d k) j ≡ just i → fetch E (j + fpc gs) ≡ just i
     fe j i e′ = subst (λ z → fetch E z ≡ just i)
                       (trans (Data.Nat.Properties.+-comm (off C 0 P pc) j) (cong (j +_) (sym (r-pc R))))
-                      (fetch-exp C 0 P pc (instr-alloc-heap d k) f j i e′)
+                      (fetch-exp C 0 P pc (allocI t d k) f j i (subst (λ c → fetch c j ≡ just i) (sym (exp-alloc t site d k)) e′))
 
     -- the alloc's own labels, by its site
     at-gs : ∀ j → j + (0 + off C 0 P pc) ≡ j + fpc gs
     at-gs j = cong (j +_) (sym (r-pc R))
     fl-done : find-label E (lb-done site) ≡ just (9 + fpc gs)
-    fl-done = trans (own-label C 0 P pc d k (lb-done site) 9 f (1 , s≤s z≤n , refl) (scan-done C site d k) img 0) (cong just (at-gs 9))
+    fl-done = trans (own-labelB C 0 P pc t d k (lb-done site) 9 f (1 , s≤s z≤n , refl) (scan-doneB C t site d k) img 0) (cong just (at-gs 9))
     fl-bump : find-label E (lb-bump site) ≡ just (7 + fpc gs)
-    fl-bump = trans (own-label C 0 P pc d k (lb-bump site) 7 f (0 , z≤n , refl) (scan-bump C site d k) img 0) (cong just (at-gs 7))
+    fl-bump = trans (own-labelB C 0 P pc t d k (lb-bump site) 7 f (0 , z≤n , refl) (scan-bumpB C t site d k) img 0) (cong just (at-gs 7))
 
     hg : LocState.halted (floc gs) ≡ false
     hg = trans (L.LRel.l-halt (r-loc R)) hx
@@ -289,14 +299,15 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
     -- the pc after: past the alloc's code
     pc-after : ∀ m → m ≡ 10 + fpc gs → m ≡ off C 0 P (suc pc)
     pc-after m e′ = trans e′ (trans (cong (10 +_) (r-pc R))
-                      (sym (trans (off-suc C 0 P pc (instr-alloc-heap d k) f) (Data.Nat.Properties.+-comm (off C 0 P pc) 10))))
+                      (sym (trans (off-suc C 0 P pc (allocI t d k) f)
+                             (trans (cong (λ c → off C 0 P pc + length c) (exp-alloc t site d k)) (Data.Nat.Properties.+-comm (off C 0 P pc) 10)))))
 
     -- the primitive's step, its write check passed (`Flat.free-ok`)
     step : FlatState
     step = FlatMachine.straight-at {FS} true (instr-alloc-heap d k) fs
 
-    step-is : regIn FS d ≡ true → flat-exec-instr (instr-alloc-heap d k) P fs ≡ step
-    step-is rd = cong (λ b′ → FlatMachine.straight-at {FS} b′ (instr-alloc-heap d k) fs) rd
+    step-is : regIn FS d ≡ true → flat-exec-instr (allocI t d k) P fs ≡ step
+    step-is rd = exec-alloc t d k rd
 
     -- the general registers, related before (renamed alike below the counter)
     gp-rel : WF.StoreWF p (floc fs) → ∀ ρ′ → (∀ r → r < p → ρ′ r ≡ ρ R r)
@@ -305,12 +316,12 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
     gp-rel wf ρ′ ag i ne ok = trans (L.LRel.l-regs (r-loc R) (Gp i) ok) (sym (rv-agree (ρ R) ρ′ p _ ag (WF.StoreWF.wf-regs wf (Gp i))))
 
   -- ★ the pop: the class's head block renamed to the new one
-  module PopStep {fs gs} (R : Rel C P Sz fs gs) (d : AbstractReg) (k : ℕ) (f : fetch P (fpc fs) ≡ just (instr-alloc-heap d k))
+  module PopStep {fs gs} (R : Rel C P Sz fs gs) (t : Bool) (d : AbstractReg) (k : ℕ) (f : fetch P (fpc fs) ≡ just (allocI t d k))
                  (hx : LocState.halted (floc fs) ≡ false) (rd : regIn FS d ≡ true)
                  (wf : WF.StoreWF (AllocState.next-heap-ref (falloc fs)) (floc fs))
                  (cw : WF.sv-below (AllocState.next-heap-ref (falloc fs)) (fclosure fs))
                  (b : ℕ) (bs : List ℕ) (eL : lists R (cls C k) ≡ b ∷ bs) where
-    open Setup R d k f hx
+    open Setup R t d k f hx
     private
       module FA = Fresh (falloc fs) k
 
@@ -400,7 +411,7 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
         by (Data.Sum.inj₁ lt′) = Relation.Binary.PropositionalEquality.subst₂ _≤_ (sym (FA.size-old r (λ e′ → Data.Nat.Properties.<-irrefl e′ lt′))) (cong (AllocState.block-size (falloc gs)) (sym (ag r lt′)))
                                    (r-size R r lt′)
         by (Data.Sum.inj₂ refl) = Relation.Binary.PropositionalEquality.subst₂ _≤_ (sym FA.size-p) (cong (AllocState.block-size (falloc gs)) (sym (ext-at (ρ R) p b)))
-                                    (Data.Nat.Properties.≤-trans (fits k) (r-lsize R c₀ b b∈ k (sz-alloc pc d k f) refl))
+                                    (Data.Nat.Properties.≤-trans (fits k) (r-lsize R c₀ b b∈ k (sz-alloc pc t d k f) refl))
 
     R′ : Rel C P Sz fs′ G
     R′ = record
@@ -470,7 +481,7 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
                                        (cong (AllocState.block-size (falloc gs)) (sym (ρ′-old r a))) (r-csize R r a)
         csize′ r (Data.Sum.inj₂ refl) = Relation.Binary.PropositionalEquality.subst₂ (λ m₁ m₂ → bsz C m₁ ≤ m₂) (sym FA.size-p)
                                           (cong (AllocState.block-size (falloc gs)) (sym (ext-at (ρ R) p b)))
-                                          (r-lsize R c₀ b b∈ k (sz-alloc pc d k f) refl)
+                                          (r-lsize R c₀ b b∈ k (sz-alloc pc t d k f) refl)
         luniq′ : ∀ c (d : Relation.Nullary.Dec (c ≡ c₀)) → Unique (popl d (lists R c))
         luniq′ c (yes refl) = Data.List.Relation.Unary.AllPairs.tail uniq₀
           where import Data.List.Relation.Unary.AllPairs
@@ -496,12 +507,12 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
                     sinj refl = refl
 
   -- ★ the bump: the list empty, the new block renamed to the expanded counter's
-  module BumpStep {fs gs} (R : Rel C P Sz fs gs) (d : AbstractReg) (k : ℕ) (f : fetch P (fpc fs) ≡ just (instr-alloc-heap d k))
+  module BumpStep {fs gs} (R : Rel C P Sz fs gs) (t : Bool) (d : AbstractReg) (k : ℕ) (f : fetch P (fpc fs) ≡ just (allocI t d k))
                   (hx : LocState.halted (floc fs) ≡ false) (rd : regIn FS d ≡ true)
                   (wf : WF.StoreWF (AllocState.next-heap-ref (falloc fs)) (floc fs))
                   (cw : WF.sv-below (AllocState.next-heap-ref (falloc fs)) (fclosure fs))
                   (eL : lists R (cls C k) ≡ []) where
-    open Setup R d k f hx
+    open Setup R t d k f hx
     private
       module FA = Fresh (falloc fs) k
     q = AllocState.next-heap-ref (falloc gs)
@@ -513,9 +524,9 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
     hd : LocState.heapMem (floc gs) (rec-loc h) ≡ just (SV-Tag 0)
     hd = trans (proj₁ (proj₂ hds)) (cong just ch)
 
-    module BB = Bump E gs h n (7 + fpc gs) (bsz C k) d (lb-bump site) (lb-done site)
+    module BB = Bump E gs h n (7 + fpc gs) (bsz C k) t d (lb-bump site) (lb-done site)
                   (fe 0 (instr-load (s-word (p-rec h)) Input1) refl) (fe 1 (instr-ctrl (c-branch-reg (cd-tag Input1) true (lb-bump site))) refl) fl-bump
-                  (fe 7 (instr-ctrl (c-label (lb-bump site))) refl) (fe 8 (instr-alloc-heap d (bsz C k)) refl)
+                  (fe 7 (instr-ctrl (c-label (lb-bump site))) refl) (fe 8 (bumpI t d (bsz C k)) refl)
                   (fe 9 (instr-ctrl (c-label (lb-done site))) refl)
                   hg nx rd hd
     G = BB.x₅

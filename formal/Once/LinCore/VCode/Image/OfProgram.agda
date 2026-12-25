@@ -190,8 +190,8 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     cv-of (x-b (x-s (x-list () (lo-take _ _ _))))
     cv-of (x-b (x-s (x-list () (lo-give _ _ _))))
     cv-of (x-b (x-s (x-list () (lo-bump _ _ _))))
-    cv-of (x-b (x-s (x-list () (lo-bumpt _ _ _))))
-    cv-of (x-b (x-s (x-list () lo-fits)))
+    cv-of (x-b (x-s (x-list _ (lo-bumpt _ _ _))))      = tt
+    cv-of (x-b (x-s (x-list _ lo-fits)))               = tt
     cv-of (x-b (x-s (x-list _ (lo-room _))))           = tt
     cv-of (x-b (x-jmp _))                               = tt
     cv-of (x-b (x-br _ _ _))                            = tt
@@ -213,8 +213,8 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     pf-list (x-b (x-s (x-list () (lo-take _ _ _))))
     pf-list (x-b (x-s (x-list () (lo-give _ _ _))))
     pf-list (x-b (x-s (x-list () (lo-bump _ _ _))))
-    pf-list (x-b (x-s (x-list () (lo-bumpt _ _ _))))
-    pf-list (x-b (x-s (x-list () lo-fits)))
+    pf-list (x-b (x-s (x-list _ (lo-bumpt _ _ _)))) = tt
+    pf-list (x-b (x-s (x-list _ lo-fits))) = tt
     pf-list (x-b (x-s (x-list _ (lo-room _)))) = tt
 
     img-nolist : All (λ i → ∀ o → i ≡ instr-list o → RoomL o) image

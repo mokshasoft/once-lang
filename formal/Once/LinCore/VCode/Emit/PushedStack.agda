@@ -31,7 +31,7 @@ open import Once.Type using (fits-int; fits-float)
 
 module Once.LinCore.VCode.Emit.PushedStack (fmt : TargetNum) {FS : FrameSemantics} where
 
-open import Once.LinCore.VCode.Syntax fmt using (VIns; module Step; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vop)
+open import Once.LinCore.VCode.Syntax fmt using (VIns; module Step; vmov; vld; vaddr; valloc; vbumpt; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vop)
 open import Once.LinCore.VCode.Emit.Frames {FS} using (Free; FreeB; Ok; OkB; exec-stack)
 open FlatMachine {FS} using (gate-ok)
 open AbstractExec {FS} using (exec-abstract)
@@ -94,6 +94,9 @@ module VStack (ldConst : ∀ {b} → Lit b → AbstractInstr) where
 
   valloc-k0 : ∀ d j e m → Keep0 m (proj₂ (stepI (valloc d j) e m))
   valloc-k0 d j e m = run-k0 (instr-alloc-heap Output j) m (λ _ _ → _) (λ _ _ → _)
+
+  vbumpt-k0 : ∀ d j e m → Keep0 m (proj₂ (stepI (vbumpt d j) e m))
+  vbumpt-k0 d j e m = run-k0 (instr-list (l-bumpt Output j)) m (λ _ _ → _) (λ _ _ → _)
 
   vfree-k0 : ∀ p j e m → Keep0 m (proj₂ (stepI (vfree p j) e m))
   vfree-k0 p j e (mem s al) = use-k0 e p (mem s al) _ (λ x → run-k0 (instr-free-heap j) (withI x (mem s al)) (λ _ _ → _) (λ _ _ → _))

@@ -190,8 +190,10 @@ CoveredI (instr-list (l-link _ w))    = RecW w
 CoveredI (instr-list (l-take _ _))    = ⊥
 CoveredI (instr-list (l-give _ _))    = ⊥
 CoveredI (instr-list (l-bump _ _))    = ⊥
-CoveredI (instr-list (l-bumpt _ _))   = ⊥
-CoveredI (instr-list l-fits)          = ⊥
+-- (D833 option a) a push function's cell: popped or bumped under the stack pointer, the limit read where it is left
+-- (push-only: `PushZones.pushOnly`)
+CoveredI (instr-list (l-bumpt _ _))   = ⊤
+CoveredI (instr-list l-fits)          = ⊤
 {-# CATCHALL #-}
 CoveredI _                            = ⊤
 
@@ -199,6 +201,9 @@ CoveredI _                            = ⊤
 -- (no free list read; the chain's splice `l-link` comes at the expansion)
 RoomL : ListOp → Set
 RoomL (l-room _) = ⊤
+-- (D833 option a) …and a push function's cell and its limit
+RoomL (l-bumpt _ _) = ⊤
+RoomL l-fits        = ⊤
 {-# CATCHALL #-}
 RoomL _          = ⊥
 

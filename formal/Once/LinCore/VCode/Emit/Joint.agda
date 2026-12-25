@@ -240,7 +240,7 @@ mem-union n (x ∷ xs) ys m = go (memN x (unionN xs ys)) refl
         byX false eb = lift (mem-union n xs ys (Once.LinCore.VCode.Emit.Names.∨-r fmt (n Data.Nat.≡ᵇ x) m′ eb))
 
 open import Data.Nat using (_<ᵇ_)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; _⨾_; module Step; module Machine; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc; jmp; brt; ret; leave; vroom; vkeep; vpush; vpushz; vpop)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; _⨾_; module Step; module Machine; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc; jmp; brt; ret; leave; vroom; vbumpt; vfits; vkeep; vpush; vpushz; vpop)
 open import Once.LinCore.VCode.Compile.Check fmt using (apart; module Defd)
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Emit.View
@@ -751,6 +751,42 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
         ; f-ns   = λ _ _ → run-ns I (Mem.loc m) (Mem.alloc m) (λ _ → ns-heap)
         ; f-hns  = λ _ H → run-hns I (Mem.loc m) (Mem.alloc m) H (λ H′ → H′) }
 
+  -- ★★ (D833 option a) `vbumpt d j`: as `valloc`'s, the block bumped (popped from its list at the expansion)
+  open OutStep ldConst k ro B owner fb col us using (vbumpt-step)
+
+  st-bumpt : ∀ r j → Straight (instr-list (l-bumpt r j))
+  st-bumpt r j = record { s-exec = λ _ _ → refl ; s-ctrl = refl }
+
+  kp-bumpt : ∀ r j → Keeps (instr-list (l-bumpt r j))
+  kp-bumpt r j = keeps-of (instr-list (l-bumpt r j)) (λ _ _ → refl) (λ _ _ → refl)
+
+  -- (its code, as the emission chooses it: into `d`'s register itself, or into `Output` and then `d`'s slot)
+  bumpt-by : ∀ {Q : AbstractInstr → Set} d j b → Q (instr-list (l-bumpt (Gp (col d)) j)) → Q (instr-list (l-bumpt Output j))
+           → Q (instr-store Output (p-slot (slot k B (col d))))
+           → All Q (if b then instr-list (l-bumpt (Gp (col d)) j) ∷ [] else instr-list (l-bumpt Output j) ∷ instr-store Output (p-slot (slot k B (col d))) ∷ [])
+  bumpt-by d j true  qg qo qs = qg ∷ []
+  bumpt-by d j false qg qo qs = qo ∷ qs ∷ []
+
+  joint-vbumpt : ∀ d j c frm bl e m st fs → Run (vstate frm bl (vbumpt d j ⨾ c) e m st) fs → seqI (vbumpt d j) c ≡ true
+               → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vbumpt d j)) fs)) λ ch
+                 → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vbumpt d j ⨾ c) e m st)) (runS (insC (vbumpt d j)) fs)
+  joint-vbumpt d j c frm bl e m st fs Rn q =
+    straight (vbumpt d j) d c frm bl e m st fs Rn q facts (step-eq refl (vm-runs Rn))
+    where
+      I = instr-list (l-bumpt Output j)
+      w = outOf (run I m)
+      facts : InsFacts (vbumpt d j) d e m fs
+      facts = record
+        { f-def  = refl
+        ; f-copy = refl
+        ; f-str  = bumpt-by d j (col d <ᵇ k) (st-bumpt _ j) (st-bumpt _ j) (st-store Output (p-slot (slot k B (col d))))
+        ; f-keep = bumpt-by d j (col d <ᵇ k) (kp-bumpt _ j) (kp-bumpt _ j) (kp-store Output (p-slot (slot k B (col d))))
+        ; f-step = λ {Lin} {out} _ _ nm live sep → inj₁ (vbumpt-step d j e m fs {Lin} {out} (Run.rel Rn) (Run.runs Rn) (fits fs (Run.slots Rn) d) nm live sep)
+        ; f-env  = λ n ne → set-other e d w n ne
+        ; f-dn   = w , set-same e d w
+        ; f-ns   = λ _ _ → run-ns I (Mem.loc m) (Mem.alloc m) (λ _ → ns-heap)
+        ; f-hns  = λ _ H → run-hns I (Mem.loc m) (Mem.alloc m) H (λ H′ → H′) }
+
   ----------------------------------------------------------------------
   -- ★★ D556: through a name's pointer — `vld`, `vaddr`: kept, or both stopped alike
   ----------------------------------------------------------------------
@@ -1038,6 +1074,41 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
         { k-def  = refl
         ; k-str  = st-room n ∷ []
         ; k-keep = kp-room n ∷ []
+        ; k-step = λ {Lin} {out} nsE us nm live →
+                     inj₁ (subst (λ f → MemRel B m f × NamesAt e f out × LocState.halted (floc f) ≡ false) (sym (run-eq (Run.runs Rn)))
+                                 (rel′ , (λ x mx w ex → nm x (live x mx) w ex) , Run.runs Rn))
+        ; k-env  = λ _ → refl
+        ; k-hns  = λ _ H → H }
+
+
+  -- ★ (D833 option a) `vfits` — the flat `l-fits` on both sides, a no-op on this machine (the frontier against the
+  -- limit is the arch's): neither memory changes, the pc moves on
+  st-fits : Straight (instr-list l-fits)
+  st-fits = record { s-exec = λ _ _ → refl ; s-ctrl = refl }
+
+  kp-fits : Keeps (instr-list l-fits)
+  kp-fits = keeps-of (instr-list l-fits) (λ _ _ → refl) (λ _ _ → refl)
+
+  joint-vfits : ∀ c frm bl e m st fs → Run (vstate frm bl (vfits ⨾ c) e m st) fs → seqI vfits c ≡ true
+              → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC vfits) fs)) λ ch
+                → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vfits ⨾ c) e m st)) (runS (insC vfits) fs)
+  joint-vfits c frm bl e m st fs Rn q =
+    keep-straight vfits c frm bl e m st fs Rn q facts (step-eq refl (vm-runs Rn))
+    where
+      fs′ : FlatState
+      fs′ = record fs { fpc = suc (fpc fs) }
+      -- the flat step: the pc on, from a running state
+      run-eq : LocState.halted (floc fs) ≡ false → runS (insC vfits) fs ≡ fs′
+      run-eq h = cong (λ b → if b then fs else fs′) h
+      R = Run.rel Rn
+      rel′ : MemRel B m fs′
+      rel′ = record { al-eq = MemRel.al-eq R ; hlt-eq = MemRel.hlt-eq R ; flt-eq = MemRel.flt-eq R ; lft-eq = MemRel.lft-eq R
+                    ; log-eq = MemRel.log-eq R ; pub = MemRel.pub R }
+      facts : KeepFacts vfits e m fs
+      facts = record
+        { k-def  = refl
+        ; k-str  = st-fits ∷ []
+        ; k-keep = kp-fits ∷ []
         ; k-step = λ {Lin} {out} nsE us nm live →
                      inj₁ (subst (λ f → MemRel B m f × NamesAt e f out × LocState.halted (floc f) ≡ false) (sym (run-eq (Run.runs Rn)))
                                  (rel′ , (λ x mx w ex → nm x (live x mx) w ex) , Run.runs Rn))

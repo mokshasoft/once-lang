@@ -49,6 +49,7 @@ import qualified MAlonzo.Code.Once.LinCore.VCode.Emit.Vop
 import qualified MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled
 import qualified MAlonzo.Code.Once.LinCore.VCode.Passes.NodeDecided
 import qualified MAlonzo.Code.Once.LinCore.VCode.Passes.OpsKept
+import qualified MAlonzo.Code.Once.LinCore.VCode.Passes.WalkDecided
 import qualified MAlonzo.Code.Once.LinCore.VCode.Shape.NoArm
 import qualified MAlonzo.Code.Once.LinCore.VCode.Syntax
 import qualified MAlonzo.Code.Once.Spec.Name
@@ -140,7 +141,7 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                (coe
                   du_yn_14
                   (coe
-                     MAlonzo.Code.Once.LinCore.VCode.Shape.NoArm.du_noArm'63'_130
+                     MAlonzo.Code.Once.LinCore.VCode.Shape.NoArm.du_noArm'63'_134
                      (coe
                         MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234 (coe v0))
                      (coe
@@ -159,7 +160,7 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                      (coe
                         du_yn_14
                         (coe
-                           MAlonzo.Code.Once.LinCore.VCode.Shape.NoArm.du_recArms'63'_196
+                           MAlonzo.Code.Once.LinCore.VCode.Shape.NoArm.du_recArms'63'_200
                            (coe
                               MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234 (coe v0))
                            (coe
@@ -178,7 +179,7 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                            (coe
                               du_yn_14
                               (coe
-                                 MAlonzo.Code.Once.LinCore.VCode.Shape.NoArm.du_listArms'63'_240
+                                 MAlonzo.Code.Once.LinCore.VCode.Shape.NoArm.du_listArms'63'_244
                                  (coe
                                     MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234
                                     (coe v0))
@@ -194,173 +195,238 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                                     (coe v3))))
                            (coe
                               MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                              (" mapArms " :: Data.Text.Text)
+                              (" walkArms " :: Data.Text.Text)
                               (coe
                                  MAlonzo.Code.Data.String.Base.d__'43''43'__20
                                  (coe
-                                    MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
+                                    du_yn_14
                                     (coe
-                                       MAlonzo.Code.Data.Maybe.Base.du_is'45'just_20
+                                       MAlonzo.Code.Once.LinCore.VCode.Shape.NoArm.du_walkArms'63'_288
                                        (coe
-                                          MAlonzo.Code.Once.LinCore.VCode.Passes.OpsKept.d_mapArms'63'_490
-                                          (coe v0) (coe v1) (coe v2) (coe v3)))
-                                    (coe ("yes" :: Data.Text.Text)) (coe ("no" :: Data.Text.Text)))
+                                          MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234
+                                          (coe v0))
+                                       (coe
+                                          MAlonzo.Code.Once.LinCore.Image.Universe.d_univ_3444
+                                          (coe
+                                             MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234
+                                             (coe v0))
+                                          (coe MAlonzo.Code.Once.LinCore.Compile.Loader.d_bw_8)
+                                          (coe v1) (coe v2)
+                                          (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
+                                          (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
+                                          (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
+                                          (coe v3))))
                                  (coe
                                     MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                                    (" listCov " :: Data.Text.Text)
+                                    (" mapArms " :: Data.Text.Text)
                                     (coe
                                        MAlonzo.Code.Data.String.Base.d__'43''43'__20
                                        (coe
                                           MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                                           (coe
-                                             MAlonzo.Code.Once.LinCore.VCode.Arm.ListMap.CoverDec.du_allCov_502
+                                             MAlonzo.Code.Data.Maybe.Base.du_is'45'just_20
                                              (coe
-                                                MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234
-                                                (coe v0))
-                                             (coe MAlonzo.Code.Once.LinCore.Compile.Loader.d_bw_8)
-                                             (coe
-                                                MAlonzo.Code.Once.LinCore.Image.Universe.d_univ_3444
-                                                (coe
-                                                   MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234
-                                                   (coe v0))
-                                                (coe
-                                                   MAlonzo.Code.Once.LinCore.Compile.Loader.d_bw_8)
-                                                (coe v1) (coe v2)
-                                                (coe
-                                                   MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
-                                                (coe
-                                                   MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
-                                                (coe
-                                                   MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
-                                                (coe v3))
-                                             (coe
-                                                MAlonzo.Code.Once.LinCore.Image.Universe.du_ncty_6956
-                                                (coe
-                                                   MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234
-                                                   (coe v0))
-                                                (coe
-                                                   MAlonzo.Code.Once.LinCore.Compile.Loader.d_bw_8)
-                                                (coe v1) (coe v2) (coe v3)
-                                                (coe
-                                                   MAlonzo.Code.Once.LinCore.Image.Universe.d_univ_3444
-                                                   (coe
-                                                      MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234
-                                                      (coe v0))
-                                                   (coe
-                                                      MAlonzo.Code.Once.LinCore.Compile.Loader.d_bw_8)
-                                                   (coe v1) (coe v2)
-                                                   (coe
-                                                      MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
-                                                   (coe
-                                                      MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
-                                                   (coe
-                                                      MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
-                                                   (coe v3)))
-                                             (coe
-                                                MAlonzo.Code.Once.LinCore.Image.Universe.du_allK_3432
-                                                (coe
-                                                   MAlonzo.Code.Once.LinCore.Image.Universe.d_univ_3444
-                                                   (coe
-                                                      MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234
-                                                      (coe v0))
-                                                   (coe
-                                                      MAlonzo.Code.Once.LinCore.Compile.Loader.d_bw_8)
-                                                   (coe v1) (coe v2)
-                                                   (coe
-                                                      MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
-                                                   (coe
-                                                      MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
-                                                   (coe
-                                                      MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
-                                                   (coe v3))))
+                                                MAlonzo.Code.Once.LinCore.VCode.Passes.OpsKept.d_mapArms'63'_1046
+                                                (coe v0) (coe v1) (coe v2) (coe v3)))
                                           (coe ("yes" :: Data.Text.Text))
                                           (coe ("no" :: Data.Text.Text)))
                                        (coe
                                           MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                                          (" covered " :: Data.Text.Text)
+                                          (" listCov " :: Data.Text.Text)
                                           (coe
                                              MAlonzo.Code.Data.String.Base.d__'43''43'__20
                                              (coe
-                                                du_yn_14
+                                                MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                                                 (coe
-                                                   MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.du_covered'63'_100
-                                                   (coe v0) (coe v4) (coe v5)
+                                                   MAlonzo.Code.Once.LinCore.VCode.Arm.ListMap.CoverDec.du_allCov_502
                                                    (coe
-                                                      MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.d_compiled_232
-                                                      (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
-                                                      (coe v5))))
+                                                      MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234
+                                                      (coe v0))
+                                                   (coe
+                                                      MAlonzo.Code.Once.LinCore.Compile.Loader.d_bw_8)
+                                                   (coe
+                                                      MAlonzo.Code.Once.LinCore.Image.Universe.d_univ_3444
+                                                      (coe
+                                                         MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234
+                                                         (coe v0))
+                                                      (coe
+                                                         MAlonzo.Code.Once.LinCore.Compile.Loader.d_bw_8)
+                                                      (coe v1) (coe v2)
+                                                      (coe
+                                                         MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
+                                                      (coe
+                                                         MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
+                                                      (coe
+                                                         MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
+                                                      (coe v3))
+                                                   (coe
+                                                      MAlonzo.Code.Once.LinCore.Image.Universe.du_ncty_6956
+                                                      (coe
+                                                         MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234
+                                                         (coe v0))
+                                                      (coe
+                                                         MAlonzo.Code.Once.LinCore.Compile.Loader.d_bw_8)
+                                                      (coe v1) (coe v2) (coe v3)
+                                                      (coe
+                                                         MAlonzo.Code.Once.LinCore.Image.Universe.d_univ_3444
+                                                         (coe
+                                                            MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234
+                                                            (coe v0))
+                                                         (coe
+                                                            MAlonzo.Code.Once.LinCore.Compile.Loader.d_bw_8)
+                                                         (coe v1) (coe v2)
+                                                         (coe
+                                                            MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
+                                                         (coe
+                                                            MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
+                                                         (coe
+                                                            MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
+                                                         (coe v3)))
+                                                   (coe
+                                                      MAlonzo.Code.Once.LinCore.Image.Universe.du_allK_3432
+                                                      (coe
+                                                         MAlonzo.Code.Once.LinCore.Image.Universe.d_univ_3444
+                                                         (coe
+                                                            MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234
+                                                            (coe v0))
+                                                         (coe
+                                                            MAlonzo.Code.Once.LinCore.Compile.Loader.d_bw_8)
+                                                         (coe v1) (coe v2)
+                                                         (coe
+                                                            MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
+                                                         (coe
+                                                            MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
+                                                         (coe
+                                                            MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
+                                                         (coe v3))))
+                                                (coe ("yes" :: Data.Text.Text))
+                                                (coe ("no" :: Data.Text.Text)))
                                              (coe
                                                 MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                                                (" nodes " :: Data.Text.Text)
+                                                (" covered " :: Data.Text.Text)
                                                 (coe
                                                    MAlonzo.Code.Data.String.Base.d__'43''43'__20
                                                    (coe
-                                                      MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
+                                                      du_yn_14
                                                       (coe
-                                                         MAlonzo.Code.Once.LinCore.VCode.Passes.NodeDecided.d_nodesOK'63'_1698
-                                                         (coe v0) (coe v1) (coe v2) (coe v3))
-                                                      (coe ("yes" :: Data.Text.Text))
-                                                      (coe ("no" :: Data.Text.Text)))
+                                                         MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.du_covered'63'_100
+                                                         (coe v0) (coe v4) (coe v5)
+                                                         (coe
+                                                            MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.d_compiled_232
+                                                            (coe v0) (coe v1) (coe v2) (coe v3)
+                                                            (coe v4) (coe v5))))
                                                    (coe
                                                       MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                                                      (" lentRec " :: Data.Text.Text)
+                                                      (" nodes " :: Data.Text.Text)
                                                       (coe
                                                          MAlonzo.Code.Data.String.Base.d__'43''43'__20
                                                          (coe
                                                             MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                                                             (coe
-                                                               MAlonzo.Code.Once.LinCore.VCode.Passes.NodeDecided.d_lentRec'63'_1700
+                                                               MAlonzo.Code.Once.LinCore.VCode.Passes.NodeDecided.d_nodesOK'63'_1792
                                                                (coe v0) (coe v1) (coe v2) (coe v3))
                                                             (coe ("yes" :: Data.Text.Text))
                                                             (coe ("no" :: Data.Text.Text)))
                                                          (coe
                                                             MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                                                            (" accCov " :: Data.Text.Text)
+                                                            (" lentRec " :: Data.Text.Text)
                                                             (coe
                                                                MAlonzo.Code.Data.String.Base.d__'43''43'__20
                                                                (coe
                                                                   MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                                                                   (coe
-                                                                     MAlonzo.Code.Data.Maybe.Base.du_is'45'just_20
-                                                                     (coe
-                                                                        MAlonzo.Code.Once.LinCore.VCode.Passes.OpsKept.d_accC'63'_592
-                                                                        (coe v0) (coe v1) (coe v2)
-                                                                        (coe v3)))
+                                                                     MAlonzo.Code.Once.LinCore.VCode.Passes.NodeDecided.d_lentRec'63'_1794
+                                                                     (coe v0) (coe v1) (coe v2)
+                                                                     (coe v3))
                                                                   (coe ("yes" :: Data.Text.Text))
                                                                   (coe ("no" :: Data.Text.Text)))
                                                                (coe
                                                                   MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                                                                  (" pushCovered "
-                                                                   ::
-                                                                   Data.Text.Text)
+                                                                  (" accCov " :: Data.Text.Text)
                                                                   (coe
                                                                      MAlonzo.Code.Data.String.Base.d__'43''43'__20
                                                                      (coe
-                                                                        du_yn_14
+                                                                        MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                                                                         (coe
-                                                                           MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.du_pushCovered'63'_104
-                                                                           (coe v0) (coe v4)
-                                                                           (coe v5)
+                                                                           MAlonzo.Code.Data.Maybe.Base.du_is'45'just_20
                                                                            (coe
-                                                                              MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.d_compiled_232
+                                                                              MAlonzo.Code.Once.LinCore.VCode.Passes.OpsKept.d_accC'63'_1248
                                                                               (coe v0) (coe v1)
-                                                                              (coe v2) (coe v3)
-                                                                              (coe v4) (coe v5))))
+                                                                              (coe v2) (coe v3)))
+                                                                        (coe
+                                                                           ("yes"
+                                                                            ::
+                                                                            Data.Text.Text))
+                                                                        (coe
+                                                                           ("no"
+                                                                            ::
+                                                                            Data.Text.Text)))
                                                                      (coe
-                                                                        du_pushWhyB_24 (coe v0)
+                                                                        MAlonzo.Code.Data.String.Base.d__'43''43'__20
+                                                                        (" walkCov "
+                                                                         ::
+                                                                         Data.Text.Text)
                                                                         (coe
-                                                                           MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.du_pushCovered'63'_104
-                                                                           (coe v0) (coe v4)
-                                                                           (coe v5)
+                                                                           MAlonzo.Code.Data.String.Base.d__'43''43'__20
                                                                            (coe
-                                                                              MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.d_compiled_232
-                                                                              (coe v0) (coe v1)
-                                                                              (coe v2) (coe v3)
-                                                                              (coe v4) (coe v5)))
-                                                                        (coe v1) (coe v2) (coe v3)
-                                                                        (coe v4)
-                                                                        (coe
-                                                                           v5)))))))))))))))))))))))
+                                                                              MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
+                                                                              (coe
+                                                                                 MAlonzo.Code.Once.LinCore.VCode.Passes.WalkDecided.d_walkCov'63'_2330
+                                                                                 (coe v0) (coe v1)
+                                                                                 (coe v2) (coe v3))
+                                                                              (coe
+                                                                                 ("yes"
+                                                                                  ::
+                                                                                  Data.Text.Text))
+                                                                              (coe
+                                                                                 ("no"
+                                                                                  ::
+                                                                                  Data.Text.Text)))
+                                                                           (coe
+                                                                              MAlonzo.Code.Data.String.Base.d__'43''43'__20
+                                                                              (" pushCovered "
+                                                                               ::
+                                                                               Data.Text.Text)
+                                                                              (coe
+                                                                                 MAlonzo.Code.Data.String.Base.d__'43''43'__20
+                                                                                 (coe
+                                                                                    du_yn_14
+                                                                                    (coe
+                                                                                       MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.du_pushCovered'63'_104
+                                                                                       (coe v0)
+                                                                                       (coe v4)
+                                                                                       (coe v5)
+                                                                                       (coe
+                                                                                          MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.d_compiled_232
+                                                                                          (coe v0)
+                                                                                          (coe v1)
+                                                                                          (coe v2)
+                                                                                          (coe v3)
+                                                                                          (coe v4)
+                                                                                          (coe
+                                                                                             v5))))
+                                                                                 (coe
+                                                                                    du_pushWhyB_24
+                                                                                    (coe v0)
+                                                                                    (coe
+                                                                                       MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.du_pushCovered'63'_104
+                                                                                       (coe v0)
+                                                                                       (coe v4)
+                                                                                       (coe v5)
+                                                                                       (coe
+                                                                                          MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.d_compiled_232
+                                                                                          (coe v0)
+                                                                                          (coe v1)
+                                                                                          (coe v2)
+                                                                                          (coe v3)
+                                                                                          (coe v4)
+                                                                                          (coe v5)))
+                                                                                    (coe v1)
+                                                                                    (coe v2)
+                                                                                    (coe v3)
+                                                                                    (coe v4)
+                                                                                    (coe
+                                                                                       v5)))))))))))))))))))))))))))
 -- Once.LinCore.VCode.Passes.Decided.atET
 d_atET_48 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
@@ -410,7 +476,7 @@ d_line_60 ::
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
   Bool ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_416 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_428 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
 d_line_60 v0 v1 v2 v3 v4 v5 v6 v7 v8
@@ -446,7 +512,7 @@ d_linesET_78 v0 v1 v2 v3 v4 v5
          (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
          (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
          (coe
-            MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'slab_418)
+            MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'slab_430)
          (coe ("slab" :: Data.Text.Text)))
       (coe
          MAlonzo.Code.Data.String.Base.d__'43''43'__20
@@ -454,7 +520,7 @@ d_linesET_78 v0 v1 v2 v3 v4 v5
             (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
             (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
             (coe
-               MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'pool_420)
+               MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'pool_432)
             (coe ("pool" :: Data.Text.Text)))
          (coe
             MAlonzo.Code.Data.String.Base.d__'43''43'__20
@@ -462,13 +528,13 @@ d_linesET_78 v0 v1 v2 v3 v4 v5
                (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
                (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
                (coe
-                  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'slab_418)
+                  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'slab_430)
                (coe ("slab.ia" :: Data.Text.Text)))
             (d_line_60
                (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
                (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
                (coe
-                  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'pool_420)
+                  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'pool_432)
                (coe ("pool.ia" :: Data.Text.Text)))))
 -- Once.LinCore.VCode.Passes.Decided.decidedText
 d_decidedText_90 ::
@@ -497,7 +563,7 @@ d_pushIm_102 ::
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_416 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_428 ->
   Bool -> [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758]
 d_pushIm_102 v0 v1 v2 v3 v4 v5 v6 v7 v8
   = coe
@@ -547,7 +613,7 @@ d_pushLn_124 ::
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_416 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_428 ->
   Bool ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
@@ -565,12 +631,12 @@ d_pushLn_124 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
                (coe
                   du_pushYN_118
                   (coe
-                     MAlonzo.Code.Once.CCC.Codegen.PushCheck.d_pushOK'63'_918 (coe v0)
+                     MAlonzo.Code.Once.CCC.Codegen.PushCheck.d_pushOK'63'_1338 (coe v0)
                      (coe
                         d_pushIm_102 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
                         (coe v6) (coe v7) (coe v8)))
                   (coe
-                     MAlonzo.Code.Once.CCC.Codegen.PushCheck.d_pushWhy_1232 (coe v0)
+                     MAlonzo.Code.Once.CCC.Codegen.PushCheck.d_pushWhy_1712 (coe v0)
                      (coe
                         d_pushIm_102 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
                         (coe v6) (coe v7) (coe v8))))
@@ -591,7 +657,7 @@ d_pushText_144 v0 v1 v2 v3 v4 v5 v6
       (d_pushLn_124
          (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5) (coe v6)
          (coe
-            MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'slab_418)
+            MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'slab_430)
          (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
          (coe ("slab" :: Data.Text.Text)))
       (coe
@@ -599,7 +665,7 @@ d_pushText_144 v0 v1 v2 v3 v4 v5 v6
          (d_pushLn_124
             (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5) (coe v6)
             (coe
-               MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'pool_420)
+               MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'pool_432)
             (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
             (coe ("pool" :: Data.Text.Text)))
          (coe
@@ -607,13 +673,13 @@ d_pushText_144 v0 v1 v2 v3 v4 v5 v6
             (d_pushLn_124
                (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5) (coe v6)
                (coe
-                  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'slab_418)
+                  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'slab_430)
                (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
                (coe ("slab.ia" :: Data.Text.Text)))
             (d_pushLn_124
                (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5) (coe v6)
                (coe
-                  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'pool_420)
+                  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'pool_432)
                (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
                (coe ("pool.ia" :: Data.Text.Text)))))
 -- Once.LinCore.VCode.Passes.Decided.flag
@@ -855,7 +921,7 @@ d_vopP_232 ~v0 ~v1 ~v2 ~v3 ~v4 = du_vopP_232
 du_vopP_232 ::
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26 -> Bool
 du_vopP_232
-  = coe MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_vopP_1774
+  = coe MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_vopP_1830
 -- Once.LinCore.VCode.Passes.Decided._.pOK
 d_pOK_234 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
@@ -870,7 +936,7 @@ du_pOK_234 ::
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26 -> Bool
 du_pOK_234
-  = coe MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_pushOK_1778
+  = coe MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_pushOK_1834
 -- Once.LinCore.VCode.Passes.Decided._.fw
 d_fw_236 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->

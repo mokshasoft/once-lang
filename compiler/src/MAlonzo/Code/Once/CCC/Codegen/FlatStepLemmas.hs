@@ -51,7 +51,7 @@ d_exec'45'flat_106 ::
   MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120
 d_exec'45'flat_106 v0
   = coe
-      MAlonzo.Code.Once.CCC.Machine.Flat.d_exec'45'flat_5186 (coe v0)
+      MAlonzo.Code.Once.CCC.Machine.Flat.d_exec'45'flat_5188 (coe v0)
 -- Once.CCC.Codegen.FlatStepLemmas.FlatStepsAPI._.fetch
 d_fetch_122 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
@@ -98,7 +98,7 @@ d_flat'45'exec'45'instr_166 ::
   MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120
 d_flat'45'exec'45'instr_166 v0
   = coe
-      MAlonzo.Code.Once.CCC.Machine.Flat.d_flat'45'exec'45'instr_2502
+      MAlonzo.Code.Once.CCC.Machine.Flat.d_flat'45'exec'45'instr_2500
       (coe v0)
 -- Once.CCC.Codegen.FlatStepLemmas.FlatStepsAPI._.flat-read-tag
 d_flat'45'read'45'tag_180 ::
@@ -132,7 +132,7 @@ du_shift_324 ::
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120 ->
   MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120
-du_shift_324 = coe MAlonzo.Code.Once.CCC.Machine.Flat.du_shift_4724
+du_shift_324 = coe MAlonzo.Code.Once.CCC.Machine.Flat.du_shift_4726
 -- Once.CCC.Codegen.FlatStepLemmas.FlatStepsAPI._.tag-test
 d_tag'45'test_418 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
@@ -505,7 +505,7 @@ d_reify'45'run_1118 v0 v1 v2 v3 v4
                                          = d_reify'45'run_1118
                                              (coe v0) (coe v5) (coe v2)
                                              (coe
-                                                MAlonzo.Code.Once.CCC.Machine.Flat.d_flat'45'exec'45'instr_2502
+                                                MAlonzo.Code.Once.CCC.Machine.Flat.d_flat'45'exec'45'instr_2500
                                                 v0 v8 v2 v3)
                                              erased in
                                    coe

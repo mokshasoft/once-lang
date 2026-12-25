@@ -32,7 +32,7 @@ d_do'45'pop_70 ::
   MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120 ->
   MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120
 d_do'45'pop_70 v0
-  = coe MAlonzo.Code.Once.CCC.Machine.Flat.d_do'45'pop_2458 (coe v0)
+  = coe MAlonzo.Code.Once.CCC.Machine.Flat.d_do'45'pop_2456 (coe v0)
 -- Once.CCC.Machine.PushPop._.do-push
 d_do'45'push_72 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
@@ -76,7 +76,7 @@ du_pop'45'at_284 ::
   MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120 ->
   MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120
 du_pop'45'at_284
-  = coe MAlonzo.Code.Once.CCC.Machine.Flat.du_pop'45'at_2442
+  = coe MAlonzo.Code.Once.CCC.Machine.Flat.du_pop'45'at_2440
 -- Once.CCC.Machine.PushPop._.pop-mem
 d_pop'45'mem_286 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
@@ -91,14 +91,14 @@ du_pop'45'mem_286 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1098 ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1098
 du_pop'45'mem_286
-  = coe MAlonzo.Code.Once.CCC.Machine.Flat.du_pop'45'mem_2430
+  = coe MAlonzo.Code.Once.CCC.Machine.Flat.du_pop'45'mem_2428
 -- Once.CCC.Machine.PushPop._.pop-ok
 d_pop'45'ok_288 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractReg_54 ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1484 -> Bool
 d_pop'45'ok_288 v0
-  = coe MAlonzo.Code.Once.CCC.Machine.Flat.d_pop'45'ok_2452 (coe v0)
+  = coe MAlonzo.Code.Once.CCC.Machine.Flat.d_pop'45'ok_2450 (coe v0)
 -- Once.CCC.Machine.PushPop._.push-if
 d_push'45'if_292 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
@@ -249,13 +249,12 @@ du_push'45'at'45'keeps_586 v0 v1 v2 v3
   = coe
       du_push'45'if'45'keeps_492
       (coe
-         MAlonzo.Code.Once.CCC.Machine.Flat.du_tag'45'test_166
+         MAlonzo.Code.Once.CCC.Machine.Flat.d_reg'45'test_1090 (coe v0)
+         (coe MAlonzo.Code.Once.CCC.Machine.Flat.d_falloc_136 (coe v3))
+         (coe MAlonzo.Code.Once.CCC.Machine.Flat.d_floc_134 (coe v3))
          (coe
-            MAlonzo.Code.Once.CCC.Machine.SMCore.d_opndWord_1294 (coe v0)
-            (coe MAlonzo.Code.Once.CCC.Machine.Flat.d_floc_134 (coe v3))
-            (coe
-               MAlonzo.Code.Once.CCC.Machine.SMCore.C_ro'45'at_788 (coe v1)
-               (coe v2))))
+            MAlonzo.Code.Once.CCC.Machine.SMCore.C_cd'45'mem_894 (coe v1)
+            (coe v2)))
       (coe
          MAlonzo.Code.Once.CCC.Machine.SMCore.d_opndWord_1294 (coe v0)
          (coe MAlonzo.Code.Once.CCC.Machine.Flat.d_floc_134 (coe v3))
@@ -277,7 +276,7 @@ du_popped_596 v0 v1
   = coe
       MAlonzo.Code.Once.CCC.Machine.Flat.C_mkFlatFull_146
       (coe
-         MAlonzo.Code.Once.CCC.Machine.Flat.du_pop'45'mem_2430 v0
+         MAlonzo.Code.Once.CCC.Machine.Flat.du_pop'45'mem_2428 v0
          (coe
             MAlonzo.Code.Once.CCC.Machine.SMCore.d_stackMem_1120
             (MAlonzo.Code.Once.CCC.Machine.Flat.d_floc_134 (coe v1))
@@ -330,7 +329,7 @@ du_pop'45'keeps_638 v0 v1 v2
   = coe
       du_pop'45'at'45'keeps_610
       (coe
-         MAlonzo.Code.Once.CCC.Machine.Flat.d_pop'45'ok_2452 (coe v0)
+         MAlonzo.Code.Once.CCC.Machine.Flat.d_pop'45'ok_2450 (coe v0)
          (coe v1)
          (coe MAlonzo.Code.Once.CCC.Machine.Flat.d_falloc_136 (coe v2)))
 -- Once.CCC.Machine.PushPop.pop-mem-keeps

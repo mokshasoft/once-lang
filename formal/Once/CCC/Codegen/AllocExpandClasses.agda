@@ -22,6 +22,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Bool.Base using (true; false)
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; _⊔_; z≤n; s≤s)
 open import Data.Nat.Properties using (m≤m⊔n; m≤n⊔m; ≤-trans; m≤n⇒m⊔n≡n)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
@@ -62,8 +63,10 @@ module Fetch {FS : FrameSemantics} where
   sz-at (x ∷ P) zero    i k refl e = ∈-++⁺ˡ (subst (k ∈_) (sym e) (here refl))
   sz-at (x ∷ P) (suc n) i k f e = ∈-++⁺ʳ (size-of x) (sz-at P n i k f e)
 
-  sz-alloc : ∀ P n r k → fetch P n ≡ just (instr-alloc-heap r k) → Sz P k
-  sz-alloc P n r k f = sz-at P n _ k f refl
+  -- (D833 option a) either allocation, the class's bump or the pushed one
+  sz-alloc : ∀ P n t r k → fetch P n ≡ just (allocI t r k) → Sz P k
+  sz-alloc P n false r k f = sz-at P n _ k f refl
+  sz-alloc P n true  r k f = sz-at P n _ k f refl
 
   sz-free : ∀ P n k → fetch P n ≡ just (instr-free-heap k) → Sz P k
   sz-free P n k f = sz-at P n _ k f refl

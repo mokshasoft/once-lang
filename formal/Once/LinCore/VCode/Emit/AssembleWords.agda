@@ -226,7 +226,7 @@ module AssembleSt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
       BT0 = CT.vst-both P 0 p j s (proj₁ xp) (proj₁ ys) fs (CJ.Run.ns {P} Rn p (proj₁ xp) (proj₂ xp))
                         (CJ.fits P fs (CJ.Run.slots {P} Rn) p) (CJ.fits P fs (CJ.Run.slots {P} Rn) s) rp rs
       K : All Keeps t
-      K = CF.base-r P kp-load (λ r c′ → kp-store r _) (λ r j′ → keeps-of (instr-alloc-heap r j′) (λ _ _ → refl) (λ _ _ → refl))
+      K = CF.base-r P kp-load (λ r c′ → kp-store r _) (λ r j′ → keeps-of (instr-alloc-heap r j′) (λ _ _ → refl) (λ _ _ → refl)) (λ r j′ → keeps-of (instr-list (l-bumpt r j′)) (λ _ _ → refl) (λ _ _ → refl))
                    (λ j′ → keeps-of (instr-free-heap j′) (λ _ _ → refl) (λ _ _ → refl)) (λ o → keeps-of (instr-reg-op o) (λ _ _ → refl) (λ _ _ → refl))
                    (lit-src lc) p _ (λ r → ks r (CE.inReg P s))
         where

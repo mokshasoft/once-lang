@@ -1031,7 +1031,7 @@ du_pop'45'mem_418 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1098 ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1098
 du_pop'45'mem_418
-  = coe MAlonzo.Code.Once.CCC.Machine.Flat.du_pop'45'mem_2430
+  = coe MAlonzo.Code.Once.CCC.Machine.Flat.du_pop'45'mem_2428
 -- Once.LinCore.VCode.Arm.Recursion.Push.PP._.writeStackMem
 d_writeStackMem_422 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->

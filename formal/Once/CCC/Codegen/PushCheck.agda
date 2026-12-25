@@ -33,7 +33,7 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Label using (LabelId; _≡ᵇᴵ_)
 open import Data.Bool using (Bool; true; false; _∧_; _∨_; not; if_then_else_; T)
 open import Data.Unit using (tt)
-open import Data.Empty using (⊥)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Product using (_×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Maybe using (Maybe; just; nothing)
@@ -46,7 +46,7 @@ open import Once.CCC.Codegen.StackDepth
         ; k-none; k-top)
 open import Once.CCC.Codegen.PushZones {FS}
   using (Zone; z-out; z-pro; z-in; inPlain; pushOnly; ProI; pro-entry; pro-room; pro-lroom; pro-open; InI; OutI; ZoneRules
-        ; PushCert)
+        ; PushCert; OwedI; OwedX; anyBump; clears)
 open FlatMachine {FS} using (fetch; find-label; find-fn)
 import Data.Nat.Show
 import Data.String
@@ -217,6 +217,61 @@ creds : List AbstractInstr → Back
 creds []       = back [] 0 []
 creds (i ∷ is) = backStep i (creds is)
 
+-- (D833 option a) THE OWED TABLE, forward: past a bump the frontier may be above the limit, up to an l-fits. Per
+-- function: clear at an entry and past l-fits, set past l-bumpt; at a label, what falls in or what the jumps to it
+-- carried (the previous pass's map); a return or a jump does not fall. Passes by fuel, each only raising a label's
+-- value; nothing is proved of the table, its rules are checked (`owedI`).
+LblsB : Set
+LblsB = List (LabelId × Bool)
+
+lookB : LblsB → LabelId → Bool
+lookB []            _ = false
+lookB ((m , b) ∷ L) ℓ = ((m ≡ᵇᴵ ℓ) ∧ b) ∨ lookB L ℓ
+
+owedNext : Bool → AbstractInstr → Bool
+owedNext _ (instr-list (l-bumpt _ _)) = true
+owedNext _ (instr-list l-fits)        = false
+owedNext _ (instr-ctrl (c-ret _))     = false
+owedNext _ (instr-ctrl (c-jmp _))     = false
+{-# CATCHALL #-}
+owedNext o _                          = o
+
+owedHere : LblsB → Bool → AbstractInstr → Bool
+owedHere M o (instr-ctrl (c-label ℓ))   = o ∨ lookB M ℓ
+owedHere M _ (instr-ctrl (c-entry _ _)) = false
+{-# CATCHALL #-}
+owedHere M o _                          = o
+
+owedJump : Bool → AbstractInstr → LblsB → LblsB
+owedJump o (instr-ctrl (c-jmp ℓ))             J = (ℓ , o) ∷ J
+owedJump o (instr-ctrl (c-branch-tag-zero ℓ)) J = (ℓ , o) ∷ J
+owedJump o (instr-ctrl (c-branch-reg _ _ ℓ))  J = (ℓ , o) ∷ J
+{-# CATCHALL #-}
+owedJump o _                                  J = J
+
+record Fwd : Set where
+  constructor fwd
+  field
+    tblO : List Bool
+    jmps : LblsB
+
+owedPass : LblsB → Bool → List AbstractInstr → Fwd
+owedPass M o []       = fwd [] []
+owedPass M o (i ∷ is) = at (owedHere M o i)
+  where at : Bool → Fwd
+        at h = let r = owedPass M (owedNext h i) is in fwd (h ∷ Fwd.tblO r) (owedJump h i (Fwd.jmps r))
+
+owedIter : ℕ → LblsB → List AbstractInstr → List Bool
+owedIter zero    M is = Fwd.tblO (owedPass M false is)
+owedIter (suc n) M is = owedIter n (Fwd.jmps (owedPass M false is)) is
+
+-- (a pass a label: the labels' count bounds the passes a fixpoint takes)
+nLabels : List AbstractInstr → ℕ
+nLabels []                             = 0
+nLabels (instr-ctrl (c-label _) ∷ is)  = suc (nLabels is)
+{-# CATCHALL #-}
+nLabels (_ ∷ is)                       = nLabels is
+
 lookupD : ∀ {A : Set} → A → List A → ℕ → A
 lookupD d []       _       = d
 lookupD d (x ∷ _)  zero    = x
@@ -232,6 +287,9 @@ module At (prog : AbstractTrace) where
 
   C : ℕ → ℕ
   C = lookupD 0 (Back.tbl (creds prog))
+
+  O : ℕ → Bool
+  O = lookupD false (owedIter (nLabels prog) [] prog)
 
   -- a target's zone / credit, where the target is found
   jt : Maybe ℕ → Zone → Bool
@@ -295,14 +353,46 @@ module At (prog : AbstractTrace) where
   inI pc (instr-ctrl (c-branch-reg _ _ ℓ))   = cl (find-label prog ℓ) (C pc) ∧ keepsC pc
   inI pc (instr-ctrl (c-ret _))              = true
   inI pc (instr-room (room h s))             = isR0 h s ∧ keepsC pc
+  inI pc (instr-list (l-bumpt _ _))          = C (suc pc) ≤ᵇ 0
+  inI pc (instr-list l-fits)                 = keepsC pc
   {-# CATCHALL #-}
   inI pc i                                   = inPlain i ∧ keepsC pc
 
   inC : ℕ → AbstractInstr → Bool
   inC pc i = imp (isIn (Z pc)) (inI pc i)
 
+  -- (D833 option a) the owed table's rules, in a region
+  ot : Maybe ℕ → Bool → Bool
+  ot (just t) o = imp o (O t)
+  ot nothing  _ = true
+
+  ot-ok : ∀ m t o → m ≡ just t → ot m o ≡ true → o ≡ true → O t ≡ true
+  ot-ok .(just t) t o refl h e = imp-e h e
+
+  owedX : ℕ → AbstractInstr → Bool
+  owedX pc (instr-list (l-bumpt _ _))  = O (suc pc)
+  owedX pc (instr-ctrl (c-ret _))      = not (O pc)
+  owedX pc (instr-ctrl (c-call-top f)) = ot (find-fn prog f) (O pc) ∧ imp (anyBump prog) (C (suc pc) ≤ᵇ 0)
+  {-# CATCHALL #-}
+  owedX pc _                           = true
+
+  owedJ : ℕ → Kind → Bool
+  owedJ pc (k-jump m)   = ot (find-label prog m) (O pc)
+  owedJ pc (k-branch m) = ot (find-label prog m) (O pc)
+  {-# CATCHALL #-}
+  owedJ pc _            = true
+
+  owedI : ℕ → AbstractInstr → Bool
+  owedI pc i = imp (falls-k (kind i) ∧ not (clears i)) (imp (O pc) (O (suc pc))) ∧ (owedJ pc (kind i) ∧ owedX pc i)
+
+  owedC : ℕ → AbstractInstr → Bool
+  owedC pc i = imp (not (isOut (Z pc))) (owedI pc i)
+
+  okAt0 : ℕ → AbstractInstr → Bool
+  okAt0 pc i = fallC pc i ∧ (jumpC pc (kind i) ∧ (entryC pc i ∧ (outC pc i ∧ (proC pc i ∧ inC pc i))))
+
   okAt : ℕ → AbstractInstr → Bool
-  okAt pc i = fallC pc i ∧ (jumpC pc (kind i) ∧ (entryC pc i ∧ (outC pc i ∧ (proC pc i ∧ inC pc i))))
+  okAt pc i = okAt0 pc i ∧ owedC pc i
 
   ----------------------------------------------------------------------
   -- each check, sound
@@ -390,7 +480,13 @@ module At (prog : AbstractTrace) where
   inS pc (instr-ctrl c-leave)            h = plain pc (instr-ctrl c-leave) h
   inS pc (instr-ctrl (c-push r))         h = n≤0⇒n≡0 (leb h)
   inS pc (instr-ctrl (c-push-at r n))    h = n≤0⇒n≡0 (leb h)
-  inS pc (instr-list l)                  h = plain pc (instr-list l) h
+  inS pc (instr-list (l-bumpt _ _))      h = n≤0⇒n≡0 (leb h)
+  inS pc (instr-list l-fits)             h = leb h
+  inS pc (instr-list (l-take d k))       h = plain pc (instr-list (l-take d k)) h
+  inS pc (instr-list (l-give d k))       h = plain pc (instr-list (l-give d k)) h
+  inS pc (instr-list (l-bump d k))       h = plain pc (instr-list (l-bump d k)) h
+  inS pc (instr-list (l-room n))         h = plain pc (instr-list (l-room n)) h
+  inS pc (instr-list (l-link r w))       h = plain pc (instr-list (l-link r w)) h
   inS pc (instr-load s r)                h = plain pc (instr-load s r) h
   inS pc (instr-store r p)               h = plain pc (instr-store r p) h
   inS pc instr-call-closure              h = plain pc instr-call-closure h
@@ -400,6 +496,55 @@ module At (prog : AbstractTrace) where
   inS pc (instr-reg-op o)                h = plain pc (instr-reg-op o) h
   inS pc (instr-free-heap n)             h = plain pc (instr-free-heap n) h
   inS pc (instr-free-chain n f l)        h = plain pc (instr-free-chain n f l) h
+
+  owedJS : ∀ pc k → owedJ pc k ≡ true → ∀ ℓ t → jumps-k k ℓ → find-label prog ℓ ≡ just t → O pc ≡ true → O t ≡ true
+  owedJS pc (k-jump m)   h .m t refl fl = ot-ok (find-label prog m) t (O pc) fl h
+  owedJS pc (k-branch m) h .m t refl fl = ot-ok (find-label prog m) t (O pc) fl h
+
+  owedXS : ∀ pc i → owedX pc i ≡ true → OwedX prog Z C O pc i
+  owedXS pc (instr-list (l-bumpt _ _)) h = h
+  owedXS pc (instr-ctrl (c-ret _))     h = not-e h
+  owedXS pc (instr-ctrl (c-call-top f)) h =
+    (λ j e → ot-ok (find-fn prog f) j (O pc) e (∧₁ h)) , (λ b → n≤0⇒n≡0 (leb (imp-e (∧₂ {ot (find-fn prog f) (O pc)} h) b)))
+  owedXS pc (instr-ctrl (c-label _))      _ = tt
+  owedXS pc (instr-ctrl (c-entry _ _))    _ = tt
+  owedXS pc (instr-ctrl (c-jmp _))        _ = tt
+  owedXS pc (instr-ctrl (c-branch-tag-zero _)) _ = tt
+  owedXS pc (instr-ctrl (c-branch-reg _ _ _))  _ = tt
+  owedXS pc (instr-ctrl (c-call-fn _))    _ = tt
+  owedXS pc (instr-ctrl (c-start _ _))    _ = tt
+  owedXS pc (instr-ctrl c-leave)          _ = tt
+  owedXS pc (instr-ctrl (c-push _))       _ = tt
+  owedXS pc (instr-ctrl (c-pop _))        _ = tt
+  owedXS pc (instr-ctrl (c-push-at _ _))  _ = tt
+  owedXS pc (instr-ctrl (c-keep _))       _ = tt
+  owedXS pc (instr-list (l-take _ _))     _ = tt
+  owedXS pc (instr-list (l-give _ _))     _ = tt
+  owedXS pc (instr-list (l-bump _ _))     _ = tt
+  owedXS pc (instr-list (l-room _))       _ = tt
+  owedXS pc (instr-list (l-link _ _))     _ = tt
+  owedXS pc (instr-list l-fits)           _ = tt
+  owedXS pc (instr-load _ _)              _ = tt
+  owedXS pc (instr-store _ _)             _ = tt
+  owedXS pc instr-call-closure            _ = tt
+  owedXS pc (instr-sigop _)               _ = tt
+  owedXS pc instr-save-closure-reg        _ = tt
+  owedXS pc (instr-alloc-heap _ _)        _ = tt
+  owedXS pc (instr-reg-op _)              _ = tt
+  owedXS pc (instr-free-heap _)           _ = tt
+  owedXS pc (instr-free-chain _ _ _)      _ = tt
+  owedXS pc (instr-room _)                _ = tt
+
+  owedS : ∀ pc i → owedI pc i ≡ true → OwedI prog Z C O pc i
+  owedS pc i h =
+    (λ fl cl → imp-e (imp-e (∧₁ h) (∧-intro fl (not-f cl))))
+    , owedJS pc (kind i) (∧₁ (∧₂ {imp (falls-k (kind i) ∧ not (clears i)) (imp (O pc) (O (suc pc)))} h))
+    , owedXS pc i (∧₂ {owedJ pc (kind i)} (∧₂ {imp (falls-k (kind i) ∧ not (clears i)) (imp (O pc) (O (suc pc)))} h))
+    where
+      ∧-intro : ∀ {a b} → a ≡ true → b ≡ true → a ∧ b ≡ true
+      ∧-intro refl refl = refl
+      not-f : ∀ {a} → a ≡ false → not a ≡ true
+      not-f refl = refl
 
   -- the check over every pc
   allFrom : (ℕ → AbstractInstr → Bool) → ℕ → AbstractTrace → Bool
@@ -429,11 +574,21 @@ pushCert prog ok = record
       ; z-pro-i = λ pc i f e → proS pc i (imp-e (pro pc i f) (cong isPro e))
       ; z-in-i  = λ pc i f e → inS pc i (imp-e (in′ pc i f) (cong isIn e))
       }
+  ; owed    = O
+  ; o-rules = λ pc i f nz → owedS pc i (imp-e (ow pc i f) (not-out (Z pc) nz))
   }
   where
     open At prog
-    at : ∀ pc i → fetch prog pc ≡ just i → okAt pc i ≡ true
-    at pc i f = allFrom-at okAt 0 prog pc i ok f
+    at′ : ∀ pc i → fetch prog pc ≡ just i → okAt pc i ≡ true
+    at′ pc i f = allFrom-at okAt 0 prog pc i ok f
+    at : ∀ pc i → fetch prog pc ≡ just i → okAt0 pc i ≡ true
+    at pc i f = ∧₁ (at′ pc i f)
+    ow : ∀ pc i → fetch prog pc ≡ just i → owedC pc i ≡ true
+    ow pc i f = ∧₂ {okAt0 pc i} (at′ pc i f)
+    not-out : ∀ z → (z ≡ z-out → ⊥) → not (isOut z) ≡ true
+    not-out z-out n = ⊥-elim (n refl)
+    not-out z-pro _ = refl
+    not-out z-in  _ = refl
     fall : ∀ pc i → fetch prog pc ≡ just i → fallC pc i ≡ true
     fall pc i f = ∧₁ (at pc i f)
     rest : ∀ pc i → fetch prog pc ≡ just i → entryC pc i ∧ (outC pc i ∧ (proC pc i ∧ inC pc i)) ≡ true

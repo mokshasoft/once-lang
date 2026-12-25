@@ -69,7 +69,7 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
   E : AbstractTrace
   E = expand C P
 
-  module _ (sz-alloc : ∀ n r k → fetch P n ≡ just (instr-alloc-heap r k) → Sz k)
+  module _ (sz-alloc : ∀ n t r k → fetch P n ≡ just (allocI t r k) → Sz k)
            (sz-free  : ∀ n k → fetch P n ≡ just (instr-free-heap k) → Sz k)
            (sz-chain : ∀ n k {cf cl} → fetch P n ≡ just (instr-free-chain k cf cl) → Sz k)
            (img      : ∀ n m → fetch P n ≡ just (instr-ctrl (c-label m)) → ImgL m)

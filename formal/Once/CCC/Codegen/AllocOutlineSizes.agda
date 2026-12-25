@@ -15,6 +15,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 module Once.CCC.Codegen.AllocOutlineSizes {FS : FrameSemantics} where
 
 open import Data.List using (List; []; _∷_; _++_; map)
+open import Data.Bool.Base using (false; true)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-deduplicate⁺; ∈-deduplicate⁻)
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -152,9 +153,13 @@ dsizes-pos P am k m = pos (size-at P k (∈-deduplicate⁻ Data.Nat.Properties._
 
 -- ★ every size of the program is among them
 in-dsizes : ∀ P n k → (Σ AbstractReg λ ar → fetch P n ≡ just (instr-alloc-heap ar k)) ⊎ (fetch P n ≡ just (instr-free-heap k)) → k ∈ dsizes P
-in-dsizes P n k (inj₁ (r , f)) = ∈-deduplicate⁺ Data.Nat.Properties._≟_ (Fetch.sz-alloc {FS} P n r k f)
+in-dsizes P n k (inj₁ (r , f)) = ∈-deduplicate⁺ Data.Nat.Properties._≟_ (Fetch.sz-alloc {FS} P n false r k f)
 in-dsizes P n k (inj₂ f) = ∈-deduplicate⁺ Data.Nat.Properties._≟_ (Fetch.sz-free {FS} P n k f)
 
 -- …a chain free's too (D640)
 in-dsizes-chain : ∀ P n k {cf cl} → fetch P n ≡ just (instr-free-chain k cf cl) → k ∈ dsizes P
 in-dsizes-chain P n k f = ∈-deduplicate⁺ Data.Nat.Properties._≟_ (Fetch.sz-chain {FS} P n k f)
+
+-- …and a push function's bump's (D833 option a: inline, its class's head popped first)
+in-dsizes-bumpt : ∀ P n r k → fetch P n ≡ just (instr-list (l-bumpt r k)) → k ∈ dsizes P
+in-dsizes-bumpt P n r k f = ∈-deduplicate⁺ Data.Nat.Properties._≟_ (Fetch.sz-alloc {FS} P n true r k f)

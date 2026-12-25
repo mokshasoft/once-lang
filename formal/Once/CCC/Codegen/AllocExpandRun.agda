@@ -315,7 +315,7 @@ open import Data.Nat using (_+_; _<_)
 open import Data.Product.Base using (Σ; _×_)
 open import Relation.Nullary using (¬_)
 open import Once.Memory.HeapAddress using (_≟HL_; module HeapLocation)
-open import Once.CCC.Codegen.AllocExpand using (Classes; heads; head-word)
+open import Once.CCC.Codegen.AllocExpand using (Classes; heads; head-word; allocI)
 
 private
   hw-same′ : ∀ (h : HeapMem FS) hl v → writeHeapMem h hl v hl ≡ just v
@@ -379,3 +379,13 @@ heads-run C prog x (suc c) n nx oo hx fe = go (heads-run C prog x₁ c n nx oo h
               where
                 suc-inj : ∀ {a b} → suc a ≡ suc b → a ≡ b
                 suc-inj refl = refl
+
+-- (D833 option a) either allocation, the class's bump or the pushed one: one flat step, the same update
+module _ (prog : AbstractTrace) where
+  run-allocB : ∀ x t d n → regIn FS d ≡ true → LocState.halted (floc x) ≡ false → fetch prog (fpc x) ≡ just (allocI t d n)
+             → FlatSteps prog 1 x (record x { floc = record (floc x) { regs = writeReg (dropScratch d (LocState.regs (floc x))) d (blk (AllocState.next-heap-ref (falloc x))) }
+                                            ; falloc = record (falloc x) { next-heap-ref = suc (AllocState.next-heap-ref (falloc x))
+                                                                         ; block-size = size-with n (AllocState.next-heap-ref (falloc x)) (AllocState.block-size (falloc x)) }
+                                            ; fpc = suc (fpc x) })
+  run-allocB x false d n rd h f = run-alloc prog x d n rd h f
+  run-allocB x true  d n rd h f = one prog h f (cong (λ b → FlatMachine.straight-at {FS} b (instr-list (l-bumpt d n)) x) rd)

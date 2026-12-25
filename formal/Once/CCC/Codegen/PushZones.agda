@@ -26,16 +26,18 @@ module Once.CCC.Codegen.PushZones {FS : FrameSemantics} where
 
 open import Once.CCC.Machine.SMCore
   using (AbstractInstr; AbstractTrace; instr-ctrl; instr-load; instr-store; instr-reg-op; instr-room; instr-list
-        ; s-reg; s-word; s-addr-at; s-tag; s-const; p-at; p-rec; l-link; l-room
+        ; s-reg; s-word; s-addr-at; s-tag; s-const; p-at; p-rec; l-link; l-room; l-bumpt; l-fits
         ; c-entry; c-start; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-ret; c-pop; c-keep; c-call-top; c-push; c-push-at)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Data.Bool using (Bool; true; false)
+open import Data.Bool using (Bool; true; false; _∨_)
+open import Data.Bool.Properties using (∨-zeroʳ)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (⊤)
 open import Data.Product using (_×_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Maybe using (just)
-open import Data.Nat using (ℕ; suc; _≤_)
+open import Data.List using ([]; _∷_)
+open import Data.Nat using (ℕ; zero; suc; _≤_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
 open import Once.CCC.Codegen.StackDepth using (kind; falls-k; jumps-k)
 open import Once.CCC.Codegen.RoomChecks using (r0)
@@ -59,6 +61,8 @@ inPlain (instr-load (s-tag _) _)          = true
 inPlain (instr-load (s-const _ _) _)      = true
 inPlain (instr-store _ (p-at _ _))        = true
 inPlain (instr-store _ (p-rec _))         = true
+-- (D833 option a) a push function's allocation pops its class's head first: the head's read
+inPlain (instr-load (s-word (p-rec _)) _) = true
 inPlain (instr-reg-op _)                  = true
 inPlain (instr-list (l-link _ _))         = true
 inPlain (instr-ctrl (c-label _))          = true
@@ -81,8 +85,28 @@ pushOnly (instr-ctrl (c-call-top _)) = true
 -- (the other tree walks W5) a walk's checked pushes: in its region only
 pushOnly (instr-ctrl (c-push _))     = true
 pushOnly (instr-ctrl (c-push-at _ _)) = true
+-- (D833 option a) a cell bumped under the stack pointer, and the limit read where the function is left: a push
+-- function's own (outside, the allocation is the class's, `instr-alloc-heap`)
+pushOnly (instr-list (l-bumpt _ _)) = true
+pushOnly (instr-list l-fits)        = true
 {-# CATCHALL #-}
 pushOnly _                           = false
+
+-- (D833 option a) the program bumps a cell under the stack pointer somewhere
+isBumpt : AbstractInstr → Bool
+isBumpt (instr-list (l-bumpt _ _)) = true
+{-# CATCHALL #-}
+isBumpt _                          = false
+
+anyBump : AbstractTrace → Bool
+anyBump []       = false
+anyBump (i ∷ is) = isBumpt i ∨ anyBump is
+
+-- (a bump fetched: the program bumps)
+anyBump-at : ∀ (prog : AbstractTrace) pc {d n} → fetch prog pc ≡ just (instr-list (l-bumpt d n)) → anyBump prog ≡ true
+anyBump-at []       _        ()
+anyBump-at (_ ∷ _)  zero     refl = refl
+anyBump-at (i ∷ is) (suc pc) f    = trans (cong (isBumpt i ∨_) (anyBump-at is pc f)) (∨-zeroʳ (isBumpt i))
 
 module _ (prog : AbstractTrace) (zone : ℕ → Zone) (cred : ℕ → ℕ) where
 
@@ -109,6 +133,10 @@ module _ (prog : AbstractTrace) (zone : ℕ → Zone) (cred : ℕ → ℕ) where
   InI pc (instr-ctrl (c-branch-reg c b ℓ))  = (∀ t → find-label prog ℓ ≡ just t → cred t ≤ cred pc) × cred (suc pc) ≤ cred pc
   InI pc (instr-ctrl (c-ret _))      = ⊤
   InI pc (instr-room k)              = k ≡ r0 × cred (suc pc) ≤ cred pc
+  -- (D833 option a) a cell bumped under the stack pointer: checked against it, no credit past it (the frontier may
+  -- be up to the stack pointer); the limit's read where the function is left
+  InI pc (instr-list (l-bumpt _ _))  = cred (suc pc) ≡ 0
+  InI pc (instr-list l-fits)         = cred (suc pc) ≤ cred pc
   {-# CATCHALL #-}
   InI pc i                           = inPlain i ≡ true × cred (suc pc) ≤ cred pc
 
@@ -137,12 +165,42 @@ module _ (prog : AbstractTrace) (zone : ℕ → Zone) (cred : ℕ → ℕ) where
       z-pro-i : ∀ pc i → fetch prog pc ≡ just i → zone pc ≡ z-pro → ProI pc i
       z-in-i  : ∀ pc i → fetch prog pc ≡ just i → zone pc ≡ z-in → InI pc i
 
+-- (D833 option a) THE FRONTIER OWED UNDER THE LIMIT: `owed` true where it may be above it (past a bump, up to the
+-- l-fits that reads it under). In a region (past a prologue or in one): a bump sets it, a return needs it clear (so
+-- the frontier is under the limit wherever a region is left, and wherever an in-region call returns), a top call
+-- needs it clear if its callee starts clear; falling and jumping carry it. A program with a bump leaves no credit at
+-- an in-region call's return: a bump deeper is checked against the stack pointer only, so a credit above it would be
+-- spent where the bump may have put cells.
+-- (a fall past it carries the owed frontier, but for the read that clears it)
+clears : AbstractInstr → Bool
+clears (instr-list l-fits) = true
+{-# CATCHALL #-}
+clears _                   = false
+
+module _ (prog : AbstractTrace) (zone : ℕ → Zone) (cred : ℕ → ℕ) (owed : ℕ → Bool) where
+  OwedX : ℕ → AbstractInstr → Set
+  OwedX pc (instr-list (l-bumpt _ _))  = owed (suc pc) ≡ true
+  OwedX pc (instr-ctrl (c-ret _))      = owed pc ≡ false
+  OwedX pc (instr-ctrl (c-call-top f)) = (∀ j → find-fn prog f ≡ just j → owed pc ≡ true → owed j ≡ true)
+                                         × (anyBump prog ≡ true → cred (suc pc) ≡ 0)
+  {-# CATCHALL #-}
+  OwedX pc _                           = ⊤
+
+  -- falling and jumping carry it; and each instruction's own rule
+  OwedI : ℕ → AbstractInstr → Set
+  OwedI pc i = (falls-k (kind i) ≡ true → clears i ≡ false → owed pc ≡ true → owed (suc pc) ≡ true)
+             × (∀ ℓ t → jumps-k (kind i) ℓ → find-label prog ℓ ≡ just t → owed pc ≡ true → owed t ≡ true)
+             × OwedX pc i
+
 -- ★ THE CERTIFICATE: the tables and their rules
 record PushCert (prog : AbstractTrace) : Set where
   field
     zone  : ℕ → Zone
     cred  : ℕ → ℕ
     rules : ZoneRules prog zone cred
+    -- (D833 option a)
+    owed    : ℕ → Bool
+    o-rules : ∀ pc i → fetch prog pc ≡ just i → (zone pc ≡ z-out → ⊥) → OwedI prog zone cred owed pc i
   open ZoneRules rules public
 
 -- ★ WHAT A STEP DOES TO THE CREDIT, at any tables. `InI` reduces at a concrete step, so its supplier gives

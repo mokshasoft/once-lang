@@ -132,7 +132,7 @@ open import Once.CCC.Machine.ZeroFlag using (at; ZfKeep; Known; kn-set; kn-keep;
 -- already binds). Same application, hence the same types.
 import Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence as FC
 module CFC = FC FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-  using (HeapView; Floor; Fresh; mkFloor; mkFresh; enc-sv; reg-eq; reg-rd-valid; slots; stack-eq-cur; stack-read; rec-gate-open; RegsReal; regs-off; inmem-0; ptr-inmem-suc; module FlatCorr; module HeapView)
+  using (HeapView; Floor; Fresh; mkFloor; mkFresh; extend-view; enc-sv; reg-eq; reg-rd-valid; slots; stack-eq-cur; stack-read; rec-gate-open; RegsReal; regs-off; inmem-0; ptr-inmem-suc; module FlatCorr; module HeapView)
 open CFC using (HeapView; slots)
 
 ------------------------------------------------------------------------
@@ -161,7 +161,9 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (FlatState; fetch; flat-exec-instr; module FlatState)
 open FlatState using (falloc; fclosure; fpc; floc; fret)
 open MemOps {FS} using (readLoc)
-open import Once.CCC.Machine.FlatStoreWF FS using (FlatWF; flat-wf-step; cl-step; sv-below)
+open import Once.CCC.Machine.FlatStoreWF FS using (FlatWF; flat-wf-step; cl-step; sv-below; svm-below)
+import Once.Memory.HeapAddress as HA
+open import Once.CCC.Machine.Locations using (Slot)
 open import Once.CCC.Machine.FlatPtrBounds FS using (ClosB; clb-step)
 
 ------------------------------------------------------------------------
@@ -690,6 +692,44 @@ CPushAtStepField = ∀ {hv : HeapView} prog fs s r k → (pa : PushAt hv prog fs
                → FlatState.flink fs ≡ nothing
                → CPushStep hv prog fs s (instr-ctrl (c-push-at r k)) (RoomAt (pa-view pa) hv s)
 
+-- ★ (D833 option a) THE ARCH'S BUMP UNDER THE STACK POINTER (`l-bumpt`, a push function's allocation): its check (the
+-- frontier plus its words against the stack pointer, `top-room`), then the bump (alloc-heap's) at the extended view;
+-- or the call of `once_exhausted`. The premises are alloc-heap's (`BlockSteps.bs-alloc-heap`), but its room: the
+-- bump's own check finds it.
+BumptStepField : Set₁
+BumptStepField = ∀ {hv : HeapView} prog fs s r n → (cc : CompiledCorr hv prog fs s)
+  → halted (floc fs) ≡ false
+  → fetch prog (fpc fs) ≡ just (instr-list (l-bumpt r n))
+  → FlatMachine.gate-ok {FS} (instr-list (l-bumpt r n)) (floc fs) (falloc fs) ≡ true
+  → CFC.RegsReal
+  → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) Input1)
+  → sv-below (next-heap-ref (falloc fs)) (fclosure fs)
+  → (∀ i → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) (Gp i)))
+  → (∀ hl → CFC.HeapView.HDom hv hl → svm-below (next-heap-ref (falloc fs)) (LocState.heapMem (floc fs) hl))
+  → (∀ (f : FrameSemantics.Frame FS) (k : Slot) → svm-below (next-heap-ref (falloc fs)) (LocState.stackMem (floc fs) f k))
+  → (∀ hl → HA.HeapRef.ref-id (HA.HeapLocation.heap-ref hl) ≡ next-heap-ref (falloc fs) → LocState.heapMem (floc fs) hl ≡ nothing)
+  → rreg s sp-reg < modulus
+  → Σ (CFC.Fresh hv n (rreg s sp-reg)) (λ rm → Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
+        × CompiledCorr (CFC.extend-view hv (next-heap-ref (falloc fs)) n (CFC.FlatCorr.dom-fresh (CompiledCorr.dataCorr cc)) rm)
+                       prog (flat-exec-instr (instr-list (l-bumpt r n)) prog fs) s')))
+    ⊎ Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
+                × xhalted s' ≡ false
+                × mfetch (compile-trace prog) (xpc s') ≡ just (sigop-call host-exhausted-symbol)))
+
+-- ★ (D833 option a) …AND ITS LIMIT'S READ (`l-fits`, where a bumping function is left): the frontier against the
+-- record's limit, the same view past it with the frontier below the limit; or the call of `once_exhausted`
+FitsStepField : Set₁
+FitsStepField = ∀ {hv : HeapView} prog fs s → CompiledCorr hv prog fs s
+  → halted (floc fs) ≡ false
+  → CFC.HeapView.hstarted hv ≡ true
+  → fetch prog (fpc fs) ≡ just (instr-list l-fits)
+  → Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
+        × CompiledCorr hv prog (flat-exec-instr (instr-list l-fits) prog fs) s'
+        × CFC.HeapView.hfront hv ≤ CFC.HeapView.hlim hv))
+    ⊎ Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
+                × xhalted s' ≡ false
+                × mfetch (compile-trace prog) (xpc s') ≡ just (sigop-call host-exhausted-symbol)))
+
 -- …the room branch at the SAME view (a check that never moves the limit)
 RoomStep₀ : HeapView → AbstractTrace → FlatState → State → Room → Set
 RoomStep₀ hv prog fs s k =
@@ -714,6 +754,8 @@ StartStep : AbstractTrace → FlatState → State → ℕ → ℕ → Set₁
 StartStep prog fs s b rsv =
     Σ ℕ (λ c → Σ State (λ s' → (exec (suc c) (compile-trace prog) s ≡ just s')
                 × Σ HeapView (λ hv′ → (CFC.HeapView.hstarted hv′ ≡ true)
+                    -- (D833 option a) its check put the frontier under the limit: `Budget`'s, not the view's
+                    × (CFC.HeapView.hfront hv′ ≤ CFC.HeapView.hlim hv′)
                     -- D490: the limit the start's reserve below its frame (D491 stage 4: the instruction's)
                     × (CFC.HeapView.hlim hv′ + slots rsv ≤ rreg s' sp-reg)
                     × CompiledCorr hv′ prog (flat-exec-instr (instr-ctrl (c-start b rsv)) prog fs) s')))
@@ -741,6 +783,8 @@ record Supply : Set₁ where
              → CFC.HeapView.hstarted hv ≡ true
              -- (D836) the stack above the limit: `Budget`'s, not the view's
              → CFC.HeapView.hlim hv ≤ rreg s sp-reg
+             -- (D833 option a) the frontier below it: `Budget`'s too
+             → CFC.HeapView.hfront hv ≤ CFC.HeapView.hlim hv
              → halted (floc fs) ≡ false
              → fetch prog (fpc fs) ≡ just (instr-room k)
              → RoomStep hv prog fs s k
@@ -757,6 +801,9 @@ record Supply : Set₁ where
     -- one whose word may be a null (`CPushAtStepField`)
     cpush-step : CPushStepField
     cpush-at-step : CPushAtStepField
+    -- (D833 option a) a push function's allocation under the stack pointer, and its limit's read
+    bumpt-step : BumptStepField
+    fits-step  : FitsStepField
     sts : StuckSteps
     -- plan 0.159 R4 (D530): the target has every register the flat machine
     -- admits (proved per arch from its `fs-gp FS ≡ gp-k`)

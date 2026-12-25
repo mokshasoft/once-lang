@@ -124,6 +124,10 @@ module VopShape (ldConst : ∀ {b} → Lit b → AbstractInstr) where
   vopS (vpushz p j) = true
   -- (plan 0.159 C2) …and called, its own recursion's top call (`c-call-top`: the callee asks its own room)
   vopS (vcallt f as rs) = true
+  -- (D833 option a) …and its cells: popped from their list or bumped under the stack pointer, the limit read once
+  -- where it is left
+  vopS (vbumpt d j) = true
+  vopS vfits = true
   {-# CATCHALL #-}
   vopS i         = false
 
