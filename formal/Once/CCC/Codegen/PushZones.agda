@@ -30,13 +30,14 @@ open import Once.CCC.Machine.SMCore
         ; c-entry; c-start; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-ret; c-pop; c-keep; c-call-top; c-push; c-push-at)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Data.Bool using (Bool; true; false; _∨_)
+open import Data.Bool.Properties using (∨-zeroʳ)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (⊤)
 open import Data.Product using (_×_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Maybe using (just)
 open import Data.List using ([]; _∷_)
-open import Data.Nat using (ℕ; suc; _≤_)
+open import Data.Nat using (ℕ; zero; suc; _≤_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
 open import Once.CCC.Codegen.StackDepth using (kind; falls-k; jumps-k)
 open import Once.CCC.Codegen.RoomChecks using (r0)
@@ -60,6 +61,8 @@ inPlain (instr-load (s-tag _) _)          = true
 inPlain (instr-load (s-const _ _) _)      = true
 inPlain (instr-store _ (p-at _ _))        = true
 inPlain (instr-store _ (p-rec _))         = true
+-- (D833 option a) a push function's allocation pops its class's head first: the head's read
+inPlain (instr-load (s-word (p-rec _)) _) = true
 inPlain (instr-reg-op _)                  = true
 inPlain (instr-list (l-link _ _))         = true
 inPlain (instr-ctrl (c-label _))          = true
@@ -99,6 +102,12 @@ anyBump : AbstractTrace → Bool
 anyBump []       = false
 anyBump (i ∷ is) = isBumpt i ∨ anyBump is
 
+-- (a bump fetched: the program bumps)
+anyBump-at : ∀ (prog : AbstractTrace) pc {d n} → fetch prog pc ≡ just (instr-list (l-bumpt d n)) → anyBump prog ≡ true
+anyBump-at []       _        ()
+anyBump-at (_ ∷ _)  zero     refl = refl
+anyBump-at (i ∷ is) (suc pc) f    = trans (cong (isBumpt i ∨_) (anyBump-at is pc f)) (∨-zeroʳ (isBumpt i))
+
 module _ (prog : AbstractTrace) (zone : ℕ → Zone) (cred : ℕ → ℕ) where
 
   -- a prologue's instructions: its bare entry, a zero check, its `l-room` (which arms the credit)
@@ -124,8 +133,10 @@ module _ (prog : AbstractTrace) (zone : ℕ → Zone) (cred : ℕ → ℕ) where
   InI pc (instr-ctrl (c-branch-reg c b ℓ))  = (∀ t → find-label prog ℓ ≡ just t → cred t ≤ cred pc) × cred (suc pc) ≤ cred pc
   InI pc (instr-ctrl (c-ret _))      = ⊤
   InI pc (instr-room k)              = k ≡ r0 × cred (suc pc) ≤ cred pc
-  -- (D833 option a, to come with its region step: a cell bumped under the stack pointer, `cred (suc pc) ≡ 0`; the
-  -- limit's read, `cred (suc pc) ≤ cred pc`. Until then they are no region's: `inPlain` false)
+  -- (D833 option a) a cell bumped under the stack pointer: checked against it, no credit past it (the frontier may
+  -- be up to the stack pointer); the limit's read where the function is left
+  InI pc (instr-list (l-bumpt _ _))  = cred (suc pc) ≡ 0
+  InI pc (instr-list l-fits)         = cred (suc pc) ≤ cred pc
   {-# CATCHALL #-}
   InI pc i                           = inPlain i ≡ true × cred (suc pc) ≤ cred pc
 

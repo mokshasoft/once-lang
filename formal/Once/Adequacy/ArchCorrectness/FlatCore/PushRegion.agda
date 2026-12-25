@@ -19,7 +19,7 @@
 ------------------------------------------------------------------------
 
 open import Data.Nat using (ℕ; suc; _+_; _*_; _∸_; _≤_; NonZero; s≤s; z≤n)
-open import Data.Nat.Properties using (≤-trans; +-identityʳ; +-assoc; +-comm; *-monoˡ-≤; +-monoʳ-≤; +-monoˡ-≤; m≤m+n; m+n≤o⇒m≤o∸n; m∸n+n≡m; ≤-refl; ≤-reflexive; m≤n+m)
+open import Data.Nat.Properties using (≤-trans; +-identityʳ; +-assoc; +-comm; *-monoˡ-≤; +-monoʳ-≤; +-monoˡ-≤; m≤m+n; m+n≤o⇒m≤o∸n; m∸n+n≡m; m∸n≤m; ≤-refl; ≤-reflexive; m≤n+m)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.List.Base using (List; []; _∷_)
@@ -47,13 +47,13 @@ module Once.Adequacy.ArchCorrectness.FlatCore.PushRegion
   (heap-base : ℕ)
   where
 
-open import Once.CCC.Machine.SMCore using (AbstractTrace; AbstractInstr; AllocState; module AllocState; instr-list; l-room; instr-ctrl; c-call-top)
+open import Once.CCC.Machine.SMCore using (AbstractTrace; AbstractInstr; AllocState; module AllocState; instr-list; l-room; l-bumpt; l-fits; instr-ctrl; c-call-top)
 open AllocState using (current-frame; frame-slots; saved-frames; marks)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (FlatState; module FlatState; by-call; by-push; leave-frame; leave-frame-aux; under; fetch; find-label; find-fn; flat-step-straight; straight-keeps; straight-go)
 open FlatState using (falloc; floc; fpc; fret)
 open FrameSemantics FS using (Frame; frame-base)
-open import Once.CCC.Codegen.PushZones {FS} using (PushCert; module PushCert; Zone; z-out; z-pro; z-in; inZ; OwedI; clears; ProI; pro-entry; pro-room; pro-lroom; pro-open; proShape?; notPro; CredKeep; CredTo; InI)
+open import Once.CCC.Codegen.PushZones {FS} using (PushCert; module PushCert; Zone; anyBump; anyBump-at; z-out; z-pro; z-in; inZ; OwedI; clears; ProI; pro-entry; pro-room; pro-lroom; pro-open; proShape?; notPro; CredKeep; CredTo; InI)
 open import Once.CCC.Codegen.StackDepth using (Cert; kind; falls-k; jumps-k)
 import Once.CCC.Machine.ListOpKeeps
 open import Once.CCC.Machine.SMCore using (module AbstractExec; instr-load; instr-store; instr-call-closure; instr-sigop;
@@ -103,6 +103,9 @@ data Chain (hv : HeapView) {prog : AbstractTrace} (C : PushCert prog) : ℕ → 
   -- an in-region call: its return past the call, the credit there left above the frontier
   ch-call : ∀ {b ms r rs f x frs} → by-call ms ≡ true → PushCert.zone C r ≡ z-in
           → hfront hv + slots (PushCert.cred C r) ≤ frame-base f
+          -- (D833 option a) for a bump under the stack pointer: the caller's frame above this one, and no credit at
+          -- the return in a program that bumps (`PushZones.OwedX`'s top call)
+          → b ≤ frame-base f → (anyBump prog ≡ true → PushCert.cred C r ≡ 0)
           → Chain hv C (frame-base f) (under ms) rs frs → Chain hv C b ms (r ∷ rs) ((f , x) ∷ frs)
 
 -- (the chain at a view of the same frontier and limit: a descended stack mark)
@@ -111,8 +114,22 @@ chain-view : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {C : PushCert prog
 chain-view {hv} {hv′} {C = C} {rs = rs} {frs = frs} e l (ch-base bc sv) =
   ch-base bc (saved-lower {hv} {hv′} rs frs (≤-reflexive l) sv)
 chain-view e l (ch-push bc fb ch) = ch-push bc fb (chain-view e l ch)
-chain-view {hv} {hv′} {C = C} e l (ch-call {r = r} {f = f} bc z cr ch) =
-  ch-call bc z (subst (λ h → h + slots (PushCert.cred C r) ≤ frame-base f) (sym e) cr) (chain-view e l ch)
+chain-view {hv} {hv′} {C = C} e l (ch-call {r = r} {f = f} bc z cr bf c0 ch) =
+  ch-call bc z (subst (λ h → h + slots (PushCert.cred C r) ≤ frame-base f) (sym e) cr) bf c0 (chain-view e l ch)
+
+-- (D833 option a) THE CHAIN PAST A BUMP UNDER THE STACK POINTER: the frontier risen, still below the frame in force,
+-- the limit as it was; every frame below above it, no credit at an in-region call's return in a program that bumps
+chain-bump : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {C : PushCert prog} {b ms rs frs}
+           → anyBump prog ≡ true → hfront hv′ ≤ b → hlim hv′ ≡ hlim hv → Chain hv C b ms rs frs → Chain hv′ C b ms rs frs
+chain-bump {hv} {hv′} {rs = rs} {frs = frs} ab le l (ch-base bc sv) =
+  ch-base bc (saved-lower {hv} {hv′} rs frs (≤-reflexive l) sv)
+chain-bump {b = b} ab le l (ch-push bc fb ch) =
+  ch-push bc fb (chain-bump ab (≤-trans le (subst (b ≤_) (sym fb) (m≤m+n b (slots 1)))) l ch)
+chain-bump {hv′ = hv′} {C = C} ab le l (ch-call {r = r} {f = f} bc z cr bf c0 ch) =
+  ch-call bc z
+    (subst (λ c → hfront hv′ + slots c ≤ frame-base f) (sym (c0 ab))
+       (subst (_≤ frame-base f) (sym (+-identityʳ (hfront hv′))) (≤-trans le bf)))
+    bf c0 (chain-bump ab (≤-trans le bf) l ch)
 
 -- WHAT A POP FINDS: a pushed word (its frame's mark is false), the frame it saved one slot up
 pop-view : ∀ {hv : HeapView} {prog : AbstractTrace} {C : PushCert prog} {b ms rs frs}
@@ -123,7 +140,7 @@ pop-view (ch-base bc _)                 nb = ⊥-elim (t≢f (trans (sym bc) nb)
   where t≢f : true ≡ false → ⊥
         t≢f ()
 pop-view (ch-push {f = f} {x = x} {frs = frs′} bc fb ch) nb = f , x , frs′ , refl , fb , ch
-pop-view (ch-call bc _ _ _)             nb = ⊥-elim (t≢f (trans (sym bc) nb))
+pop-view (ch-call bc _ _ _ _ _)         nb = ⊥-elim (t≢f (trans (sym bc) nb))
   where t≢f : true ≡ false → ⊥
         t≢f ()
 
@@ -140,7 +157,7 @@ ret-view (ch-base _ sv)       _  = rv-base sv
 ret-view (ch-push bc _ _)     bt = ⊥-elim (t≢f (trans (sym bt) bc))
   where t≢f : true ≡ false → ⊥
         t≢f ()
-ret-view (ch-call _ z cr ch)  _  = rv-call refl refl z cr ch
+ret-view (ch-call _ z cr _ _ ch)  _  = rv-call refl refl z cr ch
 
 ------------------------------------------------------------------------
 -- THE INVARIANT
@@ -426,6 +443,7 @@ pb-top {hv} {hv′} {prog} {fs} {fs′} {g} {j} pb f zi fj hf hl hs pc′ fb′ 
           (subst (_≤ fbase fs ∸ slots 1) (sym (+-identityʳ (hfront hv))) (m+n≤o⇒m≤o∸n (hfront hv) word))))
     (ch-call refl zn (subst (λ h → h + slots (PushCert.cred C (suc (fpc fs))) ≤ fbase fs) (sym hf)
                        (≤-trans (+-monoʳ-≤ (hfront hv) (sl-mono (proj₁ (proj₂ ii)))) cr))
+             (m∸n≤m (fbase fs) (slots 1)) (proj₂ (proj₂ (proj₂ (ow-in C f zi))))
              (chain-view hf hl (pb-chain pb)))
     (pb-cert pb) (pb-ff pb) pc′ fb′ mq rq sq
   where
@@ -673,6 +691,69 @@ pb-in-i : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} {i : Abstr
         → (pb : PBudget hv prog fs) → fetch prog (fpc fs) ≡ just i → proShape? i ≡ false
         → InI prog (PushCert.zone (pb-pc pb)) (PushCert.cred (pb-pc pb)) (fpc fs) i
 pb-in-i {fs = fs} {i} pb f np = PushCert.z-in-i (pb-pc pb) (fpc fs) i f (past-pro pb f np)
+
+-- ★ (D833 option a) A CELL BUMPED UNDER THE STACK POINTER (`l-bumpt`), its check passed: the frontier risen at a new
+-- view, still below the frame in force; no credit past it; the frontier owed (above the limit, maybe) up to l-fits
+pb-bump : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState} {d : _} {n : ℕ}
+        → (pb : PBudget hv prog fs) → fetch prog (fpc fs) ≡ just (instr-list (l-bumpt d n))
+        → PushCert.cred (pb-pc pb) (suc (fpc fs)) ≡ 0
+        → hfront hv′ ≤ fbase fs → hlim hv′ ≡ hlim hv → hstarted hv′ ≡ hstarted hv
+        → fpc fs′ ≡ suc (fpc fs) → fbase fs′ ≡ fbase fs → marks (falloc fs′) ≡ marks (falloc fs)
+        → fret fs′ ≡ fret fs → saved-frames (falloc fs′) ≡ saved-frames (falloc fs)
+        → PBudget hv′ prog fs′
+pb-bump {hv} {hv′} {prog} {fs} {fs′} {d} {n} pb f c0 le hl hs pc′ fb′ mq rq sq =
+  pb-move (trans hs (pb-started pb)) C (λ e → t≢f (trans (sym ow) e)) (ir-in zn)
+    (subst (λ c → hfront hv′ + slots c ≤ fbase fs) (sym (trans (cr-in C zn) c0))
+       (subst (_≤ fbase fs) (sym (+-identityʳ (hfront hv′))) le))
+    (chain-bump (anyBump-at prog (fpc fs) f) le hl (pb-chain pb)) (pb-cert pb) (pb-ff pb) pc′ fb′ mq rq sq
+  where
+    C = pb-pc pb
+    zi : PushCert.zone C (fpc fs) ≡ z-in
+    zi = past-pro pb f refl
+    zn : PushCert.zone C (suc (fpc fs)) ≡ z-in
+    zn = trans (PushCert.z-fall C (fpc fs) _ f refl (inj₂ zi)) zi
+    ow : PushCert.owed C (suc (fpc fs)) ≡ true
+    ow = proj₂ (proj₂ (ow-in C f zi))
+
+-- ★ (D833 option a) THE LIMIT READ WHERE A BUMPING FUNCTION IS LEFT (`l-fits`), its check passed: the frontier below
+-- it again (owed or not), the credit not raised, the view as it was
+pb-fits : ∀ {hv : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState}
+        → (pb : PBudget hv prog fs) → fetch prog (fpc fs) ≡ just (instr-list l-fits)
+        → PushCert.cred (pb-pc pb) (suc (fpc fs)) ≤ PushCert.cred (pb-pc pb) (fpc fs)
+        → hfront hv ≤ hlim hv
+        → fpc fs′ ≡ suc (fpc fs) → fbase fs′ ≡ fbase fs → marks (falloc fs′) ≡ marks (falloc fs)
+        → fret fs′ ≡ fret fs → saved-frames (falloc fs′) ≡ saved-frames (falloc fs)
+        → PBudget hv prog fs′
+pb-fits {hv} {prog} {fs} {fs′} pb f le fit pc′ fb′ mq rq sq =
+  pb-move (pb-started pb) C (λ _ → fit) (ir-in zn)
+    (subst (λ c → hfront hv + slots c ≤ fbase fs) (sym (cr-in C zn))
+       (≤-trans (+-monoʳ-≤ (hfront hv) (sl-mono le)) (subst (λ c → hfront hv + slots c ≤ fbase fs) (cr-in C zi) (pb-credit pb))))
+    (pb-chain pb) (pb-cert pb) (pb-ff pb) pc′ fb′ mq rq sq
+  where
+    C = pb-pc pb
+    zi : PushCert.zone C (fpc fs) ≡ z-in
+    zi = past-pro pb f refl
+    zn : PushCert.zone C (suc (fpc fs)) ≡ z-in
+    zn = trans (PushCert.z-fall C (fpc fs) _ f refl (inj₂ zi)) zi
+
+-- (…as the step goes, past its gate: `straight-go`)
+pb-bump-go : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {fs : FlatState} {d : _} {n : ℕ}
+           → (pb : PBudget hv prog fs) → fetch prog (fpc fs) ≡ just (instr-list (l-bumpt d n))
+           → PushCert.cred (pb-pc pb) (suc (fpc fs)) ≡ 0
+           → hfront hv′ ≤ fbase fs → hlim hv′ ≡ hlim hv → hstarted hv′ ≡ hstarted hv
+           → PBudget hv′ prog (straight-go (instr-list (l-bumpt d n)) fs)
+pb-bump-go {fs = fs} {d} {n} pb f c0 le hl hs =
+  pb-bump pb f c0 le hl hs refl (go-frame (instr-list (l-bumpt d n)) fs) (ea-marks (instr-list (l-bumpt d n)) (floc fs) (falloc fs))
+    refl (go-saved (instr-list (l-bumpt d n)) fs)
+
+pb-fits-go : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState}
+           → (pb : PBudget hv prog fs) → fetch prog (fpc fs) ≡ just (instr-list l-fits)
+           → PushCert.cred (pb-pc pb) (suc (fpc fs)) ≤ PushCert.cred (pb-pc pb) (fpc fs)
+           → hfront hv ≤ hlim hv
+           → PBudget hv prog (straight-go (instr-list l-fits) fs)
+pb-fits-go {fs = fs} pb f le fit =
+  pb-fits pb f le fit refl (go-frame (instr-list l-fits) fs) (ea-marks (instr-list l-fits) (floc fs) (falloc fs))
+    refl (go-saved (instr-list l-fits) fs)
 
 region-ops : InvOps PBudget
 region-ops = record

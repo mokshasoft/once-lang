@@ -353,6 +353,8 @@ module At (prog : AbstractTrace) where
   inI pc (instr-ctrl (c-branch-reg _ _ ℓ))   = cl (find-label prog ℓ) (C pc) ∧ keepsC pc
   inI pc (instr-ctrl (c-ret _))              = true
   inI pc (instr-room (room h s))             = isR0 h s ∧ keepsC pc
+  inI pc (instr-list (l-bumpt _ _))          = C (suc pc) ≤ᵇ 0
+  inI pc (instr-list l-fits)                 = keepsC pc
   {-# CATCHALL #-}
   inI pc i                                   = inPlain i ∧ keepsC pc
 
@@ -478,8 +480,8 @@ module At (prog : AbstractTrace) where
   inS pc (instr-ctrl c-leave)            h = plain pc (instr-ctrl c-leave) h
   inS pc (instr-ctrl (c-push r))         h = n≤0⇒n≡0 (leb h)
   inS pc (instr-ctrl (c-push-at r n))    h = n≤0⇒n≡0 (leb h)
-  inS pc (instr-list (l-bumpt d k))      h = plain pc (instr-list (l-bumpt d k)) h
-  inS pc (instr-list l-fits)             h = plain pc (instr-list l-fits) h
+  inS pc (instr-list (l-bumpt _ _))      h = n≤0⇒n≡0 (leb h)
+  inS pc (instr-list l-fits)             h = leb h
   inS pc (instr-list (l-take d k))       h = plain pc (instr-list (l-take d k)) h
   inS pc (instr-list (l-give d k))       h = plain pc (instr-list (l-give d k)) h
   inS pc (instr-list (l-bump d k))       h = plain pc (instr-list (l-bump d k)) h
