@@ -94,7 +94,7 @@ open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (has)
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (nth-len; module View)
 open import Once.LinCore.VCode.Arm.TreeWalk.Own fmt ans bw using (has-∈)
 
-open import Once.LinCore.VCode.Arm.TreeWrite.MapRen fmt ans bw using (module MR)
+open import Once.LinCore.VCode.Arm.TreeWrite.MapRen fmt ans bw using (module MR; mt-isnil)
 open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (m-inl; m-inr; m-unit; m-in; m-hidden; m-op; m-condˡ; m-condʳ; m-app; module Out; normal-sound)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (isNil)
 open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (env-mt)
@@ -110,17 +110,6 @@ private
   mtvar : ∀ {ts k A q} → Mt (σT ts) (sv-var k) A q → (k , (A , er q)) ∈ ts
   mtvar (m-var (_ , m)) = m
 
-  -- a nil's normal form stands for a nil
-  mt-isnil : ∀ {σ G z} {w : MV (μt (Kone ⊕f G))} → isNil z ≡ true → Mt σ z (μt (Kone ⊕f G)) w → Σ Id λ i → Σ (MV One) λ a → w ≡ mmu i (minl a)
-  mt-isnil q (m-in {i = i} (m-inl {x = a} m)) = i , a , refl
-  mt-isnil () (m-in (m-inr _))
-  mt-isnil () (m-var _)
-  mt-isnil () m-hidden
-  mt-isnil () (m-op _ _ _ _)
-  mt-isnil () (m-condˡ _ _)
-  mt-isnil () (m-condʳ _ _)
-  mt-isnil () (m-app _ _ _)
-
 module MA {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (P : List (VFun ℕ))
@@ -134,24 +123,7 @@ module MA {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open MapRun ds′ pa alg nA fG kids nilS nodeT e using (map-run; module I)
   open SlotsOf {G} using (sk; slots)
   open Once.LinCore.VCode.Arm.TreeWrite.MapFields.MF fmt ans bw {G} using (fmts-nth; fmts-len; sk-kid; kid-entry)
-  open MR {FS} U ncty wordOf ldConst fr P fG using (Ag; AgL; ag-nil; ag-node; al-id; al-one; al-b; al-pair)
-
-  -- (a layer's slots: as many at any of its values)
-  slots-len : ∀ {H} (fH : Flat H) (y y′ : MV (LF∙ H T)) → length (slots fH y) ≡ length (slots fH y′)
-  slots-len fH y y′ = trans (sym (FL.layIn-len fH 0 y)) (FL.layIn-len fH 0 y′)
-
-  -- ★ one shape moves along a layer whose children are erased the same
-  agL-tr : ∀ {H} (fH : Flat H) (z y y′ : MV (LF∙ H T)) → AgL fH z (coh H T (er y))
-         → (∀ j q q′ → nth (slots fH y) j ≡ just (sk q) → nth (slots fH y′) j ≡ just (sk q′) → er q ≡ er q′)
-         → AgL fH z (coh H T (er y′))
-  agL-tr f-id z y y′ (al-id ag) h = al-id (subst (Ag z) (h 0 y y′ refl refl) ag)
-  agL-tr f-one z y y′ al-one h = al-one
-  agL-tr f-b z y y′ al-b h = al-b
-  agL-tr (f-pair fa fb) (mpair a b) (mpair ya yb) (mpair ya′ yb′) (al-pair pa pb) h =
-    al-pair (agL-tr fa a ya ya′ pa (λ j q q′ u u′ → h j q q′ (nth-++ˡ (slots fa ya) (slots fb yb) u) (nth-++ˡ (slots fa ya′) (slots fb yb′) u′)))
-            (agL-tr fb b yb yb′ pb (λ j q q′ u u′ → h (length (slots fa ya) + j) q q′
-               (trans (nth-++ʳ (slots fa ya) (slots fb yb) j) u)
-               (trans (cong (λ l → nth (slots fa ya′ ++ slots fb yb′) (l + j)) (slots-len fa ya ya′)) (trans (nth-++ʳ (slots fa ya′) (slots fb yb′) j) u′))))
+  open MR {FS} U ncty wordOf ldConst fr P fG using (Ag; AgL; ag-nil; ag-node; al-id; al-one; al-b; al-pair; agL-tr)
 
   -- ★ the answer's children: erased, the core's layer's
   kid-er : ∀ i pv nv j q q′ → nth (slots fG (yOf fG pv nv)) j ≡ just (sk q) → nth (slots fG (CoreAt.p′ i pv nv)) j ≡ just (sk q′) → er q ≡ er q′
