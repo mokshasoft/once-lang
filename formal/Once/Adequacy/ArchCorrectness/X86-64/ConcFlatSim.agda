@@ -1015,7 +1015,7 @@ module InS = InSpace frame-range
 x86-64-supply : EE.Supply
 x86-64-supply = record
   { bss = x86-64-block-steps RSigopStep.block-step-r-sigop RSigopStep.block-step-r-sigop-zf ; sts = x86-64-stuck-steps
-  ; room-step = λ prog fs s k run cc st ls h ft → room-step-x86 prog fs s k cc st ls h ft (InS.sp-range (dataCorr cc))
+  ; room-step = λ prog fs s k run cc st ls fl h ft → room-step-x86 prog fs s k cc st ls fl h ft (InS.sp-range (dataCorr cc))
   ; zroom-step = zroom-step-x86
   ; lroom-step = lroom-step-x86
   ; cpush-step = cpush-step-x86

@@ -714,6 +714,8 @@ StartStep : AbstractTrace → FlatState → State → ℕ → ℕ → Set₁
 StartStep prog fs s b rsv =
     Σ ℕ (λ c → Σ State (λ s' → (exec (suc c) (compile-trace prog) s ≡ just s')
                 × Σ HeapView (λ hv′ → (CFC.HeapView.hstarted hv′ ≡ true)
+                    -- (D833 option a) its check put the frontier under the limit: `Budget`'s, not the view's
+                    × (CFC.HeapView.hfront hv′ ≤ CFC.HeapView.hlim hv′)
                     -- D490: the limit the start's reserve below its frame (D491 stage 4: the instruction's)
                     × (CFC.HeapView.hlim hv′ + slots rsv ≤ rreg s' sp-reg)
                     × CompiledCorr hv′ prog (flat-exec-instr (instr-ctrl (c-start b rsv)) prog fs) s')))
@@ -741,6 +743,8 @@ record Supply : Set₁ where
              → CFC.HeapView.hstarted hv ≡ true
              -- (D836) the stack above the limit: `Budget`'s, not the view's
              → CFC.HeapView.hlim hv ≤ rreg s sp-reg
+             -- (D833 option a) the frontier below it: `Budget`'s too
+             → CFC.HeapView.hfront hv ≤ CFC.HeapView.hlim hv
              → halted (floc fs) ≡ false
              → fetch prog (fpc fs) ≡ just (instr-room k)
              → RoomStep hv prog fs s k

@@ -145,7 +145,7 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.PushRegion o FS slot-size wor
   using (PBudget; InvOps; module InvOps; budget-ops; region-ops; pb-in-i; pb-room0; pb-zroom; pb-open; open-r0; pb-cpush; pb-cskip; pb-entry-pro; pb-front-pro; pb-pro; pb-ret; module PBudget; pb-in-z; pb-word; pb-top; pb-enter; pb-arm; pb-lroom-pro; pb-keep; pb-pop; pb-restores; pb-push-mark)
 open import Once.Adequacy.ArchCorrectness.FlatCore.Budget o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
   using (Budget; fbase; fbase-shift; straight-frame; straight-saved; bg-view; bg-plain; bg-str; bg-spent-str; bg-alloc; bg-ret-from
-        ; bg-call; bg-room; bg-entry; bg-label; bg-ret; bg-start; floor-by; lim-sp; room-h; fresh-of; entry-room; entry-front; outZ-in
+        ; bg-call; bg-room; bg-entry; bg-label; bg-ret; bg-start; front-lim′; floor-by; lim-sp; room-h; fresh-of; entry-room; entry-front; outZ-in
         ; call-fn-room; call-clo-room; call-slot; call-front; sigop-room; module Budget)
 -- D490: the depth table the checks were placed by, and its certificate
 open import Once.CCC.Codegen.RoomChecks using (module Rooms; r0)
@@ -1504,7 +1504,7 @@ module Dispatch (sup : Supply) where
                   → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                         (event-of (instr-room k) fs ▹ flat-events n prog (flat-exec-instr (instr-room k) prog fs))
                         (ctrl-of (instr-room k) + flat-ctrls n prog (flat-exec-instr (instr-room k) prog fs)) M)
-  room-check-step n IH ev env prog fs s k cc bg wf h ftq op with room-step prog fs s k (inv-run wf) cc (Budget.bg-started bg) (lim-sp bg (dataCorr cc)) h ftq
+  room-check-step n IH ev env prog fs s k cc bg wf h ftq op with room-step prog fs s k (inv-run wf) cc (Budget.bg-started bg) (lim-sp bg (dataCorr cc)) (front-lim′ bg) h ftq
   -- the compares found the room for what follows the check: the budget re-arms
   ... | inj₁ (hv′ , hf , hs , ll , c , s′ , ex , cc′ , lh , ls) =
     ccc-step-c n IH ev env prog fs s (instr-room k) c z≤n (s′ , ex , cc′)
@@ -1989,7 +1989,7 @@ module Dispatch (sup : Supply) where
             → PBudget hv prog (flat-exec-instr (instr-ctrl (c-ret b)) prog fs) ⊎ Budget hv prog (flat-exec-instr (instr-ctrl (c-ret b)) prog fs)
         out req feq pc′ fb′ rq′ sq′ (inj₁ pb′) = inj₁ pb′
         out req feq pc′ fb′ rq′ sq′ (inj₂ sv)  =
-          inj₂ (bg-ret-from (PBudget.pb-started pb) (PBudget.pb-pc pb) sv (PBudget.pb-cert pb) (PBudget.pb-ff pb) (inv-run wf) req feq refl refl refl pc′ fb′ rq′ sq′)
+          inj₂ (bg-ret-from (PBudget.pb-started pb) (PBudget.pb-lim pb) (PBudget.pb-pc pb) sv (PBudget.pb-cert pb) (PBudget.pb-ff pb) (inv-run wf) req feq refl refl refl pc′ fb′ rq′ sq′)
     region-fetch n ev env prog fs s (instr-load (s-word (p-slot sl)) r) cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
     region-fetch n ev env prog fs s (instr-load (s-word (p-rec k)) r) cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
     region-fetch n ev env prog fs s (instr-load (s-addr-slot sl) r) cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
@@ -2307,7 +2307,7 @@ module Dispatch (sup : Supply) where
                  (flat-events (suc N) prog fs) (flat-ctrls (suc N) prog fs) M)
   events-agree-start {hv} N ev env prog fs s b rsv cc wf cl clb evq envq run h ftq h0 nf lf0 nst lo-eq
     with start-step prog fs s b rsv run cc h ftq h0 nf nst lo-eq
-  ... | inj₁ (c , s′ , ex , hv′ , st′ , lim′ , cc′) =
+  ... | inj₁ (c , s′ , ex , hv′ , st′ , fl′ , lim′ , cc′) =
     suc c + proj₁ rec
     , subst (λ o → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) (suc c + proj₁ rec) (compile-trace prog) s)
                            o (flat-ctrls (suc N) prog fs) (suc c + proj₁ rec))
@@ -2331,7 +2331,7 @@ module Dispatch (sup : Supply) where
         }
       -- the start is a boundary: its check comes next, where nothing is owed
       bg₁ : Budget hv′ prog fs₁
-      bg₁ = bg-start run ftq st′ refl (dataCorr cc′) lim′ nf
+      bg₁ = bg-start run ftq st′ fl′ refl (dataCorr cc′) lim′ nf
       rec = events-agree N ev env prog fs₁ s′ cc′ bg₁ inv₁ (flags-post prog fs i s′ run ftq tt)
       pre-eq : RT.run-events ev env (LocState.ev-log (floc fs)) (suc c + proj₁ rec) (compile-trace prog) s
              ≡ RT.run-events ev env (LocState.ev-log (floc fs₁)) (proj₁ rec) (compile-trace prog) s′

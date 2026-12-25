@@ -97,7 +97,7 @@ private
     using (FlatCorr; HeapView; sep; slots; Floor; mkFloor; Fresh; mkFresh; module FlatCorr; module HeapView)
 open CFC using (HeapView; slots; FlatCorr; sep; Floor; mkFloor; Fresh; mkFresh)
 open CFC.FlatCorr using (sp-eq; lo-le)
-open CFC.HeapView using (hfront; hlim; hstarted; front-lim; lo; front-lo)
+open CFC.HeapView using (hfront; hlim; hstarted; lo; front-lo)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o FS slot-size word-eq
   using (RunLow; module RunLow; ret-lands-check; check-need; low-cert; low-ff; low-push)
 
@@ -704,17 +704,17 @@ bg-label {hv} {hv′} {prog} {fs} {fs′} {m} {j} {i} bg r f ki fl hf hl hs pc�
 -- region's last return reads them off its chain's base, `PushRegion`)
 bg-ret-from : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState} {rpc : ℕ} {rest : List ℕ}
                 {f₀ : Frame} {b₀ : ℕ} {frs : List (Frame × ℕ)}
-            → hstarted hv ≡ true → (C : PushCert prog) → SavedOK hv prog (PushCert.zone C) (fret fs) (saved-frames (falloc fs))
+            → hstarted hv ≡ true → hfront hv ≤ hlim hv → (C : PushCert prog) → SavedOK hv prog (PushCert.zone C) (fret fs) (saved-frames (falloc fs))
             → Cert (tbl prog) prog → FF prog
             → RunLow prog fs → fret fs ≡ rpc ∷ rest
             → saved-frames (falloc fs) ≡ (f₀ , b₀) ∷ frs
             → hfront hv′ ≡ hfront hv → hlim hv′ ≡ hlim hv → hstarted hv′ ≡ hstarted hv
             → fpc fs′ ≡ rpc → fbase fs′ ≡ frame-base f₀ → fret fs′ ≡ rest → saved-frames (falloc fs′) ≡ frs
             → Budget hv′ prog fs′
-bg-ret-from {hv} {hv′} {prog} {fs} {fs′} {rpc} {rest} {f₀} {b₀} {frs} st C sv₀ ce ff r req sq hf hl hs pc′ fb′ rq′ sq′ =
+bg-ret-from {hv} {hv′} {prog} {fs} {fs′} {rpc} {rest} {f₀} {b₀} {frs} st fl C sv₀ ce ff r req sq hf hl hs pc′ fb′ rq′ sq′ =
   bg-move {hv′} {prog} {fs′} (trans hs st) pc′ fb′
     (subst₂ (λ h l → h + H (need prog rpc) ≤ l) (sym hf) (sym hl)
-       (subst (λ x → hfront hv + H x ≤ hlim hv) (sym nr) (subst (_≤ hlim hv) (sym (z0 (hfront hv))) (front-lim hv st))))
+       (subst (λ x → hfront hv + H x ≤ hlim hv) (sym nr) (subst (_≤ hlim hv) (sym (z0 (hfront hv))) fl)))
     (subst (λ l → l + S (need prog rpc) ≤ frame-base f₀) (sym hl)
        (subst (λ x → hlim hv + S x ≤ frame-base f₀) (sym nr) (subst (_≤ frame-base f₀) (sym (z0 (hlim hv))) (first≤ (hlim hv) _ hd))))
     (subst (λ l → l + slots (deep prog rpc) ≤ frame-base f₀) (sym hl)
@@ -746,19 +746,19 @@ bg-ret : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState}
        → hfront hv′ ≡ hfront hv → hlim hv′ ≡ hlim hv → hstarted hv′ ≡ hstarted hv
        → fpc fs′ ≡ rpc → fbase fs′ ≡ frame-base f₀ → fret fs′ ≡ rest → saved-frames (falloc fs′) ≡ frs
        → Budget hv′ prog fs′
-bg-ret bg = bg-ret-from (bg-started bg) (bg-pc bg) (saved-le bg) (bg-cert bg) (bg-ff bg)
+bg-ret bg = bg-ret-from (bg-started bg) (front-lim′ bg) (bg-pc bg) (saved-le bg) (bg-cert bg) (bg-ff bg)
 
 -- PAST THE START: the limit set the start's reserve below its frame, which
 -- holds its function's depth (the certificate); nothing saved yet
 bg-start : ∀ {hv′ : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState} {s′ : State} {b rsv : ℕ}
-         → RunLow prog fs → fetch prog (fpc fs) ≡ just (instr-ctrl (c-start b rsv)) → hstarted hv′ ≡ true
+         → RunLow prog fs → fetch prog (fpc fs) ≡ just (instr-ctrl (c-start b rsv)) → hstarted hv′ ≡ true → hfront hv′ ≤ hlim hv′
          → fpc fs′ ≡ suc (fpc fs) → FlatCorr hv′ fs′ s′
          → hlim hv′ + slots rsv ≤ rreg s′ sp-reg
          → fret fs′ ≡ []
          → Budget hv′ prog fs′
-bg-start {hv′} {prog} {fs} {fs′} {s′} {b} {rsv} r f st pc′ corr′ lim′ rq =
+bg-start {hv′} {prog} {fs} {fs′} {s′} {b} {rsv} r f st fl pc′ corr′ lim′ rq =
   bg-move {hv′} {prog} {fs′} st pc′ refl
-    (subst (λ x → hfront hv′ + H x ≤ hlim hv′) (sym nz) (subst (_≤ hlim hv′) (sym (z0 (hfront hv′))) (front-lim hv′ st)))
+    (subst (λ x → hfront hv′ + H x ≤ hlim hv′) (sym nz) (subst (_≤ hlim hv′) (sym (z0 (hfront hv′))) fl))
     (subst (λ x → hlim hv′ + S x ≤ fbase fs′) (sym nz) (subst (_≤ fbase fs′) (sym (z0 (hlim hv′))) (first≤ (hlim hv′) _ base-le)))
     (≤-trans (+-monoʳ-≤ (hlim hv′) (*-monoˡ-≤ slot-size dle)) base-le)
     C (out-plain C {ms = AllocState.marks (falloc fs)} (oz-out start-out) f refl refl)
@@ -848,4 +848,4 @@ fresh-of : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} {s : Stat
          → Budget hv prog fs → FlatCorr hv fs s → fetch prog (fpc fs) ≡ just (instr-alloc-heap ar n)
          → Fresh hv n (rreg s sp-reg)
 fresh-of {hv} {prog} {fs} {s} {n} bg corr f =
-  mkFresh (≤-trans (room-h bg f refl) (lim-sp bg corr)) (λ _ → room-h bg f refl)
+  mkFresh (≤-trans (room-h bg f refl) (lim-sp bg corr))
