@@ -7,7 +7,7 @@
 -- `Shape.WalkLands.WL.Lands.walk-lands` takes: the recursion reader's form (`recursion?`, `rec-inv`'s layered form at an
 -- `Int` answer), the node's normal form, the tree sum's cover (`CoverSum.CS.covT?`), its op an add, its terms plain,
 -- and, owned, the first child's offset off the link word; an owned walk the reader does not read, the tree map's cover
--- (`Shape.TreeMapLands.TML.map-land`). `true` at every walk key: no walk's landing reaches
+-- (`Shape.TreeMapLands.TML.map-land`), a lent one the lent map's (`Shape.TreeMapLandsB.TMLB.map-landB`). `true` at every walk key: no walk's landing reaches
 -- `walk-fn-owed`, `walk-fn-owedB` or `arm-lands-owed`. Nothing here is proved: it only runs the decisions.
 ------------------------------------------------------------------------
 
@@ -42,6 +42,7 @@ open import Once.LinCore.Core.Values (fs-numerics FS) bw using (wsz)
 open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum (fs-numerics FS) (fs-ffi FS) bw using (module CS; wCT)
 import Once.LinCore.VCode.Arm.Recursion.Expr
 open import Once.LinCore.VCode.Arm.TreeWrite.Cover (fs-numerics FS) (fs-ffi FS) bw using (module CN)
+open import Once.LinCore.VCode.Arm.TreeWrite.CoverB (fs-numerics FS) (fs-ffi FS) bw using (module CNB)
 open import Once.LinCore.VCode.Arm.TreeWrite.SameLayer (fs-numerics FS) using (eqF?)
 
 module _ {Γ} (ds : Defs Γ) (f : LTm Γ One One) where
@@ -100,6 +101,29 @@ module _ {Γ} (ds : Defs Γ) (f : LTm Γ One One) where
     ownR ds′ alg nothing   er = mapW ds′ alg
 
 
+    -- ★ a lent walk key the reader does not read, down `Shape.TreeMapLandsB.TMLB.map-landB`: the answer's layer the
+    -- tree's, flat, with children, the lent map's cover, its copy's words plain
+    mapCB : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x} → Maybe (CNB.CovNB V NCTY ds′ G alg x) → Bool
+    mapCB {G = G} {x = x} (just C) =
+      all (λ w → plainE (proj₂ w)) (Lowering.TreeWrite.words V NCTY x (wCT G) (CNB.CovNB.p C) (CNB.CovNB.qs C) (CNB.CovNB.fs C))
+    mapCB nothing = false
+
+    mapFB : ∀ {Γ′} (ds′ : Defs Γ′) {E G} (alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (μt (Kone ⊕f G))) (μt (Kone ⊕f G)))
+          → ∀ a → flatL G ≡ a → ∀ c → (1 <ᵇ length (kidsOf G 0)) ≡ c → Bool
+    mapFB ds′ {E} {G} alg true fl true kd = mapCB (CNB.covNB? V NCTY ds′ G alg (wsz E) (flat-of G fl) kd)
+    {-# CATCHALL #-}
+    mapFB ds′ alg a fl c kd = false
+
+    mapEB : ∀ {Γ′} (ds′ : Defs Γ′) {E G G′} (alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (μt (Kone ⊕f G′))) (μt (Kone ⊕f G′)))
+          → Maybe (G ≡ G′) → Bool
+    mapEB ds′ {G = G} alg (just refl) = mapFB ds′ alg (flatL G) refl (1 <ᵇ length (kidsOf G 0)) refl
+    mapEB ds′ alg nothing = false
+
+    mapWB : ∀ {Γ′} (ds′ : Defs Γ′) {F E A} (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) → Bool
+    mapWB ds′ {F = Kone ⊕f G} {A = μt (Kone ⊕f G′)} alg = mapEB ds′ alg (eqF? G G′)
+    {-# CATCHALL #-}
+    mapWB ds′ alg = false
+
     -- ★ a lent walk key, down `walk-lentR`, `walk-lent`, `walk-lentM`, `walk-fnB`
     lentI : ∀ {Γ′} (ds′ : Defs Γ′) {F E A} (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) → RecInv ds′ F alg → Bool
     lentI ds′ {E = E} alg (rinv {G} (layered fG kids) (w-bt {int}) nilS nodeS) =
@@ -113,7 +137,7 @@ module _ {Γ} (ds : Defs Γ) (f : LTm Γ One One) where
 
     lentR : ∀ {Γ′} (ds′ : Defs Γ′) {F E A} (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) → ∀ m → recursion? ds′ F alg ≡ m → Bool
     lentR ds′ {F} alg (just rc) er = lentI ds′ alg (rec-inv ds′ F alg er)
-    lentR ds′ alg nothing   er = false
+    lentR ds′ alg nothing   er = mapWB ds′ alg
 
     keyOK : ∀ {σ} → Key σ → Bool
     keyOK κ@(kfold ds′ F alg)    = if walkOn κ then ownR ds′ alg (recursion? ds′ F alg) refl else true
