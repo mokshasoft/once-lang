@@ -42,7 +42,7 @@ open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Syntax fmt using (LTy)
 open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minl; minr; mone)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VCode; valloc; vtag; vpush; vpop; brt; jmp; ret; _⨾_; vcall; module Step; module Machine)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VCode; valloc; vfits; vtag; vpush; vpop; brt; jmp; ret; _⨾_; vcall; module Step; module Machine)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; nullTag)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyAlloc fmt ans bw using (rng)
@@ -67,7 +67,7 @@ module CCE {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; set; sets; gets; popM; pushM)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; stepsS; blockAt; findFn; Susp; susp; ∅; enterM; jumpS)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-miss; set-hit)
-  open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (tag-step; tagM; allocM; alloc-step)
+  open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (tag-step; tagM; allocM; alloc-step; fits-step)
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (step+; jmp-step; brt-step; jump-eq)
   open Once.LinCore.VCode.Arm.Recursion.Push.PP fmt ans bw {FS} U ncty wordOf ldConst fr P
     using (Stk; module Stk; stk-push; stk-pop; out-pop; pop-step; Same; module Same; same-pop; same-trans)
@@ -116,7 +116,7 @@ module CCE {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
       tr  : Tr N (vstate frm₀ bl₀ (vcall g as (r₀ ∷ []) ⨾ cK) e₀ m₀ st₀)
 
   module End (C : CCode) (F : VFun ℕ) (g : CanonicalName) (fF : findFn P (e-fn g) ≡ just F)
-              (be : blockAt (VFun.blocks F) (CCode.endL C) ≡ just (vblock [] (vpop (TreeNames.acc (CCode.x C)) ⨾ ret (TreeNames.acc (CCode.x C) ∷ [])))) where
+              (be : blockAt (VFun.blocks F) (CCode.endL C) ≡ just (vblock [] (vpop (TreeNames.acc (CCode.x C)) ⨾ vfits ⨾ ret (TreeNames.acc (CCode.x C) ∷ [])))) where
     open CCode C
     open TreeNames x using (t; acc; d)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (steps-∘)
@@ -124,14 +124,14 @@ module CCE {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     module WA = Wrap F g acc fF
 
 
-    -- ★ the end: the null stop popped, to the end block, the root's copy popped (over a variable memory: no run is
-    -- unfolded in conversion)
+    -- ★ the end: the null stop popped, to the end block, the root's copy popped, the frontier checked against the limit
+    -- (D833 option a; over a variable memory: no run is unfolded in conversion)
     endRun : ∀ st (cd : VCode ℕ) → cd ≡ vpop d ⨾ brt d endL [] takeL [] → ∀ (e : Env) (m : Mem) {a M} (c : W) → Stk a M (SV-Tag nullTag ∷ c ∷ []) m
-           → (stepsS P 3 (vstate (fr F) (VFun.blocks F) cd e m st)
+           → (stepsS P 4 (vstate (fr F) (VFun.blocks F) cd e m st)
                ≡ vstate (fr F) (VFun.blocks F) (ret (acc ∷ [])) (set (set e d (SV-Tag nullTag)) acc c) (popM (popM m)) st)
              × Stk a M [] (popM (popM m)) × Same m (popM (popM m))
-             × Tr 3 (vstate (fr F) (VFun.blocks F) cd e m st)
-    endRun st cd refl e m {a} {M} c S₆ = R3 , S₉ , same-trans (same-pop m S₆) (same-pop m₇ S₇) , T3
+             × Tr 4 (vstate (fr F) (VFun.blocks F) cd e m st)
+    endRun st cd refl e m {a} {M} c S₆ = atN 4 R4 , S₉ , same-trans (same-pop m S₆) (same-pop m₇ S₇) , T4
       where
         nul : W
         nul = SV-Tag nullTag
@@ -144,29 +144,41 @@ module CCE {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
         σ6 σ7 σ8 σ9 : VState
         σ6 = vstate (fr F) (VFun.blocks F) (vpop d ⨾ brt d endL [] takeL []) e m st
         σ7 = vstate (fr F) (VFun.blocks F) (brt d endL [] takeL []) e₇ m₇ st
-        σ8 = vstate (fr F) (VFun.blocks F) (vpop acc ⨾ ret (acc ∷ [])) e₇ m₇ st
+        σ8 = vstate (fr F) (VFun.blocks F) (vpop acc ⨾ vfits ⨾ ret (acc ∷ [])) e₇ m₇ st
         σ9 = vstate (fr F) (VFun.blocks F) (ret (acc ∷ [])) (set e₇ acc c) (popM m₇) st
         P1 : stepS P σ6 ≡ σ7
         P1 = trans (pop-step (fr F) (VFun.blocks F) (brt d endL [] takeL []) st d e m (Stk.hlt S₆))
                    (cong (λ w → vstate (fr F) (VFun.blocks F) (brt d endL [] takeL []) (set e d w) m₇ st) (out-pop m S₆))
         P2 : stepS P σ7 ≡ σ8
         P2 = trans (brt-step (fr F) (VFun.blocks F) st d endL [] takeL [] e₇ m₇ (set-hit e d nul) refl (Stk.hlt S₇)) (jump-eq σ7 endL [] be refl)
-        P3 : stepS P σ8 ≡ σ9
-        P3 = trans (pop-step (fr F) (VFun.blocks F) (ret (acc ∷ [])) st acc e₇ m₇ (Stk.hlt S₇))
-                   (cong (λ w → vstate (fr F) (VFun.blocks F) (ret (acc ∷ [])) (set e₇ acc w) (popM m₇) st) (out-pop m₇ S₇))
-        R3 : stepsS P 3 σ6 ≡ σ9
-        R3 = step+ 2 σ6 σ7 P1 (step+ 1 σ7 σ8 P2 (step+ 0 σ8 σ9 P3 refl))
-        T3 : Tr 3 σ6
-        T3 = tr-step (λ _ → tt) (subst (Tr 2) (sym P1) (tr-step (λ _ → tt) (subst (Tr 1) (sym P2) (tr-step (λ _ → tt) (subst (Tr 0) (sym P3) tr-0)))))
+        P3 : stepS P σ8 ≡ (vstate (fr F) (VFun.blocks F) (vfits ⨾ ret (acc ∷ [])) (set e₇ acc c) (popM m₇) st)
+        P3 = trans (pop-step (fr F) (VFun.blocks F) (vfits ⨾ ret (acc ∷ [])) st acc e₇ m₇ (Stk.hlt S₇))
+                   (cong (λ w → vstate (fr F) (VFun.blocks F) (vfits ⨾ ret (acc ∷ [])) (set e₇ acc w) (popM m₇) st) (out-pop m₇ S₇))
+        -- (the state before the fits step spelled out, not named: its step is then compared syntactically, not run)
+        P4 : stepS P (vstate (fr F) (VFun.blocks F) (vfits ⨾ ret (acc ∷ [])) (set e₇ acc c) (popM m₇) st) ≡ σ9
+        P4 = fits-step (fr F) (VFun.blocks F) (ret (acc ∷ [])) st (set e₇ acc c) (popM m₇) (Stk.hlt S₉)
+        -- (the run's statement at a variable count, so that conversion steps nothing: the four steps unfolded against
+        -- themselves run the fits step's code, slowly)
+        atN : ∀ n → stepsS P n σ6 ≡ σ9
+            → stepsS P n (vstate (fr F) (VFun.blocks F) (vpop d ⨾ brt d endL [] takeL []) e m st)
+              ≡ vstate (fr F) (VFun.blocks F) (ret (acc ∷ [])) (set (set e d (SV-Tag nullTag)) acc c) (popM (popM m)) st
+        atN n q = q
+        R4 : stepsS P 4 σ6 ≡ σ9
+        R4 = step+ 3 σ6 σ7 P1 (step+ 2 σ7 σ8 P2 (step+ 1 σ8 (vstate (fr F) (VFun.blocks F) (vfits ⨾ ret (acc ∷ [])) (set e₇ acc c) (popM m₇) st) P3 (step+ 0 (vstate (fr F) (VFun.blocks F) (vfits ⨾ ret (acc ∷ [])) (set e₇ acc c) (popM m₇) st) σ9 P4 refl)))
+        T4 : Tr 4 σ6
+        T4 = tr-step (λ _ → tt) (subst (Tr 3) (sym P1) (tr-step (λ _ → tt) (subst (Tr 2) (sym P2)
+               (tr-step (λ _ → tt) (subst (Tr 1) (sym P3) (tr-step (λ _ → tt) (subst (Tr 0) (sym P4) tr-0)))))))
 
     -- ★ a run to the pop block, then the end (over variables: no run is unfolded in conversion)
     tailRun : ∀ st {σ : VState} N (e : Env) (m : Mem) {a M} (c : W)
             → stepsS P N σ ≡ vstate (fr F) (VFun.blocks F) (vpop d ⨾ brt d endL [] takeL []) e m st → Tr N σ
             → Stk a M (SV-Tag nullTag ∷ c ∷ []) m
-            → (stepsS P (N + 3) σ ≡ vstate (fr F) (VFun.blocks F) (ret (acc ∷ [])) (set (set e d (SV-Tag nullTag)) acc c) (popM (popM m)) st)
-              × Tr (N + 3) σ × Stk a M [] (popM (popM m)) × Same m (popM (popM m))
+            → (stepsS P (N + 4) σ ≡ vstate (fr F) (VFun.blocks F) (ret (acc ∷ [])) (set (set e d (SV-Tag nullTag)) acc c) (popM (popM m)) st)
+              × Tr (N + 4) σ × Stk a M [] (popM (popM m)) × Same m (popM (popM m))
     tailRun st {σ} N e m c R T S₆ =
-      steps-∘ N 3 σ _ _ R (proj₁ ER) , tr-+ {N} {3} {σ} T (subst (Tr 3) (sym R) (proj₂ (proj₂ (proj₂ ER)))) , proj₁ (proj₂ ER) , proj₁ (proj₂ (proj₂ ER))
+      -- (both states named, not inferred: an inferred one would run the four steps, the fits step's slowly)
+      steps-∘ N 4 σ (vstate (fr F) (VFun.blocks F) (vpop d ⨾ brt d endL [] takeL []) e m st)
+                    (vstate (fr F) (VFun.blocks F) (ret (acc ∷ [])) (set (set e d (SV-Tag nullTag)) acc c) (popM (popM m)) st) R (proj₁ ER) , tr-+ {N} {4} {σ} T (subst (Tr 4) (sym R) (proj₂ (proj₂ (proj₂ ER)))) , proj₁ (proj₂ ER) , proj₁ (proj₂ (proj₂ ER))
       where ER = endRun st (vpop d ⨾ brt d endL [] takeL []) refl e m c S₆
 
     -- ★ a node root's call from its node block on (over variables: the node run is any run to the pop block, so
@@ -182,7 +194,7 @@ module CCE {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
             → LocState.ev-log (Mem.loc m) ≡ LocState.ev-log (Mem.loc m₀)
             → ∀ {B : LTy} (φ : Id → ℕ) (alF : AllocState {FS}) (u : MV B) → VV (φ , hpOf m , alF) u (xw ∷ [])
             → Res frm₀ bl₀ cK st₀ e₀ m₀ g as r₀ xw wC k (λ h → VV (φ , h , alF) u (xw ∷ []))
-    nodeFin frm₀ bl₀ cK st₀ e₀ m₀ as r₀ aw eg hm k cw xw cq {σE} {σ5} eσ R6 T6 N e m RO TO S₆ OFF LOG φ alF u GOT = fin (6 + (N + 3)) RUN TRb
+    nodeFin frm₀ bl₀ cK st₀ e₀ m₀ as r₀ aw eg hm k cw xw cq {σE} {σ5} eσ R6 T6 N e m RO TO S₆ OFF LOG φ alF u GOT = fin (6 + (N + 4)) RUN TRb
       where
         stF = susp frm₀ bl₀ e₀ cK (r₀ ∷ []) ∷ st₀
         a₀ = Mem.alloc (enterM (fr F) m₀)
@@ -197,8 +209,8 @@ module CCE {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
         AL9 = trans (Stk.al S₉) (bumpN-freed wC k a₀)
         σ9 : VState
         σ9 = vstate (fr F) (VFun.blocks F) (ret (acc ∷ [])) (set (set e d (SV-Tag nullTag)) acc cw) m₉ stF
-        RUN = subst (λ σ → stepsS P (6 + (N + 3)) σ ≡ σ9) eσ (steps-∘ 6 (N + 3) σE σ5 σ9 R6 (proj₁ TL))
-        TRb = subst (Tr (6 + (N + 3))) eσ (tr-+ {6} {N + 3} {σE} T6 (subst (Tr (N + 3)) (sym R6) (proj₁ (proj₂ TL))))
+        RUN = subst (λ σ → stepsS P (6 + (N + 4)) σ ≡ σ9) eσ (steps-∘ 6 (N + 4) σE σ5 σ9 R6 (proj₁ TL))
+        TRb = subst (Tr (6 + (N + 4))) eσ (tr-+ {6} {N + 4} {σE} T6 (subst (Tr (N + 4)) (sym R6) (proj₁ (proj₂ TL))))
         -- the end at a variable count (so no step is computed in conversion)
         fin : ∀ N₁ → stepsS P N₁ (vstate (fr F) (VFun.blocks F) (VFun.entry F) (sets ∅ (VFun.params F) aw) (enterM (fr F) m₀) (susp frm₀ bl₀ e₀ cK (r₀ ∷ []) ∷ st₀)) ≡ σ9 → Tr N₁ (vstate (fr F) (VFun.blocks F) (VFun.entry F) (sets ∅ (VFun.params F) aw) (enterM (fr F) m₀) (susp frm₀ bl₀ e₀ cK (r₀ ∷ []) ∷ st₀))
             → Res frm₀ bl₀ cK st₀ e₀ m₀ g as r₀ xw wC k (λ h → VV (φ , h , alF) u (xw ∷ []))

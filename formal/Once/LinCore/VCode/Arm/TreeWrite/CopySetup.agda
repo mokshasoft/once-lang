@@ -46,7 +46,7 @@ open import Once.LinCore.Events.Semantics fmt ans bw using (cnt)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layIn; kidsOf)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; VCode; VIns; vld; vst; vaddr; valloc; vpop; brt; jmp; _⨾_; module Machine)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; VCode; VIns; vld; vst; vaddr; vbumpt; vpop; brt; jmp; _⨾_; module Machine)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW; ordW)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat)
@@ -114,7 +114,7 @@ module CSU {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     field
       bp : blockAt bl popL ≡ just (vblock [] (vst d 0 x ⨾ vpop d ⨾ brt d endL [] takeL []))
       bt : blockAt bl takeL ≡ just (vblock [] (vld x d 0 ⨾ jmp 1 []))
-      b1 : blockAt bl 1 ≡ just (vblock [] (valloc acc wC ⨾ vst d 0 acc ⨾ jmp 2 []))
+      b1 : blockAt bl 1 ≡ just (vblock [] (vbumpt acc wC ⨾ vst d 0 acc ⨾ jmp 2 []))
       b2 : blockAt bl 2 ≡ just (vblock [] (seqI is (Once.LinCore.VCode.Arm.TreeWrite.CopyWaits.CW.Wait.wts fmt ans bw {FS} U ncty wordOf ldConst fr P {G}
                                                     frm bl st x acc t wC (stepOf C) 3 qs)))
       wb : Once.LinCore.VCode.Arm.TreeWrite.CopyWaits.CW.Wait.WB fmt ans bw {FS} U ncty wordOf ldConst fr P {G} frm bl st x acc t wC (stepOf C) 3 qs

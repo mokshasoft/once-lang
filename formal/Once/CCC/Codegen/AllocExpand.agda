@@ -95,6 +95,13 @@ ImgL m = LabelId.owner m ≡ alloc-owner → ⊥
 SiteL : LabelId → ℕ → Set
 SiteL L s = Σ ℕ λ b → (b ≤ 1) × (L ≡ alloc-label s b)
 
+-- an allocation by its kind (D833 option a): `false` the plain one, its block the frontier's next under the limit
+-- (`instr-alloc-heap`); `true` one with words pushed, under the stack pointer (`l-bumpt`); and its bump, the same
+allocI bumpI : Bool → AbstractReg → ℕ → AbstractInstr
+allocI false d k = instr-alloc-heap d k
+allocI true  d k = instr-list (l-bumpt d k)
+bumpI = allocI
+
 ------------------------------------------------------------------------
 -- The expansions
 ------------------------------------------------------------------------
@@ -124,6 +131,10 @@ module _ (C : Classes) where
 
   alloc-code : ℕ → AbstractReg → ℕ → AbstractTrace
   alloc-code site d k = alloc-with (instr-alloc-heap d (bsz C k)) site d k
+
+  -- (an allocation's code by its kind: `false` the plain one, `true` with words pushed (`l-bumpt`))
+  alloc-codeB : Bool → ℕ → AbstractReg → ℕ → AbstractTrace
+  alloc-codeB t site d k = alloc-with (bumpI t d (bsz C k)) site d k
 
   -- free of a size-`k` block (Input1 := it; Output and Input1 kept)
   free-code : ℕ → AbstractTrace
@@ -175,7 +186,7 @@ module _ (C : Classes) where
   expand-at site (instr-free-heap k)      = free-code k
   expand-at site (instr-free-chain k f l) = chain-code k f l
   -- (D833 option a: an allocation with words pushed, popped or bumped as any, its bump against the stack pointer)
-  expand-at site (instr-list (l-bumpt d k)) = alloc-with (instr-list (l-bumpt d (bsz C k))) site d k
+  expand-at site (instr-list (l-bumpt d k)) = alloc-codeB true site d k
   expand-at site (instr-list (l-take d k)) = list-code (l-take d k)
   expand-at site (instr-list (l-give r k)) = list-code (l-give r k)
   expand-at site (instr-list (l-bump d k)) = list-code (l-bump d k)
