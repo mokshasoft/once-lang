@@ -26,14 +26,17 @@ open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr)
 open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Relation.Nullary using (Dec; yes; no)
 
 module Once.LinCore.VCode.Arm.TreeWrite.RenTree (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Syntax fmt using (LF; LF∙; LTy; μt; Kone; _⊕f_; coh)
 import Once.LinCore.Core.Syntax
-open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minl; minr; mpair; mbase; mone)
-open import Once.LinCore.Events.Semantics fmt ans bw using (er)
+open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minl; minr; mpair; mbase; mone; _≟ᵢ_; δd)
+open import Once.LinCore.Events.Semantics fmt ans bw using (er; δ-same)
+open import Data.List.Relation.Unary.Any using (here; there)
 open import Once.LinCore.VCode.Syntax fmt using (VFun)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; f-id; f-one; f-b; f-pair)
@@ -74,6 +77,34 @@ private
 
 ρ-off : ∀ is js i → occ i is ≡ 0 → ρOf is js i ≡ i
 ρ-off is js i o = cong₂ _,_ (assign-off is (map proj₁ js) proj₁ i o) (assign-off is (map proj₂ js) proj₂ i o)
+
+-- ★ at two lists' halves: each half to its own
+ρ-map2 : ∀ a b c d → (∀ i → occ i (a ++ b) ≤ 1) → length a ≡ length c → length b ≡ length d
+       → (map (ρOf (a ++ b) (c ++ d)) a ≡ c) × (map (ρOf (a ++ b) (c ++ d)) b ≡ d)
+ρ-map2 a b c d o la lb =
+  ++-split (map ρ a) c (trans (Data.List.Properties.length-map ρ a) la)
+    (trans (sym (Data.List.Properties.map-++ ρ a b))
+           (ρ-map (a ++ b) (c ++ d) o (trans (Data.List.Properties.length-++ a) (trans (cong₂ _+_ la lb) (sym (Data.List.Properties.length-++ c))))))
+  where
+    ρ = ρOf (a ++ b) (c ++ d)
+
+-- (an id's occurrences in two lists)
+occ-++ : ∀ i (xs ys : List Id) → occ i (xs ++ ys) ≡ occ i xs + occ i ys
+occ-++ i []       ys = refl
+occ-++ i (x ∷ xs) ys = trans (cong (δd (x ≟ᵢ i) +_) (occ-++ i xs ys)) (sym (Data.Nat.Properties.+-assoc (δd (x ≟ᵢ i)) (occ i xs) (occ i ys)))
+
+-- (an id that occurs: one of the list's, so what holds of each holds of it)
+occ-all : ∀ {Q : Id → Set} (xs : List Id) → All Q xs → ∀ i → 1 ≤ occ i xs → Q i
+occ-all (j ∷ js) (qj ∷ qs) i o = by (j ≟ᵢ i) o
+  where
+    by : (dc : Dec (j ≡ i)) → 1 ≤ δd dc + occ i js → _
+    by (yes refl) _  = qj
+    by (no _)     o′ = occ-all js qs i o′
+
+-- (a member occurs)
+in-occ : ∀ (xs : List Id) {i} → i ∈ xs → 1 ≤ occ i xs
+in-occ (j ∷ js) (here refl) = Data.Nat.Properties.≤-trans (Data.Nat.Properties.≤-reflexive (sym (δ-same j))) (Data.Nat.Properties.m≤m+n (δd (j ≟ᵢ j)) (occ j js))
+in-occ (j ∷ js) {i} (there m) = Data.Nat.Properties.≤-trans (in-occ js m) (Data.Nat.Properties.m≤n+m (occ i js) (δd (j ≟ᵢ i)))
 
 -- ★ a tree at other names: its shape and words kept
 module RN {G : LF} (fG : Flat G) where
