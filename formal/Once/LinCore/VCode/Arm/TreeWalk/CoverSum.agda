@@ -63,14 +63,13 @@ tf-sum : ∀ {Γ E X G} {ds : Defs Γ} {alg : Tm Γ E X (Bt int)} (fG : Flat G) 
 tf-sum {E = E} {G = G} {ds} {alg} fG kids {z} {c} {t} nilS nodeT se =
   trans (cong (λ b → (if b then just G else nothing) >>= λ G′ → READ G′) (cong₂ _∧_ (flat-flatL fG) kids))
    (trans (cong (λ m → m >>= λ z′ → normal ds alg (envOf E) (sv-inr (proj₁ (layIn G 0))) >>= λ c′ → WALK z′ c′) nilS)
-    (trans (cong (λ m → m >>= λ c′ → WALK z c′) nodeT)
-           (cong (λ m → m <∣> Once.LinCore.CoreOpt.Recognise.Tree.Height.hgtOf fmt (kidsOf G 0) z c) se)))
+    (trans (cong (λ m → m >>= λ c′ → WALK z c′) nodeT) se))
   where
     WALK : SV → SV → Maybe TreeFold
-    WALK z′ c′ = sumOf (kidsOf G 0) (proj₂ (layIn G 0)) z′ c′ <∣> Once.LinCore.CoreOpt.Recognise.Tree.Height.hgtOf fmt (kidsOf G 0) z′ c′
+    WALK z′ c′ = sumOf (kidsOf G 0) (proj₂ (layIn G 0)) z′ c′
     READ : LF → Maybe TreeFold
     READ G′ = normal ds alg (envOf E) (sv-inl sv-unit) >>= λ z′ → normal ds alg (envOf E) (sv-inr (proj₁ (layIn G′ 0))) >>= λ c′ →
-              sumOf (kidsOf G′ 0) (proj₂ (layIn G′ 0)) z′ c′ <∣> Once.LinCore.CoreOpt.Recognise.Tree.Height.hgtOf fmt (kidsOf G′ 0) z′ c′
+              sumOf (kidsOf G′ 0) (proj₂ (layIn G′ 0)) z′ c′
 
 -- ★ the fields a list of variables reads, in order
 kidIdx : List SV → Maybe (List ℕ)

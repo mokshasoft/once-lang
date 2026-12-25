@@ -65,7 +65,7 @@ open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; monoidWhy; lent-no-arm)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-var; sv-lit; sv-unit; sv-pair; sv-op)
 open import Once.LinCore.CoreOpt.Recognise.Store fmt using (StoreMap; walk-back)
-open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (TreeFold; tsum; thgt; tnode; treeFold?; layIn)
+open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (TreeFold; tsum; tnode; treeFold?; layIn)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd; isMul)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Recursion; recursion; recursion?)
 open import Once.LinCore.CoreOpt.Recognise.ListWrite fmt using (ListWrite; lwrite; lwork; Work; write; branch; listWrite?; headOf; headT)
@@ -1513,20 +1513,6 @@ module Lowering (U : Univ)
     fn j ps n es = Data.Maybe.map (λ q → mkFun (e-fn (nameOf j)) ps (vlit {b = int} acc (+_ zero) ⨾ D.entryC , st (proj₂ q) (D.blocks asIs (proj₁ q))))
                                   (terms es (flds + n) (λ _ → nextC))
 
-  -- the depth carried: a level down at a node (`is`, its answer `dr`), the greatest kept where a branch ends (`gs`, its
-  -- tag `g`)
-  module TreeHeightCode (own : Bool) (x wC p q : ℕ) (c : ℤ) (is : List (VIns ℕ)) (dr : ℕ) (gs : List (VIns ℕ)) (g : ℕ) where
-    open TreeNames x
-
-    deepest : ℕ → ℕ → List (VBlock ℕ)
-    deepest n popL = vblock [] (seqI gs (brt g popL [] (suc n) [])) ∷ vblock [] (vmov acc d ⨾ jmp popL []) ∷ []
-
-    module D = TreeRead own x wC p (q ∷ []) (d ∷ []) deepest (acc ∷ [])
-
-    fn : ℕ → Nm → ℕ → VFun ℕ
-    fn j ps fr = mkFun (e-fn (nameOf j)) ps
-      (vlit {b = int} acc c ⨾ D.entryC , st fr (D.blocks (λ k → vlit {b = int} d c ⨾ k) (seqI is (vmov d dr ⨾ D.nextC))))
-
   -- ★ plan 0.159 C4, C6: A TREE WRITTEN NODE BY NODE (`CoreOpt.Recognise.Tree`'s `tnode`), on the way down. `fs` says what each
   -- field of the written node holds: at a recursive field the child put there (`sv-var k`: the node's field `k`),
   -- elsewhere an expression of the node's words; `keep`, the test under which the node is kept (and whether at its
@@ -1740,10 +1726,6 @@ module Lowering (U : Univ)
 
   treeWalk : Bool → ℕ → ℕ → Nm → ℕ → Maybe (ℕ × List ℕ) → Maybe TreeFold → Maybe (VFun ℕ)
   treeWalk own j x ps wC (just (p , qs)) (just (tsum add es)) = TreeSumCode.fn own x wC p qs add j ps wC es
-  treeWalk own j x ps wC (just (p , (q ∷ []))) (just (thgt c down up)) =
-    code1 (svCE down (env2 (TreeNames.d x) (TreeNames.acc x)) (TreeNames.flds x)) λ is dr fr →
-    code1 (svCE up (env2 (TreeNames.acc x) (TreeNames.d x)) fr) λ gs g fr′ →
-    just (TreeHeightCode.fn own x wC p q c is dr gs g j ps fr′)
   treeWalk own j x ps wC (just (p , qs)) (just (tnode keep fs)) = TreeWrite.written x wC p qs fs own j ps keep
   {-# CATCHALL #-}
   treeWalk own j x ps wC k m = nothing
