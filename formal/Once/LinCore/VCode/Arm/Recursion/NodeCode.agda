@@ -30,11 +30,12 @@ open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; VCode; VIns; _⨾_; vcallt; vroom; ret; jmp)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; St; st)
+open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (rets)
 
 module NC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (own : Bool) (x wC w i l : ℕ) (g : CanonicalName) (nils nodes : List SV) where
   open Lowering U ncty using (module TreeRecCode; seqI; mkFun)
-  module TR = TreeRecCode own x wC w (i ∷ l ∷ []) g nils nodes
+  module TR = TreeRecCode own x wC w (i ∷ l ∷ []) g nils nodes rets
 
   J : Set
   J = List (VIns ℕ) × List (VIns ℕ) × List (VIns ℕ) × List ℕ × ℕ

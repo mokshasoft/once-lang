@@ -43,6 +43,7 @@ open import Once.LinCore.CoreOpt.IsMul fmt using (IsMul; mul-01; mul-10; isMul-i
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAddSem; isMulSem)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
+open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (rets)
 open import Once.LinCore.VCode.Arm.Recursion.Range fmt ans using (InR; zero-inR; module W; IsBin; binView; binS; binW; binW-range; bin-ret)
 open import Once.LinCore.VCode.Arm.Monoid.WordOp (TargetNum.int-bits fmt) using (fromℤ-normed)
 
@@ -184,7 +185,7 @@ module F0 (σ : Asg) where
   module Fold (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
               (own : Bool) (xT wC w : ℕ) (ks : List ℕ) (g : CanonicalName) (nils nodes : List SV) where
     open Lowering U ncty using (module TreeRecCode)
-    module TR = TreeRecCode own xT wC w ks g nils nodes
+    module TR = TreeRecCode own xT wC w ks g nils nodes rets
 
     zero-inv : ∀ e → TR.zero? e ≡ true → e ≡ sv-lit {int} (+ 0)
     zero-inv (sv-lit {int} (+ 0)) q = refl

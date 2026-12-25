@@ -38,6 +38,7 @@ open import Once.LinCore.Core.Values fmt bw using (MV; Id; mmu; minr)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-inl; sv-inr; sv-unit; envOf; normal)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (kidsOf; layerOf)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; lay-null)
+open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (rets)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; vfun; ret; module Machine; module Step)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; f-id; f-one; f-b; f-pair; RecInv; rinv; layered; nodeIn; w-bt)
@@ -115,7 +116,7 @@ module NSt {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
 
     -- (the lowering's node function at children `ks`, the cell `cellW lay-null …`: `Form.FM.Shape.eg`'s spelling)
     eg2-from : ∀ {g′ ks} → ks ≡ i ∷ l ∷ []
-             → Lowering.TreeRecCode.nodeFun U ncty own x (cellW lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))))) 1 ks g nils nodes ≡ just g′
+             → Lowering.TreeRecCode.nodeFun U ncty own x (cellW lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))))) 1 ks g nils nodes rets ≡ just g′
              → N2.TR.nodeFun ≡ just g′
     eg2-from refl q = q
 

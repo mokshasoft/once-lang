@@ -42,6 +42,7 @@ open import Once.LinCore.VCode.Arm.Recursion.Words (fs-numerics FS) (fs-ffi FS) 
 open import Once.LinCore.CoreOpt.Recognise.Tree (fs-numerics FS) using (kidsOf)
 open import Once.LinCore.Core.Values (fs-numerics FS) bw using (wsz)
 open import Once.LinCore.Lower (fs-numerics FS) bw using (nameR)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 import Once.LinCore.VCode.Arm.Recursion.NodeStep
 import Once.LinCore.VCode.Arm.Recursion.NodeVal
 import Once.LinCore.VCode.Arm.Recursion.Form
@@ -83,9 +84,13 @@ module _ {Γ} (ds : Defs Γ) (f : LTm Γ One One) where
               where
                 byF : ∀ m → Lowering.recForm (univ ds f) NCTY true j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ (Kone ⊕f G) (Bt int) alg ≡ m → Bool
                 byF nothing   _ = false
-                byF (just fs) q = byK (kidsOf G 0) refl
+                byF (just fs) q = byP (Once.LinCore.VCode.Arm.Recursion.Form.FM.shape (fs-numerics FS) bw (univ ds f) NCTY j ds′ (Kone ⊕f G) alg (∧₂ (genOf (verdictOf κ)) e) q)
                   where
-                    S = Once.LinCore.VCode.Arm.Recursion.Form.FM.shape (fs-numerics FS) bw (univ ds f) NCTY j ds′ (Kone ⊕f G) alg (∧₂ (genOf (verdictOf κ)) e) q
+                  -- (a pick: its run owed, uncovered)
+                  byP : Once.LinCore.VCode.Arm.Recursion.Form.FM.Shape (fs-numerics FS) bw (univ ds f) NCTY ds′ (Kone ⊕f G) alg j fs ⊎ Once.LinCore.VCode.Arm.Recursion.Form.FM.Picked (fs-numerics FS) bw (univ ds f) NCTY ds′ (Kone ⊕f G) alg → Bool
+                  byP (inj₂ _) = false
+                  byP (inj₁ S) = byK (kidsOf G 0) refl
+                   where
                     zS = Once.LinCore.VCode.Arm.Recursion.Form.FM.Shape.zS S
                     cS = Once.LinCore.VCode.Arm.Recursion.Form.FM.Shape.cS S
                     tp = Once.LinCore.VCode.Arm.Recursion.Form.FM.Shape.tp S
@@ -117,9 +122,13 @@ module _ {Γ} (ds : Defs Γ) (f : LTm Γ One One) where
               where
                 byF : ∀ m → Lowering.recForm (univ ds f) NCTY false j (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) (Bt int) alg ≡ m → Bool
                 byF nothing   _ = false
-                byF (just fs) q = byK (kidsOf G 0) refl
+                byF (just fs) q = byP (Once.LinCore.VCode.Arm.Recursion.Form.FM.shapeG (fs-numerics FS) bw (univ ds f) NCTY false (wsz E) (wsz E ∷ upTo (wsz E)) j ds′ (Kone ⊕f G) alg (∧₂ (genOf (verdictOf κ)) e) q)
                   where
-                    S = Once.LinCore.VCode.Arm.Recursion.Form.FM.shapeG (fs-numerics FS) bw (univ ds f) NCTY false (wsz E) (wsz E ∷ upTo (wsz E)) j ds′ (Kone ⊕f G) alg (∧₂ (genOf (verdictOf κ)) e) q
+                  -- (a pick: its run owed, uncovered)
+                  byP : Once.LinCore.VCode.Arm.Recursion.Form.FM.ShapeG (fs-numerics FS) bw (univ ds f) NCTY false (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) alg j fs ⊎ Once.LinCore.VCode.Arm.Recursion.Form.FM.Picked (fs-numerics FS) bw (univ ds f) NCTY ds′ (Kone ⊕f G) alg → Bool
+                  byP (inj₂ _) = false
+                  byP (inj₁ S) = byK (kidsOf G 0) refl
+                   where
                     zS = Once.LinCore.VCode.Arm.Recursion.Form.FM.Shape.zS S
                     cS = Once.LinCore.VCode.Arm.Recursion.Form.FM.Shape.cS S
                     tp = Once.LinCore.VCode.Arm.Recursion.Form.FM.Shape.tp S

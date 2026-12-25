@@ -67,7 +67,7 @@ open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-var; sv-lit; sv-uni
 open import Once.LinCore.CoreOpt.Recognise.Store fmt using (StoreMap; walk-back)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (TreeFold; tsum; tnode; treeFold?; layIn)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd; isMul)
-open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Recursion; recursion; recursion?)
+open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Recursion; recursion; recursion?; Answer; rets; pick)
 open import Once.LinCore.CoreOpt.Recognise.ListWrite fmt using (ListWrite; lwrite; lwork; Work; write; branch; listWrite?; headOf; headT)
 open import Once.LinCore.CoreOpt.Recognise.Accumulate fmt using (Step; word; build; Accum; accum?)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; store-map; foldVerdict; monoidVerdict)
@@ -2004,7 +2004,7 @@ module Lowering (U : Univ)
   -- asked once, where it is entered, and it has no frame. Around a child's fold only what is still wanted is pushed: the
   -- node and the answers before it; around the last child's, the node read and freed, what the expression needs of
   -- them, computed as far as it goes without that child's answer (`held`), or their words where those are fewer.
-  module TreeRecCode (own : Bool) (x wC w : ℕ) (ks : List ℕ) (g : CanonicalName) (nils nodes : List SV) where
+  module TreeRecCode (own : Bool) (x wC w : ℕ) (ks : List ℕ) (g : CanonicalName) (nils nodes : List SV) (tl : Answer) where
     -- the free list's head, the symbols' names: the fields' words (a child's its pointer), the answers' (`Recursion`'s
     -- numbers)
     h sym : ℕ
@@ -2297,11 +2297,23 @@ module Lowering (U : Univ)
     joinL k []      = nilL k
     joinL k (i ∷ _) = nextL k
 
+    -- (the answer given: its words, or (`pick`) the test's word `c` branched on, its inl's side `a` or its inr's `b`
+    -- returned, from the blocks after the last child's)
+    endC : ℕ → Answer → List ℕ → VCode ℕ
+    endC k pick (a ∷ b ∷ c ∷ _) = brt c (3 + 3 * k) [] (4 + 3 * k) []
+    {-# CATCHALL #-}
+    endC k t rn = ret rn
+
+    endBs : Answer → List ℕ → List (VCode ℕ)
+    endBs pick (a ∷ b ∷ c ∷ _) = ret (a ∷ []) ∷ ret (b ∷ []) ∷ []
+    {-# CATCHALL #-}
+    endBs t rn = []
+
     lastJ : ℕ → ℕ → List ℕ → List ℕ → Join → Kids
     lastJ k i hs hs′ (just (cc , nc , rc , rn , fr)) =
       just (lastT k i fr
            , keeps hs (lastL i (vcallt g (sym + i ∷ []) (ans k) ⨾ pops hs′ (seqI cc (jmp (joinL k nc) []))))
-             ∷ seqI nc (jmp (nextL k) []) ∷ seqI rc (ret rn) ∷ []
+             ∷ seqI nc (jmp (nextL k) []) ∷ seqI rc (endC k tl rn) ∷ endBs tl rn
            , suc fr)
     lastJ k i hs hs′ nothing = nothing
 
@@ -2367,13 +2379,13 @@ module Lowering (U : Univ)
   {-# CATCHALL #-}
   treeFields G           = 0
 
-  treeAt : Bool → ℕ → ℕ → Nm → LF → ℕ → List SV → List SV → ℕ → Maybe (ℕ × List ℕ) → Maybe (List (VFun ℕ))
-  treeAt own j x ps F w zs cs wC (just (p , qs)) =
-    if treeFields F ≡ᵇ wC then TreeRecCode.fns own x wC w (p ∷ Data.List.reverse qs) (nameR j) zs cs j ps else nothing
-  treeAt own j x ps F w zs cs wC nothing         = nothing
+  treeAt : Bool → ℕ → ℕ → Nm → LF → ℕ → List SV → List SV → Answer → ℕ → Maybe (ℕ × List ℕ) → Maybe (List (VFun ℕ))
+  treeAt own j x ps F w zs cs tl wC (just (p , qs)) =
+    if treeFields F ≡ᵇ wC then TreeRecCode.fns own x wC w (p ∷ Data.List.reverse qs) (nameR j) zs cs tl j ps else nothing
+  treeAt own j x ps F w zs cs tl wC nothing         = nothing
 
   treeRecursion : Bool → ℕ → ℕ → Nm → LF → Maybe Recursion → Maybe (List (VFun ℕ))
-  treeRecursion own j x ps F (just (recursion w zs cs)) = treeAt own j x ps F w zs cs (cellW (muLay F) (wsz (LF∙ F (μt F)))) (treeOf F)
+  treeRecursion own j x ps F (just (recursion w zs cs tl)) = treeAt own j x ps F w zs cs tl (cellW (muLay F) (wsz (LF∙ F (μt F)))) (treeOf F)
   treeRecursion own j x ps F nothing = nothing
 
   -- ★ (plan 0.159 arm 3, foldl; C7) A FOLD INTO A FUNCTION, CALLED WITH ITS ACCUMULATOR: the walk. Its function is the

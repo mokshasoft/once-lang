@@ -38,6 +38,7 @@ open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VCode; VIns; module Machine; module Step)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
+open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (rets)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms)
 open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (Mts)
 open import Once.LinCore.VCode.Arm.Recursion.Moves fmt ans bw using (movOK; moved)
@@ -72,7 +73,7 @@ module JN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       byG (w′ , ws″ , refl , _ , eg) = cong suc (gets-len′ e ns eg)
 
   module _ (own : Bool) (xT wC w : ℕ) (ks : List ℕ) (g : CanonicalName) (nils nodes : List SV) where
-    module TR = TreeRecCode own xT wC w ks g nils nodes
+    module TR = TreeRecCode own xT wC w ks g nils nodes rets
 
     ------------------------------------------------------------------
     -- 1. The join's pieces

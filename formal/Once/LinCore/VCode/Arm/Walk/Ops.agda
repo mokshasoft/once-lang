@@ -91,7 +91,7 @@ module WO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   ok-opsV (ok-lamωᶜ _ _ _) = tt
   ok-opsV (ok-ct _)       = tt
   ok-opsV (ok-in _)       = tt
-  ok-opsV (ok-cond _ _ _) = tt
+  ok-opsV (ok-cond oc oa ob) = ok-opsV oc , ok-opsV oa , ok-opsV ob
 
   private
     run-ok : ∀ {B y} (m : Maybe (ℕ × SV)) → Data.Maybe.Base.map proj₂ m ≡ just y → RunOK m B → OkV y B

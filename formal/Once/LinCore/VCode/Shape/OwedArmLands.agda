@@ -16,7 +16,7 @@
 
 open import Data.Nat.Base using (ℕ)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Bool.Base using (true; false)
 open import Data.Unit.Base using (tt)
@@ -225,6 +225,13 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
                 → (p : (bsig (just E) (μt (Kone ⊕f G)) (Bt int) , kfold {at = pa} ds′ (Kone ⊕f G) alg) ∈ allK U)
                 → recForm true (idx p) (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ (Kone ⊕f G) (Bt int) alg ≡ nothing
                 → RC.FnRun ds′ fG pa alg I (nameOf (idx p))
+    -- (plan 0.159 height (b)) where the recursion's answer is picked by a test (`Recognise.Recursion.pick`): its code's
+    -- run, owed until the branch at its end is proved (the decisions take it as uncovered: `NodeDecided`)
+    fn-pick-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
+                 → recOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
+                 → (p : (bsig (just E) (μt (Kone ⊕f G)) (Bt int) , kfold {at = pa} ds′ (Kone ⊕f G) alg) ∈ allK U)
+                 → FMU.Picked ds′ (Kone ⊕f G) alg
+                 → RC.FnRun ds′ fG pa alg I (nameOf (idx p))
     -- (L1, R4c lent) the lent node function's step at one node, where the lent recursion gives code, at a layer of
     -- other than two children (two: `node-atB`)
     node-stepB-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
@@ -247,6 +254,13 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
                  → (q : (bsig (just (μt (Kone ⊕f G) ⊗t E)) One (Bt int) , kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ∈ allK U)
                  → recForm false (idx q) (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) (Bt int) alg ≡ nothing
                  → RCB.FnRunB ds′ fG pa {p} alg I (nameOf (idx q))
+    -- (plan 0.159 height (b)) …and lent, where the answer is picked by a test
+    fn-pickB-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
+                      {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
+                  → recOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
+                  → (q : (bsig (just (μt (Kone ⊕f G) ⊗t E)) One (Bt int) , kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ∈ allK U)
+                  → FMU.Picked ds′ (Kone ⊕f G) alg
+                  → RCB.FnRunB ds′ fG pa {p} alg I (nameOf (idx q))
     -- (L1) the lent fold's call on the machine at any other answer or layer: its function's run, at R3's run
     -- (`CoreRun.rec-runB`)
     rec-lent-call-owed : ∀ {Γ′} {ds′ : Defs Γ′} {F E Es S U′ A} {pa : SrcPath} {p : lentOn ≡ true}
@@ -519,7 +533,11 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
           → RC.FnRun ds′ fG pa alg I (nameOf (idx p))
     fn-by e fG I p nothing   q = fn-low-owed e fG I p q
     fn-by {ds′ = ds′} {G} {E} {pa} {alg} e fG I p (just fs) q =
-      fn-at e fG I p q (FMU.shape (idx p) ds′ (Kone ⊕f G) alg (gate-of {ds′ = ds′} {F = Kone ⊕f G} {pa = pa} {alg = alg} e) q)
+      byS (FMU.shape (idx p) ds′ (Kone ⊕f G) alg (gate-of {ds′ = ds′} {F = Kone ⊕f G} {pa = pa} {alg = alg} e) q)
+      where
+        byS : FMU.Shape ds′ (Kone ⊕f G) alg (idx p) fs ⊎ FMU.Picked ds′ (Kone ⊕f G) alg → RC.FnRun ds′ fG pa alg I (nameOf (idx p))
+        byS (inj₁ S) = fn-at e fG I p q S
+        byS (inj₂ k) = fn-pick-owed e fG I p k
 
     fn-run : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
            → recOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
@@ -610,8 +628,13 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
            → RCB.FnRunB ds′ fG pa {p} alg I (nameOf (idx q))
     fn-byB e fG I q nothing   r = fn-lowB-owed e fG I q r
     fn-byB {ds′ = ds′} {G} {E} {pa} {p} {alg} e fG I q (just fs) r =
-      fn-atB e fG I q r (FMU.shapeG false (wsz E) (wsz E ∷ upTo (wsz E)) (idx q) ds′ (Kone ⊕f G) alg
-                           (gate-ofB {ds′ = ds′} {F = Kone ⊕f G} {pa = pa} {p = p} {alg = alg} e) r)
+      byS (FMU.shapeG false (wsz E) (wsz E ∷ upTo (wsz E)) (idx q) ds′ (Kone ⊕f G) alg
+             (gate-ofB {ds′ = ds′} {F = Kone ⊕f G} {pa = pa} {p = p} {alg = alg} e) r)
+      where
+        byS : FMU.ShapeG false (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) alg (idx q) fs ⊎ FMU.Picked ds′ (Kone ⊕f G) alg
+            → RCB.FnRunB ds′ fG pa {p} alg I (nameOf (idx q))
+        byS (inj₁ S) = fn-atB e fG I q r S
+        byS (inj₂ k) = fn-pickB-owed e fG I q k
 
     fn-runB : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
                 {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
