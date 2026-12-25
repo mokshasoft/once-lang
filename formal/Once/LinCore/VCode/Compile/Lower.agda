@@ -2239,6 +2239,34 @@ module Lowering (U : Univ)
     cutsK hb k bs (e ∷ es) cs = cutsKs hb k bs es (cutK hb k bs e cs)
     cutsKs hb k bs es (e′ , cs) = consR e′ (cutsK hb k bs es cs)
 
+    -- (`pick`: a side is computed past the join on its own path only, so only what the join must carry is cut (the
+    -- child's answer, a held word), never an expression over it; a word cut twice is one name)
+    idxV : ℕ → ℕ → List SV → Maybe ℕ
+    idxV v j []              = nothing
+    idxV v j (sv-var u ∷ cs) = if u ≡ᵇ v then just j else idxV v (suc j) cs
+    {-# CATCHALL #-}
+    idxV v j (e ∷ cs)        = idxV v (suc j) cs
+
+    cutLeaf : ℕ → SV → List SV → SV × List SV
+    cutLeaf bs (sv-var v) cs = Data.Maybe.maybe′ (λ j → sv-var (bs + j) , cs) (sv-var (bs + length cs) , cs ++ sv-var v ∷ []) (idxV v 0 cs)
+    {-# CATCHALL #-}
+    cutLeaf bs e          cs = sv-var (bs + length cs) , cs ++ e ∷ []
+
+    cutX cutXIn : ℕ → ℕ → SV → List SV → SV × List SV
+    cutX k bs e cs = if Data.Bool.not (cutsAt Data.Bool.true k e) then (e , cs) else cutXIn k bs e cs
+    cutXP : ℕ → ℕ → SV → SV × List SV → SV × List SV
+    cutXP k bs b (a′ , cs) = pairR a′ (cutX k bs b cs)
+    cutXIn k bs (sv-pair a b) cs = cutXP k bs b (cutX k bs a cs)
+    cutXIn k bs (sv-op s a)   cs = opR s (cutX k bs a cs)
+    {-# CATCHALL #-}
+    cutXIn k bs e             cs = cutLeaf bs e cs
+
+    cutsX : ℕ → ℕ → List SV → List SV → List SV × List SV
+    cutsXs : ℕ → ℕ → List SV → SV × List SV → List SV × List SV
+    cutsX k bs []       cs = [] , cs
+    cutsX k bs (e ∷ es) cs = cutsXs k bs es (cutX k bs e cs)
+    cutsXs k bs es (e′ , cs) = consR e′ (cutsX k bs es cs)
+
     -- child `k`'s join over the expressions `es` (held names `hs₀` before it): the call path's code (the cuts into
     -- their names), the nil path's (its folded words, moved to them), the code past the join and its names
     Join : Set
@@ -2297,28 +2325,58 @@ module Lowering (U : Univ)
     joinL k []      = nilL k
     joinL k (i ∷ _) = nextL k
 
-    -- (the answer given: its words, or (`pick`) the test's word `c` branched on, its inl's side `a` or its inr's `b`
-    -- returned, from the blocks after the last child's)
-    endC : ℕ → Answer → List ℕ → VCode ℕ
-    endC k pick (a ∷ b ∷ c ∷ _) = brt c (3 + 3 * k) [] (4 + 3 * k) []
-    {-# CATCHALL #-}
-    endC k t rn = ret rn
-
-    endBs : Answer → List ℕ → List (VCode ℕ)
-    endBs pick (a ∷ b ∷ c ∷ _) = ret (a ∷ []) ∷ ret (b ∷ []) ∷ []
-    {-# CATCHALL #-}
-    endBs t rn = []
-
     lastJ : ℕ → ℕ → List ℕ → List ℕ → Join → Kids
     lastJ k i hs hs′ (just (cc , nc , rc , rn , fr)) =
       just (lastT k i fr
            , keeps hs (lastL i (vcallt g (sym + i ∷ []) (ans k) ⨾ pops hs′ (seqI cc (jmp (joinL k nc) []))))
-             ∷ seqI nc (jmp (nextL k) []) ∷ seqI rc (endC k tl rn) ∷ endBs tl rn
+             ∷ seqI nc (jmp (nextL k) []) ∷ seqI rc (ret rn) ∷ []
            , suc fr)
     lastJ k i hs hs′ nothing = nothing
 
+    -- (`pick`: the join computes the test `c` only, branched on; its inl's side `a` and its inr's `b` each computed in a
+    -- block of its own, after the last child's, and returned there)
+    sideW : List ℕ → SV → ℕ → Maybe (VCode ℕ × ℕ)
+    sideW ns e fr = Data.Maybe.map (λ w → seqI (proj₁ w) (ret (proj₁ (proj₂ w))) , proj₂ (proj₂ w)) (words sym ns [] (e ∷ []) fr)
+
+    Sides : Set
+    Sides = Maybe ((List (VIns ℕ) × List (VIns ℕ) × List (VIns ℕ) × List ℕ × ℕ) × VCode ℕ × VCode ℕ × ℕ)
+
+    sidesOf : List ℕ → SV → SV → Join → Sides
+    sidesOf ns a b (just J) =
+      sideW ns a (suc (proj₂ (proj₂ (proj₂ (proj₂ J))))) Data.Maybe.>>= λ A →
+      sideW ns b (proj₂ A) Data.Maybe.>>= λ B → just (J , proj₁ A , proj₁ B , proj₂ B)
+    sidesOf ns a b nothing = nothing
+
+    sidesP : List ℕ → SV → SV → SV → ℕ → List (VIns ℕ) × List (VIns ℕ) × List ℕ → Sides
+    sidesP hsN a b c fr j = sidesOf (hsN ++ proj₂ (proj₂ j)) a b (joinW hsN (c ∷ []) fr j)
+
+    joinP : ℕ → List ℕ → List ℕ → List SV × List SV → ℕ → Sides
+    joinP k hsC hsN (a ∷ b ∷ c ∷ [] , cs) fr =
+      words sym hsC [] (Data.List.map fieldsLast cs) fr Data.Maybe.>>= λ cw →
+      words (proj₂ (proj₂ cw)) hsN [] (Data.List.map (nilOf k) cs) (proj₂ (proj₂ cw) + wC) Data.Maybe.>>= λ n →
+      sidesP hsN a b c (proj₂ (proj₂ n)) (joinT cw n (joinN hsN (proj₁ (proj₂ cw)) (proj₁ (proj₂ n))))
+    {-# CATCHALL #-}
+    joinP k hsC hsN rc fr = nothing
+
+    brtOn : ℕ → List ℕ → VCode ℕ
+    brtOn k (c ∷ _) = brt c (3 + 3 * k) [] (4 + 3 * k) []
+    brtOn k []      = ret []
+
+    lastP : ℕ → ℕ → List ℕ → List ℕ → Sides → Kids
+    lastP k i hs hs′ (just ((cc , nc , rc , rn , fr) , A , B , fr′)) =
+      just (lastT k i fr
+           , keeps hs (lastL i (vcallt g (sym + i ∷ []) (ans k) ⨾ pops hs′ (seqI cc (jmp (joinL k nc) []))))
+             ∷ seqI nc (jmp (nextL k) []) ∷ seqI rc (brtOn k rn) ∷ A ∷ B ∷ []
+           , fr′)
+    lastP k i hs hs′ nothing = nothing
+
+    lastBy : Answer → ℕ → ℕ → List ℕ → ℕ → Kids
+    lastBy rets k i hs fr = lastJ k i hs (freshL fr (length hs)) (joinK Data.Bool.true k (freshL fr (length hs)) hs (proj₁ split) (fr + length hs))
+    lastBy pick k i hs fr =
+      lastP k i hs (freshL fr (length hs)) (joinP k (freshL fr (length hs)) hs (cutsX k (b₀ + length hs) (proj₁ split) []) (fr + length hs))
+
     lastKid : ℕ → ℕ → List ℕ → ℕ → Kids
-    lastKid k i hs fr = lastJ k i hs (freshL fr (length hs)) (joinK Data.Bool.true k (freshL fr (length hs)) hs (proj₁ split) (fr + length hs))
+    lastKid k i hs fr = lastBy tl k i hs fr
 
     -- the child before the last: its join is where the held words are computed
     preL : ℕ → ℕ → List ℕ → List (VIns ℕ) × List (VIns ℕ) × List (VIns ℕ) × List ℕ × ℕ → Kids → Kids

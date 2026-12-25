@@ -379,6 +379,58 @@ module RO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
           cs′ = cutsK-ok hb k bs es (proj₂ (TR.cutK hb k bs e cs)) os (proj₂ ce)
       in (proj₁ ce ∷ proj₁ cs′) , proj₂ cs′
 
+    -- (`pick`'s cuts: only a word the join carries, a word cut twice one name)
+    cutLeaf-ok : ∀ bs e cs → OpsV e → All OpsV cs → CutOK (TR.cutLeaf bs e cs)
+    cutLeaf-ok bs (sv-var v) cs o oc = by (TR.idxV v 0 cs)
+      where
+        by : ∀ m → CutOK (Data.Maybe.Base.maybe′ (λ j → sv-var (bs + j) , cs) (sv-var (bs + length cs) , cs ++ sv-var v ∷ []) m)
+        by (just j) = tt , oc
+        by nothing  = tt , ++⁺ oc (o ∷ [])
+    cutLeaf-ok bs e@sv-unit cs o oc = tt , ++⁺ oc (o ∷ [])
+    cutLeaf-ok bs e@(sv-inl _) cs o oc = tt , ++⁺ oc (o ∷ [])
+    cutLeaf-ok bs e@(sv-inr _) cs o oc = tt , ++⁺ oc (o ∷ [])
+    cutLeaf-ok bs e@sv-hidden cs o oc = tt , ++⁺ oc (o ∷ [])
+    cutLeaf-ok bs e@(sv-lit _) cs o oc = tt , ++⁺ oc (o ∷ [])
+    cutLeaf-ok bs e@(sv-lam1 _ _ _) cs o oc = tt , ++⁺ oc (o ∷ [])
+    cutLeaf-ok bs e@(sv-lamω _ _ _) cs o oc = tt , ++⁺ oc (o ∷ [])
+    cutLeaf-ok bs e@(sv-lamωᶜ _ _ _) cs o oc = tt , ++⁺ oc (o ∷ [])
+    cutLeaf-ok bs e@(sv-ct _) cs o oc = tt , ++⁺ oc (o ∷ [])
+    cutLeaf-ok bs e@(sv-in _) cs o oc = tt , ++⁺ oc (o ∷ [])
+    cutLeaf-ok bs e@(sv-cond _ _ _) cs o oc = tt , ++⁺ oc (o ∷ [])
+    cutLeaf-ok bs e@(sv-app _ _) cs o oc = tt , ++⁺ oc (o ∷ [])
+    cutLeaf-ok bs e@(sv-pair _ _) cs o oc = tt , ++⁺ oc (o ∷ [])
+    cutLeaf-ok bs e@(sv-op _ _) cs o oc = tt , ++⁺ oc (o ∷ [])
+
+    cutX-ok : ∀ k bs e cs → OpsV e → All OpsV cs → CutOK (TR.cutX k bs e cs)
+    cutXIn-ok : ∀ k bs e cs → OpsV e → All OpsV cs → CutOK (TR.cutXIn k bs e cs)
+    cutX-ok k bs e cs oe oc = if-ok {P = CutOK} (not (TR.cutsAt true k e)) (oe , oc) (cutXIn-ok k bs e cs oe oc)
+    cutXIn-ok k bs (sv-pair a b) cs (oa , ob) oc =
+      let ca = cutX-ok k bs a cs oa oc
+          cb = cutX-ok k bs b (proj₂ (TR.cutX k bs a cs)) ob (proj₂ ca)
+      in (proj₁ ca , proj₁ cb) , proj₂ cb
+    cutXIn-ok k bs (sv-op s a) cs (os , oa) oc =
+      let ca = cutX-ok k bs a cs oa oc in (os , proj₁ ca) , proj₂ ca
+    cutXIn-ok k bs e@sv-unit cs o oc = cutLeaf-ok bs e cs o oc
+    cutXIn-ok k bs e@(sv-inl _) cs o oc = cutLeaf-ok bs e cs o oc
+    cutXIn-ok k bs e@(sv-inr _) cs o oc = cutLeaf-ok bs e cs o oc
+    cutXIn-ok k bs e@sv-hidden cs o oc = cutLeaf-ok bs e cs o oc
+    cutXIn-ok k bs e@(sv-lit _) cs o oc = cutLeaf-ok bs e cs o oc
+    cutXIn-ok k bs e@(sv-lam1 _ _ _) cs o oc = cutLeaf-ok bs e cs o oc
+    cutXIn-ok k bs e@(sv-lamω _ _ _) cs o oc = cutLeaf-ok bs e cs o oc
+    cutXIn-ok k bs e@(sv-lamωᶜ _ _ _) cs o oc = cutLeaf-ok bs e cs o oc
+    cutXIn-ok k bs e@(sv-ct _) cs o oc = cutLeaf-ok bs e cs o oc
+    cutXIn-ok k bs e@(sv-in _) cs o oc = cutLeaf-ok bs e cs o oc
+    cutXIn-ok k bs e@(sv-cond _ _ _) cs o oc = cutLeaf-ok bs e cs o oc
+    cutXIn-ok k bs e@(sv-app _ _) cs o oc = cutLeaf-ok bs e cs o oc
+    cutXIn-ok k bs e@(sv-var _) cs o oc = cutLeaf-ok bs e cs o oc
+
+    cutsX-ok : ∀ k bs es cs → All OpsV es → All OpsV cs → All OpsV (proj₁ (TR.cutsX k bs es cs)) × All OpsV (proj₂ (TR.cutsX k bs es cs))
+    cutsX-ok k bs []       cs []        oc = [] , oc
+    cutsX-ok k bs (e ∷ es) cs (oe ∷ os) oc =
+      let ce = cutX-ok k bs e cs oe oc
+          cs′ = cutsX-ok k bs es (proj₂ (TR.cutX k bs e cs)) os (proj₂ ce)
+      in (proj₁ ce ∷ proj₁ cs′) , proj₂ cs′
+
     ------------------------------------------------------------------------
     -- 3. The code: only the normal forms' code holds an op
     ------------------------------------------------------------------------
@@ -496,27 +548,77 @@ module RO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     lastL-ok : ∀ i c → CI c → CI (TR.lastL i c)
     lastL-ok i c oc = if-ok {P = CI} own oc (tt , oc)
 
-    -- (the answer given: a branch or a return, and returns)
-    endC-ok : ∀ k t rn → CI (TR.endC k t rn)
-    endC-ok k pick (a ∷ b ∷ c ∷ r) = tt
-    endC-ok k pick (a ∷ b ∷ [])    = tt
-    endC-ok k pick (a ∷ [])        = tt
-    endC-ok k pick []              = tt
-    endC-ok k rets rn              = tt
-
-    endBs-ok : ∀ t rn → All CI (TR.endBs t rn)
-    endBs-ok pick (a ∷ b ∷ c ∷ r) = tt ∷ tt ∷ []
-    endBs-ok pick (a ∷ b ∷ [])    = []
-    endBs-ok pick (a ∷ [])        = []
-    endBs-ok pick []              = []
-    endBs-ok rets rn              = []
-
     lastJ-ok : ∀ k i hs hs′ j → JoinOK j → KidsOK (TR.lastJ k i hs hs′ j)
     lastJ-ok k i hs hs′ (just (cc , nc , rc , rn , fr)) (occ , onc , orc) =
       lastT-ok k i fr
       , keeps-ok hs _ (lastL-ok i _ (tt , pops-ok hs′ _ (seqI-ok cc _ occ tt)))
-        ∷ seqI-ok nc _ onc tt ∷ seqI-ok rc _ orc (endC-ok k tl rn) ∷ endBs-ok tl rn
+        ∷ seqI-ok nc _ onc tt ∷ seqI-ok rc _ orc tt ∷ []
     lastJ-ok k i hs hs′ nothing o = tt
+
+    -- (`pick`: the test's join, then its sides, each a block returning its word)
+    SideOK : Maybe (VCode ℕ × ℕ) → Set
+    SideOK nothing        = ⊤
+    SideOK (just (c , _)) = CI c
+
+    SidesOK : TR.Sides → Set
+    SidesOK nothing                  = ⊤
+    SidesOK (just (J , A , B , fr)) = JoinOK (just J) × CI A × CI B
+
+    sideW-ok : ∀ ns e fr → OpsV e → SideOK (TR.sideW ns e fr)
+    sideW-ok ns e fr oe = by (TR.words TR.sym ns [] (e ∷ []) fr) (words-ok TR.sym ns [] (e ∷ []) fr (oe ∷ []))
+      where
+        by : ∀ m → OkM m → SideOK (Data.Maybe.Base.map (λ w → seqI (proj₁ w) (ret (proj₁ (proj₂ w))) , proj₂ (proj₂ w)) m)
+        by (just w) o = seqI-ok (proj₁ w) _ o tt
+        by nothing  o = tt
+
+    sidesOf-ok : ∀ ns a b j → JoinOK j → OpsV a → OpsV b → SidesOK (TR.sidesOf ns a b j)
+    sidesOf-ok ns a b nothing  oj oa ob = tt
+    sidesOf-ok ns a b (just J) oj oa ob = byA (TR.sideW ns a (suc (proj₂ (proj₂ (proj₂ (proj₂ J)))))) (sideW-ok ns a _ oa)
+      where
+        byB : ∀ A → CI (proj₁ A) → ∀ m → SideOK m
+            → SidesOK (m Data.Maybe.Base.>>= λ B → just (J , proj₁ A , proj₁ B , proj₂ B))
+        byB A oA (just B) oB = oj , oA , oB
+        byB A oA nothing  oB = tt
+        byA : ∀ m → SideOK m
+            → SidesOK (m Data.Maybe.Base.>>= λ A → TR.sideW ns b (proj₂ A) Data.Maybe.Base.>>= λ B → just (J , proj₁ A , proj₁ B , proj₂ B))
+        byA (just A) oA = byB A oA (TR.sideW ns b (proj₂ A)) (sideW-ok ns b (proj₂ A) ob)
+        byA nothing  oA = tt
+
+    joinP-ok : ∀ k hsC hsN p fr → All OpsV (proj₁ p) → All OpsV (proj₂ p) → SidesOK (TR.joinP k hsC hsN p fr)
+    joinP-ok k hsC hsN ([] , cs)                    fr or oc = tt
+    joinP-ok k hsC hsN (a ∷ [] , cs)                fr or oc = tt
+    joinP-ok k hsC hsN (a ∷ b ∷ [] , cs)            fr or oc = tt
+    joinP-ok k hsC hsN (a ∷ b ∷ c ∷ d ∷ r , cs)     fr or oc = tt
+    joinP-ok k hsC hsN (a ∷ b ∷ c ∷ [] , cs) fr (oa ∷ ob ∷ ot ∷ []) oc =
+      byC (TR.words TR.sym hsC [] (map TR.fieldsLast cs) fr) (words-ok TR.sym hsC [] (map TR.fieldsLast cs) fr (map-ok TR.fieldsLast fieldsLast-ok oc))
+      where
+        byN : ∀ cw → OkM (just cw) → ∀ m → OkM m
+            → SidesOK (m Data.Maybe.Base.>>= λ n → TR.sidesP hsN a b c (proj₂ (proj₂ n)) (TR.joinT cw n (TR.joinN hsN (proj₁ (proj₂ cw)) (proj₁ (proj₂ n)))))
+        byN cw ocd (just n) ond =
+          sidesOf-ok (hsN ++ proj₂ (proj₂ (TR.joinT cw n (TR.joinN hsN (proj₁ (proj₂ cw)) (proj₁ (proj₂ n)))))) a b
+            (TR.joinW hsN (c ∷ []) (proj₂ (proj₂ n)) (TR.joinT cw n (TR.joinN hsN (proj₁ (proj₂ cw)) (proj₁ (proj₂ n)))))
+            (joinW-ok hsN (c ∷ []) (proj₂ (proj₂ n)) (TR.joinT cw n (TR.joinN hsN (proj₁ (proj₂ cw)) (proj₁ (proj₂ n))))
+              (++⁺ ocd (mv′-ok (TR.joinN hsN (proj₁ (proj₂ cw)) (proj₁ (proj₂ n))) (proj₁ (proj₂ cw))))
+              (++⁺ ond (mv′-ok (TR.joinN hsN (proj₁ (proj₂ cw)) (proj₁ (proj₂ n))) (proj₁ (proj₂ n)))) (ot ∷ []))
+            oa ob
+        byN cw ocd nothing ond = tt
+        byC : ∀ m → OkM m
+            → SidesOK (m Data.Maybe.Base.>>= λ cw → TR.words (proj₂ (proj₂ cw)) hsN [] (map (TR.nilOf k) cs) (proj₂ (proj₂ cw) + wC) Data.Maybe.Base.>>= λ n →
+                       TR.sidesP hsN a b c (proj₂ (proj₂ n)) (TR.joinT cw n (TR.joinN hsN (proj₁ (proj₂ cw)) (proj₁ (proj₂ n)))))
+        byC (just cw) ocd = byN cw ocd (TR.words (proj₂ (proj₂ cw)) hsN [] (map (TR.nilOf k) cs) (proj₂ (proj₂ cw) + wC))
+                              (words-ok (proj₂ (proj₂ cw)) hsN [] (map (TR.nilOf k) cs) (proj₂ (proj₂ cw) + wC) (map-ok (TR.nilOf k) (nilOf-ok k) oc))
+        byC nothing   ocd = tt
+
+    brtOn-ok : ∀ k rn → CI (TR.brtOn k rn)
+    brtOn-ok k (c ∷ _) = tt
+    brtOn-ok k []      = tt
+
+    lastP-ok : ∀ k i hs hs′ s → SidesOK s → KidsOK (TR.lastP k i hs hs′ s)
+    lastP-ok k i hs hs′ (just ((cc , nc , rc , rn , fr) , A , B , fr′)) ((occ , onc , orc) , oA , oB) =
+      lastT-ok k i fr
+      , keeps-ok hs _ (lastL-ok i _ (tt , pops-ok hs′ _ (seqI-ok cc _ occ tt)))
+        ∷ seqI-ok nc _ onc tt ∷ seqI-ok rc _ orc (brtOn-ok k rn) ∷ oA ∷ oB ∷ []
+    lastP-ok k i hs hs′ nothing o = tt
 
     preL-ok : ∀ k i before (j : List (VIns ℕ) × List (VIns ℕ) × List (VIns ℕ) × List ℕ × ℕ) → JoinOK (just j) → ∀ m → KidsOK m
             → KidsOK (TR.preL k i before j m)
@@ -535,10 +637,17 @@ module RO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     earlyK-ok k i before z oz nothing om = tt
 
     module _ (od : All OpsV nodes) where
-      lastKid-ok : ∀ k i hs fr → KidsOK (TR.lastKid k i hs fr)
-      lastKid-ok k i hs fr =
+      lastBy-ok : ∀ t k i hs fr → KidsOK (TR.lastBy t k i hs fr)
+      lastBy-ok rets k i hs fr =
         lastJ-ok k i hs (TR.freshL fr (length hs)) _
           (joinK-ok true k (TR.freshL fr (length hs)) hs (proj₁ TR.split) (fr + length hs) (proj₁ (split-ok od)))
+      lastBy-ok pick k i hs fr =
+        let c = cutsX-ok k (TR.b₀ + length hs) (proj₁ TR.split) [] (proj₁ (split-ok od)) [] in
+        lastP-ok k i hs (TR.freshL fr (length hs)) _
+          (joinP-ok k (TR.freshL fr (length hs)) hs (TR.cutsX k (TR.b₀ + length hs) (proj₁ TR.split) []) (fr + length hs) (proj₁ c) (proj₂ c))
+
+      lastKid-ok : ∀ k i hs fr → KidsOK (TR.lastKid k i hs fr)
+      lastKid-ok k i hs fr = lastBy-ok tl k i hs fr
 
       preJ-ok : ∀ k i l before j → JoinOK j → KidsOK (TR.preJ k i l before j)
       preJ-ok k i l before (just j) oj =
