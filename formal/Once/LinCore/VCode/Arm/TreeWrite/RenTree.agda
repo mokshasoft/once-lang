@@ -75,17 +75,11 @@ private
 ρ-off : ∀ is js i → occ i is ≡ 0 → ρOf is js i ≡ i
 ρ-off is js i o = cong₂ _,_ (assign-off is (map proj₁ js) proj₁ i o) (assign-off is (map proj₂ js) proj₂ i o)
 
-module RT {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
-          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
-          (P : List (VFun ℕ)) {G : LF} (fG : Flat G) where
-  open TC {FS} U ncty wordOf ldConst fr P fG using (tids; tidsL)
-  open MR {FS} U ncty wordOf ldConst fr P fG using (Ag; AgL; ag-nil; ag-node; al-id; al-one; al-b; al-pair; nids; nidsL; ag-lenL)
-  open VRelW {FS} U wordOf using (VV; vone; vpair; vbase; vmuC; vnil; vcons)
-
+-- ★ a tree at other names: its shape and words kept
+module RN {G : LF} (fG : Flat G) where
   T : LTy
   T = μt (Kone ⊕f G)
 
-  -- ★ a tree at other names: its shape and words kept
   mutual
     ren : (Id → Id) → MV T → MV T
     ren ρ (mmu i (minl a)) = mmu (ρ i) (minl a)
@@ -96,6 +90,16 @@ module RT {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     renL ρ f-one v                    = v
     renL ρ f-b v                      = v
     renL ρ (f-pair fa fb) (mpair a b) = mpair (renL ρ fa a) (renL ρ fb b)
+
+
+module RT {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
+          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
+          (P : List (VFun ℕ)) {G : LF} (fG : Flat G) where
+  open TC {FS} U ncty wordOf ldConst fr P fG using (tids; tidsL)
+  open MR {FS} U ncty wordOf ldConst fr P fG using (Ag; AgL; ag-nil; ag-node; al-id; al-one; al-b; al-pair; nids; nidsL; ag-lenL)
+  open VRelW {FS} U wordOf using (VV; vone; vpair; vbase; vmuC; vnil; vcons)
+
+  open RN fG using (T; ren; renL)
 
   -- ★ a tree renamed, related at θ: the tree, related at θ ∘ ρ
   mutual
