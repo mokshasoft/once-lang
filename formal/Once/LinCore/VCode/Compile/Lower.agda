@@ -1609,13 +1609,13 @@ module Lowering (U : Univ)
       Data.Maybe.map (λ q → loads (missing have (readsF e [])) ++ proj₁ q , proj₂ q)
                      (put m i (svCE e (envF flds) fr) (intoCopy (have ++ readsF e []) ws))
 
-    -- the address of the word of cell `c` for field `q`, pushed
+    -- the address of the word of cell `c` for field `q`, pushed (at offset `o`: named for the lent copy's proof)
+    pushAt : ℕ → ℕ → VCode ℕ → VCode ℕ
+    pushAt c zero    k = vpush c ⨾ k
+    pushAt c (suc o) k = vaddr t c (suc o) ⨾ vpush t ⨾ k
+
     pushAddr : ℕ → ℕ → VCode ℕ → VCode ℕ
-    pushAddr c q k = at (off q)
-      where
-        at : ℕ → VCode ℕ
-        at zero    = vpush c ⨾ k
-        at (suc o) = vaddr t c (suc o) ⨾ vpush t ⨾ k
+    pushAddr c q k = pushAt c (off q) k
 
     -- a test `g`'s two ways, kept or cut
     way : Bool → ℕ → ℕ → ℕ → VCode ℕ
