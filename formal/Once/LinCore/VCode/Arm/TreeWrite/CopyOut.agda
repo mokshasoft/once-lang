@@ -97,7 +97,8 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     x≢d = Data.Nat.Properties.m≢1+n+m x {4}
 
     open Once.LinCore.VCode.Arm.TreeWrite.CopySteps.CS fmt ans bw {FS} U ncty wordOf ldConst fr P using (module Blocks)
-    open Blocks frm bl st x acc d wC endL takeL nodeB d≢acc x≢d using (headC; popT; takeC; Hole) public
+    module BK = Blocks frm bl st x acc d wC endL takeL nodeB d≢acc x≢d
+    open BK using (headC; popT; Hole)
 
     popC : VCode ℕ
     popC = vst d 0 x ⨾ popT

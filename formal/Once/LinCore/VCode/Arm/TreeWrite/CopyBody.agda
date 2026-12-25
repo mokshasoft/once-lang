@@ -85,6 +85,7 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open CSetup S
     open Loop S θ hp₀ al₀
     open CO.Run {FS} U ncty wordOf ldConst fr P S θ hp₀ al₀
+    open BK using (headC; popT; Hole)
     open SM fG using (T; sz; szL; szs)
     open SM.LayerSem LS using (kidsN; syms; kids-len; sz-kids)
     open TCs fG using (cs; csL; css)
@@ -140,8 +141,6 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       open Range csK φ
       open At φ ansOf Good alF Mn csK M N₀ NF
 
-      -- ★★ A NODE'S RUN, from its block, its copy's cell the next block: its block's run `O`, its first child's `IH1`, its pushed
-      -- children's `IH2`, each a module's parameter (the runs named, their results small)
       -- ★★ A NODE'S RUN, from its block, its copy's cell the next block: its block's run `O`, its first child's `IH1`, its pushed
       -- children's `IH2`, each a module's parameter (the runs named, their results small)
       record BodyIn : Set where
