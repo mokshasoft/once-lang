@@ -31,13 +31,13 @@ open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF∙; One; Zero; _⊗
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.Image.Machine fmt bw using (Key; blockᴵ; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; cty; module In)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; muLay; treeOf; recGate; genOf; listGate)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; muLay; treeOf; recGate; genOf; listGate; walkGate)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; monoidWhy; lent-no-arm)
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (MonoidInv; monoid-inv; monoid-case; monoid-nat; monoidFold-inv)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead; lentBack; lent?; forward-monoid; storeOr; monoidVerdict)
 open import Once.LinCore.CoreOpt.Recognise.Store fmt using (StoreMap; storeFold?)
 open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (LentInv; lent-case; lent-op; lent-nat; lentRead-inv)
-open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (SumKey; NotSum; NotArm; store-key; tree-key; rec-key; list-key; sk; ck; sn; lk; lo; ln)
+open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (SumKey; NotSum; NotArm; store-key; tree-key; rec-key; list-key; walk-key; sk; ck; sn; lk; lo; ln)
 
 private
   -- the monoid arm is read before a store arm
@@ -60,7 +60,7 @@ private
   lentKey ds′ F p alg q (lent-nat _ _)  = ln q
 
 module Choice (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
-  open Lowering U ncty using (blockFun; armOr; lentArmOr; treeFreeOr; lowBlock; monoidFoldFun; lentFoldFun; recWrap; recForm; recForm-off; listOr; listArm?; listArm-off; lentListArm-off)
+  open Lowering U ncty using (blockFun; armOr; lentArmOr; treeFreeOr; lowBlock; monoidFoldFun; lentFoldFun; recWrap; recForm; recForm-off; listOr; listArm?; listArm-off; lentListArm-off; walkArm?; lentWalkArm?; walkArm-off; lentWalkArm-off)
   open In U using (CIn)
 
   -- ★ a recognised fold's block function is the arm's
@@ -89,10 +89,17 @@ module Choice (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F
     where
       go : ∀ s → storeFold? ds′ F alg ≡ s
          → armOr ds′ j F {pa = pa} alg e (just (storeOr s (monoidVerdict nothing (monoidWhy ds′ F alg)))) ≡ lowBlock j (kfold {at = pa} ds′ F alg) e
-      go nothing  q′ = cong₂ (λ m l → recWrap j m (listOr j l (lowBlock j (kfold {at = pa} ds′ F alg) e)))
+      go nothing  q′ = trans (wo (shutW (walkGate ds′ F alg) refl))
+                         (cong₂ (λ m l → recWrap j m (listOr j l (lowBlock j (kfold {at = pa} ds′ F alg) e)))
                              (recForm-off _ j _ _ ds′ F A alg (shut (recGate ds′ F alg) refl))
-                             (listArm-off ds′ j F alg (shutL (listGate ds′ F alg) refl))
+                             (listArm-off ds′ j F alg (shutL (listGate ds′ F alg) refl)))
         where
+          -- (…and a walk's, the other tree walks B0)
+          shutW : ∀ b → walkGate ds′ F alg ≡ b → walkGate ds′ F alg ≡ false
+          shutW false g = g
+          shutW true  g = ⊥-elim (na (walk-key (trans (cong₂ (λ s m → genOf (just (storeOr s (monoidVerdict m (monoidWhy ds′ F alg)))) ∧ walkGate ds′ F alg) q′ q) g)))
+          wo : ∀ {m d} → walkGate ds′ F alg ≡ false → recWrap j m (listOr j (walkArm? ds′ j F alg) d) ≡ recWrap j m d
+          wo {m} {d} g = cong (λ w → recWrap j m (listOr j w d)) (walkArm-off ds′ j F alg g)
           -- (NotArm: the recursion's gate is shut)
           shut : ∀ b → recGate ds′ F alg ≡ b → recGate ds′ F alg ≡ false
           shut false g = g
@@ -112,10 +119,17 @@ module Choice (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F
     where
       go : ∀ s → lentBack ds′ (lent? F) alg ≡ s
          → lentArmOr ds′ j F {pa = pa} p alg e (just (storeOr s (monoidVerdict nothing lent-no-arm))) ≡ lowBlock j (kbfold {at = pa} ds′ F p alg) e
-      go nothing  q′ = cong₂ (λ m l → recWrap j m (listOr j l (lowBlock j (kbfold {at = pa} ds′ F p alg) e)))
+      go nothing  q′ = trans (wo (shutW (walkGate ds′ F alg) refl))
+                         (cong₂ (λ m l → recWrap j m (listOr j l (lowBlock j (kbfold {at = pa} ds′ F p alg) e)))
                              (recForm-off _ j _ _ ds′ F A alg (shut (recGate ds′ F alg) refl))
-                             (lentListArm-off ds′ j F alg (shutL (listGate ds′ F alg) refl))
+                             (lentListArm-off ds′ j F alg (shutL (listGate ds′ F alg) refl)))
         where
+          -- (…and a lent walk's, the other tree walks B0)
+          shutW : ∀ b → walkGate ds′ F alg ≡ b → walkGate ds′ F alg ≡ false
+          shutW false g = g
+          shutW true  g = ⊥-elim (na (walk-key (trans (cong₂ (λ s m → genOf (just (storeOr s (monoidVerdict m lent-no-arm))) ∧ walkGate ds′ F alg) q′ q) g)))
+          wo : ∀ {m d} → walkGate ds′ F alg ≡ false → recWrap j m (listOr j (lentWalkArm? ds′ j F alg) d) ≡ recWrap j m d
+          wo {m} {d} g = cong (λ w → recWrap j m (listOr j w d)) (lentWalkArm-off ds′ j F alg g)
           shut : ∀ b → recGate ds′ F alg ≡ b → recGate ds′ F alg ≡ false
           shut false g = g
           shut true  g = ⊥-elim (na (rec-key (trans (cong₂ (λ s m → genOf (just (storeOr s (monoidVerdict m lent-no-arm))) ∧ recGate ds′ F alg) q′ q) g)))

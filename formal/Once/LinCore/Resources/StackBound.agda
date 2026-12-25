@@ -481,7 +481,7 @@ module Steps (prog : AbstractTrace) (S : Seg prog) where
   step (instr-ctrl (c-keep r))  fs I fe =
     push fs (instr-ctrl (c-keep r)) (just false) (opndWord (floc fs) (ro-reg r)) I fe refl refl
   step (instr-ctrl (c-push-at r k)) fs I fe =
-    push fs (instr-ctrl (c-push-at r k)) (tag-test (opndWord (floc fs) (ro-at r k))) (opndWord (floc fs) (ro-at r k)) I fe refl refl
+    push fs (instr-ctrl (c-push-at r k)) (reg-test (falloc fs) (floc fs) (cd-mem r k)) (opndWord (floc fs) (ro-at r k)) I fe refl refl
   step (instr-ctrl (c-pop r))   fs I fe = pop fs (instr-ctrl (c-pop r)) r (pop-ok r (falloc fs)) refl I fe refl refl
 
   -- ★ THE RUN: from a good state, every state is good

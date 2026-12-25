@@ -93,7 +93,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   open Rel {FS} ldConst using (module MemRel)
   open Assemble {FS} ldConst fr VP k ro H image
   open AssembleSt {FS} ldConst fr VP k ro H image using (step-vst)
-  open AssemblePush {FS} ldConst fr VP k ro H image using (step-vkeep; step-vpop)
+  open AssemblePush {FS} ldConst fr VP k ro H image using (step-vkeep; step-vpush; step-vpushz; step-vpop)
   open AssembleOp {FS} ldConst fr VP k ro H image using (step-vop; step-vopR; step-fused; module CVS; module CFz; module CL; module CRX)
   open AssembleJmp {FS} ldConst fr VP k ro H image using (step-jmp; module CJm)
   open AssembleBrt {FS} ldConst fr VP k ro H image using (step-brt; step-leave; module CBK)
@@ -236,9 +236,9 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     stepIns (vcall fn as rs) L _ ce q = wrap1 L refl (step-vcall L (callB L as rs refl) (FunP.crossC (Live.P L) (proj₂ (Live.place L))) ce)
     stepIns (vcallc x w as rs) L _ (hl , ℓ , ex , w1 , cw , ib , ce) q =
       wrap1 L refl (step-vcallc L ex w1 cw ib (callB L as rs refl) (FunP.crossCc (Live.P L) {ℓ = ℓ} (proj₂ (Live.place L))) ce)
-    stepIns (vpush _) L ()
+    stepIns (vpush s) L _ _ q = let r = step-vpush L q in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
     stepIns (vpop d) L _ _ q = let r = step-vpop L q in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
-    stepIns (vpushz _ _) L ()
+    stepIns (vpushz p j) L _ _ q = let r = step-vpushz L q in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
     stepIns (vkeep s) L _ _ q = let r = step-vkeep L q in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
     stepIns (vcallt f as rs) L _ ce q = let r = step-vcallt L (callB L as rs refl) ce in wrap0 L refl (proj₁ (proj₂ (proj₂ r))) (proj₁ (proj₂ (proj₂ (proj₂ r))))
     stepIns (vtake _ _) L ()

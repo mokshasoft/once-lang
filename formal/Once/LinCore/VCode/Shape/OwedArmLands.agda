@@ -16,7 +16,7 @@
 
 open import Data.Nat.Base using (ℕ)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Bool.Base using (true; false)
 open import Data.Unit.Base using (tt)
@@ -49,9 +49,9 @@ open import Once.LinCore.Image.HoldsImage (fs-numerics Mach) (fs-ffi Mach) bw us
 open import Once.LinCore.VCode.Sim.TopOperandOwned (fs-numerics Mach) (fs-ffi Mach) bw using (Inj)
 open import Once.LinCore.Image.PlainRuns (fs-numerics Mach) (fs-ffi Mach) bw using (Plain)
 open import Once.LinCore.VCode.Syntax (fs-numerics Mach) using (VFun; module Machine; module Step)
-open import Once.LinCore.VCode.Compile.Lower (fs-numerics Mach) bw using (recOn; recGate; genOf; verdictOf; listOn; module Lowering)
+open import Once.LinCore.VCode.Compile.Lower (fs-numerics Mach) bw using (recOn; recGate; genOf; verdictOf; listOn; walkOn; module Lowering)
 open import Once.LinCore.CoreOpt.Recognise.Verdict (fs-numerics Mach) using (store-map)
-open import Once.LinCore.VCode.Sim.Base.WhichCall (fs-numerics Mach) (fs-ffi Mach) bw using (ArmKey; store-key; tree-key; rec-key; list-key; NonRec; nonrec-rec)
+open import Once.LinCore.VCode.Sim.Base.WhichCall (fs-numerics Mach) (fs-ffi Mach) bw using (ArmKey; store-key; tree-key; rec-key; list-key; walk-key; NonRec; nonrec-rec)
 open import Once.LinCore.VCode.Arm.Recursion.Step (fs-numerics Mach) (fs-ffi Mach) bw using (RecOut; module RecOut; RecOutW; module RecOutW)
 open import Once.LinCore.VCode.Arm.Recursion.Words (fs-numerics Mach) (fs-ffi Mach) bw using (rec-words; rec-of; rec-wordsB; rec-ofB)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun (fs-numerics Mach) (fs-ffi Mach) bw using (rec-run; runB-at; rec-runB; nil-mtB; σS; rec-inv; RecInv; module RecInv; rinv; layered; w-bt; Flat)
@@ -88,6 +88,7 @@ import Once.LinCore.VCode.Arm.ListMap.Cover
 import Once.LinCore.VCode.Arm.ListMap.CoverB
 import Once.LinCore.VCode.Arm.ListMap.CoverDec
 import Once.LinCore.VCode.Shape.ListMapLands
+import Once.LinCore.VCode.Shape.WalkLands
 open import Once.LinCore.VCode.Arm.ListMap.CoverDec (fs-numerics Mach) (fs-ffi Mach) bw using (ListView; listView; isMap; other)
 import Once.LinCore.VCode.Trace.Residue
 open import Once.LinCore.Core.Meaning (fs-numerics Mach) (fs-ffi Mach) using (opF)
@@ -224,6 +225,13 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
                 → (p : (bsig (just E) (μt (Kone ⊕f G)) (Bt int) , kfold {at = pa} ds′ (Kone ⊕f G) alg) ∈ allK U)
                 → recForm true (idx p) (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ (Kone ⊕f G) (Bt int) alg ≡ nothing
                 → RC.FnRun ds′ fG pa alg I (nameOf (idx p))
+    -- (plan 0.159 height (b)) where the recursion's answer is picked by a test (`Recognise.Recursion.pick`): its code's
+    -- run, owed until the branch at its end is proved (the decisions take it as uncovered: `NodeDecided`)
+    fn-pick-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
+                 → recOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
+                 → (p : (bsig (just E) (μt (Kone ⊕f G)) (Bt int) , kfold {at = pa} ds′ (Kone ⊕f G) alg) ∈ allK U)
+                 → FMU.Picked ds′ (Kone ⊕f G) alg
+                 → RC.FnRun ds′ fG pa alg I (nameOf (idx p))
     -- (L1, R4c lent) the lent node function's step at one node, where the lent recursion gives code, at a layer of
     -- other than two children (two: `node-atB`)
     node-stepB-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
@@ -246,6 +254,13 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
                  → (q : (bsig (just (μt (Kone ⊕f G) ⊗t E)) One (Bt int) , kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ∈ allK U)
                  → recForm false (idx q) (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) (Bt int) alg ≡ nothing
                  → RCB.FnRunB ds′ fG pa {p} alg I (nameOf (idx q))
+    -- (plan 0.159 height (b)) …and lent, where the answer is picked by a test
+    fn-pickB-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
+                      {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
+                  → recOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
+                  → (q : (bsig (just (μt (Kone ⊕f G) ⊗t E)) One (Bt int) , kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ∈ allK U)
+                  → FMU.Picked ds′ (Kone ⊕f G) alg
+                  → RCB.FnRunB ds′ fG pa {p} alg I (nameOf (idx q))
     -- (L1) the lent fold's call on the machine at any other answer or layer: its function's run, at R3's run
     -- (`CoreRun.rec-runB`)
     rec-lent-call-owed : ∀ {Γ′} {ds′ : Defs Γ′} {F E Es S U′ A} {pa : SrcPath} {p : lentOn ≡ true}
@@ -518,7 +533,11 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
           → RC.FnRun ds′ fG pa alg I (nameOf (idx p))
     fn-by e fG I p nothing   q = fn-low-owed e fG I p q
     fn-by {ds′ = ds′} {G} {E} {pa} {alg} e fG I p (just fs) q =
-      fn-at e fG I p q (FMU.shape (idx p) ds′ (Kone ⊕f G) alg (gate-of {ds′ = ds′} {F = Kone ⊕f G} {pa = pa} {alg = alg} e) q)
+      byS (FMU.shape (idx p) ds′ (Kone ⊕f G) alg (gate-of {ds′ = ds′} {F = Kone ⊕f G} {pa = pa} {alg = alg} e) q)
+      where
+        byS : FMU.Shape ds′ (Kone ⊕f G) alg (idx p) fs ⊎ FMU.Picked ds′ (Kone ⊕f G) alg → RC.FnRun ds′ fG pa alg I (nameOf (idx p))
+        byS (inj₁ S) = fn-at e fG I p q S
+        byS (inj₂ k) = fn-pick-owed e fG I p k
 
     fn-run : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
            → recOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
@@ -609,8 +628,13 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
            → RCB.FnRunB ds′ fG pa {p} alg I (nameOf (idx q))
     fn-byB e fG I q nothing   r = fn-lowB-owed e fG I q r
     fn-byB {ds′ = ds′} {G} {E} {pa} {p} {alg} e fG I q (just fs) r =
-      fn-atB e fG I q r (FMU.shapeG false (wsz E) (wsz E ∷ upTo (wsz E)) (idx q) ds′ (Kone ⊕f G) alg
-                           (gate-ofB {ds′ = ds′} {F = Kone ⊕f G} {pa = pa} {p = p} {alg = alg} e) r)
+      byS (FMU.shapeG false (wsz E) (wsz E ∷ upTo (wsz E)) (idx q) ds′ (Kone ⊕f G) alg
+             (gate-ofB {ds′ = ds′} {F = Kone ⊕f G} {pa = pa} {p = p} {alg = alg} e) r)
+      where
+        byS : FMU.ShapeG false (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) alg (idx q) fs ⊎ FMU.Picked ds′ (Kone ⊕f G) alg
+            → RCB.FnRunB ds′ fG pa {p} alg I (nameOf (idx q))
+        byS (inj₁ S) = fn-atB e fG I q r S
+        byS (inj₂ k) = fn-pickB-owed e fG I q k
 
     fn-runB : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
                 {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
@@ -748,6 +772,8 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
     by-key (store-key q)   inv C b = arm-lands-owed (store-key q) tt inv C b
     by-key (tree-key q)    inv C b = arm-lands-owed (tree-key q) tt inv C b
     by-key (list-key l)    inv C b = list-lands l inv C b
+    -- (the other tree walks B0) a walk's: what its key owes (the walk's B narrows it)
+    by-key (walk-key w)    inv C b = Once.LinCore.VCode.Shape.WalkLands.WL.Lands.walk-lands Mach bw ds f k ro entry-frame entry-regs image (λ {s} {x} {y₀} → oV {s} {x} {y₀}) arm-lands-owed w inv C b
 
     -- (the narrowing) where every arm key is a rec key, a store map's or a tree's free is never called
     refute : ∀ {σ′ : BSig} {κ : Key σ′} (ak : ArmKey κ) → NonRec ak
@@ -760,6 +786,7 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
     by-keyR ra (store-key q)   inv C b = ⊥-elim (refute (store-key q) tt (Data.List.Relation.Unary.All.lookup ra (proj₁ C)))
     by-keyR ra (tree-key q)    inv C b = ⊥-elim (refute (tree-key q) tt (Data.List.Relation.Unary.All.lookup ra (proj₁ C)))
     by-keyR ra (list-key l)    inv C b = ⊥-elim (refute (list-key l) tt (Data.List.Relation.Unary.All.lookup ra (proj₁ C)))
+    by-keyR ra (walk-key w)    inv C b = ⊥-elim (refute (walk-key w) tt (Data.List.Relation.Unary.All.lookup ra (proj₁ C)))
 
     byRec : Dec (Once.LinCore.VCode.Shape.NoArm.RecArms (fs-numerics Mach) (fs-ffi Mach) bw (Program.U ds f)) → Once.LinCore.VCode.Sim.Base.Assembly.BB.ArmLands (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf ι (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′}) (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.m₀ Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fP Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fL Mach bw ds f k ro entry-frame entry-regs image)
     -- (plan 0.159 arm 5 B2) where every arm key is a rec key or a list write's: those land, a store map's or a tree's
@@ -790,9 +817,36 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
     store-list {κ = ktrc _ _}     () l
     store-list {κ = ktrf _ _}     () l
 
+    store-walk : ∀ {σ′ : BSig} {κ : Key σ′} {m} → verdictOf κ ≡ just (store-map m) → walkOn κ ≡ true → ⊥
+    store-walk {κ = κ@(kfold _ _ _)} q l = gs q (∧-ll (genOf (verdictOf κ)) l)
+      where
+        ∧-ll : ∀ a {b} → a Data.Bool.Base.∧ b ≡ true → a ≡ true
+        ∧-ll true  e = refl
+        ∧-ll false ()
+        gs : ∀ {v m} → v ≡ just (store-map m) → genOf v ≡ true → ⊥
+        gs refl ()
+    store-walk {κ = κ@(kbfold _ _ _ _)} q l = gs q (∧-ll (genOf (verdictOf κ)) l)
+      where
+        ∧-ll : ∀ a {b} → a Data.Bool.Base.∧ b ≡ true → a ≡ true
+        ∧-ll true  e = refl
+        ∧-ll false ()
+        gs : ∀ {v m} → v ≡ just (store-map m) → genOf v ≡ true → ⊥
+        gs refl ()
+    store-walk {κ = kbody1 _ _ _} () l
+    store-walk {κ = kbodyω _ _ _} () l
+    store-walk {κ = kobs _ _ _}   () l
+    store-walk {κ = kcopy _}      () l
+    store-walk {κ = kfree _}      () l
+    store-walk {κ = ktr1 _ _ _}   () l
+    store-walk {κ = ktrω _ _ _}   () l
+    store-walk {κ = ktro _ _ _}   () l
+    store-walk {κ = ktrc _ _}     () l
+    store-walk {κ = ktrf _ _}     () l
+
     by-keyL : Once.LinCore.VCode.Shape.NoArm.ListArms (fs-numerics Mach) (fs-ffi Mach) bw (Program.U ds f) → Once.LinCore.VCode.Sim.Base.Assembly.BB.ArmLands (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf ι (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′}) (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.m₀ Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fP Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fL Mach bw ds f k ro entry-frame entry-regs image)
     by-keyL la (rec-key e)   inv C b = rec-lands e inv C b
     by-keyL la (list-key l)  inv C b = list-lands l inv C b
+    by-keyL la (walk-key w)  inv C b = Once.LinCore.VCode.Shape.WalkLands.WL.Lands.walk-lands Mach bw ds f k ro entry-frame entry-regs image (λ {s} {x} {y₀} → oV {s} {x} {y₀}) arm-lands-owed w inv C b
     by-keyL la (store-key q) inv C b = by (Data.List.Relation.Unary.All.lookup la (proj₁ C))
       where
         by : Once.LinCore.VCode.Shape.NoArm.ListArm (fs-numerics Mach) (fs-ffi Mach) bw _ → _
@@ -804,9 +858,31 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
         by (inj₁ ra) = ⊥-elim (refute (tree-key q) tt ra)
         by (inj₂ ())
 
+    -- (the other tree walks W7) …or a tree walk's: its call lands by `Shape.WalkLands`
+    by-keyW : Once.LinCore.VCode.Shape.NoArm.WalkArms (fs-numerics Mach) (fs-ffi Mach) bw (Program.U ds f) → Once.LinCore.VCode.Sim.Base.Assembly.BB.ArmLands (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf ι (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′}) (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.m₀ Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fP Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fL Mach bw ds f k ro entry-frame entry-regs image)
+    by-keyW wa (rec-key e)   inv C b = rec-lands e inv C b
+    by-keyW wa (list-key l)  inv C b = list-lands l inv C b
+    by-keyW wa (walk-key w)  inv C b = Once.LinCore.VCode.Shape.WalkLands.WL.Lands.walk-lands Mach bw ds f k ro entry-frame entry-regs image (λ {s} {x} {y₀} → oV {s} {x} {y₀}) arm-lands-owed w inv C b
+    by-keyW wa (store-key q) inv C b = by (Data.List.Relation.Unary.All.lookup wa (proj₁ C))
+      where
+        by : Once.LinCore.VCode.Shape.NoArm.WalkArm (fs-numerics Mach) (fs-ffi Mach) bw _ → _
+        by (inj₁ (inj₁ ra)) = ⊥-elim (refute (store-key q) tt ra)
+        by (inj₁ (inj₂ l))  = ⊥-elim (store-list q l)
+        by (inj₂ w)         = ⊥-elim (store-walk q w)
+    by-keyW wa (tree-key q)  inv C b = by (Data.List.Relation.Unary.All.lookup wa (proj₁ C))
+      where
+        by : Once.LinCore.VCode.Shape.NoArm.WalkArm (fs-numerics Mach) (fs-ffi Mach) bw _ → _
+        by (inj₁ (inj₁ ra)) = ⊥-elim (refute (tree-key q) tt ra)
+        by (inj₁ (inj₂ ()))
+        by (inj₂ ())
+
+    byWalk : Dec (Once.LinCore.VCode.Shape.NoArm.WalkArms (fs-numerics Mach) (fs-ffi Mach) bw (Program.U ds f)) → Once.LinCore.VCode.Sim.Base.Assembly.BB.ArmLands (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf ι (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′}) (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.m₀ Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fP Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fL Mach bw ds f k ro entry-frame entry-regs image)
+    byWalk (yes wa) = by-keyW wa
+    byWalk (no _)   = by-key
+
     byList : Dec (Once.LinCore.VCode.Shape.NoArm.ListArms (fs-numerics Mach) (fs-ffi Mach) bw (Program.U ds f)) → Once.LinCore.VCode.Sim.Base.Assembly.BB.ArmLands (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf ι (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′}) (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.m₀ Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fP Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fL Mach bw ds f k ro entry-frame entry-regs image)
     byList (yes la) = by-keyL la
-    byList (no _)   = by-key
+    byList (no _)   = byWalk (Once.LinCore.VCode.Shape.NoArm.walkArms? (fs-numerics Mach) (fs-ffi Mach) bw (Program.U ds f))
 
     byRec (yes ra) = by-keyR ra
     byRec (no _)   = byList (Once.LinCore.VCode.Shape.NoArm.listArms? (fs-numerics Mach) (fs-ffi Mach) bw (Program.U ds f))

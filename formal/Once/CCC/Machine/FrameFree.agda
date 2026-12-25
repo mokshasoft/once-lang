@@ -181,7 +181,7 @@ emittable-image (instr-ctrl (c-keep _)) e = e
 emittable-image (instr-ctrl (c-call-top _)) e = e
 
 -- (plan 0.159 P1) WHAT THE ARCH LAYER COVERS of the instructions an image may hold: not a free list a loop holds itself,
--- nor a word pushed but by the push mode's `c-keep`/`c-pop` and its room check `l-room` (plan 0.159 arm 2; their arch
+-- nor a word pushed but by the push mode (`c-keep`/`c-pop`, a walk's checked `c-push`/`c-push-at`) and its room check `l-room` (plan 0.159 arm 2; their arch
 -- steps owed, `Adequacy.ArchCorrectness.FlatCore.PushOwed`). A program with one is owed whole
 -- (`VCode.Top.Uncovered`); of a covered program it is what its check says (`VCode.Emit.Vop.VopShape.vopI`).
 CoveredI : AbstractInstr → Set
@@ -192,8 +192,6 @@ CoveredI (instr-list (l-give _ _))    = ⊥
 CoveredI (instr-list (l-bump _ _))    = ⊥
 CoveredI (instr-list (l-bumpt _ _))   = ⊥
 CoveredI (instr-list l-fits)          = ⊥
-CoveredI (instr-ctrl (c-push _))      = ⊥
-CoveredI (instr-ctrl (c-push-at _ _)) = ⊥
 {-# CATCHALL #-}
 CoveredI _                            = ⊤
 

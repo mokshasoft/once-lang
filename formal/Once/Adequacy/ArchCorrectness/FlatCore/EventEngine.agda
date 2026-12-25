@@ -630,6 +630,66 @@ LRoomStep hv prog fs s n =
                 × xhalted s' ≡ false
                 × mfetch (compile-trace prog) (xpc s') ≡ just (sigop-call host-exhausted-symbol)))
 
+-- (the other tree walks W2) A CHECKED PUSH (`push-room` then the push): `c-push`, and `c-push-at` (a null word skipped)
+data CheckedPush : AbstractInstr → Set where
+  cp-push : ∀ {r} → CheckedPush (instr-ctrl (c-push r))
+  cp-at   : ∀ {r k} → CheckedPush (instr-ctrl (c-push-at r k))
+
+-- …what its flat step did, when it does not fault: a word pushed, or a null one skipped
+data PushView (i : AbstractInstr) (prog : AbstractTrace) (fs : FlatState) : Set where
+  pv-pushed  : ∀ v → flat-exec-instr i prog fs ≡ FlatMachine.push-word {FS} v fs → PushView i prog fs
+  pv-skipped : flat-exec-instr i prog fs ≡ record fs { fpc = suc (FlatState.fpc fs) } → PushView i prog fs
+
+-- …a `c-push-at`'s, as the arch reads it: the cell's word on the machine, 0 exactly at a null (not pushed)
+data PushAt (hv : HeapView) (prog : AbstractTrace) (fs : FlatState) (s : State) (r : AbstractReg) (k : ℕ) : Set where
+  pa-null : opndM s (ro-at r k) ≡ just 0
+          → flat-exec-instr (instr-ctrl (c-push-at r k)) prog fs ≡ record fs { fpc = suc (FlatState.fpc fs) }
+          → PushAt hv prog fs s r k
+  pa-word : ∀ v → opndM s (ro-at r k) ≡ just (CFC.enc-sv hv v) → (CFC.enc-sv hv v ≡ᵇ 0) ≡ false
+          → flat-exec-instr (instr-ctrl (c-push-at r k)) prog fs ≡ FlatMachine.push-word {FS} v fs
+          → PushAt hv prog fs s r k
+
+pa-view : ∀ {hv prog fs s r k} → PushAt hv prog fs s r k → PushView (instr-ctrl (c-push-at r k)) prog fs
+pa-view (pa-null _ e)     = pv-skipped e
+pa-view (pa-word v _ _ e) = pv-pushed v e
+
+-- …the room its check found, where it pushed
+RoomAt : ∀ {i prog fs} → PushView i prog fs → HeapView → State → Set
+RoomAt (pv-pushed _ _) hv s = CFC.HeapView.hfront hv + slots 1 ≤ rreg s sp-reg
+RoomAt (pv-skipped _)  hv s = ⊤
+
+-- …past it at a view of the same frontier and limit, the room found where it pushed; or the call of the host's
+-- `once_exhausted`
+CPushStep : HeapView → AbstractTrace → FlatState → State → AbstractInstr → Set → Set₁
+CPushStep hv prog fs s i Room =
+    Σ HeapView (λ hv′ → (CFC.HeapView.hfront hv′ ≡ CFC.HeapView.hfront hv) × (CFC.HeapView.hlim hv′ ≡ CFC.HeapView.hlim hv)
+      × (CFC.HeapView.hstarted hv′ ≡ CFC.HeapView.hstarted hv) × Room
+      × Σ ℕ (λ c → Σ State (λ s' → (exec (suc c) (compile-trace prog) s ≡ just s')
+                × CompiledCorr hv′ prog (flat-exec-instr i prog fs) s')))
+  ⊎ Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
+                × xhalted s' ≡ false
+                × mfetch (compile-trace prog) (xpc s') ≡ just (sigop-call host-exhausted-symbol)))
+
+-- (the other tree walks W2) THE ARCH'S CHECKED PUSH: its check, then the push (the stack pointer at a whole word:
+-- `FrameBounds.run-frames`; no call pending in a walk)
+CPushStepField : Set₁
+CPushStepField = ∀ {hv : HeapView} prog fs s r → CompiledCorr hv prog fs s
+               → halted (floc fs) ≡ false
+               → fetch prog (fpc fs) ≡ just (instr-ctrl (c-push r))
+               → CFC.RegsReal → regRd (FlatState.floc fs) r ≡ true
+               → Σ ℕ (λ k → rreg s sp-reg ≡ k * slot-size)
+               → FlatState.flink fs ≡ nothing
+               → CPushStep hv prog fs s (instr-ctrl (c-push r)) (CFC.HeapView.hfront hv + slots 1 ≤ rreg s sp-reg)
+
+-- …and one whose word may be a null, not pushed (`c-push-at`)
+CPushAtStepField : Set₁
+CPushAtStepField = ∀ {hv : HeapView} prog fs s r k → (pa : PushAt hv prog fs s r k) → CompiledCorr hv prog fs s
+               → halted (floc fs) ≡ false
+               → fetch prog (fpc fs) ≡ just (instr-ctrl (c-push-at r k))
+               → Σ ℕ (λ k → rreg s sp-reg ≡ k * slot-size)
+               → FlatState.flink fs ≡ nothing
+               → CPushStep hv prog fs s (instr-ctrl (c-push-at r k)) (RoomAt (pa-view pa) hv s)
+
 -- …the room branch at the SAME view (a check that never moves the limit)
 RoomStep₀ : HeapView → AbstractTrace → FlatState → State → Room → Set
 RoomStep₀ hv prog fs s k =
@@ -693,6 +753,10 @@ record Supply : Set₁ where
                → halted (floc fs) ≡ false
                → fetch prog (fpc fs) ≡ just (instr-list (l-room n))
                → LRoomStep hv prog fs s n
+    -- (the other tree walks W2) a checked push in a walk's region: its check, then the push (`CPushStepField`), and
+    -- one whose word may be a null (`CPushAtStepField`)
+    cpush-step : CPushStepField
+    cpush-at-step : CPushAtStepField
     sts : StuckSteps
     -- plan 0.159 R4 (D530): the target has every register the flat machine
     -- admits (proved per arch from its `fs-gp FS ≡ gp-k`)

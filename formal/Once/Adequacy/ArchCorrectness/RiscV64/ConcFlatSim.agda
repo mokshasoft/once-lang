@@ -459,7 +459,7 @@ module EE = Engine o FS slot-size word-eq Reg riscv64-roles R.W.modulus
   using ( FlatInv; room-same; mkFlatInv; flat-inv-step; block-run-exec
         ; events-running-end; sigop-concrete-fetch; sigop-run-arith
         ; sigop-run-external; event-of-pure; StuckAt; StuckSteps
-        ; stuck-result; Supply
+        ; stuck-result; Supply; CPushStepField; CPushAtStepField
         ; module CFC; module RT; module FlatComposition; module RunContext′ )
 
 open EE using (StuckAt; StuckSteps)
@@ -1089,12 +1089,22 @@ arith-sigop-contract {hv} env prog fs s si r t int cc ftq rm h =
 ------------------------------------------------------------------------
 -- …AND THE WHOLE SUPPLY, which is what opens the dispatch.
 ------------------------------------------------------------------------
+-- ★ OWED (the other tree walks W4): a walk's checked pushes on riscv64 (`push-room`'s compare and branch, then the
+-- push; the cell's load and its test first). x86-64's are theorems (`X86-64.FlatSimulation.cpush-step-x86`,
+-- `cpush-at-null-x86`, `cpush-at-word-x86`); riscv64's follow them, off the x86-64 root's path.
+module CheckedPushOwed where
+  postulate
+    cpush-step-riscv64 : EE.CPushStepField
+    cpush-at-step-riscv64 : EE.CPushAtStepField
+
 riscv64-supply : EE.Supply
 riscv64-supply = record
   { bss = riscv64-block-steps ; sts = riscv64-stuck-steps
   ; room-step = λ prog fs s k run cc st ls h ft → room-step-riscv64 prog fs s k cc st ls h ft
       (InS.sp-range (dataCorr cc))
   ; zroom-step = zroom-step-riscv64
+  ; cpush-step = CheckedPushOwed.cpush-step-riscv64
+  ; cpush-at-step = CheckedPushOwed.cpush-at-step-riscv64
   ; lroom-step = λ prog fs s n cc h ft → lroom-step-riscv64 prog fs s n cc h ft (InS.sp-range (dataCorr cc))
   ; start-step = λ prog fs s b rsv run cc h ft _ nf nst loq → start-step-riscv64 prog fs s b rsv cc h ft
       (InS.sp-range (dataCorr cc)) nf nst loq

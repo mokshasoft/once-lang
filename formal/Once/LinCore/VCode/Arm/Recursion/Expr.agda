@@ -188,6 +188,8 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       val  : ∀ {rd} → VW rd v ws
       keep : ∀ x → x < c → e′ x ≡ e₀ x
       kept : Kept m m′
+      -- (the other tree walks W6) the stack as it was: a literal, a load, a word op write registers alone
+      stk  : ∀ f j → LocState.stackMem (Mem.loc m′) f j ≡ LocState.stackMem (Mem.loc m) f j
       tr   : Tr N (vstate frm bl (seqI is k) e₀ m st)
       rsB  : All (_< c′) rs
       up   : c ≤ c′
@@ -358,7 +360,7 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       ; run = lit-step frm bl k st c z e₀ m h (lok z m h)
       ; ws = wordOf (lit z) ∷ [] ; get = gets-1 (set e₀ c (wordOf (lit z))) c (set-hit e₀ c (wordOf (lit z))) ; val = vbase
       ; keep = λ x lt → set-miss e₀ c (wordOf (lit z)) x (λ eq → Data.Nat.Properties.<-irrefl eq lt)
-      ; kept = kept-out m (wordOf (lit z)) h
+      ; kept = kept-out m (wordOf (lit z)) h ; stk = λ _ _ → refl
       ; tr = tr-1 (λ _ → res-at (vstate frm bl (vlit c z ⨾ k) e₀ m st) refl tt)
       ; rsB = Data.Nat.Properties.n<1+n c ∷ [] ; up = Data.Nat.Properties.n≤1+n c }
 
@@ -404,7 +406,7 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                 (XOut.get Ob)
       ; val = vpair (XOut.val Oa) (XOut.val Ob)
       ; keep = λ x lt → trans (XOut.keep Ob x (Data.Nat.Properties.<-≤-trans lt (XOut.up Oa))) (XOut.keep Oa x lt)
-      ; kept = kept-trans (XOut.kept Oa) (XOut.kept Ob)
+      ; kept = kept-trans (XOut.kept Oa) (XOut.kept Ob) ; stk = λ f j → trans (XOut.stk Ob f j) (XOut.stk Oa f j)
       ; tr = subst (λ cd → Tr (XOut.N Oa + XOut.N Ob) (vstate frm bl cd e₀ m st)) (sym (seqI-++ isa isb k))
                (tr-+ (XOut.tr Oa) (subst (Tr (XOut.N Ob)) (sym (XOut.run Oa)) (XOut.tr Ob)))
       ; rsB = all-++ (all-up (XOut.rsB Oa) (XOut.up Ob)) (XOut.rsB Ob)
@@ -425,7 +427,7 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       ; get = gets-sets-fresh (XOut.e′ Ox) K cx wy (vw-len (proj₁ (proj₂ (proj₂ O1)) {rd = λ _ → nothing}))
       ; val = res-w (scod s) eB pws ew (proj₁ (proj₂ (proj₂ O1)))
       ; keep = λ x lt → trans (sets-miss (XOut.e′ Ox) rr wy x (ne-ge rr (freshV-ge K cx) (Data.Nat.Properties.<-≤-trans lt (XOut.up Ox)))) (XOut.keep Ox x lt)
-      ; kept = XOut.kept Ox
+      ; kept = XOut.kept Ox ; stk = XOut.stk Ox
       ; tr = subst (λ cd → Tr (XOut.N Ox + 1) (vstate frm bl cd e₀ m st)) (sym (seqI-++ isx (vop s rsx rr ∷ []) k))
                (tr-+ (XOut.tr Ox) (subst (Tr 1) (sym (XOut.run Ox)) (proj₂ (proj₂ (proj₂ O1)))))
       ; rsB = freshV-below K cx
@@ -444,7 +446,7 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           → (∀ {rd} → VW rd v (XOut.ws O) → VW rd v′ (XOut.ws O)) → XOut frm bl k st e₀ m c v′ is rs c′
     reval O f = record
       { N = XOut.N O ; e′ = XOut.e′ O ; m′ = XOut.m′ O ; run = XOut.run O ; ws = XOut.ws O ; get = XOut.get O
-      ; val = f (XOut.val O) ; keep = XOut.keep O ; kept = XOut.kept O ; tr = XOut.tr O ; rsB = XOut.rsB O ; up = XOut.up O }
+      ; val = f (XOut.val O) ; keep = XOut.keep O ; kept = XOut.kept O ; stk = XOut.stk O ; tr = XOut.tr O ; rsB = XOut.rsB O ; up = XOut.up O }
 
     module _ (ss : Syms) where
       -- ★★ THE EXPRESSION'S RUN
@@ -487,7 +489,7 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
            → XOut frm bl kc st e₀ m c v is rs c′
 
       xrun m-unit en c refl _ es be frm bl k st m h = record
-        { N = 0 ; e′ = _ ; m′ = m ; run = refl ; ws = [] ; get = refl ; val = vone ; keep = λ _ _ → refl ; kept = kept-refl m h
+        { N = 0 ; e′ = _ ; m′ = m ; run = refl ; ws = [] ; get = refl ; val = vone ; keep = λ _ _ → refl ; kept = kept-refl m h ; stk = λ _ _ → refl
         ; tr = tr-0 ; rsB = [] ; up = Data.Nat.Properties.≤-refl }
       xrun (m-pair {a = a} ma mb) en c q pl es be frm bl k st m h =
         pairC ma mb en c _ refl q (∧₁ (plainE a) pl) (∧₂ (plainE a) pl) es be frm bl k st m h
@@ -531,7 +533,7 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       varC sv en c nothing  _  () es be frm bl kc st m h
       varC (_ , (b , hv) , mb′ , at) en c (just x) ek refl {e₀} es be frm bl kc st m h = record
         { N = 0 ; e′ = e₀ ; m′ = m ; run = refl ; ws = wordOf hv ∷ [] ; get = gets-1 e₀ x (es mb′ ek) ; val = varW at
-        ; keep = λ _ _ → refl ; kept = kept-refl m h ; tr = tr-0 ; rsB = be ek ∷ [] ; up = Data.Nat.Properties.≤-refl }
+        ; keep = λ _ _ → refl ; kept = kept-refl m h ; stk = λ _ _ → refl ; tr = tr-0 ; rsB = be ek ∷ [] ; up = Data.Nat.Properties.≤-refl }
 
       opP s mt eo ps px eB ew en c nothing _ () es be frm bl k st m h
       opP s {x = x} mt eo ps px eB ew en c (just (isx , rsx , cx)) eqx q es be frm bl k st m h =

@@ -661,7 +661,12 @@ module _ {Γ : Cx} (ρ : Env Γ) where
                  (r : Tm Γ (μt F) S (Xa ⊗t One)) → OkM (LoopB pa p alg r) (loopLent ml pa p alg r)
     loopLent-s (just l-list) pa p alg r = lentT-s pa p alg r (builtR alg) (builtBy-s alg (bsV alg))
     loopLent-s (just l-nat)  pa p alg r = tt
-    loopLent-s nothing       pa p alg r = tt
+    loopLent-s {F = F} nothing pa p alg r =
+      lentT-s pa p alg r (is-just (layerOf F) ∧ builtR alg) (λ e → builtBy-s alg (bsV alg) (∧-r′ (is-just (layerOf F)) e))
+      where
+        ∧-r′ : ∀ a {b} → a ∧ b ≡ true → b ≡ true
+        ∧-r′ true  e = e
+        ∧-r′ false ()
 
     abFn-s : ∀ {Xa S F C} {pa : SrcPath} (p : lentOn ≡ true) (alg : Tm Γ (LF∙ F (μt F) ⊗t Xa) (LF∙ (shapeF F) C) C)
              (r : Tm Γ (μt F) S (Xa ⊗t One)) (v : FnV C) → OkM (KcS ρ) (abFn {at = pa} p alg r v)

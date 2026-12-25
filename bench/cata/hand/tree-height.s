@@ -1,64 +1,49 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2025-2026 Jonas Claesson
-# tree-height (max+1, rewritten to the deepest leaf's depth): a worklist of (node, depth), no
-# pending results. Only a non-null right child is pushed: a null one's leaf (depth d) never sets
-# the maximum (the left leaf is as deep, or the left subtree deeper). Bottom-tested loop.
+# tree-height (max+1). CHAIN: the fold's order, by recursion (the user's option (b), 2026-12-24). Otherwise the old
+# rewrite to the deepest leaf's depth, kept for its numbers: a worklist of (node, depth), no pending results; only a
+# non-null right child is pushed. Not the fold's answer over wrapping words.
 .include "tree-common.s"
 .ifdef CHAIN
-# CHAIN: freeT's walk (tree-common.s), the depth pushed under each child that waits: max(l, r) + 1 from the leaves is
-# the greatest depth on the way down. The greatest so far is asked where a path ends (a null first child).
-# Owned, the nodes are linked as they are met and handed to the free list once.
-.macro HEIGHT own
-    xorl %eax, %eax              # best
-    testq %rdi, %rdi
-    jz 4f
-.if \own
+# CHAIN (plan 0.159, the user's option (b), 2026-12-24): the fold's own order, max(l, r) + 1 at each node, as
+# tree-general.s's recursion: the node pushed across its first child's call, its first answer across its second's;
+# the greater by a branch (the VCode has no select). The deepest leaf's depth (the walk below, the old CHAIN) is not
+# the fold's answer over wrapping words.
+gen:
     SCHK
-    pushq %rdi                   # the root: the chain's last cell
-    xorl %esi, %esi              # the node met before
-.endif
-    xorl %ecx, %ecx              # depth
-    SCHK
-    pushq $0
-1:  incq %rcx
-    movq R(%rdi), %rdx
-    testq %rdx, %rdx
-    jz 2f
-    SCHK
-    pushq %rcx
-    SCHK
-    pushq %rdx
-2:
-.if \own
-    movq %rsi, (%rdi)
-    movq %rdi, %rsi
-.endif
+    pushq %rdi
     movq L(%rdi), %rdi
+    xorl %eax, %eax
     testq %rdi, %rdi
-    jnz 1b
-    cmpq %rcx, %rax
-    jge 3f
-    movq %rcx, %rax
-3:  popq %rdi
-    testq %rdi, %rdi
-    jz 5f
-    popq %rcx
-    jmp 1b
-5:
-.if \own
-    popq %r8
-    movq %r14, (%r8)
-    movq %rsi, %r14
-.endif
-4:
-.endm
-run:
+    jz 1f
+    call gen
+1:  popq %rdi
+    movq R(%rdi), %rsi
 .ifdef OWNED
-    HEIGHT 1
+    FREE3 %rdi
+.endif
+    pushq %rax
+    movq %rsi, %rdi
+    xorl %eax, %eax
+    testq %rdi, %rdi
+    jz 2f
+    call gen
+2:  popq %rcx
+    cmpq %rax, %rcx
+    jge 3f
+    movq %rax, %rcx
+3:  leaq 1(%rcx), %rax
+    ret
+run:
+    movq %rdi, %rbx
+    xorl %eax, %eax
+    testq %rdi, %rdi
+    jz 9f
+    call gen
+9:
+.ifdef OWNED
     ret
 .else
-    movq %rdi, %rbx
-    HEIGHT 0
     movq %rax, %rbp
     movq %rbx, %rdi
     call sumT

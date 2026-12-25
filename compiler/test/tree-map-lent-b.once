@@ -1,0 +1,47 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.159, the other tree walks: the lent tree map's B program: the arm's fold over a tree mapped again afterwards
+-- (so lent: the first map writes a fresh tree as it walks, `Lowering.TreeWrite.copyFun`; the second, the tree's last
+-- use, maps in place, the owned tree map's, closed), and, besides them, only the tree sum's (proved). (A borrowing use
+-- is run before the consuming one, so a sum of the input leaves the map owned.) The tree is grown in the unfold's
+-- state, one node a round, each node's right child a leaf; mapped (each payload + 1) and summed, twice:
+-- 2 · (2 + 3 + … + 13) = 180. Expected: exit 180
+
+import I.Linux.Syscalls as S
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+sumN : Int * (Int * Int) -> Int
+sumN t = fst t + (fst (snd t) + snd (snd t))
+
+sumT : Mu (K Unit + Id * (K Int * Id)) -> Int
+sumT = cata (case zeroI sumN)
+
+leafT : Unit -> Mu (K Unit + Id * (K Int * Id))
+leafT _ = In (inl unit)
+
+incNode : (Mu (K Unit + Id * (K Int * Id))) * (Int * Mu (K Unit + Id * (K Int * Id))) -> Mu (K Unit + Id * (K Int * Id))
+incNode t = In (inr (fst t, (fst (snd t) + 1, snd (snd t))))
+
+mapT : Mu (K Unit + Id * (K Int * Id)) -> Mu (K Unit + Id * (K Int * Id))
+mapT = cata (case leafT incNode)
+
+both : Mu (K Unit + Id * (K Int * Id)) -> Int
+both t = sumT (mapT t) + sumT (mapT t)
+
+stop : Int * Mu (K Unit + Id * (K Int * Id)) -> Unit -> Int + Void
+stop p _ = inl (both (snd p) % 256)
+
+next : Int * Mu (K Unit + Id * (K Int * Id)) -> Unit -> Void + Int * Mu (K Unit + Id * (K Int * Id))
+next p _ = inr (fst p + 1, In (inr (snd p, (fst p, In (inl unit)))))
+
+step : Int * Mu (K Unit + Id * (K Int * Id)) -> Int + Int * Mu (K Unit + Id * (K Int * Id))
+step p = case (next p) (stop p) (fst p == 13)
+
+build : Eff (Int * Mu (K Unit + Id * (K Int * Id))) Int
+build = ana step
+
+main : Eff Unit Void
+main = exit@S . (build . (\_ -> (1, In (inl unit))))

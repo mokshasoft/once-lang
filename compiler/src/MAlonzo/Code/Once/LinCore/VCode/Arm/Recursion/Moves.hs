@@ -382,7 +382,7 @@ du_moves'8242'_1304 ::
   [Integer] -> [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26]
 du_moves'8242'_1304 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_moves'8242'_9438
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_moves'8242'_9480
       v10 v11
 -- Once.LinCore.VCode.Arm.Recursion.Moves.memᵇ
 d_mem'7495'_1554 ::
@@ -852,7 +852,7 @@ du_moves'8242'_1888 ::
   [Integer] -> [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26]
 du_moves'8242'_1888 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_moves'8242'_9438
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_moves'8242'_9480
       v8 v9
 -- Once.LinCore.VCode.Arm.Recursion.Moves.MV._.Tr
 d_Tr_1954 ::
@@ -3073,4 +3073,4 @@ d_absurd_2812 ::
   MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20
 d_absurd_2812 = erased
 -- Once.LinCore.VCode.Arm.Recursion.Moves.MV._.VState
-d_VState_41811 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 = ()
+d_VState_41835 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 = ()

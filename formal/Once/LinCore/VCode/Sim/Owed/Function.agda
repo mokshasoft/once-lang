@@ -57,10 +57,12 @@ import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Arm.Recursion.Form
 import Once.LinCore.VCode.Arm.ListMap.Cover
 import Once.LinCore.VCode.Arm.ListMap.CoverB
+import Once.LinCore.VCode.Arm.TreeWalk.Cover
+open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (treeFold?)
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST)
 import Data.Bool.Base
 import Data.List.Base
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (recOn; genOf; verdictOf; listOn)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (recOn; genOf; verdictOf; listOn; walkOn)
 open import Once.LinCore.Lower fmt bw using (nameR)
 
 -- ★ D749: the program over the evidence is `vprog`, at a VARIABLE universe equation `eV` (the evidence
@@ -242,6 +244,30 @@ module F {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                            (Once.LinCore.VCode.Arm.ListMap.CoverB.CMB.CovMB.fr′ C)))
   find-mapB {ds′ = ds′} {E} {b₁} {b₂} {pa} {p} {alg} q l C =
     trans (find-prog q) (cong just (Once.LinCore.VCode.Arm.ListMap.CoverB.CMB.block-mapB fmt bw U ncty (idx q) {ds′ = ds′} {E} {b₁} {b₂} {pa} {p} {alg} (lookupA blocks-all q) C l))
+
+  -- ★ (plan 0.159, the other tree walks W6) a walk key's name finds the walk's loop `W` (`Arm.TreeWalk.Cover.CW.block-walk`),
+  -- at the canonical spelling
+  find-walk : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F A) A}
+                (p : (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg) ∈ allK (univ ds f))
+            → walkOn (kfold {at = pa} ds′ F alg) ≡ Data.Bool.Base.true → ∀ {W}
+            → Lowering.treeFoldLoop (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) Data.Bool.Base.true (idx p) (wsz E)
+                (Data.List.Base.upTo (wsz E) Data.List.Base.++ wsz E Data.List.Base.∷ Data.List.Base.[]) F (treeFold? ds′ F alg) ≡ just W
+            → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Prog (e-fn (nameOf (idx p)))
+              ≡ just (Lowering.named (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) W)
+  find-walk {ds′ = ds′} {F} {E} {A} {pa} {alg} p w L =
+    trans (find-prog p) (cong just (Once.LinCore.VCode.Arm.TreeWalk.Cover.CW.block-walk fmt bw U ncty (idx p) {ds′ = ds′} {F} {E} {A} {pa} {alg} (lookupA blocks-all p) w L))
+
+  -- ★ …and a lent walk key's, its lent loop (`block-walkB`)
+  find-walkB : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {pa : SrcPath} {p : lentOn ≡ Data.Bool.Base.true}
+                 {alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A}
+                 (q : (bsig (just (μt F ⊗t E)) One A , kbfold {at = pa} ds′ F p alg) ∈ allK (univ ds f))
+             → walkOn (kbfold {at = pa} ds′ F p alg) ≡ Data.Bool.Base.true → ∀ {W}
+             → Lowering.treeFoldLoop (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) Data.Bool.Base.false (idx q) (wsz E)
+                 (wsz E Data.List.Base.∷ Data.List.Base.upTo (wsz E)) F (treeFold? ds′ F alg) ≡ just W
+             → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Prog (e-fn (nameOf (idx q)))
+               ≡ just (Lowering.named (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx q) W)
+  find-walkB {ds′ = ds′} {F} {E} {A} {pa} {p} {alg} q w L =
+    trans (find-prog q) (cong just (Once.LinCore.VCode.Arm.TreeWalk.Cover.CW.block-walkB fmt bw U ncty (idx q) {ds′ = ds′} {F} {E} {A} {pa} {p} {alg} (lookupA blocks-all q) w L))
 
   -- ★ (plan 0.159 arm 2 B) …and the recursion's own name finds its second function `g′` (`FindFunction.FB.find-rec`)
   find-more : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A)

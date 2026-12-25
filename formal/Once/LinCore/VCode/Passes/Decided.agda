@@ -38,6 +38,7 @@ import Once.LinCore.Image.Universe
 import Once.LinCore.VCode.Passes.Compiled
 import Once.LinCore.VCode.Shape.NoArm
 import Once.LinCore.VCode.Passes.NodeDecided
+import Once.LinCore.VCode.Passes.WalkDecided
 import Once.LinCore.VCode.Passes.OpsKept
 import Once.LinCore.VCode.Arm.ListMap.CoverDec
 open import Relation.Binary.PropositionalEquality.Core using (refl)
@@ -89,6 +90,9 @@ decisions ds f k ro =
   -- (plan 0.159 arm 5 B2: every arm key a rec key or a list write's, `Shape.OwedArmLands.byList`'s narrowing)
   ++ " listArms " ++ yn (Once.LinCore.VCode.Shape.NoArm.listArms? (fs-numerics FS) (fs-ffi FS) bw
                            (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
+  -- (the other tree walks W7: every arm key a list arm or a walk's, `Shape.OwedArmLands.byWalk`'s narrowing)
+  ++ " walkArms " ++ yn (Once.LinCore.VCode.Shape.NoArm.walkArms? (fs-numerics FS) (fs-ffi FS) bw
+                           (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
   -- (plan 0.159 arm 5 B2: every arm key a rec key or a covered map's, `Passes.Owed.ops-kept`'s narrowing; every list
   -- write's key read by the map's cover, `Shape.OwedArmLands.list-owed`'s)
   ++ " mapArms " ++ (if Data.Maybe.Base.is-just (Once.LinCore.VCode.Passes.OpsKept.mapArms? FS ds f) then "yes" else "no")
@@ -104,6 +108,8 @@ decisions ds f k ro =
   -- (plan 0.159 arm 3 B: every key covered, `Passes.OpsKept.accC?`, the decision `ops-kept` and
   -- `Shape.OwedAccLands.owes` narrow by)
   ++ " accCov " ++ (if Data.Maybe.Base.is-just (Once.LinCore.VCode.Passes.OpsKept.accC? FS ds f) then "yes" else "no")
+  -- (the other tree walks W7: every walk key on the proved landing, `Passes.WalkDecided`, `Shape.WalkLands`)
+  ++ " walkCov " ++ (if Once.LinCore.VCode.Passes.WalkDecided.walkCov? FS ds f then "yes" else "no")
   ++ " pushCovered " ++ yn (Once.LinCore.VCode.Passes.Compiled.pushCovered? FS (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro))
   ++ pushWhyB (Once.LinCore.VCode.Passes.Compiled.pushCovered? FS (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro)) ds f k ro
 

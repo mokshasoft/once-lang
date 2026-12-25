@@ -38,13 +38,14 @@ module Once.LinCore.VCode.Emit.AssemblePush (fmt : TargetNum) {FS : FrameSemanti
 
 import Once.LinCore.VCode.Check.Soundness
 import Once.LinCore.VCode.Emit.Vop
-open import Once.LinCore.VCode.Syntax fmt using (VFun; vkeep; vpop; module Step; module Machine; _⨾_)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; vkeep; vpush; vpushz; vpop; module Step; module Machine; _⨾_)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; useI)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
 open import Once.LinCore.VCode.Emit.RegsKept {FS} using (kept-refl; above-write)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (stack-same; stack-frame; module Rel)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open FlatMachine {FS} using (FlatState; module FlatState; push-word; leave-frame; leave-frame-aux; by-push; do-pop)
+open FlatMachine {FS} using (FlatState; module FlatState; push-word; leave-frame; leave-frame-aux; by-push; do-pop; flat-fault)
 open FlatState using (floc; falloc; fpc; fret)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open FlatStepsAPI {FS} using (FlatSteps)
@@ -89,24 +90,26 @@ module AssemblePush (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   open Calls ldConst fr VP k ro H image using (FunP; module FunP; Frames; keepsA; PushedIn; chain-keep; pushed; Chain; bottom; above)
   open Once.LinCore.VCode.Emit.Vop.VopShape fmt {FS} ldConst using (vopI)
 
-  -- ★★ `vkeep s`: its word pushed on both sides, the new frame the running function's current one
-  step-vkeep : ∀ {s c frm bl e m st fs} (L : Live (vstate frm bl (vkeep s ⨾ c) e m st) fs) → CFu.seqI (Live.P L) (vkeep s) c ≡ true
-             → Σ FlatState λ fs′ → Σ (FlatSteps image 1 fs fs′) λ ch → Rel (stepS VP (vstate frm bl (vkeep s ⨾ c) e m st)) fs′
-  step-vkeep {s} {c} {frm} {bl} {e} {m} {st} {fs} L sq =
+  -- (the other tree walks W5) a push instruction: its function bare (`FunP.pushFR`)
+  bare-push : ∀ (i : VIns ℕ) {c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → vopI i ≡ false → FunP.FR (Live.P L) ≡ 0
+  bare-push i L vi = FunP.pushFR (Live.P L) (nv _ refl)
+    where
+      nv : ∀ b → Once.LinCore.VCode.Check.Soundness.allIF fmt vopI (FunP.fn (Live.P L)) ≡ b → b ≡ false
+      nv true  q = ⊥-elim (f≢t (trans (sym vi) (Once.LinCore.VCode.Check.Soundness.allI-at fmt vopI (FunP.fn (Live.P L)) (proj₂ (Live.place L)) q)))
+      nv false q = refl
+
+  -- (the other tree walks W5) a word `x` pushed (no stack pointer), the joint step given: the new frame the running
+  -- function's current one
+  step-pushv : ∀ (i : VIns ℕ) x {c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → FunP.FR (Live.P L) ≡ 0 → NS x
+             → AtO (Live.P L) st (stepS VP (vstate frm bl (i ⨾ c) e m st))
+             → (stepS VP (vstate frm bl (i ⨾ c) e m st) ≡ vstate frm bl c e (pushM x m) st)
+               × Σ (FlatSteps image 1 fs (push-word x fs)) (λ ch → CJ.Run (Live.P L) (vstate frm bl c e (pushM x m) st) (push-word x fs))
+             → Σ FlatState λ fs′ → Σ (FlatSteps image 1 fs fs′) λ ch → Rel (stepS VP (vstate frm bl (i ⨾ c) e m st)) fs′
+  step-pushv i x {c} {frm} {bl} {e} {m} {st} {fs} L fr0 nsx ow J =
     fs′ , proj₁ (proj₂ J) , subst (λ σ → Rel σ fs′) (sym (proj₁ J)) (inj₁ live′)
     where
       P  = Live.P L
       Rn = Live.run L
-      σ₀ = vstate frm bl (vkeep s ⨾ c) e m st
-      xs = def-use P (vkeep s) Rn s (CJ.self-mem P s)
-      x  = proj₁ xs
-      -- a push instruction: its function bare
-      nv : ∀ b → Once.LinCore.VCode.Check.Soundness.allIF fmt vopI (FunP.fn P) ≡ b → b ≡ false
-      nv true  q = ⊥-elim (f≢t (Once.LinCore.VCode.Check.Soundness.allI-at fmt vopI (FunP.fn P) (proj₂ (Live.place L)) q))
-      nv false q = refl
-      fr0 : FunP.FR P ≡ 0
-      fr0 = FunP.pushFR P (nv _ refl)
-      J  = CJ.joint-vkeep P s c frm bl e m st fs fr0 (proj₂ xs) Rn sq
       fs′ = push-word x fs
       σ′ = vstate frm bl c e (pushM x m) st
       al  = falloc fs
@@ -137,15 +140,72 @@ module AssemblePush (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
         where
           wns′ : ∀ g {w} → Dec (g′ ≡ g) → PushedIn g′ ((cur , AllocState.frame-slots al) ∷ AllocState.saved-frames al) (false ∷ AllocState.marks al) g
                → LocState.stackMem (floc fs′) g 0 ≡ just w → NS w
-          wns′ _ (yes refl) _ q = subst NS (just-inj (trans (sym (stack-same (floc fs) g′ 0 x)) q)) (CJ.Run.ns {P} Rn s x (proj₂ xs))
+          wns′ _ (yes refl) _ q = subst NS (just-inj (trans (sym (stack-same (floc fs) g′ 0 x)) q)) nsx
           wns′ g (no ne) (inj₁ eg) q = ⊥-elim (ne (sym eg))
           wns′ g (no ne) (inj₂ p) q = VStk.wns (Live.vstk L) g p _ (trans (sym (stack-frame (floc fs) g′ 0 x g 0 ne)) q)
       -- where it stands: past the instruction, in the same function
       a′ : AtO P st σ′
-      a′ = subst (AtO P st) (proj₁ J) (stays L tt (after P (just (vkeep s)) (λ _ _ _ → refl) c))
+      a′ = subst (AtO P st) (proj₁ J) ow
       live′ : Live σ′ fs′
       live′ = record { P = P ; run = proj₂ (proj₂ J) ; frames = frames′ ; frm = Live.frm L ; place = proj₁ (proj₁ a′)
                      ; own = proj₂ a′ ; rok = Live.rok L ; vstk = vstk′ }
+
+  -- a push of one register's word (`vkeep`'s, `vpush`'s), its joint step given
+  step-push1 : ∀ (i : VIns ℕ) s {c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → vopI i ≡ false → memN s (useI i) ≡ true
+             → AtO (Live.P L) st (stepS VP (vstate frm bl (i ⨾ c) e m st))
+             → (∀ {x} → FunP.FR (Live.P L) ≡ 0 → e s ≡ just x
+                → stepS VP (vstate frm bl (i ⨾ c) e m st) ≡ vstate frm bl c e (pushM x m) st
+                  × Σ (FlatSteps image 1 fs (push-word x fs)) λ ch → CJ.Run (Live.P L) (vstate frm bl c e (pushM x m) st) (push-word x fs))
+             → Σ FlatState λ fs′ → Σ (FlatSteps image 1 fs fs′) λ ch → Rel (stepS VP (vstate frm bl (i ⨾ c) e m st)) fs′
+  step-push1 i s {c} {frm} {bl} {e} {m} {st} {fs} L vi us ow jt =
+    step-pushv i (proj₁ xs) L fr0 (CJ.Run.ns {Live.P L} (Live.run L) s (proj₁ xs) (proj₂ xs)) ow (jt fr0 (proj₂ xs))
+    where
+      xs = def-use (Live.P L) i (Live.run L) s us
+      fr0 = bare-push i L vi
+
+  -- ★★ `vkeep s`: its word pushed on both sides, the new frame the running function's current one
+  step-vkeep : ∀ {s c frm bl e m st fs} (L : Live (vstate frm bl (vkeep s ⨾ c) e m st) fs) → CFu.seqI (Live.P L) (vkeep s) c ≡ true
+             → Σ FlatState λ fs′ → Σ (FlatSteps image 1 fs fs′) λ ch → Rel (stepS VP (vstate frm bl (vkeep s ⨾ c) e m st)) fs′
+  step-vkeep {s} {c} {frm} {bl} {e} {m} {st} {fs} L sq =
+    step-push1 (vkeep s) s L refl (CJ.self-mem (Live.P L) s) (stays L tt (after (Live.P L) (just (vkeep s)) (λ _ _ _ → refl) c))
+               (λ z es → CJ.joint-vkeep (Live.P L) s c frm bl e m st fs z es (Live.run L) sq)
+
+  -- ★★ (the other tree walks W5) `vpush s`: the keep's step (the flat `c-push`, `do-push` as `c-keep`)
+  step-vpush : ∀ {s c frm bl e m st fs} (L : Live (vstate frm bl (vpush s ⨾ c) e m st) fs) → CFu.seqI (Live.P L) (vpush s) c ≡ true
+             → Σ FlatState λ fs′ → Σ (FlatSteps image 1 fs fs′) λ ch → Rel (stepS VP (vstate frm bl (vpush s ⨾ c) e m st)) fs′
+  step-vpush {s} {c} {frm} {bl} {e} {m} {st} {fs} L sq =
+    step-push1 (vpush s) s L refl (CJ.self-mem (Live.P L) s) (stays L tt (after (Live.P L) (just (vpush s)) (λ _ _ _ → refl) c))
+               (λ z es → CJ.joint-vpush (Live.P L) s c frm bl e m st fs z es (Live.run L) sq)
+
+  -- ★★ (the other tree walks W5) `vpushz p j`: the cell's word read alike (`Joint.joint-vpushz`); a null left, both
+  -- machines past it as they were (the frames and the pushed words as before: only the pc moved); another word pushed
+  -- as a keep's; no word both stopped
+  step-vpushz : ∀ {p j c frm bl e m st fs} (L : Live (vstate frm bl (vpushz p j ⨾ c) e m st) fs) → CFu.seqI (Live.P L) (vpushz p j) c ≡ true
+              → Σ FlatState λ fs′ → Σ (FlatSteps image 1 fs fs′) λ ch → Rel (stepS VP (vstate frm bl (vpushz p j ⨾ c) e m st)) fs′
+  step-vpushz {p} {j} {c} {frm} {bl} {e} {m} {st} {fs} L sq = go (CJ.joint-vpushz P p j c frm bl e m st fs fr0 (proj₂ xs) Rn sq)
+    where
+      P  = Live.P L
+      Rn = Live.run L
+      σ₀ = vstate frm bl (vpushz p j ⨾ c) e m st
+      xs = def-use P (vpushz p j) Rn p (CJ.self-mem P p)
+      fr0 = bare-push (vpushz p j) L refl
+      ow : AtO P st (stepS VP σ₀)
+      ow = stays L tt (after P (just (vpushz p j)) (λ _ _ _ → refl) c)
+      fs⁺ = record fs { fpc = suc (fpc fs) }
+      go : CJ.PZ P c frm bl e m st fs (stepS VP σ₀) → Σ FlatState λ fs′ → Σ (FlatSteps image 1 fs fs′) λ ch → Rel (stepS VP σ₀) fs′
+      go (CJ.pz-push v nv eq J) = step-pushv (vpushz p j) v L fr0 nv ow (eq , J)
+      go (CJ.pz-stop eq ch S)   = flat-fault fs , ch , subst (λ σ → Rel σ (flat-fault fs)) (sym eq) (inj₂ S)
+      go (CJ.pz-skip eq J)      = fs⁺ , proj₁ J , subst (λ σ → Rel σ fs⁺) (sym eq) (inj₁ live⁺)
+        where
+          a⁺ : AtO P st (vstate frm bl c e m st)
+          a⁺ = subst (AtO P st) eq ow
+          frames⁺ : Frames (FunP.B P) (keepsA P) (FunP.h P) st fs⁺
+          frames⁺ = chain-keep {fs = fs} {fs⁺} (kept-refl (FunP.h P) (LocState.regs (floc fs))) refl (λ _ _ _ → refl) (Live.frames L)
+          vstk⁺ : VStk (vstate frm bl c e m st) fs⁺
+          vstk⁺ = vstkC (VStk.at (Live.vstk L)) (VStk.wns (Live.vstk L))
+          live⁺ : Live (vstate frm bl c e m st) fs⁺
+          live⁺ = record { P = P ; run = proj₂ J ; frames = frames⁺ ; frm = Live.frm L ; place = proj₁ (proj₁ a⁺)
+                         ; own = proj₂ a⁺ ; rok = Live.rok L ; vstk = vstk⁺ }
 
   -- a pushed top: the current frame among the pushed
   in-cur : ∀ cur svs ms → by-push svs ms ≡ true → PushedIn cur svs ms cur

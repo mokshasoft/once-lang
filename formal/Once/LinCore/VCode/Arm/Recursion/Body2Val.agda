@@ -34,6 +34,7 @@ open import Once.LinCore.Core.Values fmt bw using (MV; Id; mmu; minr)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (kidsOf)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
+open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (rets)
 open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOut; module RecOut)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; Syms; σS; w-bt; nodeIn; module Induction)
 open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt)
@@ -60,7 +61,7 @@ module B2V (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
            {E G} (fG : Flat G) (FI : FoldI fG E) (eE : MV E) (own : Bool)
            (x wC : ℕ) (i l : ℕ) (g : CanonicalName) (nils nodes : List SV) where
   open Lowering U ncty using (module TreeRecCode)
-  module TR = TreeRecCode own x wC 1 (i ∷ l ∷ []) g nils nodes
+  module TR = TreeRecCode own x wC 1 (i ∷ l ∷ []) g nils nodes rets
   open FoldI FI using (ansF; cntF; c; node-mtI)
   module NVm = Once.LinCore.VCode.Arm.Recursion.NodeVal.NVG fmt ans bw fG ansF cntF eE
 

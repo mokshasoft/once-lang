@@ -240,7 +240,7 @@ mem-union n (x ∷ xs) ys m = go (memN x (unionN xs ys)) refl
         byX false eb = lift (mem-union n xs ys (Once.LinCore.VCode.Emit.Names.∨-r fmt (n Data.Nat.≡ᵇ x) m′ eb))
 
 open import Data.Nat using (_<ᵇ_)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; _⨾_; module Step; module Machine; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc; jmp; brt; ret; leave; vroom; vkeep; vpop)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; _⨾_; module Step; module Machine; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc; jmp; brt; ret; leave; vroom; vkeep; vpush; vpushz; vpop)
 open import Once.LinCore.VCode.Compile.Check fmt using (apart; module Defd)
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Emit.View
@@ -248,6 +248,7 @@ open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel; Pub)
 open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (module P)
 open import Once.LinCore.VCode.Emit.Names fmt using (module Def; module OnWalk; not-one; ∧-r; mem-unionˡ; mem-unionʳ; mem-minus; refl-ᵇ; ≡ᵇ⇒≡′)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; ns-heap; HeapNS; module Stopped; module Words)
+open import Once.Memory.HeapAddress using (offsetHL)
 open import Data.Maybe.Properties using (just-injective)
 open import Once.Arith.CmpOp using (CmpOp)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
@@ -1045,8 +1046,8 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
 
   -- ★★ (plan 0.159 arm 2) `vkeep s` in a function with no frame (`FR ≡ 0`): every name in a register, its code the flat
   -- `c-keep` of `s`'s register; both machines push `s`'s word into a new frame of one slot (`Step.pushM`, `Flat.push-word`)
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (pushM)
-  open FlatMachine {FS} using (push-word; push-if; flat-exec-instr; enter-frame)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (pushM; pushzM; pushIf)
+  open FlatMachine {FS} using (push-word; push-if; flat-exec-instr; enter-frame; present; tag-test; reg-test; flat-fault)
   open MemOps {FS} using (readLoc)
   open import Once.CCC.Machine.Locations using (AtDynamic)
 
@@ -1065,77 +1066,208 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
     rd-reg : ∀ {X : Set} b {r r′ s s′ : X} → b ≡ true → r ≡ r′ → (if b then r else s) ≡ (if b then r′ else s′)
     rd-reg true q e = e
 
-  joint-vkeep : ∀ s c frm bl e m st fs {x} → FR ≡ 0 → e s ≡ just x → Run (vstate frm bl (vkeep s ⨾ c) e m st) fs → seqI (vkeep s) c ≡ true
-              → stepS VP (vstate frm bl (vkeep s ⨾ c) e m st) ≡ vstate frm bl c e (pushM x m) st
-                × Σ (FlatSteps image 1 fs (push-word x fs)) λ ch → Run (vstate frm bl c e (pushM x m) st) (push-word x fs)
-  joint-vkeep s c frm bl e m st fs {x} z es Rn q = step′ , ch , run′
+  -- (the other tree walks W5) a push of one register's word, `vkeep`'s or `vpush`'s (the flat `c-keep`, `c-push`: both
+  -- `do-push`): the facts of the instruction it needs given, each `refl` at both
+  -- a name's word, in its register (no frame)
+  opnd-reg : ∀ s cd frm bl e m st fs {x} → FR ≡ 0 → Run (vstate frm bl cd e m st) fs → memN s (proj₁ (walk cd)) ≡ true → e s ≡ just x
+           → opndWord (floc fs) (ro-reg (Gp (col s))) ≡ just x
+  opnd-reg s cd frm bl e m st fs {x} z Rn mn es =
+    subst (λ b → ifRd (b ∧ reg-ok rgs (Gp cs)) (just (readReg rgs (Gp cs))) ≡ just x) (sym (gpfit s rk)) (fin (reg-ok rgs (Gp cs)) rd)
     where
       cs = col s
       rk = reg0 z s
-      I  = instr-ctrl (c-keep (Gp cs))
-      fs′ = push-word x fs
-      nx = Run.nx Rn
-      rest = proj₁ (codeC ps nx (Run.lab Rn) c)
-      R = Run.rel Rn
-      ins-eq : insC (vkeep s) ≡ I ∷ []
-      ins-eq = if-t rk
-      step′ : stepS VP (vstate frm bl (vkeep s ⨾ c) e m st) ≡ vstate frm bl c e (pushM x m) st
-      step′ = trans (step-eq refl (vm-runs Rn))
-                    (cong (λ r → vstate frm bl c (proj₁ r) (proj₂ r) st) (cong (Data.Maybe.maybe′ (λ y → e , pushM y m) (e , faultM m)) es))
-      -- `s`'s word, in its register
       rgs = LocState.regs (floc fs)
       nmx : rdC fs cs ≡ just x
-      nmx = Run.names Rn s (mem-unionˡ s (s ∷ []) (minusN (proj₁ (walk c)) []) (self-mem s)) x es
+      nmx = Run.names Rn s mn x es
       rd : (if reg-ok rgs (Gp cs) then just (readReg rgs (Gp cs)) else nothing) ≡ just x
       rd = trans (sym (if-t rk)) nmx
       fin : ∀ o → (if o then just (readReg rgs (Gp cs)) else nothing) ≡ just x → ifRd o (just (readReg rgs (Gp cs))) ≡ just x
       fin true  p = p
       fin false ()
-      opnd : opndWord (floc fs) (ro-reg (Gp cs)) ≡ just x
-      opnd = subst (λ b → ifRd (b ∧ reg-ok rgs (Gp cs)) (just (readReg rgs (Gp cs))) ≡ just x) (sym (gpfit s rk)) (fin (reg-ok rgs (Gp cs)) rd)
-      -- the flat step
+
+  -- the flat step of an instruction whose code is the flat `I` alone
+  step-one : ∀ (i : VIns ℕ) I c frm bl e m st fs fs′ → Run (vstate frm bl (i ⨾ c) e m st) fs → seqI i c ≡ true → insC i ≡ I ∷ []
+           → flat-exec-instr I image fs ≡ fs′ → FlatSteps image 1 fs fs′
+  step-one i I c frm bl e m st fs fs′ Rn q ins ex =
+    FlatStepsAPI._∷_ (Run.runs Rn , f₀) (subst (λ f → FlatSteps image 0 f fs′) (sym ex) FlatStepsAPI.[])
+    where
+      rest = proj₁ (codeC ps (Run.nx Rn) (Run.lab Rn) c)
       a₀ : At image (fpc fs) (I ∷ rest)
-      a₀ = subst (λ t → At image (fpc fs) (t ++ rest)) ins-eq (at-seq (fpc fs) nx (Run.lab Rn) (vkeep s) c q (Run.at Rn))
+      a₀ = subst (λ t → At image (fpc fs) (t ++ rest)) ins (at-seq (fpc fs) (Run.nx Rn) (Run.lab Rn) i c q (Run.at Rn))
       f₀ : fetch image (fpc fs) ≡ just I
       f₀ = subst (λ p → fetch image p ≡ just I) (+-identityʳ (fpc fs)) (a₀ 0 I refl)
-      ex : flat-exec-instr I image fs ≡ fs′
-      ex = cong (λ w → push-if (just false) w fs) opnd
-      ch : FlatSteps image 1 fs fs′
-      ch = FlatStepsAPI._∷_ (Run.runs Rn , f₀) (subst (λ f → FlatSteps image 0 f fs′) (sym ex) FlatStepsAPI.[])
-      pc-eq : fpc fs + length (insC (vkeep s)) ≡ fpc fs′
-      pc-eq = trans (cong (λ t → fpc fs + length t) ins-eq) (Data.Nat.Properties.+-comm (fpc fs) 1)
-      -- the relation at the pushed state: one write to the same new frame's slot 0 on both sides
-      rel′ : MemRel B (pushM x m) fs′
-      rel′ = record { al-eq = cong (enter-frame 1) (MemRel.al-eq R) ; hlt-eq = MemRel.hlt-eq R ; flt-eq = MemRel.flt-eq R
-                    ; lft-eq = MemRel.lft-eq R ; log-eq = MemRel.log-eq R ; pub = pub′ }
-        where
-          pub′ : ∀ l → Pub l → readLoc (Mem.loc (pushM x m)) l ≡ readLoc (floc fs′) l
-          pub′ (AtDynamic hl) tt = MemRel.pub R (AtDynamic hl) tt
-      names′ : NamesAt e fs′ (proj₁ (walk c))
-      names′ n mn w en = trans (rd-reg (col n <ᵇ k) (reg0 z n) refl) (Run.names Rn n (keep-live (vkeep s) c refl n mn) w en)
-      dfn′ : Defined e (unionN [] (Run.D Rn))
-      dfn′ n mn = Run.dfn Rn n mn
-      run′ : Run (vstate frm bl c e (pushM x m) st) fs′
-      run′ = record
-        { rel    = rel′
-        ; runs   = Run.runs Rn
-        ; slots  = slotsOK (λ ()) (λ _ → z) (λ _ → refl) (λ _ → z)
-        ; names  = names′
-        ; apartC = keep-apart (vkeep s) c refl (Run.apartC Rn)
-        ; D      = unionN [] (Run.D Rn)
+
+  -- the run past it: the code after it, at the next pc, with what the step leaves given
+  run-past : ∀ (i : VIns ℕ) I c frm bl e m st fs m′ fs′ → Run (vstate frm bl (i ⨾ c) e m st) fs → seqI i c ≡ true → insC i ≡ I ∷ []
+           → defI i ≡ [] → fpc fs′ ≡ suc (fpc fs) → MemRel B m′ fs′ → LocState.halted (floc fs′) ≡ false → SlotsOK fs′
+           → NamesAt e fs′ (proj₁ (walk c)) → HeapNS (Mem.loc m′) → Run (vstate frm bl c e m′ st) fs′
+  run-past i I c frm bl e m st fs m′ fs′ Rn q ins defI′ pc′ R′ h′ sl′ nm′ hn′ = record
+        { rel    = R′
+        ; runs   = h′
+        ; slots  = sl′
+        ; names  = nm′
+        ; apartC = keep-apart i c defI′ (Run.apartC Rn)
+        ; D      = unionN (defI i) (Run.D Rn)
         ; defd   = ∧-r _ (Run.defd Rn)
         ; dfn    = dfn′
         ; ns     = Run.ns Rn
-        ; hns    = Run.hns Rn
+        ; hns    = hn′
         ; nx     = nx
         ; lab    = Run.lab Rn
-        ; at     = subst (λ p → At image p rest) pc-eq (at-tl (fpc fs) nx (Run.lab Rn) (vkeep s) c q (Run.at Rn))
-        ; bel    = bel-tl nx (Run.lab Rn) (vkeep s) c q (Run.bel Rn)
-        ; fall   = subst (λ p → FallAt p nx rest) pc-eq (fall-tl (fpc fs) nx (Run.lab Rn) (vkeep s) c q (Run.fall Rn)) }
+        ; at     = subst (λ p → At image p rest) pc-eq (at-tl (fpc fs) nx (Run.lab Rn) i c q (Run.at Rn))
+        ; bel    = bel-tl nx (Run.lab Rn) i c q (Run.bel Rn)
+        ; fall   = subst (λ p → FallAt p nx rest) pc-eq (fall-tl (fpc fs) nx (Run.lab Rn) i c q (Run.fall Rn)) }
+    where
+      nx = Run.nx Rn
+      rest = proj₁ (codeC ps nx (Run.lab Rn) c)
+      pc-eq : fpc fs + length (insC i) ≡ fpc fs′
+      pc-eq = trans (cong (λ t → fpc fs + length t) ins) (trans (Data.Nat.Properties.+-comm (fpc fs) 1) (sym pc′))
+      dfn′ : Defined e (unionN (defI i) (Run.D Rn))
+      dfn′ n mn = Run.dfn Rn n (subst (λ d → memN n (unionN d (Run.D Rn)) ≡ true) defI′ mn)
+
+  -- a word pushed by such an instruction (no frame): on both sides into a new frame of one slot, at its slot 0
+  push-run : ∀ (i : VIns ℕ) I c frm bl e m st fs v → FR ≡ 0 → Run (vstate frm bl (i ⨾ c) e m st) fs → seqI i c ≡ true
+           → insC i ≡ I ∷ [] → defI i ≡ [] → flat-exec-instr I image fs ≡ push-word v fs
+           → Σ (FlatSteps image 1 fs (push-word v fs)) λ ch → Run (vstate frm bl c e (pushM v m) st) (push-word v fs)
+  push-run i I c frm bl e m st fs v z Rn q ins defI′ ex =
+    step-one i I c frm bl e m st fs fs′ Rn q ins ex
+    , run-past i I c frm bl e m st fs (pushM v m) fs′ Rn q ins defI′ refl rel′ (Run.runs Rn)
+               (slotsOK (λ ()) (λ _ → z) (λ _ → refl) (λ _ → z)) names′ (Run.hns Rn)
+    where
+      fs′ = push-word v fs
+      R = Run.rel Rn
+      rel′ : MemRel B (pushM v m) fs′
+      rel′ = record { al-eq = cong (enter-frame 1) (MemRel.al-eq R) ; hlt-eq = MemRel.hlt-eq R ; flt-eq = MemRel.flt-eq R
+                    ; lft-eq = MemRel.lft-eq R ; log-eq = MemRel.log-eq R ; pub = pub′ }
+        where
+          pub′ : ∀ l → Pub l → readLoc (Mem.loc (pushM v m)) l ≡ readLoc (floc fs′) l
+          pub′ (AtDynamic hl) tt = MemRel.pub R (AtDynamic hl) tt
+      names′ : NamesAt e fs′ (proj₁ (walk c))
+      names′ n mn w en = trans (rd-reg (col n <ᵇ k) (reg0 z n) refl) (Run.names Rn n (keep-live i c defI′ n mn) w en)
+
+  -- one that leaves both machines as they were, but for the pc
+  skip-run : ∀ (i : VIns ℕ) I c frm bl e m st fs → Run (vstate frm bl (i ⨾ c) e m st) fs → seqI i c ≡ true
+           → insC i ≡ I ∷ [] → defI i ≡ [] → flat-exec-instr I image fs ≡ record fs { fpc = suc (fpc fs) }
+           → Σ (FlatSteps image 1 fs (record fs { fpc = suc (fpc fs) })) λ ch → Run (vstate frm bl c e m st) (record fs { fpc = suc (fpc fs) })
+  skip-run i I c frm bl e m st fs Rn q ins defI′ ex =
+    step-one i I c frm bl e m st fs _ Rn q ins ex
+    , run-past i I c frm bl e m st fs m _ Rn q ins defI′ refl rel⁺ (Run.runs Rn) (slots-al refl (Run.slots Rn))
+               (λ n mn → Run.names Rn n (keep-live i c defI′ n mn)) (Run.hns Rn)
+    where
+      R = Run.rel Rn
+      rel⁺ : MemRel B m (record fs { fpc = suc (fpc fs) })
+      rel⁺ = record { al-eq = MemRel.al-eq R ; hlt-eq = MemRel.hlt-eq R ; flt-eq = MemRel.flt-eq R
+                    ; lft-eq = MemRel.lft-eq R ; log-eq = MemRel.log-eq R ; pub = MemRel.pub R }
+
+  -- (the other tree walks W5) a push of one register's word, `vkeep`'s or `vpush`'s (the flat `c-keep`, `c-push`: both
+  -- `do-push`): the facts of the instruction it needs given, each `refl` at both
+  joint-push1 : ∀ (i : VIns ℕ) I s c frm bl e m st fs {x} → FR ≡ 0 → e s ≡ just x → Run (vstate frm bl (i ⨾ c) e m st) fs → seqI i c ≡ true
+              → ((col s <ᵇ k) ≡ true → insC i ≡ I ∷ [])
+              → stepS VP (vstate frm bl (i ⨾ c) e m st)
+                ≡ (if LocState.halted (Mem.loc m) then vstate frm bl (i ⨾ c) e m st
+                   else vstate frm bl c (proj₁ (Data.Maybe.maybe′ (λ y → e , pushM y m) (e , faultM m) (e s)))
+                                        (proj₂ (Data.Maybe.maybe′ (λ y → e , pushM y m) (e , faultM m) (e s))) st)
+              → memN s (proj₁ (walk (i ⨾ c))) ≡ true → defI i ≡ []
+              → (∀ f → flat-exec-instr I image f ≡ push-if (just false) (opndWord (floc f) (ro-reg (Gp (col s)))) f)
+              → stepS VP (vstate frm bl (i ⨾ c) e m st) ≡ vstate frm bl c e (pushM x m) st
+                × Σ (FlatSteps image 1 fs (push-word x fs)) λ ch → Run (vstate frm bl c e (pushM x m) st) (push-word x fs)
+  joint-push1 i I s c frm bl e m st fs {x} z es Rn q insI stI useI′ defI′ exI =
+    step′ , push-run i I c frm bl e m st fs x z Rn q (insI (reg0 z s)) defI′
+                     (trans (exI fs) (cong (λ w → push-if (just false) w fs) (opnd-reg s (i ⨾ c) frm bl e m st fs z Rn useI′ es)))
+    where
+      step′ : stepS VP (vstate frm bl (i ⨾ c) e m st) ≡ vstate frm bl c e (pushM x m) st
+      step′ = trans (step-eq stI (vm-runs Rn))
+                    (cong (λ r → vstate frm bl c (proj₁ r) (proj₂ r) st) (cong (Data.Maybe.maybe′ (λ y → e , pushM y m) (e , faultM m)) es))
+
+  joint-vkeep : ∀ s c frm bl e m st fs {x} → FR ≡ 0 → e s ≡ just x → Run (vstate frm bl (vkeep s ⨾ c) e m st) fs → seqI (vkeep s) c ≡ true
+              → stepS VP (vstate frm bl (vkeep s ⨾ c) e m st) ≡ vstate frm bl c e (pushM x m) st
+                × Σ (FlatSteps image 1 fs (push-word x fs)) λ ch → Run (vstate frm bl c e (pushM x m) st) (push-word x fs)
+  joint-vkeep s c frm bl e m st fs z es Rn q =
+    joint-push1 (vkeep s) (instr-ctrl (c-keep (Gp (col s)))) s c frm bl e m st fs z es Rn q if-t refl
+                (mem-unionˡ s (s ∷ []) (minusN (proj₁ (walk c)) []) (self-mem s)) refl (λ _ → refl)
+
+  -- (the other tree walks W5) `vpush s`: the flat `c-push` of `s`'s register, the keep's step
+  joint-vpush : ∀ s c frm bl e m st fs {x} → FR ≡ 0 → e s ≡ just x → Run (vstate frm bl (vpush s ⨾ c) e m st) fs → seqI (vpush s) c ≡ true
+              → stepS VP (vstate frm bl (vpush s ⨾ c) e m st) ≡ vstate frm bl c e (pushM x m) st
+                × Σ (FlatSteps image 1 fs (push-word x fs)) λ ch → Run (vstate frm bl c e (pushM x m) st) (push-word x fs)
+  joint-vpush s c frm bl e m st fs z es Rn q =
+    joint-push1 (vpush s) (instr-ctrl (c-push (Gp (col s)))) s c frm bl e m st fs z es Rn q if-t refl
+                (mem-unionˡ s (s ∷ []) (minusN (proj₁ (walk c)) []) (self-mem s)) refl (λ _ → refl)
+
+  -- ★★ (the other tree walks W5) `vpushz p j` in a function with no frame: the flat `c-push-at` of `p`'s register and
+  -- `j`. Both read the cell's word through the frame gate — `p`'s word no stack pointer (`Run.ns`), the gate passes it
+  -- on either allocator, the heap read alike (`MemRel.pub`) — then a null is left (`pz-skip`), any other word pushed
+  -- (`pz-push`; a heap word, no stack pointer either: `Run.hns`), no word a fault on both (`pz-stop`)
+  data PZ (c : VCode ℕ) frm bl e m st fs (σ′ : VState) : Set where
+    pz-skip : σ′ ≡ vstate frm bl c e m st
+            → Σ (FlatSteps image 1 fs (record fs { fpc = suc (fpc fs) })) (λ ch → Run (vstate frm bl c e m st) (record fs { fpc = suc (fpc fs) }))
+            → PZ c frm bl e m st fs σ′
+    pz-push : ∀ v → NS v → σ′ ≡ vstate frm bl c e (pushM v m) st
+            → Σ (FlatSteps image 1 fs (push-word v fs)) (λ ch → Run (vstate frm bl c e (pushM v m) st) (push-word v fs))
+            → PZ c frm bl e m st fs σ′
+    pz-stop : σ′ ≡ vstate frm bl c e (faultM m) st → FlatSteps image 1 fs (flat-fault fs) → Stop (faultM m) (flat-fault fs)
+            → PZ c frm bl e m st fs σ′
+
+  private
+    ifRd-just : ∀ {X : Set} b {v w : X} → ifRd b (just v) ≡ just w → (b ≡ true) × (v ≡ w)
+    ifRd-just true  refl = refl , refl
+    ifRd-just false ()
+
+  joint-vpushz : ∀ p j c frm bl e m st fs {x} → FR ≡ 0 → e p ≡ just x → Run (vstate frm bl (vpushz p j ⨾ c) e m st) fs
+               → seqI (vpushz p j) c ≡ true → PZ c frm bl e m st fs (stepS VP (vstate frm bl (vpushz p j ⨾ c) e m st))
+  joint-vpushz p j c frm bl e m st fs {x} z ep Rn q = subst (PZ c frm bl e m st fs) (sym step′) (out tm wm (wns nsx) flat-ex)
+    where
+      r = Gp (col p)
+      I = instr-ctrl (c-push-at r j)
+      R = Run.rel Rn
+      ins : insC (vpushz p j) ≡ I ∷ []
+      ins = cong (λ b → proj₁ b ++ instr-ctrl (c-push-at (proj₂ b) j) ∷ []) (if-t {x = [] , r} (reg0 z p))
+      -- `p`'s register: read, and its word `x`
+      rx : (regRd (floc fs) r ≡ true) × (readReg (LocState.regs (floc fs)) r ≡ x)
+      rx = ifRd-just (regRd (floc fs) r)
+                     (opnd-reg p (vpushz p j ⨾ c) frm bl e m st fs z Rn (mem-unionˡ p (p ∷ []) (minusN (proj₁ (walk c)) []) (self-mem p)) ep)
+      -- the flat test and word, at `x`
+      wf : opndWord (floc fs) (ro-at r j) ≡ atWord (floc fs) j x
+      wf = cong₂ (λ b v → ifRd b (atWord (floc fs) j v)) (proj₁ rx) (proj₂ rx)
+      tf : reg-test (falloc fs) (floc fs) (cd-mem r j)
+         ≡ ifRd (present (ExecFinal.frame-gate {FS} (falloc fs) j (sv-as-loc x)) ∧ true) (tag-test (atWord (floc fs) j x))
+      tf = cong₂ (λ v w → ifRd (present (ExecFinal.frame-gate {FS} (falloc fs) j (sv-as-loc v)) ∧ true) (tag-test w)) (proj₂ rx) wf
+      -- VCode's, the same, by the word's kind
+      wm = atWord (Mem.loc m) j x
+      tm = ifRd (present (ExecFinal.frame-gate {FS} (Mem.alloc m) j (sv-as-loc x))) (tag-test wm)
+      both : ∀ {y} → NS y
+           → (ifRd (present (ExecFinal.frame-gate {FS} (falloc fs) j (sv-as-loc y)) ∧ true) (tag-test (atWord (floc fs) j y))
+              ≡ ifRd (present (ExecFinal.frame-gate {FS} (Mem.alloc m) j (sv-as-loc y))) (tag-test (atWord (Mem.loc m) j y)))
+             × (atWord (floc fs) j y ≡ atWord (Mem.loc m) j y)
+      both ns-lit  = refl , refl
+      both ns-tag  = refl , refl
+      both ns-code = refl , refl
+      both (ns-heap {hl}) = cong tag-test hw , hw
+        where
+          hw = sym (MemRel.pub R (AtDynamic (offsetHL hl j)) tt)
+      wns : ∀ {y} → NS y → ∀ v → atWord (Mem.loc m) j y ≡ just v → NS v
+      wns ns-lit  v ()
+      wns ns-tag  v ()
+      wns ns-code v ()
+      wns (ns-heap {hl}) v w = Run.hns Rn (offsetHL hl j) v w
+      nsx = Run.ns Rn p x ep
+      flat-ex : flat-exec-instr I image fs ≡ push-if tm wm fs
+      flat-ex = cong₂ (λ t w → push-if t w fs) (trans tf (proj₁ (both nsx))) (trans wf (proj₂ (both nsx)))
+      step′ : stepS VP (vstate frm bl (vpushz p j ⨾ c) e m st) ≡ vstate frm bl c e (pushzM j x m) st
+      step′ = trans (step-eq refl (vm-runs Rn))
+                    (cong (λ r′ → vstate frm bl c (proj₁ r′) (proj₂ r′) st) (cong (Data.Maybe.maybe′ (λ y → e , pushzM j y m) (e , faultM m)) ep))
+      stp : Stop (faultM m) (flat-fault fs)
+      stp = record { v-halted = refl ; f-halted = refl ; end-eq = cong (λ l′ → l′ , true) (MemRel.lft-eq R) ; log-eq = MemRel.log-eq R }
+      out : ∀ t w → (∀ v → w ≡ just v → NS v) → flat-exec-instr I image fs ≡ push-if t w fs
+          → PZ c frm bl e m st fs (vstate frm bl c e (pushIf t w m) st)
+      out (just true)  w        nw ex = pz-skip refl (skip-run (vpushz p j) I c frm bl e m st fs Rn q ins refl ex)
+      out (just false) (just v) nw ex = pz-push v (nw v refl) refl (push-run (vpushz p j) I c frm bl e m st fs v z Rn q ins refl ex)
+      out (just false) nothing  nw ex = pz-stop refl (step-one (vpushz p j) I c frm bl e m st fs _ Rn q ins ex) stp
+      out nothing      w        nw ex = pz-stop refl (step-one (vpushz p j) I c frm bl e m st fs _ Rn q ins ex) stp
 
   -- ★★ (plan 0.159 arm 2) `vpop d` in a function with no frame: the flat `c-pop` of `d`'s register. Over a pushed frame
   -- of one slot both machines pop its word (the same, `Live.vstk`) into `d`, back in the frame under it; else both fault
-  open FlatMachine {FS} using (leave-frame; pop-at; pop-ok; pop-mem; do-pop; flat-fault)
+  open FlatMachine {FS} using (leave-frame; pop-at; pop-ok; pop-mem; do-pop)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (popM; mem)
   private
     gp-inj : ∀ {a b} → Gp a ≡ Gp b → a ≡ b

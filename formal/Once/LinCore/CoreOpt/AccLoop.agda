@@ -392,6 +392,8 @@ loopLent : ∀ {Γ Xa S F g A B} → Maybe (LoopL F) → SrcPath → (p : lentOn
       → Tm Γ (LF∙ F (μt F) ⊗t Xa) (LF∙ (shapeF F) (Fn many g A B)) (Fn many g A B) → Tm Γ (μt F) S (Xa ⊗t One)
       → Maybe (Tm Γ (μt F) (S ⊗t A) B)
 loopLent (just l-list) pa p alg r = if builtR alg then m1 (λ _ → callTB pa p alg r) (still? r) else nothing
+-- (the lent list-map's arm's next, the tree walks: tree-flatten borrowed) a lent TREE's, as `loopF`'s owned one
+loopLent {F = F} nothing pa p alg r = if is-just (layerOf F) ∧ builtR alg then m1 (λ _ → callTB pa p alg r) (still? r) else nothing
 {-# CATCHALL #-}
 loopLent ml pa p alg r            = nothing
 

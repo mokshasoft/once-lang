@@ -1276,8 +1276,10 @@ module FlatMachine {FS : FrameSemantics} where
   do-push : AbstractReg → FlatState → FlatState
   do-push r fs = push-if (just false) (opndWord (floc fs) (ro-reg r)) fs
 
+  -- (the other tree walks W4) its word read as a memory branch's (`reg-test`'s `cd-mem`): through a stack pointer
+  -- only inside the live frames (the frame gate), as every operand in memory is
   do-push-at : AbstractReg → ℕ → FlatState → FlatState
-  do-push-at r k fs = let w = opndWord (floc fs) (ro-at r k) in push-if (tag-test w) w fs
+  do-push-at r k fs = push-if (reg-test (falloc fs) (floc fs) (cd-mem r k)) (opndWord (floc fs) (ro-at r k)) fs
 
   pop-mem : AbstractReg → Maybe (StoredValue FS) → LocState FS → LocState FS
   pop-mem r (just v) s = record s { regs = writeReg (regs s) r v }
@@ -1539,10 +1541,10 @@ module FlatMachine {FS : FrameSemantics} where
 
   shifted-push-at : ∀ (d : ℕ) (r : AbstractReg) (k : ℕ) (fs fs' : FlatState) → Shifted d fs fs'
                   → Shifted d (do-push-at r k fs) (do-push-at r k fs')
-  shifted-push-at d r k fs fs' sh@(lo , _) =
+  shifted-push-at d r k fs fs' sh@(lo , al , _) =
     subst (λ t → Shifted d (push-if t (opndWord (floc fs) (ro-at r k)) fs) (do-push-at r k fs'))
-          (cong (λ L → tag-test (opndWord L (ro-at r k))) (sym lo))
-          (shifted-push-if d (tag-test (opndWord (floc fs') (ro-at r k))) _ _ fs fs' sh (cong (λ L → opndWord L (ro-at r k)) lo))
+          (cong₂ (λ A L → reg-test A L (cd-mem r k)) (sym al) (sym lo))
+          (shifted-push-if d (reg-test (falloc fs') (floc fs') (cd-mem r k)) _ _ fs fs' sh (cong (λ L → opndWord L (ro-at r k)) lo))
 
   -- (both sides in one kind of frame: the relation equates the allocators)
   shifted-pop-at : ∀ (d : ℕ) b b' (r : AbstractReg) (fs fs' : FlatState) → Shifted d fs fs' → b ≡ b'
@@ -1893,7 +1895,7 @@ module FlatMachine {FS : FrameSemantics} where
   flinkView (instr-ctrl (c-ret b))                 = fv-pres (λ _ fs → flink-do-ret b (fret fs) fs)
   flinkView (instr-ctrl (c-push r))                = fv-pres (λ _ fs → flink-push-if (just false) (opndWord (floc fs) (ro-reg r)) fs)
   flinkView (instr-ctrl (c-pop r))                 = fv-pres (λ _ fs → flink-pop (pop-ok r (falloc fs)) r fs)
-  flinkView (instr-ctrl (c-push-at r k))           = fv-pres (λ _ fs → flink-push-if (tag-test (opndWord (floc fs) (ro-at r k))) (opndWord (floc fs) (ro-at r k)) fs)
+  flinkView (instr-ctrl (c-push-at r k))           = fv-pres (λ _ fs → flink-push-if (reg-test (falloc fs) (floc fs) (cd-mem r k)) (opndWord (floc fs) (ro-at r k)) fs)
   flinkView (instr-ctrl (c-keep r))                = fv-pres (λ _ fs → flink-push-if (just false) (opndWord (floc fs) (ro-reg r)) fs)
   flinkView (instr-ctrl (c-call-top f))            = fv-call-top f refl
   flinkView (instr-ctrl (c-jmp n))                 = fv-pres (λ prog fs → flink-do-jump (find-label prog n) fs)

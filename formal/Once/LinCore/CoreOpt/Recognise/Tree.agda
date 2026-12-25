@@ -11,17 +11,16 @@
 --   * A SUM (`tsum`): each child's result added once, with terms of the node's own words; nil 0. Addition is a
 --     commutative monoid, so the terms may be added in any order the nodes are met in: the walk goes down, nothing is
 --     left to do on the way up.
---   * A HEIGHT (`thgt`): the greater of two children's results, plus a constant `k ≥ 0`; nil a constant. Adding `k`
---     goes over `max`, so the result is the greatest constant-plus-depth met on the way down.
 --   * A NODE WRITTEN (`tnode`): nil nil, a node a node of the same layer: each child's result put once, anywhere among
 --     the recursive fields, every other field an expression of the node's own words; and it may be under a test of the
 --     node's own words whose other side is nil (the node is cut, its children's results dropped). A map, a mirror, a
 --     prune, and all of them at once. What is written of a node reads nothing of its children, so it is written on the
 --     way down.
 --
--- A sum's and a height's result is an `Int`. What is read is code over names (`SV`), which `VCode.Compile.Lower` lays
--- out as the loop (bench/cata/hand/, at CHAIN: tree-common.s `sumT`/`sumB`, tree-height.s, tree-map.s, tree-mirror.s,
--- tree-prune.s). Owned and borrowed alike.
+-- A sum's result is an `Int`. (A height, `max(l, r) + k`, is no walk: over wrapping words the deepest leaf's depth
+-- is not the fold's answer, so it is the general arm's, in the fold's own order; the user's option (b), plan 0.159.)
+-- What is read is code over names (`SV`), which `VCode.Compile.Lower` lays out as the loop (bench/cata/hand/, at
+-- CHAIN: tree-common.s `sumT`/`sumB`, tree-map.s, tree-mirror.s, tree-prune.s). Owned and borrowed alike.
 ------------------------------------------------------------------------
 
 open import Once.Spec.Numerics using (TargetNum)
@@ -30,14 +29,11 @@ module Once.LinCore.CoreOpt.Recognise.Tree (fmt : TargetNum) where
 
 open import Data.Bool using (Bool; true; false; _∧_; not; if_then_else_)
 open import Data.Bool.ListAction using (any; all)
-open import Data.Integer using (ℤ; +_)
+open import Data.Integer using (+_)
 open import Data.List using (List; []; _∷_; _++_; filterᵇ; length)
 open import Data.Maybe using (Maybe; just; nothing; _<∣>_; _>>=_)
 open import Data.Nat using (ℕ; zero; suc; _≡ᵇ_; _<ᵇ_)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Once.SigOp.Info using (module SigOpInfo)
-open import Once.Arith.SigOp.Compare using (CmpAt; int-c; cmp-of)
-open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge)
 open import Once.LinCore.Core.FlatTypes using (int; float)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd)
@@ -46,10 +42,8 @@ open import Once.LinCore.CoreOpt.Normalise fmt
 
 -- ★ what a fold is read as
 data TreeFold : Set where
-  -- the sum of two accumulators `v0`, `v1`; the node's terms, over its fields' numbers
-  tsum : (add : SV) → (terms : List SV) → TreeFold
-  -- nil's constant; the depth `v0` a level down; whether the depth `v1` is greater than the greatest so far `v0`
-  thgt : (nilC : ℤ) → (down : SV) → (greater : SV) → TreeFold
+  -- the sum by the op `add` (of the term `v1` and the sum so far `v0`); the node's terms, over its fields' numbers
+  tsum : (add : Sig) → (terms : List SV) → TreeFold
   -- the test under which the node is kept, if any (and whether at its inr); the fields written, in order
   tnode : (keep : Maybe (SV × Bool)) → (fields : List SV) → TreeFold
 
@@ -144,70 +138,7 @@ sumOf ks n z c = addOf c >>= λ s → at s (addends c)
       where
         terms : List SV → Maybe TreeFold
         terms es = if isZero z ∧ all (single vs) ks ∧ all (own ks n) es
-                   then just (tsum (sv-op s (sv-pair (sv-var 1) (sv-var 0))) es) else nothing
-
-------------------------------------------------------------------------
--- A height
-------------------------------------------------------------------------
-
--- a child's result plus a literal not negative: the child, the op, the literal
-plusK : SV → Maybe (ℕ × Sig × ℕ)
-plusK (sv-op s (sv-pair (sv-var i) (sv-lit {int} (+ k)))) = if isAdd s then just (i , s , k) else nothing
-plusK (sv-op s (sv-pair (sv-lit {int} (+ k)) (sv-var i))) = if isAdd s then just (i , s , k) else nothing
-{-# CATCHALL #-}
-plusK v = nothing
-
--- whether a comparison true says its second operand is the greater (or its first), or equal
-data Up : Set where
-  second first : Up
-
-upOf : CmpOp → Maybe Up
-upOf c-lt = just second
-upOf c-le = just second
-upOf c-gt = just first
-upOf c-ge = just first
-{-# CATCHALL #-}
-upOf o    = nothing
-
--- the integer comparison a sigop is
-intCmp : ∀ {A} → Maybe (CmpAt A) → Maybe CmpOp
-intCmp (just (int-c o)) = just o
-{-# CATCHALL #-}
-intCmp _                = nothing
-
-cmpOf : Sig → Maybe CmpOp
-cmpOf s = intCmp (cmp-of (SigOpInfo.sem (Sig.info s)))
-
-constOf : SV → Maybe ℤ
-constOf (sv-lit {int} z) = just z
-{-# CATCHALL #-}
-constOf v                = nothing
-
--- two children `a`, `b` compared by `s`: the sides at false (`x`) and true (`y`) the lesser's and the greater's, each
--- with the same constant
-module Height where
-
-  hgt : ℤ → Sig → ℕ → ℕ → Up → ℕ × Sig × ℕ → ℕ × Sig × ℕ → Maybe TreeFold
-  hgt z s a b u (i , t , k) (j , _ , k′) = side u
-    where
-      is : Bool → SV → Maybe TreeFold
-      is true  g = just (thgt z (sv-op t (sv-pair (sv-var 0) (sv-lit {int} (+ k)))) g)
-      is false g = nothing
-      side : Up → Maybe TreeFold
-      side second = is ((i ≡ᵇ a) ∧ (j ≡ᵇ b) ∧ (k ≡ᵇ k′)) (sv-op s (sv-pair (sv-var 0) (sv-var 1)))
-      side first  = is ((i ≡ᵇ b) ∧ (j ≡ᵇ a) ∧ (k ≡ᵇ k′)) (sv-op s (sv-pair (sv-var 1) (sv-var 0)))
-
-  -- the two children all there are
-  two : List ℕ → ℕ → ℕ → Bool
-  two ks a b = (length ks ≡ᵇ 2) ∧ has ks a ∧ has ks b ∧ not (a ≡ᵇ b)
-
-  hgtOf : List ℕ → SV → SV → Maybe TreeFold
-  hgtOf ks z (sv-cond (sv-op s (sv-pair (sv-var a) (sv-var b))) x y) =
-    if two ks a b
-    then (constOf z >>= λ z′ → cmpOf s >>= λ o → upOf o >>= λ u → plusK x >>= λ p → plusK y >>= λ q → hgt z′ s a b u p q)
-    else nothing
-  {-# CATCHALL #-}
-  hgtOf ks z v = nothing
+                   then just (tsum s es) else nothing
 
 ------------------------------------------------------------------------
 -- A node written
@@ -284,6 +215,6 @@ treeFold? {E = E} {A = A} ds F alg = layerOf F >>= λ G → read G (layIn G 0)
     read G (x , n) = if isInt A then at walk else if isTree G A then at (Node.nodeOf G n) else nothing
       where
         walk : SV → SV → Maybe TreeFold
-        walk z c = sumOf (kidsOf G 0) n z c <∣> Height.hgtOf (kidsOf G 0) z c
+        walk z c = sumOf (kidsOf G 0) n z c
         at : (SV → SV → Maybe TreeFold) → Maybe TreeFold
         at k = normal ds alg (envOf E) (sv-inl sv-unit) >>= λ z → normal ds alg (envOf E) (sv-inr x) >>= λ c → k z c

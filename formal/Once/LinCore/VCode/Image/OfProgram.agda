@@ -199,8 +199,8 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     cv-of (x-b x-lv)                                    = tt
     cv-of (x-b (x-lab _))                               = tt
     cv-of (x-ent _ _)                                   = tt
-    cv-of (x-b (x-s (x-stack () (so-push _ _))))
-    cv-of (x-b (x-s (x-stack () (so-pushz _ _ _))))
+    cv-of (x-b (x-s (x-stack _ (so-push _ _))))       = tt
+    cv-of (x-b (x-s (x-stack _ (so-pushz _ _ _))))    = tt
     cv-of (x-b (x-s (x-stack _ (so-keep _ _))))        = tt
     cv-of (x-b (x-s (x-stack _ (so-pop _ _))))         = tt
 

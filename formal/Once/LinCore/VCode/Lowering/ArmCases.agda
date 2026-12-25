@@ -35,8 +35,9 @@ open import Once.LinCore.Image.Machine fmt bw using (Key; blockᴵ; kbody1; kbod
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty; module Univ; module In)
 open import Once.LinCore.Lower fmt bw using (nameOf)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; needC; needB; cellW; muLay; verdictOf; treeOf; listGate)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; needC; needB; cellW; muLay; verdictOf; treeOf; listGate; walkGate)
 open import Once.LinCore.CoreOpt.Recognise.ListWrite fmt using (listWrite?)
+open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (treeFold?)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (mfold; mcase)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (forward-monoid; general; store-map)
 open import Once.LinCore.CoreOpt.Recognise.Store fmt using (walk-back)
@@ -44,7 +45,7 @@ open import Once.SourcePath using (SrcPath)
 
 module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
   open In U using (CIn)
-  open Lowering U ncty using (lowBlock; armOr; recWrap; listOr; listArm?; lentListArm?; named; listLoop; svCE; module WalkBack; backStep; oneWord; backCode; restored; ownedAfter; lentArmOr; lentBackOr; treeFreeOr; blockFun)
+  open Lowering U ncty using (lowBlock; armOr; recWrap; listOr; listArm?; lentListArm?; walkArm?; lentWalkArm?; treeFoldLoop; named; listLoop; svCE; module WalkBack; backStep; oneWord; backCode; restored; ownedAfter; lentArmOr; lentBackOr; treeFreeOr; blockFun)
 
   -- a property of every function block `j`'s schemas make (`mkFun (e-fn (nameOf j))`, unfolded)
   Named : ℕ → (VFun ℕ → Set) → Set
@@ -88,13 +89,22 @@ module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
   lentListArm-p {P} j ds′ F {E} {A} alg {d} n h =
     listOr-p {P} j (listGate ds′ F alg) (listLoop false j (wsz E) (wsz E ∷ upTo (wsz E)) F A (listWrite? ds′ F alg)) d n h
 
+  -- (the other tree walks B0) a walk's arm, owned and lent
+  walkArm-p : ∀ {P} j {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A) {d} → Named j P → P d → P (listOr j (walkArm? ds′ j F alg) d)
+  walkArm-p {P} j ds′ F {E} {A} alg {d} n h =
+    listOr-p {P} j (walkGate ds′ F alg) (treeFoldLoop true j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) F (treeFold? ds′ F alg)) d n h
+  lentWalkArm-p : ∀ {P} j {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) {d} → Named j P → P d
+                → P (listOr j (lentWalkArm? ds′ j F alg) d)
+  lentWalkArm-p {P} j ds′ F {E} {A} alg {d} n h =
+    listOr-p {P} j (walkGate ds′ F alg) (treeFoldLoop false j (wsz E) (wsz E ∷ upTo (wsz E)) F (treeFold? ds′ F alg)) d n h
+
   -- ★ an owned fold's block function, whatever its verdict: a property of block `j`'s schemas and of the image's
   -- code holds of it
   armOr-p : ∀ {P} j {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) e v
           → Named j P → P (lowBlock j (kfold {at = pa} ds′ F alg) e) → P (armOr ds′ j F {pa = pa} alg e v)
   armOr-p {P} j ds′ F alg e (just (forward-monoid (mfold c g s hf))) n h = n _ _ _
   armOr-p {P} j ds′ F alg e (just (forward-monoid (mcase c z)))      n h = n _ _ _
-  armOr-p {P} j ds′ F alg e (just (general _))                       n h = recWrap-p {P} j _ _ n (listArm-p {P} j ds′ F alg n h)
+  armOr-p {P} j ds′ F alg e (just (general _))                       n h = recWrap-p {P} j _ _ n (walkArm-p {P} j ds′ F alg n (listArm-p {P} j ds′ F alg n h))
   armOr-p {P} j ds′ F {E} {pa = pa} alg e (just (store-map m)) n h =
     backCode-p {P} j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) (ownedAfter (cellW (muLay F) (wsz (LF∙ F (μt F)))) m) m (lowBlock j (kfold {at = pa} ds′ F alg) e) n h
   armOr-p {P} j ds′ F alg e nothing n h = h
@@ -108,7 +118,7 @@ module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
               → Named j P → P (lowBlock j (kbfold {at = pa} ds′ F {E} {A} p alg) e) → P (lentArmOr ds′ j F {E} {A} {pa = pa} p alg e v)
   lentArmOr-p j ds′ F p alg e (just (forward-monoid (mfold c g s hf))) n h = n _ _ _
   lentArmOr-p j ds′ F p alg e (just (forward-monoid (mcase c z)))      n h = n _ _ _
-  lentArmOr-p {P} j ds′ F p alg e (just (general _))                   n h = recWrap-p {P} j _ _ n (lentListArm-p {P} j ds′ F alg n h)
+  lentArmOr-p {P} j ds′ F p alg e (just (general _))                   n h = recWrap-p {P} j _ _ n (lentWalkArm-p {P} j ds′ F alg n (lentListArm-p {P} j ds′ F alg n h))
   lentArmOr-p {P} j ds′ F {E} {pa = pa} p alg e (just (store-map m))   n h =
     lentBackOr-p {P} j (wsz E) m (lowBlock j (kbfold {at = pa} ds′ F p alg) e) n h
   lentArmOr-p j ds′ F p alg e nothing                                  n h = h

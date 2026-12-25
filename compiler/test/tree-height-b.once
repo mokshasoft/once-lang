@@ -1,0 +1,42 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.159, the other tree walks: tree-height's B program: the arm's fold and no other loop (the user, 2026-12-20). The tree
+-- is grown in the unfold's state, one node a round (no fold builds it), each node's right child a leaf, so a left
+-- spine of 12 nodes, height 12; folded lent, then consumed by the same fold: 12 + 7 * 12.
+-- Expected: exit 96
+
+import I.Linux.Syscalls as S
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+hiL : Int * (Int * Int) -> Unit -> Int
+hiL t _ = fst t + 1
+
+hiR : Int * (Int * Int) -> Unit -> Int
+hiR t _ = snd (snd t) + 1
+
+hiNode : Int * (Int * Int) -> Int
+hiNode t = case (hiL t) (hiR t) (fst t < snd (snd t))
+
+heightT : Mu (K Unit + Id * (K Int * Id)) -> Int
+heightT = cata (case zeroI hiNode)
+
+both : Mu (K Unit + Id * (K Int * Id)) -> Int
+both t = heightT t + 7 * heightT t
+
+stop : Int * Mu (K Unit + Id * (K Int * Id)) -> Unit -> Int + Void
+stop p _ = inl (both (snd p) % 256)
+
+next : Int * Mu (K Unit + Id * (K Int * Id)) -> Unit -> Void + Int * Mu (K Unit + Id * (K Int * Id))
+next p _ = inr (fst p + 1, In (inr (snd p, (fst p, In (inl unit)))))
+
+step : Int * Mu (K Unit + Id * (K Int * Id)) -> Int + Int * Mu (K Unit + Id * (K Int * Id))
+step p = case (next p) (stop p) (fst p == 13)
+
+build : Eff (Int * Mu (K Unit + Id * (K Int * Id))) Int
+build = ana step
+
+main : Eff Unit Void
+main = exit@S . (build . (\_ -> (1, In (inl unit))))

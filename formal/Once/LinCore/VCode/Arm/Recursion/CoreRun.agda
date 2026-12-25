@@ -239,11 +239,16 @@ rec-inv ds {E} F {A = A} alg q =
 -- 4. ★★ The run, by structural induction on the tree
 ------------------------------------------------------------------------
 
-module Induction {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone ⊕f G) A) A)
-                 (fG : Flat G) (kids : (1 <ᵇ length (kidsOf G 0)) ≡ true) (wA : Words A) {z c : SV}
-                 (nilS : normal ds alg (envOf E) (sv-inl sv-unit) ≡ just z)
-                 (nodeS : normal ds alg (envOf E) (sv-inr (nodeIn A G)) ≡ just c)
-                 (e : MV E) where
+-- (the other tree walks W6) GENERIC IN THE NODE'S INPUT: a layer of symbols `nodeX` standing for a layer's value at its
+-- symbols `syms` (`mtX`); the recursion's is `nodeIn` (`Induction`, below), a tree walk's `treeFold?`'s own
+-- (the other tree walks, map B) generic in the symbols' assignment `σ` too: a written tree's children's answers are
+-- trees, not words (`Arm.TreeWrite.CoreRun`); `InductionG` (below) is it at words' symbols
+module InductionA {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone ⊕f G) A) A)
+                  (fG : Flat G) (kids : (1 <ᵇ length (kidsOf G 0)) ≡ true) {z c : SV}
+                  (nilS : normal ds alg (envOf E) (sv-inl sv-unit) ≡ just z)
+                  (nodeX : SV) (σ : MV (LF∙ G A) → Asg) (noσ : ∀ y → NoFn (σ y)) (mtX : ∀ y → Mt (σ y) nodeX (LF∙ G A) y)
+                  (nodeS : normal ds alg (envOf E) (sv-inr nodeX) ≡ just c)
+                  (e : MV E) where
 
   F : LF
   F = Kone ⊕f G
@@ -270,8 +275,7 @@ module Induction {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) (alg : Tm Γ E (LF�
       in rout (r-cata now (m-inl (fm-gives m-one)) (go-on (Out.run o))) (Out.nio o) (pick-none G kids , tt , Out.pl o) (Out.r0 o)
     fold (mmu i (minr x)) n =
       let mo = mapL fG x n
-          ss = layerSyms wA fG 0 a₀ (MapOut.y mo)
-          o  = normal-sound {σS ss} (noS ss) alg (MapOut.n′ mo) nodeS (env-mt e) (m-inr (mt-layer wA fG 0 a₀ (MapOut.y mo) ss (λ m → m)))
+          o  = normal-sound {σ (MapOut.y mo)} (noσ (MapOut.y mo)) alg (MapOut.n′ mo) nodeS (env-mt e) (m-inr (mtX (MapOut.y mo)))
       in rout (r-cata now (m-inr (fm-gives (MapOut.rm mo))) (go-on (Out.run o)))
               (nio-++ (MapOut.t mo) (Out.t o) (MapOut.nio mo) (Out.nio o)) (pick-none G kids , MapOut.pl mo , Out.pl o)
               (cong₂ _+_ (MapOut.r0 mo) (Out.r0 o))
@@ -286,6 +290,23 @@ module Induction {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) (alg : Tm Γ E (LF�
       in mout (m-pair (MapOut.rm m₁) (go-on (fm-gives (MapOut.rm m₂))))
               (nio-++ (MapOut.t m₁) (MapOut.t m₂) (MapOut.nio m₁) (MapOut.nio m₂)) (MapOut.pl m₁ , MapOut.pl m₂)
               (cong₂ _+_ (MapOut.r0 m₁) (MapOut.r0 m₂))
+
+module InductionG {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone ⊕f G) A) A)
+                  (fG : Flat G) (kids : (1 <ᵇ length (kidsOf G 0)) ≡ true) {z c : SV}
+                  (nilS : normal ds alg (envOf E) (sv-inl sv-unit) ≡ just z)
+                  (nodeX : SV) (syms : MV (LF∙ G A) → Syms) (mtX : ∀ y → Mt (σS (syms y)) nodeX (LF∙ G A) y)
+                  (nodeS : normal ds alg (envOf E) (sv-inr nodeX) ≡ just c)
+                  (e : MV E)
+  = InductionA ds pa alg fG kids nilS nodeX (λ y → σS (syms y)) (λ y → noS (syms y)) mtX nodeS e
+
+-- ★★ the recursion's: the node's input `nodeIn`, its symbols the layer's (`layerSyms`, `mt-layer`)
+module Induction {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone ⊕f G) A) A)
+                 (fG : Flat G) (kids : (1 <ᵇ length (kidsOf G 0)) ≡ true) (wA : Words A) {z c : SV}
+                 (nilS : normal ds alg (envOf E) (sv-inl sv-unit) ≡ just z)
+                 (nodeS : normal ds alg (envOf E) (sv-inr (nodeIn A G)) ≡ just c)
+                 (e : MV E)
+  = InductionG ds pa alg fG kids nilS (nodeIn A G) (layerSyms wA fG 0 (proj₂ (layIn G 0)))
+               (λ y → mt-layer wA fG 0 (proj₂ (layIn G 0)) y (layerSyms wA fG 0 (proj₂ (layIn G 0)) y) (λ m → m)) nodeS e
 
 -- ★★ (R3) a fold the recogniser read runs in the core, on any tree
 rec-run : ∀ {Γ} (ds : Defs Γ) {E F A} (pa : SrcPath) (alg : Tm Γ E (LF∙ F A) A) → RecInv ds F alg
@@ -319,12 +340,14 @@ mt-layerS {A} wA (f-pair {G} {H} fg fh) i a (mpair x y) ss s =
   m-pair (mt-layerS wA fg i a x ss (⊆ˡ s))
          (mt-layerS wA fh (proj₁ (proj₂ (Layer.layer A G i a))) (proj₂ (proj₂ (Layer.layer A G i a))) y ss (⊆ʳ {layerSymsS wA fg i a x} s))
 
-module InductionB {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) {p : lentOn ≡ true}
-                  (alg : Tm Γ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) A) A)
-                  (fG : Flat G) (wA : Words A) {z c : SV}
-                  (nilS : normal ds alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inl sv-unit) ≡ just z)
-                  (nodeS : normal ds alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inr (nodeIn A G)) ≡ just c)
-                  (e : MV E) where
+-- (the other tree walks W6) GENERIC IN THE NODE'S INPUT, as `InductionG`: the recursion's `InductionB` (below)
+module InductionBG {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) {p : lentOn ≡ true}
+                   (alg : Tm Γ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) A) A)
+                   (fG : Flat G) {z c : SV}
+                   (nilS : normal ds alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inl sv-unit) ≡ just z)
+                   (nodeX : SV) (syms : MV (LF∙ (shapeF G) A) → Syms) (mtX : ∀ y → Mt (σS (syms y)) nodeX (LF∙ (shapeF G) A) y)
+                   (nodeS : normal ds alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inr nodeX) ≡ just c)
+                   (e : MV E) where
   F : LF
   F = Kone ⊕f G
 
@@ -350,9 +373,8 @@ module InductionB {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) {p : lentOn ≡ tru
       in rout (r-bcata (b-inl (fm-gives b-one)) (go-on (Out.run o))) (Out.nio o) (tt , Out.pl o) (Out.r0 o)
     foldB (mmu i (minr x)) n =
       let mo = mapLB fG x n
-          ss = layerSymsS wA fG 0 a₀ (MapOutB.y mo)
-          o  = normal-sound {σS ss} (noS ss) alg (MapOutB.n′ mo) nodeS (env-mt (mpair (minr x) e))
-                 (m-inr (mt-layerS wA fG 0 a₀ (MapOutB.y mo) ss (λ m → m)))
+          ss = syms (MapOutB.y mo)
+          o  = normal-sound {σS ss} (noS ss) alg (MapOutB.n′ mo) nodeS (env-mt (mpair (minr x) e)) (m-inr (mtX (MapOutB.y mo)))
       in rout (r-bcata (b-inr (fm-gives (MapOutB.rm mo))) (go-on (Out.run o)))
               (nio-++ (MapOutB.t mo) (Out.t o) (MapOutB.nio mo) (Out.nio o)) (MapOutB.pl mo , Out.pl o)
               (cong₂ _+_ (MapOutB.r0 mo) (Out.r0 o))
@@ -368,15 +390,29 @@ module InductionB {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) {p : lentOn ≡ tru
                (nio-++ (MapOutB.t m₁) (MapOutB.t m₂) (MapOutB.nio m₁) (MapOutB.nio m₂)) (MapOutB.pl m₁ , MapOutB.pl m₂)
                (cong₂ _+_ (MapOutB.r0 m₁) (MapOutB.r0 m₂))
 
+module InductionB {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) {p : lentOn ≡ true}
+                  (alg : Tm Γ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) A) A)
+                  (fG : Flat G) (wA : Words A) {z c : SV}
+                  (nilS : normal ds alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inl sv-unit) ≡ just z)
+                  (nodeS : normal ds alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inr (nodeIn A G)) ≡ just c)
+                  (e : MV E)
+  = InductionBG ds pa {p} alg fG nilS (nodeIn A G) (layerSymsS wA fG 0 (proj₂ (layIn G 0)))
+                (λ y → mt-layerS wA fG 0 (proj₂ (layIn G 0)) y (layerSymsS wA fG 0 (proj₂ (layIn G 0)) y) (λ m → m)) nodeS e
+
 -- ★★ (R3, lent) the lent fold's run, where the recursion read its algebra
 rec-runB : ∀ {Γ} (ds : Defs Γ) {E F A} (pa : SrcPath) {p : lentOn ≡ true} (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
          → RecInv ds F alg → ∀ e v n → RecOutW ds pa (borrows p) alg (mpair v e) mone n
 rec-runB ds pa {p} alg (rinv (layered fG kids) wA nilS nodeS) e = InductionB.foldB ds pa {p} alg fG wA nilS nodeS e
 
 -- …at the lent slot's value (the tree beside the environment) and the unit argument
+-- (the other tree walks W6) any lent run, at the lent slot's value
+atB : ∀ {Γ} {ds : Defs Γ} {E F A} {pa : SrcPath} {p : lentOn ≡ true} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A}
+    → (∀ e v n → RecOutW ds pa (borrows p) alg (mpair v e) mone n) → ∀ (u : MV (μt F ⊗t E)) (a : MV One) n → RecOutW ds pa (borrows p) alg u a n
+atB run (mpair v e) mone n = run e v n
+
 runB-at : ∀ {Γ} (ds : Defs Γ) {E F A} (pa : SrcPath) {p : lentOn ≡ true} (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
         → RecInv ds F alg → ∀ (u : MV (μt F ⊗t E)) (a : MV One) n → RecOutW ds pa (borrows p) alg u a n
-runB-at ds pa {p} alg I (mpair v e) mone n = rec-runB ds pa {p} alg I e v n
+runB-at ds pa {p} alg I = atB (rec-runB ds pa {p} alg I)
 
 -- ★ (L1) the lent fold's nil answer: nil's normal form's value at no symbol (as `nil-mt`)
 nil-mtB : ∀ {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) {p : lentOn ≡ true}

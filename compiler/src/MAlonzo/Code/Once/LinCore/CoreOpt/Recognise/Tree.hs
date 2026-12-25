@@ -69,7 +69,7 @@ d_SV_782 a0 = ()
 -- Once.LinCore.CoreOpt.Recognise.Tree.TreeFold
 d_TreeFold_840 a0 = ()
 data T_TreeFold_840
-  = C_tsum_846 MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774
+  = C_tsum_846 MAlonzo.Code.Once.LinCore.Core.Syntax.T_Sig_682
                [MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774] |
     C_thgt_854 Integer
                MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774
@@ -474,19 +474,7 @@ du_terms_1044 v0 v1 v2 v3 v4 v5
                (coe du_own_928 (coe v0) (coe v1)) (coe v5))))
       (coe
          MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
-         (coe
-            C_tsum_846
-            (coe
-               MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.C_sv'45'op_792 (coe v3)
-               (coe
-                  MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.C_sv'45'pair_778
-                  (coe
-                     MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.C_sv'45'var_784
-                     (coe (1 :: Integer)))
-                  (coe
-                     MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.C_sv'45'var_784
-                     (coe (0 :: Integer)))))
-            (coe v5)))
+         (coe C_tsum_846 (coe v3) (coe v5)))
       (coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18)
 -- Once.LinCore.CoreOpt.Recognise.Tree.plusK
 d_plusK_1052 ::

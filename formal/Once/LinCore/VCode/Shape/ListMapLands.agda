@@ -105,7 +105,7 @@ module LL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
            → LAM.ListOwed ds′ pa alg
   list-cov {ds′ = ds′} {E} {b₁} {b₂} {pa} {alg} l C pl = record
     { o-run  = FMp.orunM (CMm.CovM.R C)
-    ; o-call = λ V iv ij _ n″ inv″ → LCm.list-callO (FMp.orunM (CMm.CovM.R C)) fn V iv ij n″ inv″ }
+    ; o-call = λ V iv ij _ _ n″ inv″ → LCm.list-callO (FMp.orunM (CMm.CovM.R C)) fn V iv ij n″ inv″ }
     where
       fn : ∀ (p : (bsig (just E) (μt (Kone ⊕f (Kb b₁ ⊗f Idf))) (μt (Kone ⊕f (Kb b₂ ⊗f Idf))) , kfold {at = pa} ds′ (Kone ⊕f (Kb b₁ ⊗f Idf)) alg) ∈ allK U)
          → LCm.ListFnRun ds′ pa alg (FMp.orunM (CMm.CovM.R C)) (nameOf (idx p))
@@ -121,7 +121,7 @@ module LL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
             → LAM.ListOwedW ds′ pa (borrows {Kone ⊕f (Kb b₁ ⊗f Idf)} {E} p) alg
   list-covB {ds′ = ds′} {E} {b₁} {b₂} {pa} {p} {alg} l C pl = record
     { o-run  = FMBp.orunMB (CMB.CovMB.R C)
-    ; o-call = λ V iv ij fok n″ inv″ → LCm.list-callB (FMBp.orunMB (CMB.CovMB.R C)) fn V iv ij fok n″ inv″ }
+    ; o-call = λ V iv ij fok _ n″ inv″ → LCm.list-callB (FMBp.orunMB (CMB.CovMB.R C)) fn V iv ij fok n″ inv″ }
     where
       fn : ∀ (q : (bsig (just (μt (Kone ⊕f (Kb b₁ ⊗f Idf)) ⊗t E)) One (μt (Kone ⊕f (Kb b₂ ⊗f Idf))) , kbfold {at = pa} ds′ (Kone ⊕f (Kb b₁ ⊗f Idf)) p alg) ∈ allK U)
          → LCm.ListFnRunB ds′ pa p alg (FMBp.orunMB (CMB.CovMB.R C)) (nameOf (idx q))

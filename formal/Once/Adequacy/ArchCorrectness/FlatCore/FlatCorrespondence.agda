@@ -259,6 +259,18 @@ record HeapView : Set₁ where
     dom-slotted   : ∀ {hl : HeapLocation} → HDom hl → Slotted (haddr hl)
 open HeapView
 
+-- (the other tree walks W2) A WORD'S ROOM: the frontier below a stack pointer at a whole word is a word below it (both
+-- at whole words: `front-slotted`, the frames' `FrameBounds.run-frames`) — what a checked push's `frontier < sp` gives
+room-word : ∀ (hv : HeapView) {sp : ℕ} → hfront hv < sp → Slotted sp → hfront hv + slot-size ≤ sp
+room-word hv {sp} lt (m , refl) = go (front-slotted hv) lt
+  where
+    go : Slotted (hfront hv) → hfront hv < m * slot-size → hfront hv + slot-size ≤ m * slot-size
+    go (k , e) l =
+      subst (λ h → h + slot-size ≤ m * slot-size) (sym e)
+        (subst (_≤ m * slot-size) (+-comm slot-size (k * slot-size))
+           (Data.Nat.Properties.*-monoˡ-≤ slot-size (Data.Nat.Properties.*-cancelʳ-< slot-size k m
+              (subst (_< m * slot-size) e l))))
+
 -- D488 (a3): A NEW FLOOR for the stack mark (a descent): the frontier is at or below it
 record Floor (hv : HeapView) (lo' : ℕ) : Set where
   constructor mkFloor

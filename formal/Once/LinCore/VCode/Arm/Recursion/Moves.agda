@@ -40,6 +40,7 @@ module Once.LinCore.VCode.Arm.Recursion.Moves (fmt : TargetNum) (ans : FFIAnswer
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VCode; VIns; _⨾_; vmov; module Machine; module Step)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
+open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (rets)
 import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Trace.Residue
 import Once.LinCore.VCode.Sim.Names
@@ -128,7 +129,7 @@ module MV {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   movC ps = map (λ p → vmov (proj₁ p) (proj₂ p)) ps
 
   -- `moves′`'s code, as the moved pairs'
-  moves′-eq : ∀ own x wC w ks g nils nodes ds ss → TreeRecCode.moves′ own x wC w ks g nils nodes ds ss ≡ movC (moved ds ss)
+  moves′-eq : ∀ own x wC w ks g nils nodes ds ss → TreeRecCode.moves′ own x wC w ks g nils nodes rets ds ss ≡ movC (moved ds ss)
   moves′-eq own x wC w ks g nils nodes ds ss = go (moved ds ss)
     where
       go : ∀ ps → zipWith vmov (map proj₁ ps) (map proj₂ ps) ≡ movC ps

@@ -119,6 +119,9 @@ module VopShape (ldConst : ∀ {b} → Lit b → AbstractInstr) where
   vopS (vkeep s) = true
   vopS (vpop d)  = true
   vopS (vroom n) = true
+  -- (the other tree walks W5) …and a word pushed, from a name or a cell unless null (a walk's worklist)
+  vopS (vpush s) = true
+  vopS (vpushz p j) = true
   -- (plan 0.159 C2) …and called, its own recursion's top call (`c-call-top`: the callee asks its own room)
   vopS (vcallt f as rs) = true
   {-# CATCHALL #-}

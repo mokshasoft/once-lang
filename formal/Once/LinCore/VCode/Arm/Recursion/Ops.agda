@@ -70,11 +70,12 @@ open import Once.LinCore.Image.Machine fmt bw using (Key; kfold; kbfold; kbody1;
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; store-map)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.CoreOpt.Normalise fmt using (normal; envOf; cap)
-open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Recursion; recursion; recursion?; wordsOf; answer; module Layer; widthOf; straight)
+open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Recursion; recursion; recursion?; wordsOf; answer; module Layer; widthOf; straight;
+  Answer; rets; pick; picked; pickParts; pick-cs)
 import Data.Bool.ListAction
 import Once.LinCore.VCode.Compile.Lower
 import Once.LinCore.Core.Values
-open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layerOf; layIn; kidsOf; flatL)
+open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layerOf; layIn; kidsOf; flatL; treeFold?)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd; isMul)
 
 module RO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
@@ -87,6 +88,8 @@ module RO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   OpsV : SV → Set
   OpsV (sv-op s a)   = s ∈ Univ.ops U × OpsV a
   OpsV (sv-pair a b) = OpsV a × OpsV b
+  -- (a test's: its parts', each read apart by a pick, plan 0.159 height (b))
+  OpsV (sv-cond c a b) = OpsV c × OpsV a × OpsV b
   {-# CATCHALL #-}
   OpsV v             = ⊤
 
@@ -192,9 +195,9 @@ module RO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   FunsOK nothing   = ⊤
   FunsOK (just fs) = All (AllF (OpIn U)) fs
 
-  module T (own : Bool) (x wC w : ℕ) (ks : List ℕ) (g : CanonicalName) (nils nodes : List SV) (on : All OpsV nils) where
+  module T (own : Bool) (x wC w : ℕ) (ks : List ℕ) (g : CanonicalName) (nils nodes : List SV) (tl : Answer) (on : All OpsV nils) where
     open Lowering U ncty using (module TreeRecCode)
-    module TR = TreeRecCode own x wC w ks g nils nodes
+    module TR = TreeRecCode own x wC w ks g nils nodes tl
 
     private
       hd-ok : ∀ j {zs : List SV} → All OpsV zs → OpsV (Data.Maybe.Base.fromMaybe (sv-lit {int} (+ 0)) (Data.List.Base.head (Data.List.Base.drop j zs)))
@@ -493,11 +496,26 @@ module RO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     lastL-ok : ∀ i c → CI c → CI (TR.lastL i c)
     lastL-ok i c oc = if-ok {P = CI} own oc (tt , oc)
 
+    -- (the answer given: a branch or a return, and returns)
+    endC-ok : ∀ k t rn → CI (TR.endC k t rn)
+    endC-ok k pick (a ∷ b ∷ c ∷ r) = tt
+    endC-ok k pick (a ∷ b ∷ [])    = tt
+    endC-ok k pick (a ∷ [])        = tt
+    endC-ok k pick []              = tt
+    endC-ok k rets rn              = tt
+
+    endBs-ok : ∀ t rn → All CI (TR.endBs t rn)
+    endBs-ok pick (a ∷ b ∷ c ∷ r) = tt ∷ tt ∷ []
+    endBs-ok pick (a ∷ b ∷ [])    = []
+    endBs-ok pick (a ∷ [])        = []
+    endBs-ok pick []              = []
+    endBs-ok rets rn              = []
+
     lastJ-ok : ∀ k i hs hs′ j → JoinOK j → KidsOK (TR.lastJ k i hs hs′ j)
     lastJ-ok k i hs hs′ (just (cc , nc , rc , rn , fr)) (occ , onc , orc) =
       lastT-ok k i fr
       , keeps-ok hs _ (lastL-ok i _ (tt , pops-ok hs′ _ (seqI-ok cc _ occ tt)))
-        ∷ seqI-ok nc _ onc tt ∷ seqI-ok rc _ orc tt ∷ []
+        ∷ seqI-ok nc _ onc tt ∷ seqI-ok rc _ orc (endC-ok k tl rn) ∷ endBs-ok tl rn
     lastJ-ok k i hs hs′ nothing o = tt
 
     preL-ok : ∀ k i before (j : List (VIns ℕ) × List (VIns ℕ) × List (VIns ℕ) × List ℕ × ℕ) → JoinOK (just j) → ∀ m → KidsOK m
@@ -611,7 +629,7 @@ module RO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     ok-ops (ok-lamωᶜ _ _ _)    = tt
     ok-ops (ok-ct _)           = tt
     ok-ops (ok-in _)           = tt
-    ok-ops (ok-cond _ _ _)     = tt
+    ok-ops (ok-cond oc oa ob)  = ok-ops oc , ok-ops oa , ok-ops ob
 
     MP : ∀ {X : Set} → (X → Set) → Maybe X → Set
     MP P nothing  = ⊤
@@ -749,6 +767,17 @@ module RO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     RQ : Recursion → Set
     RQ r = All OpsV (Recursion.nils r) × All OpsV (Recursion.nodes r)
 
+    -- (a pick's words: the test's parts)
+    picked-ops : ∀ m w zs cs → All OpsV zs → All OpsV cs → MP RQ (picked m w zs cs)
+    picked-ops m w zs cs oz oc = by (pickParts m w cs) refl
+      where
+        parts : ∀ {a b c} → All OpsV (sv-cond c a b ∷ []) → All OpsV (a ∷ b ∷ c ∷ [])
+        parts ((oc′ , oa , ob) ∷ []) = oa ∷ ob ∷ oc′ ∷ []
+        by : ∀ t → pickParts m w cs ≡ t
+           → MP RQ (Data.Maybe.Base.map (λ t → recursion 1 zs (proj₁ t ∷ proj₁ (proj₂ t) ∷ proj₂ (proj₂ t) ∷ []) pick) t)
+        by (just (a , b , c)) e = oz , parts (Relation.Binary.PropositionalEquality.Core.subst (All OpsV) (pick-cs m w cs e) oc)
+        by nothing            e = tt
+
     rec-ops : ∀ {Γ E X A} (ds : Defs Γ) F (alg : Tm Γ E X A) {Es S T} {k : Codeᴵ (E ∷ Es ∣ A ∷ S) T}
             → (∀ {G} → layerOf F ≡ just G → LayIn A X G) → CIn (compᴵ ds alg k) → MP RQ (recursion? ds F alg)
     rec-ops {E = E} {A = A} ds F alg li c =
@@ -758,20 +787,21 @@ module RO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       bind-ok (normal ds alg (envOf E) (sv-inr (proj₁ (Layer.layer A G 0 (proj₂ (layIn G 0)))))) _ λ cc ec →
       bind-ok (wordsOf A z) _ λ zs ezs →
       bind-ok (wordsOf A cc) _ λ cs ecs →
-      if-ok {P = MP RQ} (Data.Bool.ListAction.all (straight 0) zs ∧ Data.Bool.ListAction.all (straight (proj₂ (layIn G 0) + length (kidsOf G 0) Data.Nat.Base.* w)) cs)
-        ( words-ops A z (nrm-ok _ (nf-ops cap ds alg c cap (envOf-ok E) (proj₁ (li eG))) ez) ezs
-        , words-ops A cc (nrm-ok _ (nf-ops cap ds alg c cap (envOf-ok E) (proj₂ (li eG))) ec) ecs)
-        tt
+      let ZS = words-ops A z (nrm-ok _ (nf-ops cap ds alg c cap (envOf-ok E) (proj₁ (li eG))) ez) ezs
+          CS = words-ops A cc (nrm-ok _ (nf-ops cap ds alg c cap (envOf-ok E) (proj₂ (li eG))) ec) ecs
+      in if-ok {P = MP RQ} (Data.Bool.ListAction.all (straight 0) zs ∧ Data.Bool.ListAction.all (straight (proj₂ (layIn G 0) + length (kidsOf G 0) Data.Nat.Base.* w)) cs)
+           (ZS , CS)
+           (if-ok {P = MP RQ} (Data.Bool.ListAction.all (straight 0) zs) (picked-ops (proj₂ (layIn G 0) + length (kidsOf G 0) Data.Nat.Base.* w) w zs cs ZS CS) tt)
 
     -- ★★ the tree recursion's functions hold only the universe's ops
-    treeAt-ops : ∀ own j x ps F w zs cs wC m → All OpsV zs → All OpsV cs → FunsOK (Lowering.treeAt U ncty own j x ps F w zs cs wC m)
-    treeAt-ops own j x ps F w zs cs wC (just (p , qs)) oz oc =
+    treeAt-ops : ∀ own j x ps F w zs cs tl wC m → All OpsV zs → All OpsV cs → FunsOK (Lowering.treeAt U ncty own j x ps F w zs cs tl wC m)
+    treeAt-ops own j x ps F w zs cs tl wC (just (p , qs)) oz oc =
       if-ok {P = FunsOK} (Lowering.treeFields U ncty F Data.Nat.Base.≡ᵇ wC)
-        (T.fns-ops own x wC w (p ∷ Data.List.Base.reverse qs) (Once.LinCore.Lower.nameR fmt bw j) zs cs oz oc j ps) tt
-    treeAt-ops own j x ps F w zs cs wC nothing oz oc = tt
+        (T.fns-ops own x wC w (p ∷ Data.List.Base.reverse qs) (Once.LinCore.Lower.nameR fmt bw j) zs cs tl oz oc j ps) tt
+    treeAt-ops own j x ps F w zs cs tl wC nothing oz oc = tt
 
     tree-ops : ∀ own j x ps F m → MP RQ m → FunsOK (Lowering.treeRecursion U ncty own j x ps F m)
-    tree-ops own j x ps F (just (recursion w zs cs)) (oz , oc) = treeAt-ops own j x ps F w zs cs (Once.LinCore.VCode.Compile.Lower.cellW fmt bw (Once.LinCore.VCode.Compile.Lower.muLay fmt bw F) (Once.LinCore.Core.Values.wsz fmt bw (LF∙ F (μt F)))) (Once.LinCore.VCode.Compile.Lower.treeOf fmt bw F) oz oc
+    tree-ops own j x ps F (just (recursion w zs cs tl)) (oz , oc) = treeAt-ops own j x ps F w zs cs tl (Once.LinCore.VCode.Compile.Lower.cellW fmt bw (Once.LinCore.VCode.Compile.Lower.muLay fmt bw F) (Once.LinCore.Core.Values.wsz fmt bw (LF∙ F (μt F)))) (Once.LinCore.VCode.Compile.Lower.treeOf fmt bw F) oz oc
     tree-ops own j x ps F nothing o = tt
 
     ------------------------------------------------------------------------
@@ -810,6 +840,11 @@ module RO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     gate-shut true  (just x) r ()
     gate-shut true  nothing  r e = refl
 
+    -- (the other tree walks B0) the recursion's gate shuts a walk's
+    walk-shut : ∀ {X : Set} (m : Maybe X) r → Data.Maybe.Base.is-nothing m ∧ r ≡ true → Data.Maybe.Base.is-just m ≡ false
+    walk-shut (just x) r ()
+    walk-shut nothing  r e = refl
+
     -- a verdict a recursion's gate passed is `general`
     gen-arm : ∀ (P : Maybe Verdict → Set) v → Once.LinCore.VCode.Compile.Lower.genOf fmt bw v ≡ true → (∀ g → P (just (general g))) → P v
     gen-arm P (just (general g))        e h = h g
@@ -825,21 +860,25 @@ module RO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     rec-arm κ@(kfold ds F {E} {A} alg) r a low j ev =
       gen-arm (λ v → AllF OI′ (Lowering.armOr U ncty ds j F alg ev v)) (Once.LinCore.VCode.Compile.Lower.verdictOf fmt bw κ) (∧-l r)
         (λ g → wrap-ops j _ _ (form-ops true j (wsz E) (Data.List.Base.upTo (wsz E) ++ wsz E ∷ []) ds F alg (lay-in F) a)
+                 (Relation.Binary.PropositionalEquality.Core.subst (λ w → AllF OI′ (Lowering.listOr U ncty j w (Lowering.listOr U ncty j (Lowering.listArm? U ncty ds j F alg) (Lowering.lowBlock U ncty j κ ev))))
+                    (sym (Lowering.walkArm-off U ncty ds j F alg (walk-shut (treeFold? ds F alg) _ (∧-r (Once.LinCore.VCode.Compile.Lower.genOf fmt bw (Once.LinCore.VCode.Compile.Lower.verdictOf fmt bw κ)) r))))
                  (Relation.Binary.PropositionalEquality.Core.subst (λ l → AllF OI′ (Lowering.listOr U ncty j l (Lowering.lowBlock U ncty j κ ev)))
                     (sym (Lowering.listArm-off U ncty ds j F alg
                        (gate-shut _ (listWrite? ds F alg) _
                           (∧-r (Once.LinCore.VCode.Compile.Lower.genOf fmt bw (Once.LinCore.VCode.Compile.Lower.verdictOf fmt bw κ)) r))))
-                    (low j ev)))
+                    (low j ev))))
       , rec-more j (Once.LinCore.VCode.Compile.Lower.genOf fmt bw (Once.LinCore.VCode.Compile.Lower.verdictOf fmt bw κ)) (∧-l r) _
           (form-ops true j (wsz E) (Data.List.Base.upTo (wsz E) ++ wsz E ∷ []) ds F alg (lay-in F) a)
     rec-arm κ@(kbfold ds F {E} {A} p alg) r a low j ev =
       gen-arm (λ v → AllF OI′ (Lowering.lentArmOr U ncty ds j F p alg ev v)) (Once.LinCore.VCode.Compile.Lower.verdictOf fmt bw κ) (∧-l r)
         (λ g → wrap-ops j _ _ (form-ops false j (wsz E) (wsz E ∷ Data.List.Base.upTo (wsz E)) ds F alg (lay-inS F) a)
+                 (Relation.Binary.PropositionalEquality.Core.subst (λ w → AllF OI′ (Lowering.listOr U ncty j w (Lowering.listOr U ncty j (Lowering.lentListArm? U ncty ds j F alg) (Lowering.lowBlock U ncty j κ ev))))
+                    (sym (Lowering.lentWalkArm-off U ncty ds j F alg (walk-shut (treeFold? ds F alg) _ (∧-r (Once.LinCore.VCode.Compile.Lower.genOf fmt bw (Once.LinCore.VCode.Compile.Lower.verdictOf fmt bw κ)) r))))
                  (Relation.Binary.PropositionalEquality.Core.subst (λ l → AllF OI′ (Lowering.listOr U ncty j l (Lowering.lowBlock U ncty j κ ev)))
                     (sym (Lowering.lentListArm-off U ncty ds j F alg
                        (gate-shut _ (listWrite? ds F alg) _
                           (∧-r (Once.LinCore.VCode.Compile.Lower.genOf fmt bw (Once.LinCore.VCode.Compile.Lower.verdictOf fmt bw κ)) r))))
-                    (low j ev)))
+                    (low j ev))))
       , rec-more j (Once.LinCore.VCode.Compile.Lower.genOf fmt bw (Once.LinCore.VCode.Compile.Lower.verdictOf fmt bw κ)) (∧-l r) _
           (form-ops false j (wsz E) (wsz E ∷ Data.List.Base.upTo (wsz E)) ds F alg (lay-inS F) a)
     rec-arm (kbody1 _ _ _) () a low j ev
