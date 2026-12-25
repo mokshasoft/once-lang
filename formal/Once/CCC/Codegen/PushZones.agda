@@ -26,7 +26,7 @@ module Once.CCC.Codegen.PushZones {FS : FrameSemantics} where
 
 open import Once.CCC.Machine.SMCore
   using (AbstractInstr; AbstractTrace; instr-ctrl; instr-load; instr-store; instr-reg-op; instr-room; instr-list
-        ; s-reg; s-word; s-addr-at; s-tag; s-const; p-at; p-rec; l-link; l-room
+        ; s-reg; s-word; s-addr-at; s-tag; s-const; p-at; p-rec; l-link; l-room; l-bumpt; l-fits
         ; c-entry; c-start; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-ret; c-pop; c-keep; c-call-top; c-push; c-push-at)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Data.Bool using (Bool; true; false)
@@ -81,6 +81,10 @@ pushOnly (instr-ctrl (c-call-top _)) = true
 -- (the other tree walks W5) a walk's checked pushes: in its region only
 pushOnly (instr-ctrl (c-push _))     = true
 pushOnly (instr-ctrl (c-push-at _ _)) = true
+-- (D833 option a) a cell bumped under the stack pointer, and the limit read where the function is left: a push
+-- function's own (outside, the allocation is the class's, `instr-alloc-heap`)
+pushOnly (instr-list (l-bumpt _ _)) = true
+pushOnly (instr-list l-fits)        = true
 {-# CATCHALL #-}
 pushOnly _                           = false
 

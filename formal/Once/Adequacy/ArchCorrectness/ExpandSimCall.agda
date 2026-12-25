@@ -27,7 +27,7 @@ open import Data.Nat using (ℕ; suc; _+_; _≤_; _<_)
 import Data.Nat.Properties
 open import Data.Product.Base using (Σ; _×_; _,_)
 open import Data.Sum.Base using (_⊎_)
-open import Data.Bool.Base using (false)
+open import Data.Bool.Base using (false; true)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.String.Base using (String)
 open import Relation.Nullary.Negation.Core using (¬_)
@@ -74,6 +74,8 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
            (ks-sz  : ∀ k → k ∈ ks → Sz k)
            (sz     : ∀ q′ k → (Σ AbstractReg λ ar → fetch T q′ ≡ just (instr-alloc-heap ar k)) ⊎ (fetch T q′ ≡ just (instr-free-heap k)) → k ∈ ks)
            (szc    : ∀ q′ k {cf cl} → fetch T q′ ≡ just (instr-free-chain k cf cl) → k ∈ ks)
+           -- (D833 option a) a push function's bump, inline: its size's class
+           (szb    : ∀ q′ r k → fetch T q′ ≡ just (instr-list (l-bumpt r k)) → k ∈ ks)
            (nj     : ∀ q′ i m → fetch T q′ ≡ just i → JumpsTo i m → ¬ skip-label ≡ m)
            (nc     : ∀ q′ i f → fetch T q′ ≡ just i → FnCall i f → NotR (e-fn f))
            -- (plan 0.159) by call, an allocation writes Output, the routine's (Emit's `alloc-any` false)
@@ -233,8 +235,17 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
                       clash ()
 
       -- its allocations and frees: the routines', at the sizes of `ks`
-      sz-alloc′ : ∀ n ar k → fetch P′ n ≡ just (instr-alloc-heap ar k) → Sz k
-      sz-alloc′ n ar k f = go (where-P′ n _ f)
+      sz-alloc′ : ∀ n t ar k → fetch P′ n ≡ just (allocI t ar k) → Sz k
+      sz-alloc′ n true ar k f = go (where-P′ n _ f)
+        where go : WhereP′ n (instr-list (l-bumpt ar k)) → Sz k
+              go (w-start _ ())
+              go (w-jmp _ ())
+              go (w-rou j _ r) = ⊥-elim (no (rou ks j _ r))
+                where no : RouI ks (instr-list (l-bumpt ar k)) → ⊥
+                      no ()
+              go (w-lab _ ())
+              go (w-own q′ i′ _ ft ei) = ks-sz k (szb q′ ar k (trans ft (cong just (site-same ei (λ f ())))))
+      sz-alloc′ n false ar k f = go (where-P′ n _ f)
         where go : WhereP′ n (instr-alloc-heap ar k) → Sz k
               go (w-start _ ())
               go (w-jmp _ ())

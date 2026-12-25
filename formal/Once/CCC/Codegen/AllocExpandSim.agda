@@ -539,6 +539,12 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
             → Rel C P Sz (flat-exec-instr (instr-list (l-room n)) P fs) (flat-exec-instr (instr-list (l-room n)) E gs)
   step-room R n f = step-id R (instr-list (l-room n)) f refl refl refl
 
+  -- (D833 option a) a push function's limit read where it is left: the flat machine's no-op (the limit is the arch's),
+  -- kept by the expansion
+  step-fits : ∀ {fs gs} (R : Rel C P Sz fs gs) → fetch P (fpc fs) ≡ just (instr-list l-fits)
+            → Rel C P Sz (flat-exec-instr (instr-list l-fits) P fs) (flat-exec-instr (instr-list l-fits) E gs)
+  step-fits R f = step-id R (instr-list l-fits) f refl refl refl
+
   -- a halt (and a leave) on both sides
   halt-loc : ∀ {fs gs} (R : Rel C P Sz fs gs) (lf : Bool)
            → L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (record (floc fs) { halted = true ; left = lf }) (record (floc gs) { halted = true ; left = lf })

@@ -48,7 +48,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
          (uniform  : ∀ k k′ → Sz k → Sz k′ → cls C k ≡ cls C k′ → bsz C k ≡ bsz C k′)
          (fits     : ∀ k → k ≤ bsz C k)
          (in-range : ∀ k → cls C k < count C)
-         (sz-alloc : ∀ n r k → fetch P n ≡ just (instr-alloc-heap r k) → Sz k)
+         (sz-alloc : ∀ n t r k → fetch P n ≡ just (allocI t r k) → Sz k)
          (sz-free  : ∀ n k → fetch P n ≡ just (instr-free-heap k) → Sz k)
          (sz-chain : ∀ n k {cf cl} → fetch P n ≡ just (instr-free-chain k cf cl) → Sz k)
          (img      : ∀ n m → fetch P n ≡ just (instr-ctrl (c-label m)) → ImgL m)
@@ -90,25 +90,36 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
 
   -- the alloc: the pop if the class's list holds a block, else the bump
   -- (its write check passed: the primitive's step did not fault)
-  alloc-in : ∀ {fs} d k b → regIn FS d ≡ b → LocState.faulted (floc (FlatMachine.straight-at {FS} b (instr-alloc-heap d k) fs)) ≡ false → regIn FS d ≡ true
-  alloc-in d k true  e _ = e
-  alloc-in d k false e ()
+  alloc-in : ∀ {fs} t d k b → regIn FS d ≡ b → LocState.faulted (floc (FlatMachine.straight-at {FS} b (allocI t d k) fs)) ≡ false → regIn FS d ≡ true
+  alloc-in t d k true  e _ = e
+  alloc-in t d k false e ()
 
-  alloc-by : ∀ {fs gs} (R : Rel C P Sz fs gs) d k → (f : fetch P (fpc fs) ≡ just (instr-alloc-heap d k)) → (h : LocState.halted (floc fs) ≡ false)
+  -- either allocation transfers no control
+  alloc-ctrl : ∀ t d k {n} → ctrl-of (allocI t d k) ≤ n
+  alloc-ctrl false d k = z≤n
+  alloc-ctrl true  d k = z≤n
+
+  alloc-by : ∀ {fs gs} (R : Rel C P Sz fs gs) t d k → (f : fetch P (fpc fs) ≡ just (allocI t d k)) → (h : LocState.halted (floc fs) ≡ false)
            → (wf : WF.StoreWF (AllocState.next-heap-ref (falloc fs)) (floc fs)) → (cw : WF.sv-below (AllocState.next-heap-ref (falloc fs)) (fclosure fs))
-           → (rd : regIn FS d ≡ true) → ∀ l → lists R (cls C k) ≡ l → Step (instr-alloc-heap d k) fs gs
-  alloc-by R d k f h wf cw rd (b ∷ bs) e =
-    7 , AL.PopStep.G R d k f h rd wf cw b bs e , AL.PopStep.PP.run R d k f h rd wf cw b bs e , z≤n
-      , subst (λ t → Rel C P Sz t (AL.PopStep.G R d k f h rd wf cw b bs e)) (sym (AL.Setup.step-is R d k f h rd)) (AL.PopStep.R′ R d k f h rd wf cw b bs e)
-  alloc-by R d k f h wf cw rd [] e =
-    4 , AL.BumpStep.G R d k f h rd wf cw e , AL.BumpStep.BB.run R d k f h rd wf cw e , z≤n
-      , subst (λ t → Rel C P Sz t (AL.BumpStep.G R d k f h rd wf cw e)) (sym (AL.Setup.step-is R d k f h rd)) (AL.BumpStep.R′ R d k f h rd wf cw e)
+           → (rd : regIn FS d ≡ true) → ∀ l → lists R (cls C k) ≡ l → Step (allocI t d k) fs gs
+  alloc-by R t d k f h wf cw rd (b ∷ bs) e =
+    7 , AL.PopStep.G R t d k f h rd wf cw b bs e , AL.PopStep.PP.run R t d k f h rd wf cw b bs e , alloc-ctrl t d k
+      , subst (λ x → Rel C P Sz x (AL.PopStep.G R t d k f h rd wf cw b bs e)) (sym (AL.Setup.step-is R t d k f h rd)) (AL.PopStep.R′ R t d k f h rd wf cw b bs e)
+  alloc-by R t d k f h wf cw rd [] e =
+    4 , AL.BumpStep.G R t d k f h rd wf cw e , AL.BumpStep.BB.run R t d k f h rd wf cw e , alloc-ctrl t d k
+      , subst (λ x → Rel C P Sz x (AL.BumpStep.G R t d k f h rd wf cw e)) (sym (AL.Setup.step-is R t d k f h rd)) (AL.BumpStep.R′ R t d k f h rd wf cw e)
 
-  alloc-step : ∀ {fs gs} (R : Rel C P Sz fs gs) d k → fetch P (fpc fs) ≡ just (instr-alloc-heap d k) → LocState.halted (floc fs) ≡ false
-             → LocState.faulted (floc (flat-exec-instr (instr-alloc-heap d k) P fs)) ≡ false
+  -- (D833 option a) either allocation, the class's bump or the pushed one: its write check, the same gate
+  alloc-gate : ∀ {fs} t d k → flat-exec-instr (allocI t d k) P fs ≡ FlatMachine.straight-at {FS} (regIn FS d) (allocI t d k) fs
+  alloc-gate false d k = refl
+  alloc-gate true  d k = refl
+
+  alloc-step : ∀ {fs gs} (R : Rel C P Sz fs gs) t d k → fetch P (fpc fs) ≡ just (allocI t d k) → LocState.halted (floc fs) ≡ false
+             → LocState.faulted (floc (flat-exec-instr (allocI t d k) P fs)) ≡ false
              → WF.StoreWF (AllocState.next-heap-ref (falloc fs)) (floc fs) → WF.sv-below (AllocState.next-heap-ref (falloc fs)) (fclosure fs)
-             → Step (instr-alloc-heap d k) fs gs
-  alloc-step {fs} {gs} R d k f h nf wf cw = alloc-by R d k f h wf cw (alloc-in d k (regIn FS d) refl nf) (lists R (cls C k)) refl
+             → Step (allocI t d k) fs gs
+  alloc-step {fs} {gs} R t d k f h nf wf cw =
+    alloc-by R t d k f h wf cw (alloc-in t d k (regIn FS d) refl (subst (λ x → LocState.faulted (floc x) ≡ false) (alloc-gate t d k) nf)) (lists R (cls C k)) refl
 
   -- ★ one primitive step, by its instruction
   dispatch : ∀ {fs gs} (R : Rel C P Sz fs gs) i → fetch P (fpc fs) ≡ just i → ImageI i → (∀ b r → i ≡ instr-ctrl (c-start b r) → ⊥) → NoRecI i
@@ -122,7 +133,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
   dispatch R instr-call-closure f em ns nr h nf wf cw = kept R _ f refl h (S.step-call-clo C P Sz R f nf)
   dispatch R (instr-sigop si) f em ns nr h nf wf cw = kept R _ f refl h (S.step-sigop C P Sz R si f nf)
   dispatch R instr-save-closure-reg f em ns nr h nf wf cw = kept R _ f refl h (S.step-save-clo C P Sz R f nf)
-  dispatch R (instr-alloc-heap ar k) f em ns nr h nf wf cw = alloc-step R ar k f h nf wf cw
+  dispatch R (instr-alloc-heap ar k) f em ns nr h nf wf cw = alloc-step R false ar k f h nf wf cw
   dispatch R (instr-reg-op out-nz) f em ns nr h nf wf cw = kept R _ f refl h (S.step-nz C P Sz R f nf)
   dispatch R (instr-reg-op out-z) f em ns nr h nf wf cw = kept R _ f refl h (S.step-z C P Sz R f nf)
   dispatch R (instr-reg-op (r-dead d)) f em ns nr h nf wf cw = kept R _ f refl h (S.step-dead C P Sz R d f)
@@ -155,8 +166,8 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
   dispatch R (instr-list (l-take d k)) f em ns nr h nf wf cw = ⊥-elim (proj₂ (proj₂ nr) _ refl)
   dispatch R (instr-list (l-give d k)) f em ns nr h nf wf cw = ⊥-elim (proj₂ (proj₂ nr) _ refl)
   dispatch R (instr-list (l-bump d k)) f em ns nr h nf wf cw = ⊥-elim (proj₂ (proj₂ nr) _ refl)
-  dispatch R (instr-list (l-bumpt d k)) f em ns nr h nf wf cw = ⊥-elim (proj₂ (proj₂ nr) _ refl)
-  dispatch R (instr-list l-fits) f em ns nr h nf wf cw = ⊥-elim (proj₂ (proj₂ nr) _ refl)
+  dispatch R (instr-list (l-bumpt d k)) f em ns nr h nf wf cw = alloc-step R true d k f h nf wf cw
+  dispatch R (instr-list l-fits) f em ns nr h nf wf cw = kept R _ f refl h (S.step-fits C P Sz R f)
   dispatch R (instr-list (l-link r w)) f em ns nr h nf wf cw = ⊥-elim (proj₂ (proj₂ nr) _ refl)
   -- the instructions an image holds none of
   dispatch R (instr-room _) f () ns nr h nf wf cw

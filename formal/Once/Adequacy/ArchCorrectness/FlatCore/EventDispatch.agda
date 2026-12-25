@@ -2058,8 +2058,11 @@ module Dispatch (sup : Supply) where
     events-running-fetch {hv} n ev env prog fs s (instr-list (l-take d k)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-list (l-take d k)) (inv-run wf) ftq)
     events-running-fetch {hv} n ev env prog fs s (instr-list (l-give d k)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-list (l-give d k)) (inv-run wf) ftq)
     events-running-fetch {hv} n ev env prog fs s (instr-list (l-bump d k)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-list (l-bump d k)) (inv-run wf) ftq)
-    events-running-fetch {hv} n ev env prog fs s (instr-list (l-bumpt d k)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-list (l-bumpt d k)) (inv-run wf) ftq)
-    events-running-fetch {hv} n ev env prog fs s (instr-list l-fits) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-list l-fits) (inv-run wf) ftq)
+    -- (D833 option a) a push function's own allocation and its limit's read: in a region only
+    events-running-fetch {hv} n ev env prog fs s (instr-list (l-bumpt d k)) cc bg wf h ftq fl =
+      ⊥-elim (PZR.out-push (Budget.bg-pc bg) (fpc fs) _ ftq refl (outZ-in (Budget.bg-out bg)))
+    events-running-fetch {hv} n ev env prog fs s (instr-list l-fits) cc bg wf h ftq fl =
+      ⊥-elim (PZR.out-push (Budget.bg-pc bg) (fpc fs) _ ftq refl (outZ-in (Budget.bg-out bg)))
     -- (plan 0.159 arm 2) the push mode's: owed (`FlatCore.PushOwed`)
     -- ★ (plan 0.159 C3) a push region entered: its check passed, its invariant (`PushRegion.pb-enter`)
     events-running-fetch {hv} n ev env prog fs s (instr-list (l-room k)) cc bg wf h ftq fl =

@@ -33,7 +33,7 @@ open import Once.CCC.Codegen.RoomChecks using (checks; boundary?; stretch; modul
 open import Once.CCC.Codegen.RoomReserve using (∈-reserve-back)
 open import Once.CCC.Codegen.AllocExpand using (outline; site-at; site-call; prim-routines)
 open import Once.CCC.Codegen.AllocExpandEmitted {FS}
-  using (Gen; g-out; g-in; g-srec; g-lrec; g-lat0; g-sat0; g-tag0; g-alloc; g-room; g-lrecᵣ; g-srecᵣ; g-list; g-link; g-mov; g-dead; g-ctrl; gc-br; gc-jmp; gc-lbl)
+  using (Gen; g-out; g-in; g-srec; g-lrec; g-lat0; g-sat0; g-tag0; g-alloc; g-room; g-bumpt; g-fits; g-lrecᵣ; g-srecᵣ; g-list; g-link; g-mov; g-dead; g-ctrl; gc-br; gc-jmp; gc-lbl)
 
 private
   nothing≢just : ∀ {A : Set} {y : A} → nothing ≡ just y → ⊥
@@ -92,6 +92,8 @@ gen-fit (g-lrecᵣ w d _)        = tt
 gen-fit (g-srecᵣ w r _)        = tt
 gen-fit (g-list _ o _)           = tt
 gen-fit (g-room _)               = tt
+gen-fit (g-bumpt _ _ _)          = tt
+gen-fit g-fits                   = tt
 gen-fit (g-link r w _)         = tt
 gen-fit (g-mov d)              = tt
 gen-fit (g-dead d)             = tt
