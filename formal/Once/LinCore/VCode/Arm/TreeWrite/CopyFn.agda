@@ -1,0 +1,78 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.VCode.Arm.TreeWrite.CopyFn — plan 0.159, the other tree walks, map B48: ★ THE LENT COPY'S FUNCTION AT
+-- ITS CALL. The lowering's function (`Lowering.TreeWrite.copyFun`, read by `CopyCode.CC.MB`) is the copy's code
+-- (`CopyMeaning.CM.copyCode`, from the lent cover) at its blocks (`CopySetup.CSU.CSetup`: the pop, take, head and node
+-- blocks, the waits' read in place), so its call is `CopyCall.CC.Call`'s, as `MapCall.MCl.Run` for the owned map.
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Data.Nat using (ℕ)
+import Data.Nat
+open import Data.List using (List; []; _∷_)
+open import Data.Maybe.Base using (Maybe; just)
+open import Data.Product.Base using (_,_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong)
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.IR.Semantics.Trace using (FFIAnswers)
+open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
+open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Data.List.Membership.Propositional using (_∈_)
+open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr)
+open import Once.CCC.Label using (e-fn)
+
+module Once.LinCore.VCode.Arm.TreeWrite.CopyFn (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
+
+open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
+open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; μt; Kone; _⊕f_)
+open import Once.LinCore.Core.Values fmt bw using (MV)
+open import Once.LinCore.Lower fmt bw using (nameOf)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VIns; vblock; module Machine)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
+open import Once.LinCore.VCode.Arm.Walk.CoreRun fmt ans bw using (NotFn)
+open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum fmt ans bw using (wCT)
+open import Once.LinCore.VCode.Arm.TreeWrite.CoverB fmt ans bw using (module CNB)
+open import Once.LinCore.VCode.Arm.TreeWrite.CopyCore fmt ans bw using (MapCore)
+open import Once.LinCore.VCode.Arm.TreeWrite.CopySetup fmt ans bw using (module CSU)
+open import Once.LinCore.VCode.Arm.TreeWrite.CopyMeaning fmt ans bw using (module CM)
+import Once.LinCore.VCode.Arm.TreeWrite.CopyCode
+import Once.LinCore.VCode.Arm.TreeWrite.CopyCall
+import Once.LinCore.VCode.Machine.LoadCell
+import Once.LinCore.VCode.Arm.Recursion.Expr
+
+module CF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
+          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
+          (P : List (VFun ℕ))
+          {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x : ℕ}
+          (CB : CNB.CovNB U ncty ds′ G alg x) {E′} {e : MV E′} (Mc : MapCore (CNB.CovNB.fG CB) e (CNB.CovNB.c CB))
+          (nA : NotFn (μt (Kone ⊕f G))) where
+  open CNB.CovNB CB using (p; qs; fs; is; inPl)
+  open Lowering U ncty using (module TreeWrite; seqI)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
+  open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (LitOK)
+  open Once.LinCore.VCode.Arm.Recursion.Expr.EX fmt ans bw {FS} U ncty wordOf ldConst fr P using (OpC)
+  open CSU {FS} U ncty wordOf ldConst fr P using (CCode; CSetup)
+  open CM {FS} U ncty wordOf ldConst fr P CB Mc nA using (copyCode)
+  module K = Once.LinCore.VCode.Arm.TreeWrite.CopyCode.CC fmt ans bw U ncty x (wCT G) p qs fs
+
+  module Fn (lok : LitOK) (oV : OpC) (j : ℕ) (ps : List ℕ)
+            (fF : findFn P (e-fn (nameOf j)) ≡ just (TreeWrite.copyFun x (wCT G) p qs fs j ps (is , CNB.CovNB.fr CB))) where
+    F : VFun ℕ
+    F = TreeWrite.copyFun x (wCT G) p qs fs j ps (is , CNB.CovNB.fr CB)
+
+    Cd : CCode
+    Cd = copyCode lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) K.popL K.takeL K.endL
+
+    module B (st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr)) = K.MB {FS} wordOf ldConst fr P {G} (fr F) st is
+
+    -- ★ the function's blocks: the copy's
+    SC : ∀ st → CSetup Cd (fr F) (VFun.blocks F) st
+    SC st = record { bp = B.bp st ; bt = B.bt st ; b1 = B.b1 st
+                   ; b2 = trans (B.b2 st) (cong (λ k → just (vblock [] (seqI is k))) (B.next-eq st inPl))
+                   ; wb = B.wb3 st inPl }
+
+    module CL = Once.LinCore.VCode.Arm.TreeWrite.CopyCall.CC.Call fmt ans bw {FS} U ncty wordOf ldConst fr P
+                  Cd F (nameOf j) fF K.afterL refl (B.b0 []) (B.ba []) (B.be []) SC

@@ -91,6 +91,18 @@ module RN {G : LF} (fG : Flat G) where
     renL ρ f-b v                      = v
     renL ρ (f-pair fa fb) (mpair a b) = mpair (renL ρ fa a) (renL ρ fb b)
 
+  -- (the identity renaming)
+  mutual
+    ren-id : ∀ (u : MV T) → ren (λ i → i) u ≡ u
+    ren-id (mmu i (minl a)) = refl
+    ren-id (mmu i (minr p)) = cong (λ q → mmu i (minr q)) (renL-id fG p)
+
+    renL-id : ∀ {H} (fH : Flat H) (p : MV (LF∙ H T)) → renL (λ i → i) fH p ≡ p
+    renL-id f-id v                     = ren-id v
+    renL-id f-one v                    = refl
+    renL-id f-b v                      = refl
+    renL-id (f-pair fa fb) (mpair a b) = cong₂ mpair (renL-id fa a) (renL-id fb b)
+
 
 module RT {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
