@@ -178,6 +178,11 @@ data Instr : Set where
   je-fwd3  : Instr                      -- je 3f (…a null word not pushed)
   local-3  : Instr                      -- 3:
   local-2 : Instr                       -- 2:
+  -- plan 0.159 (the bump check's layout): a room check's failure as a conditional jump straight to the Host's
+  -- `exhausted`, which ends the run and reads no return address — the hand's `ja once_exhausted`. The success path
+  -- falls through, no taken branch; `ja` when CF and ZF are clear (unsigned above), `jae` when CF is clear.
+  ja-sym  : String → Instr              -- ja sym
+  jae-sym : String → Instr              -- jae sym
 
   -- Label (pseudo-instruction for assembly)
   label  : Label → Instr                -- label n:
@@ -317,6 +322,8 @@ instr-consumed-slots jb-fwd2          = 0
 instr-consumed-slots je-fwd3          = 0
 instr-consumed-slots local-3          = 0
 instr-consumed-slots local-2          = 0
+instr-consumed-slots (ja-sym _)       = 0
+instr-consumed-slots (jae-sym _)      = 0
 instr-consumed-slots (label _)        = 0
 
 -- | Total stack slots consumed by an instruction sequence

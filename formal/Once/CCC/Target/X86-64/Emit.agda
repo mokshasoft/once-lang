@@ -137,6 +137,10 @@ showInstr local-3 =
   "3:"
 showInstr local-2 =
   "2:"
+showInstr (ja-sym name) =
+  "    ja " ++ name
+showInstr (jae-sym name) =
+  "    jae " ++ name
 showInstr (label n) =
   labelSym n ++ ":"
 
