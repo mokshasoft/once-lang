@@ -18,7 +18,8 @@
 # Prints user-mode instructions retired (perf) and cycles, per program.
 # Env: LIST_N (default 50000 elements), TREE_D (default 14 levels), BOOL_AT (bool-* rows: the
 #      1-based position of the row's zero, default 0 = none), ONCE (compiler),
-#      CC (default gcc), OUT (work dir, default a temp dir).
+#      CC (default gcc), OUT (work dir, default a temp dir), ONCE_FLAGS (extra flags for both Once builds, e.g.
+#      --inline-alloc: the allocator in line, as c-best's pool).
 
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -26,6 +27,7 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 LIST_N=${LIST_N:-50000}
 TREE_D=${TREE_D:-14}
 BOOL_AT=${BOOL_AT:-0}
+ONCE_FLAGS=${ONCE_FLAGS:-}
 CC=${CC:-gcc}
 ONCE=${ONCE:-$(cd "$ROOT/compiler" && cabal list-bin once 2>/dev/null)}
 OUT=${OUT:-$(mktemp -d)}
@@ -80,8 +82,8 @@ for row in "${rows[@]}"; do
     assemble "$row" "$mode" "$b.once"
     declare -A st=() ins=() cyc=()
     ok=1
-    (cd "$ROOT" && "$ONCE" build --target x86_64 "$b.once" -o "$b.once.bin" >"$b.log" 2>&1) || ok=0
-    (cd "$ROOT" && "$ONCE" build --unchecked --target x86_64 "$b.once" -o "$b.once-u.bin" >>"$b.log" 2>&1) || ok=0
+    (cd "$ROOT" && "$ONCE" build $ONCE_FLAGS --target x86_64 "$b.once" -o "$b.once.bin" >"$b.log" 2>&1) || ok=0
+    (cd "$ROOT" && "$ONCE" build $ONCE_FLAGS --unchecked --target x86_64 "$b.once" -o "$b.once-u.bin" >>"$b.log" 2>&1) || ok=0
     m=$(echo "$mode" | tr a-z A-Z)
     $CC -O2 -fwrapv $cdef -D"$m" -DREC -I"$HERE/c" "$HERE/c/$row.c" -o "$b.c-rec.bin" 2>>"$b.log" || ok=0
     $CC -O2 -fwrapv $cdef -D"$m" -I"$HERE/c" "$HERE/c/$row.c" -o "$b.c-best.bin" 2>>"$b.log" || ok=0
