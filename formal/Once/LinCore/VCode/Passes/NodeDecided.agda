@@ -26,8 +26,9 @@ import Data.Bool.ListAction
 open import Data.List.Base using (List; []; _∷_; _++_; upTo; reverse)
 import Data.List.Properties
 open import Data.Maybe.Base using (Maybe; just; nothing)
+import Data.Maybe.Base
 open import Data.Product.Base using (Σ; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym)
 open import Relation.Nullary using (yes; no)
 open import Once.LinCore.Core.FlatTypes using (int)
 open import Once.LinCore.Compile.Loader using (bw)
@@ -45,6 +46,9 @@ open import Once.LinCore.Lower (fs-numerics FS) bw using (nameR)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 import Once.LinCore.VCode.Arm.Recursion.NodeStep
 import Once.LinCore.VCode.Arm.Recursion.NodeVal
+import Once.LinCore.CoreOpt.Recognise.Recursion
+import Once.LinCore.VCode.Arm.Recursion.NodeStepPick
+import Once.LinCore.VCode.Arm.Recursion.ShapeEqs
 import Once.LinCore.VCode.Arm.Recursion.Form
 import Once.LinCore.VCode.Arm.Recursion.Expr
 import Once.LinCore.VCode.Apex.OwedMachine
@@ -87,8 +91,27 @@ module _ {Γ} (ds : Defs Γ) (f : LTm Γ One One) where
                 byF (just fs) q = byP (Once.LinCore.VCode.Arm.Recursion.Form.FM.shape (fs-numerics FS) bw (univ ds f) NCTY j ds′ (Kone ⊕f G) alg (∧₂ (genOf (verdictOf κ)) e) q)
                   where
                   -- (a pick: its run owed, uncovered)
-                  byP : Once.LinCore.VCode.Arm.Recursion.Form.FM.Shape (fs-numerics FS) bw (univ ds f) NCTY ds′ (Kone ⊕f G) alg j fs ⊎ Once.LinCore.VCode.Arm.Recursion.Form.FM.Picked (fs-numerics FS) bw (univ ds f) NCTY ds′ (Kone ⊕f G) alg → Bool
-                  byP (inj₂ _) = false
+                  byP : Once.LinCore.VCode.Arm.Recursion.Form.FM.Shape (fs-numerics FS) bw (univ ds f) NCTY ds′ (Kone ⊕f G) alg j fs ⊎ Once.LinCore.VCode.Arm.Recursion.Form.FM.ShapeT (fs-numerics FS) bw (univ ds f) NCTY Once.LinCore.CoreOpt.Recognise.Recursion.pick true (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ (Kone ⊕f G) alg j fs → Bool
+                  -- (a pick: decided by its node step's decision, `NodeStepPick.pickStep`)
+                  byP (inj₂ S) = byK (kidsOf G 0) refl
+                   where
+                    zS = Once.LinCore.VCode.Arm.Recursion.Form.FM.Shape.zS S
+                    cS = Once.LinCore.VCode.Arm.Recursion.Form.FM.Shape.cS S
+                    tp = Once.LinCore.VCode.Arm.Recursion.Form.FM.Shape.tp S
+                    tqs = Once.LinCore.VCode.Arm.Recursion.Form.FM.Shape.tqs S
+                    hd : ∀ {x y : _} → Data.List.Base.List._∷_ x [] ≡ y ∷ [] → x ≡ y
+                    hd refl = refl
+                    byK : ∀ ks → kidsOf G 0 ≡ ks → Bool
+                    byK (i ∷ l ∷ []) k2 = byE (Data.List.Properties.≡-dec Data.Nat._≟_ (tp ∷ reverse tqs) (i ∷ l ∷ []))
+                      where
+                        byE : Relation.Nullary.Dec (tp ∷ reverse tqs ≡ i ∷ l ∷ []) → Bool
+                        byE (yes eK) =
+                          Data.Maybe.Base.is-just
+                            (Once.LinCore.VCode.Arm.Recursion.NodeStepPick.NSP.pickStep (fs-numerics FS) (fs-ffi FS) bw {FS} (univ ds f) NCTY wordOf ldConst frD PvD fG (Once.LinCore.VCode.Arm.Recursion.NodeVal.foldI-own (fs-numerics FS) (fs-ffi FS) bw ds′ pa alg fG kids nilS nodeS) true (nameR j) (wsz E) i l (zS ∷ []) (Once.LinCore.VCode.Arm.Recursion.Form.FM.nodesOf (fs-numerics FS) bw (univ ds f) NCTY Once.LinCore.CoreOpt.Recognise.Recursion.pick cS) lokD (λ {s} {x} {y₀} → oVD {s} {x} {y₀}) k2 cS (sym (hd (Once.LinCore.VCode.Arm.Recursion.ShapeEqs.SE.cS-eq (fs-numerics FS) (fs-ffi FS) bw (univ ds f) NCTY S nodeS))) refl (Once.LinCore.VCode.Arm.Recursion.ShapeEqs.SE.zS-eq (fs-numerics FS) (fs-ffi FS) bw (univ ds f) NCTY S nilS)
+                               (Once.LinCore.VCode.Arm.Recursion.NodeStepPick.NSP.eg2-fromP (fs-numerics FS) (fs-ffi FS) bw {FS} (univ ds f) NCTY wordOf ldConst frD PvD fG (Once.LinCore.VCode.Arm.Recursion.NodeVal.foldI-own (fs-numerics FS) (fs-ffi FS) bw ds′ pa alg fG kids nilS nodeS) true (nameR j) (wsz E) i l (zS ∷ []) (Once.LinCore.VCode.Arm.Recursion.Form.FM.nodesOf (fs-numerics FS) bw (univ ds f) NCTY Once.LinCore.CoreOpt.Recognise.Recursion.pick cS) lokD (λ {s} {x} {y₀} → oVD {s} {x} {y₀}) k2 eK (Once.LinCore.VCode.Arm.Recursion.Form.FM.Shape.eg S)))
+                        byE (no _) = false
+                    {-# CATCHALL #-}
+                    byK _ _ = false
                   byP (inj₁ S) = byK (kidsOf G 0) refl
                    where
                     zS = Once.LinCore.VCode.Arm.Recursion.Form.FM.Shape.zS S
@@ -125,7 +148,7 @@ module _ {Γ} (ds : Defs Γ) (f : LTm Γ One One) where
                 byF (just fs) q = byP (Once.LinCore.VCode.Arm.Recursion.Form.FM.shapeG (fs-numerics FS) bw (univ ds f) NCTY false (wsz E) (wsz E ∷ upTo (wsz E)) j ds′ (Kone ⊕f G) alg (∧₂ (genOf (verdictOf κ)) e) q)
                   where
                   -- (a pick: its run owed, uncovered)
-                  byP : Once.LinCore.VCode.Arm.Recursion.Form.FM.ShapeG (fs-numerics FS) bw (univ ds f) NCTY false (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) alg j fs ⊎ Once.LinCore.VCode.Arm.Recursion.Form.FM.Picked (fs-numerics FS) bw (univ ds f) NCTY ds′ (Kone ⊕f G) alg → Bool
+                  byP : Once.LinCore.VCode.Arm.Recursion.Form.FM.ShapeG (fs-numerics FS) bw (univ ds f) NCTY false (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) alg j fs ⊎ Once.LinCore.VCode.Arm.Recursion.Form.FM.ShapeT (fs-numerics FS) bw (univ ds f) NCTY Once.LinCore.CoreOpt.Recognise.Recursion.pick false (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) alg j fs → Bool
                   byP (inj₂ _) = false
                   byP (inj₁ S) = byK (kidsOf G 0) refl
                    where
