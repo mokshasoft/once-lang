@@ -108,7 +108,7 @@ d_code'45'lines_54 v0 v1 v2
              (coe
                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                 (coe
-                   MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Emit.d_instrToLine_140
+                   MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Emit.d_instrToLine_144
                    (coe v3))
                 (coe
                    d_code'45'lines_54 (coe v0)
@@ -197,7 +197,7 @@ d_label'45'defs_88 v0
         -> let v3 = d_label'45'defs_88 (coe v2) in
            coe
              (case coe v1 of
-                MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_label_122 v4
+                MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_label_126 v4
                   -> coe
                        MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                        (coe MAlonzo.Code.Once.CCC.Label.d_labelSym_198 (coe v4))

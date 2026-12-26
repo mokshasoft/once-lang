@@ -38,7 +38,7 @@ open import Once.Type using (fits-int; fits-float)
 import Once.CCC.Target.X86-64.Semantics as X
 import Once.CCC.Target.X86-64.Syntax as XS
 open import Once.CCC.Target.X86-64.Syntax
-  using (Program; mov; lea; add; sub; sbb; imul; imul3; imul1; sar; leax; leai; clr; jb-fwd2; je-fwd3; local-3; cqto; idiv; setcc; movzb; jcc; cmp; test; jmp; je; jne; call; call-sym; call-l; ret; push; pop; nop; ud2; syscall; jbe-fwd; local-1; jbe-fwd2; local-2; label; reg; imm; slots)
+  using (Program; mov; lea; add; sub; sbb; imul; imul3; imul1; sar; leax; leai; clr; jb-fwd2; je-fwd3; local-3; cqto; idiv; setcc; movzb; jcc; cmp; test; jmp; je; jne; call; call-sym; call-l; ret; push; pop; nop; ud2; syscall; jbe-fwd; local-1; jbe-fwd2; local-2; ja-sym; jae-sym; label; reg; imm; slots)
 open import Once.Target.X86-64.PhysReg using (rsp; rax; rdx; rdi; r11)
 open import Once.CCC.Target.X86-64.AbstractToX86 using (compile-abstract; compile-trace; room-code; sigop-code)
 import Once.CCC.Target.X86-64.AbstractToX86
@@ -78,6 +78,8 @@ is-label? (idiv _) = false
 is-label? (setcc _ _) = false
 is-label? (movzb _ _) = false
 is-label? (jcc _ _) = false
+is-label? (ja-sym _) = false
+is-label? (jae-sym _) = false
 is-label? (cmp _ _) = false
 is-label? (test _ _) = false
 is-label? (jmp _) = false
@@ -123,6 +125,8 @@ skip-law t (idiv _) rest xi _ = refl
 skip-law t (setcc _ _) rest xi _ = refl
 skip-law t (movzb _ _) rest xi _ = refl
 skip-law t (jcc _ _) rest xi _ = refl
+skip-law t (ja-sym _) rest xi _ = refl
+skip-law t (jae-sym _) rest xi _ = refl
 skip-law t (cmp _ _) rest xi _ = refl
 skip-law t (test _ _) rest xi _ = refl
 skip-law t (jmp _) rest xi _ = refl

@@ -541,6 +541,10 @@ execInstr prog s local-3 = just (record s { pc = pc s + 1 })
 
 execInstr prog s local-2 = just (record s { pc = pc s + 1 })
 
+-- the room check's failure jumps to the Host's `exhausted`, outside this semantics as `call-sym` is: modeled as halt
+execInstr prog s (ja-sym _) = jump-fwd s (not (cf (flags s) ∨ zf (flags s))) nothing
+execInstr prog s (jae-sym _) = jump-fwd s (not (cf (flags s))) nothing
+
 -- call: push return address, jump to target
 execInstr prog s (call target) =
   case readOperand s target of λ where
