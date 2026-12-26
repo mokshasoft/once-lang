@@ -18,7 +18,8 @@ module Once.LinCore.VCode.Arm.Recursion.WordsAfter (fmt : TargetNum) (ans : FFIA
 
 open import Data.Bool.Base using (Bool)
 import Data.Nat.Properties
-open import Data.List.Base using (List)
+import Data.List.Relation.Unary.All
+open import Data.List.Base using (List; [])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Product.Base using (_,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; trans; cong)
@@ -68,3 +69,9 @@ module WA {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     ; cw    = λ {j} jf → trans (cong (λ Lc → LocState.heapMem Lc (cellLoc ci (cellOff wC j))) (RO.rl (WOut.ro O))) (WPre.cw P jf)
     ; hlt   = trans (cong LocState.halted (RO.rl (WOut.ro O))) (WPre.hlt P)
     }
+
+  -- ★ the loaded fields forgotten: a run of the next block's words starts with none
+  wpre-none : ∀ {e₀ m f hv} → WPre e₀ m f hv → WPre e₀ m f []
+  wpre-none P = record
+    { hf = λ () ; hFA = Data.List.Relation.Unary.All.[] ; sym-f = WPre.sym-f P ; sym-n = WPre.sym-n P ; bel = WPre.bel P
+    ; fbb = WPre.fbb P ; ptr = WPre.ptr P ; xnf = WPre.xnf P ; xlt = WPre.xlt P ; cw = WPre.cw P ; hlt = WPre.hlt P }
