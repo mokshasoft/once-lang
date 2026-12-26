@@ -33,6 +33,12 @@ open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (pick)
 import Once.LinCore.VCode.Arm.Recursion.NodeCode
 
+-- ★ the test alone among a pick's three results (`pickParts`' order: a, b, the test)
+testOf : List SV → List SV
+testOf (_ ∷ _ ∷ c ∷ []) = c ∷ []
+{-# CATCHALL #-}
+testOf _                = []
+
 module PC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (own : Bool) (x wC w i l : ℕ) (g : CanonicalName) (nils nodes : List SV) where
   open Lowering U ncty using (seqI)
@@ -49,12 +55,6 @@ module PC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   fr₁ j₀ = proj₂ (proj₂ (proj₂ (proj₂ j₀)))
   cutX : J → List SV × List SV
   cutX j₀ = TR.cutsX 1 (TR.b₀ + length (rn₀ j₀)) (proj₁ TR.split) []
-
-  -- ★ the test's cut alone, over the shared cuts (`pickParts`' test the third)
-  testOf : List SV → List SV
-  testOf (_ ∷ _ ∷ c ∷ []) = c ∷ []
-  {-# CATCHALL #-}
-  testOf _                = []
 
   cutP : J → List SV × List SV
   cutP j₀ = testOf (proj₁ (cutX j₀)) , proj₂ (cutX j₀)
