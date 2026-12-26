@@ -17,7 +17,8 @@
 --      so a state word is updated where it was read last (`n - 1` after the cell's stores: `subq $1, %rcx`), not
 --      computed into a fresh name and moved back at the back edge; the emitter's branch then reads the op's flags,
 --      the hand's `dec; jnz`. The op's literal (its one use) goes with it, so it stays the op's immediate;
---   4. a block of the loop the head no longer reaches is empty (its label kept).
+--   4. a block of the loop the head no longer reaches is empty (its label kept);
+--   5. a comparison's `Bool` flipped (`flipK`) is the opposite comparison's.
 ------------------------------------------------------------------------
 
 open import Once.Spec.Numerics using (TargetNum)
@@ -95,6 +96,17 @@ opV us pre s as d c =
   else preK pre (vop s as (d ∷ []) ⨾ inPlaceK us c)
 orK pre i c (just c′) = c′
 orK pre i c nothing   = preK pre (i ⨾ c)
+
+-- 5. a flipped comparison's `Bool` (`Lower.swapL` after `Lower.opCode`: an element `not (i == 0)`): `vnz t a ⨾ vz t′ t`,
+-- `t` read there alone, is `vz t′ a` (the zero test of a word's nonzero test is its zero test); the emitter then
+-- writes the opposite comparison's tag (`Emit.tagS true`), `cmp; setne; movzbq`, not two compares
+flipK : List ℕ → VCode ℕ → VCode ℕ
+flipK us (vnz t a ⨾ (vz t′ t″ ⨾ c)) =
+  if (t ≡ᵇ t″) ∧ (countN t us ≡ᵇ 1) then vz t′ a ⨾ flipK us c else vnz t a ⨾ flipK us (vz t′ t″ ⨾ c)
+{-# CATCHALL #-}
+flipK us (i ⨾ c) = i ⨾ flipK us c
+{-# CATCHALL #-}
+flipK us c       = c
 
 ------------------------------------------------------------------------
 -- ★ THE LOOP'S OWN BLOCKS (`lowI`'s `loop {cnt = true}`): from the head `h` to the last block the round made, the
@@ -231,5 +243,5 @@ anaBlocks fr h x bs =
   let b₁ = inlR (suc (Data.List.Base.length bs)) h x (litR h x bs)
       b₂ = inlR (suc (Data.List.Base.length bs)) h x (litR h x (rotR fr h x b₁))
       us = usesR h x b₂
-      b₃ = mapRi (λ l → onBody (inPlaceK us)) h x 0 b₂
+      b₃ = mapRi (λ l → onBody (λ c → flipK us (inPlaceK us c))) h x 0 b₂
   in fr + suc (Data.List.Base.length bs) * Data.List.Base.length (defsM (bodyAt bs h)) , deadR h x b₃
