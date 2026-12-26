@@ -385,6 +385,18 @@ treeOf (Kone ⊕f G) = treeKids (recWords (μt (Kone ⊕f G)) G 0)
 {-# CATCHALL #-}
 treeOf F           = nothing
 
+-- ★ (plan 0.159, the drop of an owned list) a LIST: a null-nil layer `1 + G` whose one recursive field is its payload's
+-- last word (so its cell's word 0, `cellOrd`: the allocator's link) and whose other fields are words (`recWords`)
+lastRec : Maybe (List ℕ) → ℕ → Bool
+lastRec (just (p ∷ [])) w = suc p ≡ᵇ w
+{-# CATCHALL #-}
+lastRec m               w = Data.Bool.false
+
+listOf : LF → Bool
+listOf (Kone ⊕f G) = lastRec (recWords (μt (Kone ⊕f G)) G 0) (wsz (LF∙ G (μt (Kone ⊕f G))))
+{-# CATCHALL #-}
+listOf F           = Data.Bool.false
+
 module Lowering (U : Univ)
                 (ncty : ∀ {F S} → (F , S) ∈ nus U → cty (F , S) ∈ cts U) where
   open In U
@@ -2969,12 +2981,26 @@ module Lowering (U : Univ)
     in mkFun (e-fn (nameOf j)) (0 ∷ []) (D.entryC , st 3 (D.blocks asIs D.nextC))
   treeFreeOr j F nothing         dflt = dflt
 
+  -- ★ (plan 0.159, the drop of an owned list) a list's free (`listOf`): its cells are already a free chain (D633), so
+  -- it is the hand's `freeL` — walked to its last cell (the cell kept as the previous before its link is loaded, so
+  -- the back edge moves nothing), then spliced whole (`vfreec`); the null list frees nothing
+  listFree : ℕ → LF → VFun ℕ
+  listFree j F =
+    let wC = cellW (muLay F) (wsz (LF∙ F (μt F)))
+        x = 0 ; c = 1 ; p = 2 ; n = 3 ; l = 4
+    in mkFun (e-fn (nameOf j)) (x ∷ [])
+         (brt x 2 [] 0 (x ∷ [])
+         , st 5 (vblock (c ∷ []) (vmov p c ⨾ vld n c cellLink ⨾ brt n 1 (p ∷ []) 0 (n ∷ []))
+                 ∷ vblock (l ∷ []) (vfreec x l wC ⨾ ret [])
+                 ∷ vblock [] (ret [])
+                 ∷ []))
+
   -- ★ block `j`'s function: a schema where its fold's verdict is an arm (T1 c), else the image's code.
   -- It cases on `verdictOf κ`, the value `Compile.Report` prints: the report is this choice
   blockFun : ∀ {σ} (j : ℕ) (κ : Key σ) → CIn (blockᴵ κ) → VFun ℕ
   blockFun j κ@(kfold ds F alg) ev = armOr ds j F alg ev (verdictOf κ)
   blockFun j κ@(kbfold ds F p alg) ev = lentArmOr ds j F p alg ev (verdictOf κ)
-  blockFun j κ@(kfree (μt F)) ev = treeFreeOr j F (treeOf F) (lowBlock j κ ev)
+  blockFun j κ@(kfree (μt F)) ev = if listOf F then listFree j F else treeFreeOr j F (treeOf F) (lowBlock j κ ev)
   {-# CATCHALL #-}
   blockFun j κ ev = lowBlock j κ ev
 
