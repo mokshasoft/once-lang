@@ -762,17 +762,29 @@ du_anaSt_2344 v0 v1 v2 v3 v4
       then coe
              C_st_2260
              (coe
-                MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28
+                MAlonzo.Code.Data.Nat.Base.d__'8852'__208
+                (coe d_fresh_2256 (coe v4))
                 (coe
-                   MAlonzo.Code.Once.LinCore.VCode.Compile.AnaLoop.d_anaBlocks_868
-                   (coe v0) (coe d_fresh_2256 (coe v4)) (coe v2) (coe v3)
-                   (coe d_blks_2258 (coe v4))))
+                   MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28
+                   (coe
+                      MAlonzo.Code.Once.LinCore.VCode.Compile.AnaLoop.d_anaBlocks_876
+                      (coe v0) (coe d_fresh_2256 (coe v4)) (coe v2) (coe v3)
+                      (coe d_blks_2258 (coe v4)))))
              (coe
-                MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
+                MAlonzo.Code.Data.List.Base.du__'43''43'__32
                 (coe
-                   MAlonzo.Code.Once.LinCore.VCode.Compile.AnaLoop.d_anaBlocks_868
-                   (coe v0) (coe d_fresh_2256 (coe v4)) (coe v2) (coe v3)
-                   (coe d_blks_2258 (coe v4))))
+                   MAlonzo.Code.Data.List.Base.du_take_530
+                   (coe addInt (coe (1 :: Integer)) (coe v2))
+                   (coe d_blks_2258 (coe v4)))
+                (coe
+                   MAlonzo.Code.Data.List.Base.du_drop_542
+                   (coe addInt (coe (1 :: Integer)) (coe v2))
+                   (coe
+                      MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
+                      (coe
+                         MAlonzo.Code.Once.LinCore.VCode.Compile.AnaLoop.d_anaBlocks_876
+                         (coe v0) (coe d_fresh_2256 (coe v4)) (coe v2) (coe v3)
+                         (coe d_blks_2258 (coe v4))))))
       else coe v4
 -- Once.LinCore.VCode.Compile.Lower.sumN
 d_sumN_2360 ::

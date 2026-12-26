@@ -98,7 +98,8 @@ orK pre i c nothing   = preK pre (i ⨾ c)
 
 ------------------------------------------------------------------------
 -- ★ THE LOOP'S OWN BLOCKS (`lowI`'s `loop {cnt = true}`): from the head `h` to the last block the round made, the
--- exit `x` (reserved, not yet filled) apart; labels kept. Each step is over those blocks alone.
+-- exit `x` (reserved, not yet filled) apart; labels kept. Each step is over those blocks alone, and changes only those
+-- past the head.
 ------------------------------------------------------------------------
 
 refsK : VCode ℕ → List ℕ
@@ -110,10 +111,15 @@ bodyAt = Once.LinCore.VCode.Compile.Simplify.bodyAt fmt
 inR : ℕ → ℕ → ℕ → Bool
 inR h x l = (h Data.Nat.Base.≤ᵇ l) ∧ not (l ≡ᵇ x)
 
--- `f` at each of the loop's blocks (by label), the rest as they are
+-- (the blocks a step may change: past the head — the head is kept as the lowering made it, `Lower.anaSt`; its code
+-- still counted, so a block it jumps to stays)
+chR : ℕ → ℕ → ℕ → Bool
+chR h x l = (h Data.Nat.Base.<ᵇ l) ∧ not (l ≡ᵇ x)
+
+-- `f` at each of the loop's blocks past the head (by label), the rest as they are
 mapRi : (ℕ → VBlock ℕ → VBlock ℕ) → ℕ → ℕ → ℕ → List (VBlock ℕ) → List (VBlock ℕ)
 mapRi f h x l []       = []
-mapRi f h x l (b ∷ bs) = (if inR h x l then f l b else b) ∷ mapRi f h x (suc l) bs
+mapRi f h x l (b ∷ bs) = (if chR h x l then f l b else b) ∷ mapRi f h x (suc l) bs
 
 bodiesRi : ℕ → ℕ → ℕ → List (VBlock ℕ) → List (VCode ℕ)
 bodiesRi h x l []       = []

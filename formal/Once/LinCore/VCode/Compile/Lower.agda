@@ -138,11 +138,14 @@ fill : ℕ → VBlock ℕ → St → St
 fill l b σ = record σ { blks = setAt (St.blks σ) l b }
 
 -- (plan 0.159, ana's codegen) an ana's loop blocks shaped (`Compile.AnaLoop.anaBlocks`), the head `h` to the last
--- block, the exit `x` apart; a fold's or a free's loop (`cnt` false) as it is
+-- block, the exit `x` apart; a fold's or a free's loop (`cnt` false) as it is. The blocks up to the head (the head
+-- too: its copies are made from it as it is) kept as they are, the counter no lower, by construction
+-- (`Lowering.BlocksGrow.grows-ana`)
 anaSt : Bool → ℕ → ℕ → St → St
 anaSt false h x σ = σ
 anaSt true  h x σ =
-  let r = Once.LinCore.VCode.Compile.AnaLoop.anaBlocks fmt (St.fresh σ) h x (St.blks σ) in st (proj₁ r) (proj₂ r)
+  let r = Once.LinCore.VCode.Compile.AnaLoop.anaBlocks fmt (St.fresh σ) h x (St.blks σ)
+  in st (St.fresh σ ⊔ proj₁ r) (Data.List.take (suc h) (St.blks σ) ++ Data.List.drop (suc h) (proj₂ r))
 
 ------------------------------------------------------------------------
 -- 2. ★ PLUMBING AS RENAMING: a generator that only rearranges words
