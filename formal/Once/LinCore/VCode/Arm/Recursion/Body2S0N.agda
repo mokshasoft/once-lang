@@ -247,7 +247,7 @@ module B2S0N {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
         open GatesN Gt
         open Once.LinCore.VCode.Arm.Recursion.NodeVal.NVG fmt ans bw fG (FoldI.ansF FI) (FoldI.cntF FI) eE using (nodeSyms; kidsN; ls-in; LS; ls-field; ls-kid)
 
-        VC0 : ∀ ι p n (eN : nodes ≡ c ∷ []) (ky : Keyed (nodeSyms p n)) (rN : rngL nodes ≡ true) (nR : ℕ)
+        VC0 : ∀ ι p n {avN : List (Σ LTy MV)} (eN : Mts (nodeSyms p n) nodes avN) (ky : Keyed (nodeSyms p n)) (rN : rngL nodes ≡ true) (nR : ℕ)
               (r0 : rngL (proj₂ TR.split) ≡ true) (r1 : rngL (proj₁ TR.split) ≡ true)
             → Σ (List (Σ LTy MV)) λ avs → Mts (nodeSyms p n) (proj₂ cut0) avs × Once.LinCore.VCode.Arm.Recursion.Body2Val.AVs fmt ans bw avs
                 (Once.LinCore.VCode.Arm.Recursion.Body2Val.B2V.At.V0 fmt ans bw U ncty fG FI eE own x wC i l g nils nodes ι p n eN ky rN nR r0 r1)
@@ -256,7 +256,7 @@ module B2S0N {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
         -- ★ child 0 nil: from block 1 to block 2
         stage0n : ∀ (eF : Env) mE stF xw (θ : Id → ℕ) {ι p} (N : NodeV {G} (θ , LocState.heapMem (Mem.loc mE) , Mem.alloc mE) ι p xw) n
           → eF x ≡ just xw → LocState.halted (Mem.loc mE) ≡ false → Worded p
-          → (eN : nodes ≡ c ∷ []) (ky : Keyed (nodeSyms p n)) (rN : rngL nodes ≡ true) (nR : ℕ)
+          → {avN : List (Σ LTy MV)} (eN : Mts (nodeSyms p n) nodes avN) (ky : Keyed (nodeSyms p n)) (rN : rngL nodes ≡ true) (nR : ℕ)
             (r0 : rngL (proj₂ TR.split) ≡ true) (r1 : rngL (proj₁ TR.split) ≡ true)
           → let module T2 = Two fG FI eE own g i l k2 p n in
             ∀ {j} → proj₁ T2.vn₀ ≡ mmu j (minl mone)

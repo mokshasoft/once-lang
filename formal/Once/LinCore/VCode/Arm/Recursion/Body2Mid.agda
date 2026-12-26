@@ -245,7 +245,7 @@ module B2Mid {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
         -- ★ child 0's join reached (either path): the rest run, child 1's word loaded, the node's cell freed, the test
         stageM : ∀ (eF : Env) mE stF xw (θ : Id → ℕ) {ι p} (N : NodeV {G} (θ , LocState.heapMem (Mem.loc mE) , Mem.alloc mE) ι p xw) n
           → C.FG.CellsO mE θ (mmu ι (minr p))
-          → (eN : nodes ≡ c ∷ []) (ky : Keyed (nodeSyms p n)) (rN : rngL nodes ≡ true) (nR : ℕ)
+          → {avN : List (Σ LTy MV)} (eN : Mts (nodeSyms p n) nodes avN) (ky : Keyed (nodeSyms p n)) (rN : rngL nodes ≡ true) (nR : ℕ)
             (r0 : rngL (proj₂ TR.split) ≡ true) (r1 : rngL (proj₁ TR.split) ≡ true)
           → ∀ {cw0 σ₀} (A0 : AtJ σ₀ (bodyAt 2) stF xw (ldM mE (cellPtr (place θ ι)) cw0)
                                 (C.FG.frees θ (proj₁ (Two.vn₀ fG FI eE own g i l k2 p n))) t0

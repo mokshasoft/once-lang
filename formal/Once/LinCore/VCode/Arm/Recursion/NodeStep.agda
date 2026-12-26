@@ -109,7 +109,10 @@ module NSt {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
       body : ∀ ι p → Worded p → C.NRG.KidsIH fG p → C.NRG.Call.BodyAt (N2.fun j₀ (N2.retT j₁)) fF x rn refl ι p
       body ι p wp ih eF mE stF xw θ eE n ex vv Cn hm =
         case Once.LinCore.VCode.Arm.Recursion.Body2NodeRet.B2NR.RunR.result fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG FI own g x i l nils nodes rets lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2 j₀ j₁ (N2.retTail j₁) (N2.cutR j₀) e₀ e₁ (R1P j₀)
-               Gt (λ _ _ _ _ _ _ _ _ _ → refl) eF mE stF xw θ eE ι p n ex vv Cn hm ih wp (keyed-node fG FI eE p n) of λ where
+               Gt (λ _ _ _ _ _ _ _ _ _ → refl) eF mE stF xw θ eE ι p n ex vv Cn hm ih wp (keyed-node fG FI eE p n)
+               (Once.LinCore.VCode.Arm.Recursion.Body2Val.B2V.mtsR fmt ans bw U ncty fG FI eE own x wC i l g nils nodes ι p n
+                 (Once.LinCore.VCode.Arm.Recursion.Body2Node.B2N.Gates2.eN Gt))
+               refl of λ where
           (N′ , e′ , m′ , RUN , GE , FD , T , S) →
             N′ , e′ , m′
             , subst (λ rs → stepsS Pv N′ (vstate (fr (N2.fun j₀ (N2.retT j₁))) (VFun.blocks (N2.fun j₀ (N2.retT j₁))) (VFun.entry (N2.fun j₀ (N2.retT j₁))) eF mE stF)

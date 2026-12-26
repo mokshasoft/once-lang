@@ -249,7 +249,7 @@ module B2S1N {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
 
         -- ★ child 1 nil: from block 4 to block 5
         stage1n : ∀ mE stF xw (θ : Id → ℕ) {ι p} (N : NodeV {G} (θ , LocState.heapMem (Mem.loc mE) , Mem.alloc mE) ι p xw) n → Worded p
-          → (eN : nodes ≡ c ∷ []) (ky : Keyed (nodeSyms p n)) (rN : rngL nodes ≡ true)
+          → {avN : List (Σ LTy MV)} (eN : Mts (nodeSyms p n) nodes avN) (ky : Keyed (nodeSyms p n)) (rN : rngL nodes ≡ true)
             (r0 : rngL (proj₂ TR.split) ≡ true) (r1 : rngL (proj₁ TR.split) ≡ true)
           → ∀ {j} → proj₁ (Two.vn₁ fG FI eE own g i l k2 p n) ≡ mmu j (minl mone)
           → ∀ {m₁ m} (e : Env) → Freed m₁ m (Data.Bool.Base.if own then place θ ι ∷ [] else []) → e x ≡ just xw

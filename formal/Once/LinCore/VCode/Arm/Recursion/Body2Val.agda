@@ -64,19 +64,23 @@ module B2V (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
   open FoldI FI using (ansF; cntF; c; node-mtI)
   module NVm = Once.LinCore.VCode.Arm.Recursion.NodeVal.NVG fmt ans bw fG ansF cntF eE
 
-  -- ★ the node's values, at one node `(i₀ , p)` with R3's counter `n`
+  -- (`rets`: the node's one expression, the answer, at its value)
+  avR : Id → MV (LF∙ G (μt (Kone ⊕f G))) → ℕ → List (Σ LTy MV)
+  avR i₀ p n = (Bt int , ansF eE (mmu i₀ (minr p)) n) ∷ []
+
+  mtsR : ∀ i₀ p n → nodes ≡ c ∷ [] → Mts (NVm.nodeSyms p n) nodes (avR i₀ p n)
+  mtsR i₀ p n eN = subst (λ ns → Mts (NVm.nodeSyms p n) ns (avR i₀ p n)) (sym eN) (node-mtI eE i₀ p n Mts.∷ Mts.[])
+
+  -- ★ the node's values, at one node `(i₀ , p)` with R3's counter `n`, its expressions' values `avN` (`rets`: `mtsR`;
+  -- a pick: a, b and c's)
   module At (i₀ : Id) (p : MV (LF∙ G (μt (Kone ⊕f G)))) (n : ℕ)
-            (eN : nodes ≡ c ∷ []) (ky : Keyed (NVm.nodeSyms p n)) (rN : rngL nodes ≡ true)
+            {avN : List (Σ LTy MV)} (eN : Mts (NVm.nodeSyms p n) nodes avN) (ky : Keyed (NVm.nodeSyms p n)) (rN : rngL nodes ≡ true)
             (nR : ℕ) (r0 : rngL (proj₂ TR.split) ≡ true) (r1 : rngL (proj₁ TR.split) ≡ true) where
     ss : Syms
     ss = NVm.nodeSyms p n
 
-    -- the answer's value
-    avN : List (Σ LTy MV)
-    avN = (Bt int , ansF eE (mmu i₀ (minr p)) n) ∷ []
-
     mtsN : Mts ss nodes avN
-    mtsN = subst (λ ns → Mts ss ns avN) (sym eN) (node-mtI eE i₀ p n Mts.∷ Mts.[])
+    mtsN = eN
 
     module SPm = SP U ncty own x wC 1 (i ∷ l ∷ []) g nils nodes ss ky
     module XH = XS ss TR.b₀
@@ -152,9 +156,9 @@ module B2V (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
 
   -- ★ the last cuts' values at every node: what a node function's stages are given (`rets`: R1r)
   R1F : List SV × List SV → ℕ → Set
-  R1F cut1 nR = ∀ (i₀ : Id) (p : MV (LF∙ G (μt (Kone ⊕f G)))) (n : ℕ) (eN : nodes ≡ c ∷ []) (ky : Keyed (NVm.nodeSyms p n))
+  R1F cut1 nR = ∀ (i₀ : Id) (p : MV (LF∙ G (μt (Kone ⊕f G)))) (n : ℕ) {avN : List (Σ LTy MV)} (eN : Mts (NVm.nodeSyms p n) nodes avN) (ky : Keyed (NVm.nodeSyms p n))
                   (rN : rngL nodes ≡ true) (r0 : rngL (proj₂ TR.split) ≡ true) (r1 : rngL (proj₁ TR.split) ≡ true)
               → Σ (List (Σ LTy MV)) λ avL → At.X1.CutsR i₀ p n eN ky rN nR r0 r1 [] [] cut1 avL
 
   R1r : ∀ nR → R1F (TR.cutsK true 1 (TR.b₀ + nR) (proj₁ TR.split) []) nR
-  R1r nR i₀ p n eN ky rN r0 r1 = At.avN i₀ p n eN ky rN nR r0 r1 , At.R1r i₀ p n eN ky rN nR r0 r1
+  R1r nR i₀ p n {avN} eN ky rN r0 r1 = avN , At.R1r i₀ p n eN ky rN nR r0 r1
