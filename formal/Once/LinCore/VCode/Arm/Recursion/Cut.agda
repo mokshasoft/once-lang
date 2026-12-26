@@ -10,7 +10,8 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat.Base using (ℕ; suc; _+_)
+open import Data.Nat.Base using (ℕ; suc; _+_; _≡ᵇ_)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 import Data.Nat.Properties
 open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_; not; if_then_else_)
 open import Data.List.Base using (List; []; _∷_; _++_; length)
@@ -45,7 +46,7 @@ open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-unit; m-
   m-lam1; m-lamω; m-lamωᶜ; m-ct; m-in; m-condˡ; m-condʳ)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
-open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (rets)
+open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (rets; Answer)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms; σS; σS₀; atW)
 open import Once.LinCore.VCode.Arm.Recursion.Range fmt ans using (IsBin; bin-01; bin-10; binView; binS)
 open import Once.LinCore.VCode.Arm.Recursion.Fold0 fmt ans bw using (rngE; ∧₁; ∧₂)
@@ -320,6 +321,124 @@ same-var ky (m-var x) (m-var x′) e′ =
   where
     just-inj : ∀ {X : Set} {a b : X} → just a ≡ just b → a ≡ b
     just-inj refl = refl
+
+------------------------------------------------------------------------
+-- 5b. ★★ A pick's cuts keep the value (`TreeRecCode.cutX`/`cutsX`, plan 0.159 height B): only the leaves the join
+-- carries are cut, a symbol cut twice one name (`idxV`); so a symbol stands for one value (`Keyed`)
+------------------------------------------------------------------------
+
+module CX (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
+          (own : Bool) (xT wC w : ℕ) (ks : List ℕ) (g : CanonicalName) (nils nodes : List SV) (an : Answer)
+          (ss : Syms) (ky : Keyed ss) (k bs : ℕ) where
+  open Lowering U ncty using (module TreeRecCode)
+  module TR = TreeRecCode own xT wC w ks g nils nodes an
+  open XS ss bs
+
+  private
+    just-inj′ : ∀ {X : Set} {a b : X} → just a ≡ just b → a ≡ b
+    just-inj′ refl = refl
+
+    -- (the first cut of a symbol: its index, the symbol's value, the cut's name)
+    At : ℕ → ℕ → List BH → ℕ → Set
+    At v j us m = Σ LTy λ A′ → Σ (MV A′) λ v′ → Σ BH λ bh′
+                → Mt (σS ss) (sv-var v) A′ v′ × (toBH A′ v′ ≡ just bh′) × ((bs + m , bh′) ∈ cutSyms (bs + j) us)
+
+    idx-split : ∀ c v j cs → (Σ ℕ λ u → (c ≡ sv-var u) × (TR.idxV v j (c ∷ cs) ≡ (if u ≡ᵇ v then just j else TR.idxV v (suc j) cs)))
+                           ⊎ (TR.idxV v j (c ∷ cs) ≡ TR.idxV v (suc j) cs)
+    idx-split (sv-var u) v j cs = inj₁ (u , refl , refl)
+    idx-split sv-unit v j cs = inj₂ refl
+    idx-split (sv-pair _ _) v j cs = inj₂ refl
+    idx-split (sv-inl _) v j cs = inj₂ refl
+    idx-split (sv-inr _) v j cs = inj₂ refl
+    idx-split sv-hidden v j cs = inj₂ refl
+    idx-split (sv-lit _) v j cs = inj₂ refl
+    idx-split (sv-op _ _) v j cs = inj₂ refl
+    idx-split (sv-lam1 _ _ _) v j cs = inj₂ refl
+    idx-split (sv-lamω _ _ _) v j cs = inj₂ refl
+    idx-split (sv-lamωᶜ _ _ _) v j cs = inj₂ refl
+    idx-split (sv-ct _) v j cs = inj₂ refl
+    idx-split (sv-in _) v j cs = inj₂ refl
+    idx-split (sv-cond _ _ _) v j cs = inj₂ refl
+    idx-split (sv-app _ _) v j cs = inj₂ refl
+
+    shift : ∀ j us {m bh′} → (bs + m , bh′) ∈ cutSyms (bs + suc j) us → (bs + m , bh′) ∈ cutSyms (suc (bs + j)) us
+    shift j us {m} {bh′} x = subst (λ n → (bs + m , bh′) ∈ cutSyms n us) (Data.Nat.Properties.+-suc bs j) x
+
+    mutual
+      idx-at : ∀ v j {cs us} → CV ss cs us → ∀ {m} → TR.idxV v j cs ≡ just m → At v j us m
+      idx-at v j cv[] ()
+      idx-at v j (cv∷ {c = c} {cs = cs} d e cv) q = idx-cons v j d e cv (idx-split c v j cs) q
+
+      idx-cons : ∀ v j {c cs bh us A} {w : MV A} → Mt (σS ss) c A w → toBH A w ≡ just bh → CV ss cs us → ∀ {m}
+               → ((Σ ℕ λ u → (c ≡ sv-var u) × (TR.idxV v j (c ∷ cs) ≡ (if u ≡ᵇ v then just j else TR.idxV v (suc j) cs)))
+                  ⊎ (TR.idxV v j (c ∷ cs) ≡ TR.idxV v (suc j) cs))
+               → TR.idxV v j (c ∷ cs) ≡ just m → At v j (bh ∷ us) m
+      idx-cons v j d e cv (inj₁ (u , refl , e₁)) q = idx-var v j u (u ≡ᵇ v) refl d e cv (trans (sym e₁) q)
+      idx-cons v j {us = us} d e cv (inj₂ e₂) q =
+        let (A′ , v′ , bh′ , d′ , e′ , m′) = idx-at v (suc j) cv (trans (sym e₂) q) in A′ , v′ , bh′ , d′ , e′ , there (shift j us m′)
+
+      idx-var : ∀ v j u b → (u ≡ᵇ v) ≡ b → ∀ {cs bh us A} {w : MV A} → Mt (σS ss) (sv-var u) A w → toBH A w ≡ just bh → CV ss cs us
+              → ∀ {m} → (if b then just j else TR.idxV v (suc j) cs) ≡ just m → At v j (bh ∷ us) m
+      idx-var v j u true eb {bh = bh} {A = A} {w} d e cv q =
+        A , w , bh , subst (λ x → Mt (σS ss) (sv-var x) A w) (Data.Nat.Properties.≡ᵇ⇒≡ u v (subst Data.Bool.Base.T (sym eb) _)) d , e
+          , here (cong (λ n → bs + n , bh) (sym (just-inj′ q)))
+      idx-var v j u false eb {us = us} d e cv q =
+        let (A′ , v′ , bh′ , d′ , e′ , m′) = idx-at v (suc j) cv q in A′ , v′ , bh′ , d′ , e′ , there (shift j us m′)
+
+    -- a symbol's cut: the name of its first cut, or a new one
+    leaf-by : ∀ {i A v} cs r → TR.idxV i 0 cs ≡ r → (d : Mt (σS ss) (sv-var i) A v) → rngE (sv-var i) ≡ true → ∀ us → CV ss cs us
+            → CutR cs us (Data.Maybe.Base.maybe′ (λ j → sv-var (bs + j) , cs) (sv-var (bs + length cs) , cs ++ sv-var i ∷ []) r) v
+    leaf-by cs nothing  q d re us cv = wordCut d re (λ ()) (λ ()) cs us cv
+    leaf-by {i} {A} {v} cs (just j) q d re us cv =
+      let (A′ , v′ , bh′ , d′ , e′ , m′) = idx-at i 0 cv q
+      in record { vs = [] ; cv = subst (CV ss cs) (sym (Data.List.Properties.++-identityʳ us)) cv
+                ; mt = m-var (0 , bh′ , ∈-++⁺ʳ ss (cut-pre bs us [] (subst (λ n → (bs + j , bh′) ∈ cutSyms n us) (Data.Nat.Properties.+-identityʳ bs) m′))
+                             , atW-of A v (same-var ky d d′ e′)) }
+
+  mutual
+    cutX-mt : ∀ {e A v} (d : Mt (σS ss) e A v) → rngE e ≡ true → ∀ cs us → CV ss cs us → CutR cs us (TR.cutX k bs e cs) v
+    cutX-mt {e} d re cs us cv = cutX-by (TR.cutsAt true k e) refl d re cs us cv
+
+    cutX-by : ∀ {e A v} c → TR.cutsAt true k e ≡ c → (d : Mt (σS ss) e A v) → rngE e ≡ true → ∀ cs us → CV ss cs us
+            → CutR cs us (if not c then (e , cs) else TR.cutXIn k bs e cs) v
+    cutX-by false qc d re cs us cv = record { vs = [] ; cv = subst (CV ss cs) (sym (Data.List.Properties.++-identityʳ us)) cv ; mt = mt-mono ∈-++⁺ˡ d }
+    cutX-by true  qc d re cs us cv = cutXIn-mt d re qc cs us cv
+
+    cutXIn-mt : ∀ {e A v} (d : Mt (σS ss) e A v) → rngE e ≡ true → TR.cutsAt true k e ≡ true → ∀ cs us → CV ss cs us
+              → CutR cs us (TR.cutXIn k bs e cs) v
+    cutXIn-mt (m-pair {a = a} {b = b} da db) re qc cs us cv =
+      let r₁ = cutX-mt da (∧₁ (rngE a) re) cs us cv
+          r₂ = cutX-mt db (∧₂ (rngE a) re) (proj₂ (TR.cutX k bs a cs)) (us ++ CutR.vs r₁) (CutR.cv r₁)
+      in record { vs = CutR.vs r₁ ++ CutR.vs r₂
+                ; cv = subst (CV ss _) (Data.List.Properties.++-assoc us (CutR.vs r₁) (CutR.vs r₂)) (CutR.cv r₂)
+                ; mt = m-pair (mt-mono (ext-assoc us (CutR.vs r₁) (CutR.vs r₂)) (CutR.mt r₁))
+                              (subst (λ l → Mt (σS (Ext l)) _ _ _) (Data.List.Properties.++-assoc us (CutR.vs r₁) (CutR.vs r₂)) (CutR.mt r₂)) }
+    cutXIn-mt (m-op {s = s} eB ma eo ew) re qc cs us cv =
+      let r = cutX-mt ma (∧₂ (binS s) re) cs us cv in record { vs = CutR.vs r ; cv = CutR.cv r ; mt = m-op eB (CutR.mt r) eo ew }
+    cutXIn-mt d@(m-var x) re qc cs us cv = leaf-by cs _ refl d re us cv
+    cutXIn-mt m-lit re qc cs us cv = ⊥-elim (ff qc)
+    cutXIn-mt m-unit re qc cs us cv = ⊥-elim (ff qc)
+    cutXIn-mt (m-inl _) () qc cs us cv
+    cutXIn-mt (m-inr _) () qc cs us cv
+    cutXIn-mt m-hidden () qc cs us cv
+    cutXIn-mt (m-app _ _ _) () qc cs us cv
+    cutXIn-mt (m-lam1 _) () qc cs us cv
+    cutXIn-mt (m-lamω _) () qc cs us cv
+    cutXIn-mt (m-lamωᶜ _) () qc cs us cv
+    cutXIn-mt (m-ct _) () qc cs us cv
+    cutXIn-mt (m-in _) () qc cs us cv
+    cutXIn-mt (m-condˡ _ _) () qc cs us cv
+    cutXIn-mt (m-condʳ _ _) () qc cs us cv
+
+  cutsX-mt : ∀ {es avs} → Mts ss es avs → rngL es ≡ true → ∀ cs us → CV ss cs us → CutsR cs us (TR.cutsX k bs es cs) avs
+  cutsX-mt [] _ cs us cv = record { vs = [] ; cv = subst (CV ss cs) (sym (Data.List.Properties.++-identityʳ us)) cv ; mts = [] }
+  cutsX-mt (_∷_ {e = e} {es = es} d ds) re cs us cv =
+    let r₁ = cutX-mt d (∧₁ (rngE e) re) cs us cv
+        r₂ = cutsX-mt ds (∧₂ (rngE e) re) (proj₂ (TR.cutX k bs e cs)) (us ++ CutR.vs r₁) (CutR.cv r₁)
+    in record { vs = CutR.vs r₁ ++ CutsR.vs r₂
+              ; cv = subst (CV ss _) (Data.List.Properties.++-assoc us (CutR.vs r₁) (CutsR.vs r₂)) (CutsR.cv r₂)
+              ; mts = mt-mono (ext-assoc us (CutR.vs r₁) (CutsR.vs r₂)) (CutR.mt r₁)
+                      ∷ subst (λ l → Mts (Ext l) _ _) (Data.List.Properties.++-assoc us (CutR.vs r₁) (CutsR.vs r₂)) (CutsR.mts r₂) }
 
 ------------------------------------------------------------------------
 -- 6. ★★ The held words keep the value (`TreeRecCode.split`: `cut`, `cuts`, `hold`)
