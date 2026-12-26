@@ -97,7 +97,7 @@ private
   walk-off nothing  r e = refl
 
 module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
-  open Lowering U ncty using (blockFun; armOr; lentArmOr; recWrap; recForm; listOr; listArm?; listArm-off; lentListArm-off; lentListArm?; walkArm-off; lentWalkArm-off; treeRecursion; treeAt; treeFields; lowBlock; module TreeRecCode; seqI; Code; svCE; mkFun; readsF; cellOff)
+  open Lowering U ncty using (blockFun; armOr; lentArmOr; recWrap; recForm; listOr; listArm?; listArm-off; lentListArm-off; lentListArm?; walkArm-off; lentWalkArm-off; treeRecursion; treeAt; treeFields; lowBlock; module TreeRecCode; module TreeRecFun; seqI; Code; svCE; mkFun; readsF; cellOff)
   open import Once.LinCore.Image.Universe fmt bw using (module In)
   open In U using (CIn)
   open import Once.LinCore.Image.Machine fmt bw using (blockᴵ)
@@ -188,7 +188,7 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       tp    : ℕ
       tqs   : List ℕ
       eT    : treeOf F ≡ just (tp , tqs)
-      eg    : TreeRecCode.nodeFun own wE (cellW (muLay F) (wsz (LF∙ F (μt F)))) 1 (tp ∷ Data.List.Base.reverse tqs) (nameR j) (zS ∷ []) (cS ∷ []) rets ≡ just g′
+      eg    : TreeRecFun.nodeFun own wE (cellW (muLay F) (wsz (LF∙ F (μt F)))) 1 (tp ∷ Data.List.Base.reverse tqs) (nameR j) (zS ∷ []) (cS ∷ []) rets ≡ just g′
 
   -- (what the recogniser read is a pick: a node's answer one word of two by a test, plan 0.159's height (b); its code
   -- the recursion's with a branch at the end, its proof owed (the decisions take it as uncovered))
@@ -249,7 +249,8 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
               byTree : ∀ t → treeOf F ≡ t → treeAt own j wE ps F 1 (z ∷ []) (c ∷ []) rets wC (treeOf F) ≡ just fs → ShapeG own wE ps ds′ F alg j fs
               byTree (just (p , qs)) et qa = byFns (if-m (treeFields F ≡ᵇ wC) (subst (λ t′ → treeAt own j wE ps F 1 (z ∷ []) (c ∷ []) rets wC t′ ≡ just fs) et qa))
                 where
-                  module TR = TreeRecCode own wE wC 1 (p ∷ Data.List.Base.reverse qs) (nameR j) (z ∷ []) (c ∷ []) rets
+                  module TR = TreeRecCode own wE wC 1 (p ∷ Data.List.Base.reverse qs) (nameR j) (z ∷ []) (c ∷ [])
+                  module TRF = TreeRecFun own wE wC 1 (p ∷ Data.List.Base.reverse qs) (nameR j) (z ∷ []) (c ∷ []) rets
 
                   -- (nil's expression reads no field: its words' code is its own)
                   sinkL-nil : ∀ is → TR.sinkL [] is ≡ is
@@ -278,7 +279,7 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
                   ld i = vld (TR.sym + i) wE (cellOff wC i)
 
                   byZ : ∀ mc → svCE z (TR.env TR.sym []) (TR.sym + TR.b₀) ≡ mc → ∀ zz → TR.words TR.sym [] [] (z ∷ []) (TR.sym + TR.b₀) ≡ just zz
-                      → ∀ o g′ → TR.nodeFun ≡ just g′ → fs ≡ o ∷ g′ ∷ [] → ps ≡ VFun.params o → brt wE 1 [] 0 [] ≡ VFun.entry o
+                      → ∀ o g′ → TRF.nodeFun ≡ just g′ → fs ≡ o ∷ g′ ∷ [] → ps ≡ VFun.params o → brt wE 1 [] 0 [] ≡ VFun.entry o
                       → vblock [] (vcall (nameR j) (wE ∷ []) (TR.ans 0) ⨾ ret (TR.ans 0)) ∷ vblock [] (seqI (proj₁ zz) (ret (proj₁ (proj₂ zz)))) ∷ [] ≡ VFun.blocks o
                       → ShapeG own wE ps ds′ F alg j fs
                   byZ (just (is , (v ∷ []) , fr′)) ec zz ez o g′ eg efs eP eE eB = record
@@ -305,10 +306,10 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
                     where absurd : just zz ≡ nothing → ShapeG own wE ps ds′ F alg j fs
                           absurd ()
 
-                  byFns : TR.fns j ps ≡ just fs → ShapeG own wE ps ds′ F alg j fs
+                  byFns : TRF.fns j ps ≡ just fs → ShapeG own wE ps ds′ F alg j fs
                   byFns qf =
                     let (o , eo) = bind-inv (TR.foldFun j ps) qf
-                        (g′ , eg , efs) = map-inv TR.nodeFun (bind-k (TR.foldFun j ps) eo qf)
+                        (g′ , eg , efs) = map-inv TRF.nodeFun (bind-k (TR.foldFun j ps) eo qf)
                         (zz , ez , ezo) = map-inv (TR.words TR.sym [] [] (z ∷ []) (TR.sym + TR.b₀)) eo
                     in byZ (svCE z (TR.env TR.sym []) (TR.sym + TR.b₀)) refl zz ez o g′ eg (sym efs)
                            (cong VFun.params ezo) (cong VFun.entry ezo) (cong VFun.blocks ezo)

@@ -51,7 +51,6 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; VCode; VIns; _⨾
   vmov; vld; vst; vaddr; valloc; vfree; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc; vfreec; vpush; vpop; vpushz;
   vtake; vgive; vbump; vbumpt; vfits; vroom; vkeep; vcallt; module Machine; module Step)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
-open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (rets)
 import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Trace.Residue
 import Once.LinCore.VCode.Arm.Monoid.Loop
@@ -241,7 +240,7 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   -- at `xT`
   module Ld (own : Bool) (xT wC w : ℕ) (ks : List ℕ) (g : CanonicalName) (nils nodes : List SV)
             (fb : ℕ) (ci : Id) (fw : ℕ → W) where
-    module TR = TreeRecCode own xT wC w ks g nils nodes rets
+    module TR = TreeRecCode own xT wC w ks g nils nodes
 
     ldF : ℕ → VIns ℕ
     ldF j = vld (fb + j) xT (cellOff wC j)

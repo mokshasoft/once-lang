@@ -196,8 +196,9 @@ module RO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   FunsOK (just fs) = All (AllF (OpIn U)) fs
 
   module T (own : Bool) (x wC w : ℕ) (ks : List ℕ) (g : CanonicalName) (nils nodes : List SV) (tl : Answer) (on : All OpsV nils) where
-    open Lowering U ncty using (module TreeRecCode)
-    module TR = TreeRecCode own x wC w ks g nils nodes tl
+    open Lowering U ncty using (module TreeRecCode; module TreeRecFun)
+    module TR = TreeRecCode own x wC w ks g nils nodes
+    module TRF = TreeRecFun own x wC w ks g nils nodes tl
 
     private
       hd-ok : ∀ j {zs : List SV} → All OpsV zs → OpsV (Data.Maybe.Base.fromMaybe (sv-lit {int} (+ 0)) (Data.List.Base.head (Data.List.Base.drop j zs)))
@@ -646,15 +647,15 @@ module RO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
         lastP-ok k i hs (TR.freshL fr (length hs)) _
           (joinP-ok k (TR.freshL fr (length hs)) hs (TR.cutsX k (TR.b₀ + length hs) (proj₁ TR.split) []) (fr + length hs) (proj₁ c) (proj₂ c))
 
-      lastKid-ok : ∀ k i hs fr → KidsOK (TR.lastKid k i hs fr)
+      lastKid-ok : ∀ k i hs fr → KidsOK (TRF.lastKid k i hs fr)
       lastKid-ok k i hs fr = lastBy-ok tl k i hs fr
 
-      preJ-ok : ∀ k i l before j → JoinOK j → KidsOK (TR.preJ k i l before j)
+      preJ-ok : ∀ k i l before j → JoinOK j → KidsOK (TRF.preJ k i l before j)
       preJ-ok k i l before (just j) oj =
         preL-ok k i before j oj _ (lastKid-ok (suc k) l (proj₁ (proj₂ (proj₂ (proj₂ j)))) (proj₂ (proj₂ (proj₂ (proj₂ j)))))
       preJ-ok k i l before nothing  oj = tt
 
-      fromKid-ok : ∀ k ks′ before fr → KidsOK (TR.fromKid k ks′ before fr)
+      fromKid-ok : ∀ k ks′ before fr → KidsOK (TRF.fromKid k ks′ before fr)
       fromKid-ok k []        before fr = tt
       fromKid-ok k (i ∷ [])  before fr =
         by (TR.words TR.sym [] [] (proj₂ TR.split) fr) (words-ok TR.sym [] [] (proj₂ TR.split) fr (proj₂ (split-ok od)))
@@ -663,23 +664,23 @@ module RO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
               → KidsOK (Data.Maybe.Base.map (λ l → seqI (proj₁ p) (proj₁ l) , proj₂ l) m)
           byL p op (just (c , bs , n)) (oc , obs) = seqI-ok (proj₁ p) c op oc , obs
           byL p op nothing             om         = tt
-          by : ∀ m → OkM m → KidsOK (m Data.Maybe.Base.>>= λ p → Data.Maybe.Base.map (λ l → seqI (proj₁ p) (proj₁ l) , proj₂ l) (TR.lastKid k i (proj₁ (proj₂ p)) (proj₂ (proj₂ p))))
-          by (just p) op = byL p op (TR.lastKid k i (proj₁ (proj₂ p)) (proj₂ (proj₂ p))) (lastKid-ok k i (proj₁ (proj₂ p)) (proj₂ (proj₂ p)))
+          by : ∀ m → OkM m → KidsOK (m Data.Maybe.Base.>>= λ p → Data.Maybe.Base.map (λ l → seqI (proj₁ p) (proj₁ l) , proj₂ l) (TRF.lastKid k i (proj₁ (proj₂ p)) (proj₂ (proj₂ p))))
+          by (just p) op = byL p op (TRF.lastKid k i (proj₁ (proj₂ p)) (proj₂ (proj₂ p))) (lastKid-ok k i (proj₁ (proj₂ p)) (proj₂ (proj₂ p)))
           by nothing  op = tt
       fromKid-ok k (i ∷ l ∷ []) before fr =
         preJ-ok k i l before (TR.joinK false k [] [] (proj₂ TR.split) fr) (joinK-ok false k [] [] (proj₂ TR.split) fr (proj₂ (split-ok od)))
       fromKid-ok k (i ∷ t@(j ∷ l ∷ ls)) before fr =
         by (TR.words TR.sym [] [] nils fr) (words-ok TR.sym [] [] nils fr on) (λ fr′ → fromKid-ok (suc k) t (before ++ TR.ans k) fr′)
         where
-          by : ∀ m → OkM m → (∀ fr′ → KidsOK (TR.fromKid (suc k) t (before ++ TR.ans k) fr′))
-             → KidsOK (m Data.Maybe.Base.>>= λ z → TR.earlyK k i before z (TR.fromKid (suc k) t (before ++ TR.ans k) (proj₂ (proj₂ z))))
+          by : ∀ m → OkM m → (∀ fr′ → KidsOK (TRF.fromKid (suc k) t (before ++ TR.ans k) fr′))
+             → KidsOK (m Data.Maybe.Base.>>= λ z → TR.earlyK k i before z (TRF.fromKid (suc k) t (before ++ TR.ans k) (proj₂ (proj₂ z))))
           by (just z) oz ih = earlyK-ok k i before z oz _ (ih (proj₂ (proj₂ z)))
           by nothing  oz ih = tt
 
 
       -- ★ the node function
-      node-ops : FunOK TR.nodeFun
-      node-ops = by (TR.fromKid 0 ks [] (TR.sym + TR.b₀)) (fromKid-ok 0 ks [] (TR.sym + TR.b₀))
+      node-ops : FunOK TRF.nodeFun
+      node-ops = by (TRF.fromKid 0 ks [] (TR.sym + TR.b₀)) (fromKid-ok 0 ks [] (TR.sym + TR.b₀))
         where
           by : ∀ m → KidsOK m
              → FunOK (Data.Maybe.Base.map (λ r → Lowering.mkFun U ncty (Once.CCC.Label.e-fn g) (x ∷ [])
@@ -703,14 +704,14 @@ module RO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
 
       -- ★★ both
 
-      fns-ops : ∀ j ps → FunsOK (TR.fns j ps)
+      fns-ops : ∀ j ps → FunsOK (TRF.fns j ps)
       fns-ops j ps = by (TR.foldFun j ps) (fold-ops j ps)
         where
           byN : ∀ o → AllF OI o → ∀ m → FunOK m → FunsOK (Data.Maybe.Base.map (λ i → o ∷ i ∷ []) m)
           byN o oo (just i) oi = oo ∷ oi ∷ []
           byN o oo nothing  oi = tt
-          by : ∀ m → FunOK m → FunsOK (m Data.Maybe.Base.>>= λ o → Data.Maybe.Base.map (λ i → o ∷ i ∷ []) TR.nodeFun)
-          by (just o) oo = byN o oo TR.nodeFun node-ops
+          by : ∀ m → FunOK m → FunsOK (m Data.Maybe.Base.>>= λ o → Data.Maybe.Base.map (λ i → o ∷ i ∷ []) TRF.nodeFun)
+          by (just o) oo = byN o oo TRF.nodeFun node-ops
           by nothing  oo = tt
 
   ------------------------------------------------------------------------

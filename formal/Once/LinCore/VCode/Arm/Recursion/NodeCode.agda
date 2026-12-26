@@ -37,8 +37,9 @@ open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Answer; rets; pi
 -- branch on the test, `brtOn`), the blocks after it (`pick`: the two sides) and the next fresh name
 module NCG (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
            (own : Bool) (x wC w i l : ℕ) (g : CanonicalName) (nils nodes : List SV) (tl : Answer) where
-  open Lowering U ncty using (module TreeRecCode; seqI; mkFun)
-  module TR = TreeRecCode own x wC w (i ∷ l ∷ []) g nils nodes tl
+  open Lowering U ncty using (module TreeRecCode; module TreeRecFun; seqI; mkFun)
+  module TR = TreeRecCode own x wC w (i ∷ l ∷ []) g nils nodes
+  module TRF = TreeRecFun own x wC w (i ∷ l ∷ []) g nils nodes tl
 
   J : Set
   J = List (VIns ℕ) × List (VIns ℕ) × List (VIns ℕ) × List ℕ × ℕ
@@ -108,9 +109,9 @@ module NCG (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
     last-eq pick (_ , _ , _ , rn₀ , fr₁) = last-pick rn₀ fr₁ _
 
   -- ★ the function from child 0's join and the last child's
-  two-code : ∀ j₀ jt → J₀ ≡ just j₀ → lastOf tl j₀ ≡ just jt → TR.nodeFun ≡ just (fun j₀ jt)
+  two-code : ∀ j₀ jt → J₀ ≡ just j₀ → lastOf tl j₀ ≡ just jt → TRF.nodeFun ≡ just (fun j₀ jt)
   two-code j₀ jt e₀ e₁ =
-    trans (cong (λ m → Data.Maybe.Base.map Fn (TR.preJ 0 i l [] m)) e₀)
+    trans (cong (λ m → Data.Maybe.Base.map Fn (TRF.preJ 0 i l [] m)) e₀)
           (cong (λ m → Data.Maybe.Base.map Fn (TR.preL 0 i [] j₀ m)) (trans (last-eq tl j₀) (cong (Data.Maybe.Base.map (K (proj₁ (proj₂ (proj₂ (proj₂ j₀)))) (proj₂ (proj₂ (proj₂ (proj₂ j₀)))))) e₁)))
 
   -- ★★ the node function's code at two children: its two joins and the function they give
@@ -129,23 +130,24 @@ module NCG (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
     no-fun : ∀ {g′ : VFun ℕ} → just g′ ≡ nothing → Two g′
     no-fun ()
 
-    by₁ : ∀ {g′} j₀ → TR.nodeFun ≡ just g′ → J₀ ≡ just j₀ → ∀ m → lastOf tl j₀ ≡ m → Two g′
+    by₁ : ∀ {g′} j₀ → TRF.nodeFun ≡ just g′ → J₀ ≡ just j₀ → ∀ m → lastOf tl j₀ ≡ m → Two g′
     by₁ j₀ q e nothing e′ =
-      no-fun (trans (sym q) (trans (cong (λ m → Data.Maybe.Base.map Fn (TR.preJ 0 i l [] m)) e)
+      no-fun (trans (sym q) (trans (cong (λ m → Data.Maybe.Base.map Fn (TRF.preJ 0 i l [] m)) e)
                                    (cong (λ m → Data.Maybe.Base.map Fn (TR.preL 0 i [] j₀ m)) (trans (last-eq tl j₀) (cong (Data.Maybe.Base.map (K (proj₁ (proj₂ (proj₂ (proj₂ j₀)))) (proj₂ (proj₂ (proj₂ (proj₂ j₀)))))) e′)))))
     by₁ j₀ q e (just jt) e′ = record { j₀ = j₀ ; jt = jt ; e₀ = e ; e₁ = e′ ; eF = just-inj (trans (sym q) (two-code j₀ jt e e′)) }
 
-    by₀ : ∀ {g′} → TR.nodeFun ≡ just g′ → ∀ m → J₀ ≡ m → Two g′
-    by₀ q nothing e = no-fun (trans (sym q) (cong (λ m → Data.Maybe.Base.map Fn (TR.preJ 0 i l [] m)) e))
+    by₀ : ∀ {g′} → TRF.nodeFun ≡ just g′ → ∀ m → J₀ ≡ m → Two g′
+    by₀ q nothing e = no-fun (trans (sym q) (cong (λ m → Data.Maybe.Base.map Fn (TRF.preJ 0 i l [] m)) e))
     by₀ q (just j₀) e = by₁ j₀ q e (lastOf tl j₀) refl
 
-  two : ∀ {g′} → TR.nodeFun ≡ just g′ → Two g′
+  two : ∀ {g′} → TRF.nodeFun ≡ just g′ → Two g′
   two q = by₀ q J₀ refl
 
 module NC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (own : Bool) (x wC w i l : ℕ) (g : CanonicalName) (nils nodes : List SV) where
-  open Lowering U ncty using (module TreeRecCode; seqI; mkFun)
-  module TR = TreeRecCode own x wC w (i ∷ l ∷ []) g nils nodes rets
+  open Lowering U ncty using (module TreeRecCode; module TreeRecFun; seqI; mkFun)
+  module TR = TreeRecCode own x wC w (i ∷ l ∷ []) g nils nodes
+  module TRF = TreeRecFun own x wC w (i ∷ l ∷ []) g nils nodes rets
 
   J : Set
   J = List (VIns ℕ) × List (VIns ℕ) × List (VIns ℕ) × List ℕ × ℕ
@@ -176,9 +178,9 @@ module NC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
                             , st (suc (suc fr₂) + suc 0) (map (vblock []) (blocks j₀ (cc₁ , nc₁ , rc₁ , rn₁ , fr₂))))
 
   -- ★ the function from the two joins
-  two-code : ∀ j₀ j₁ → J₀ ≡ just j₀ → J₁ j₀ ≡ just j₁ → TR.nodeFun ≡ just (fun j₀ j₁)
+  two-code : ∀ j₀ j₁ → J₀ ≡ just j₀ → J₁ j₀ ≡ just j₁ → TRF.nodeFun ≡ just (fun j₀ j₁)
   two-code (cc₀ , nc₀ , rc₀ , rn₀ , fr₁) j₁ e₀ e₁ =
-    trans (cong (λ m → Data.Maybe.Base.map Fn (TR.preJ 0 i l [] m)) e₀)
+    trans (cong (λ m → Data.Maybe.Base.map Fn (TRF.preJ 0 i l [] m)) e₀)
           (cong (λ m → Data.Maybe.Base.map Fn (TR.preL 0 i [] (cc₀ , nc₀ , rc₀ , rn₀ , fr₁) (TR.lastJ 1 l rn₀ (TR.freshL fr₁ (length rn₀)) m))) e₁)
     where
       Fn : VCode ℕ × List (VCode ℕ) × ℕ → VFun ℕ
@@ -196,11 +198,11 @@ module NC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     just-inj : ∀ {X : Set} {a b : X} → just a ≡ just b → a ≡ b
     just-inj refl = refl
 
-  two : ∀ {g′} → TR.nodeFun ≡ just g′ → Two g′
+  two : ∀ {g′} → TRF.nodeFun ≡ just g′ → Two g′
   two {g′} q = by₀ J₀ refl
     where
       by₀ : ∀ m → J₀ ≡ m → Two g′
-      by₀ nothing e = absurd (trans (sym q) (cong (λ m → Data.Maybe.Base.map Fn (TR.preJ 0 i l [] m)) e))
+      by₀ nothing e = absurd (trans (sym q) (cong (λ m → Data.Maybe.Base.map Fn (TRF.preJ 0 i l [] m)) e))
         where
           Fn : VCode ℕ × List (VCode ℕ) × ℕ → VFun ℕ
           Fn r = mkFun (e-fn g) (x ∷ []) (vroom (TR.room (length (proj₂ TR.split))) ⨾ proj₁ r , st (proj₂ (proj₂ r)) (map (vblock []) (proj₁ (proj₂ r))))
@@ -211,7 +213,7 @@ module NC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
           Fn : VCode ℕ × List (VCode ℕ) × ℕ → VFun ℕ
           Fn r = mkFun (e-fn g) (x ∷ []) (vroom (TR.room (length (proj₂ TR.split))) ⨾ proj₁ r , st (proj₂ (proj₂ r)) (map (vblock []) (proj₁ (proj₂ r))))
           by₁ : ∀ m → J₁ j₀ ≡ m → Two g′
-          by₁ nothing e′ = absurd (trans (sym q) (trans (cong (λ m → Data.Maybe.Base.map Fn (TR.preJ 0 i l [] m)) e)
+          by₁ nothing e′ = absurd (trans (sym q) (trans (cong (λ m → Data.Maybe.Base.map Fn (TRF.preJ 0 i l [] m)) e)
                                     (cong (λ m → Data.Maybe.Base.map Fn (TR.preL 0 i [] j₀ (TR.lastJ 1 l rn₀ (TR.freshL fr₁ (length rn₀)) m))) e′)))
             where
               absurd : just g′ ≡ nothing → Two g′

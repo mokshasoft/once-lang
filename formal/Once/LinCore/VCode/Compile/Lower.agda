@@ -2006,7 +2006,7 @@ module Lowering (U : Univ)
   -- asked once, where it is entered, and it has no frame. Around a child's fold only what is still wanted is pushed: the
   -- node and the answers before it; around the last child's, the node read and freed, what the expression needs of
   -- them, computed as far as it goes without that child's answer (`held`), or their words where those are fewer.
-  module TreeRecCode (own : Bool) (x wC w : ℕ) (ks : List ℕ) (g : CanonicalName) (nils nodes : List SV) (tl : Answer) where
+  module TreeRecCode (own : Bool) (x wC w : ℕ) (ks : List ℕ) (g : CanonicalName) (nils nodes : List SV) where
     -- the free list's head, the symbols' names: the fields' words (a child's its pointer), the answers' (`Recursion`'s
     -- numbers)
     h sym : ℕ
@@ -2377,9 +2377,6 @@ module Lowering (U : Univ)
     lastBy pick k i hs fr =
       lastP k i hs (freshL fr (length hs)) (joinP k (freshL fr (length hs)) hs (cutsX k (b₀ + length hs) (proj₁ split) []) (fr + length hs))
 
-    lastKid : ℕ → ℕ → List ℕ → ℕ → Kids
-    lastKid k i hs fr = lastBy tl k i hs fr
-
     -- the child before the last: its join is where the held words are computed
     preL : ℕ → ℕ → List ℕ → List (VIns ℕ) × List (VIns ℕ) × List (VIns ℕ) × List ℕ × ℕ → Kids → Kids
     preL k i before (cc , nc , rc , rn , fr) (just (lc , lbs , fr′)) =
@@ -2389,10 +2386,6 @@ module Lowering (U : Univ)
            , suc fr′ + suc (length before))
     preL k i before j nothing = nothing
 
-    preJ : ℕ → ℕ → ℕ → List ℕ → Join → Kids
-    preJ k i l before (just j) = preL k i before j (lastKid (suc k) l (proj₁ (proj₂ (proj₂ (proj₂ j)))) (proj₂ (proj₂ (proj₂ (proj₂ j)))))
-    preJ k i l before nothing  = nothing
-
     -- an earlier child: its answer kept (pushed across the later children's calls)
     earlyK : ℕ → ℕ → List ℕ → List (VIns ℕ) × List ℕ × ℕ → Kids → Kids
     earlyK k i before z (just (rc , rbs , fr)) =
@@ -2401,6 +2394,27 @@ module Lowering (U : Univ)
              ∷ seqI (proj₁ z ++ moves (ans k) (proj₁ (proj₂ z))) (jmp (nextL k) []) ∷ rc ∷ rbs
            , suc fr + suc (length before))
     earlyK k i before z nothing = nothing
+
+    -- the words pushed at most, and the call's own (`hn` the held words)
+    room : ℕ → ℕ
+    room hn = suc (suc ((length ks ∸ 2) * w) ⊔ hn)
+
+    -- the fold's own function: nil's answer, or `g`'s
+    foldFun : ℕ → Nm → Maybe (VFun ℕ)
+    foldFun j ps = Data.Maybe.map (λ z → mkFun (e-fn (nameOf j)) ps
+        (brt x 1 [] 0 [] , st (proj₂ (proj₂ z)) (vblock [] (vcall g (x ∷ []) (ans 0) ⨾ ret (ans 0)) ∷ vblock [] (seqI (proj₁ z) (ret (proj₁ (proj₂ z)))) ∷ [])))
+      (words sym [] [] nils (sym + b₀))
+
+  -- the node function at the answer's form `tl` (the form decides the last child's join alone: `lastBy`)
+  module TreeRecFun (own : Bool) (x wC w : ℕ) (ks : List ℕ) (g : CanonicalName) (nils nodes : List SV) (tl : Answer) where
+    open TreeRecCode own x wC w ks g nils nodes
+
+    lastKid : ℕ → ℕ → List ℕ → ℕ → Kids
+    lastKid k i hs fr = lastBy tl k i hs fr
+
+    preJ : ℕ → ℕ → ℕ → List ℕ → Join → Kids
+    preJ k i l before (just j) = preL k i before j (lastKid (suc k) l (proj₁ (proj₂ (proj₂ (proj₂ j)))) (proj₂ (proj₂ (proj₂ (proj₂ j)))))
+    preJ k i l before nothing  = nothing
 
     -- the code from child `k` on, and the blocks
     fromKid : ℕ → List ℕ → List ℕ → ℕ → Kids
@@ -2413,20 +2427,10 @@ module Lowering (U : Univ)
       words sym [] [] nils fr Data.Maybe.>>= λ z →
       earlyK k i before z (fromKid (suc k) (j ∷ l ∷ ls) (before ++ ans k) (proj₂ (proj₂ z)))
 
-    -- the words pushed at most, and the call's own (`hn` the held words)
-    room : ℕ → ℕ
-    room hn = suc (suc ((length ks ∸ 2) * w) ⊔ hn)
-
     nodeFun : Maybe (VFun ℕ)
     nodeFun =
       Data.Maybe.map (λ r → mkFun (e-fn g) (x ∷ []) (vroom (room (length (proj₂ split))) ⨾ proj₁ r , st (proj₂ (proj₂ r)) (Data.List.map (vblock []) (proj₁ (proj₂ r)))))
                      (fromKid 0 ks [] (sym + b₀))
-
-    -- the fold's own function: nil's answer, or `g`'s
-    foldFun : ℕ → Nm → Maybe (VFun ℕ)
-    foldFun j ps = Data.Maybe.map (λ z → mkFun (e-fn (nameOf j)) ps
-        (brt x 1 [] 0 [] , st (proj₂ (proj₂ z)) (vblock [] (vcall g (x ∷ []) (ans 0) ⨾ ret (ans 0)) ∷ vblock [] (seqI (proj₁ z) (ret (proj₁ (proj₂ z)))) ∷ [])))
-      (words sym [] [] nils (sym + b₀))
 
     fns : ℕ → Nm → Maybe (List (VFun ℕ))
     fns j ps = foldFun j ps Data.Maybe.>>= λ o → Data.Maybe.map (λ i → o ∷ i ∷ []) nodeFun
@@ -2441,7 +2445,7 @@ module Lowering (U : Univ)
 
   treeAt : Bool → ℕ → ℕ → Nm → LF → ℕ → List SV → List SV → Answer → ℕ → Maybe (ℕ × List ℕ) → Maybe (List (VFun ℕ))
   treeAt own j x ps F w zs cs tl wC (just (p , qs)) =
-    if treeFields F ≡ᵇ wC then TreeRecCode.fns own x wC w (p ∷ Data.List.reverse qs) (nameR j) zs cs tl j ps else nothing
+    if treeFields F ≡ᵇ wC then TreeRecFun.fns own x wC w (p ∷ Data.List.reverse qs) (nameR j) zs cs tl j ps else nothing
   treeAt own j x ps F w zs cs tl wC nothing         = nothing
 
   treeRecursion : Bool → ℕ → ℕ → Nm → LF → Maybe Recursion → Maybe (List (VFun ℕ))

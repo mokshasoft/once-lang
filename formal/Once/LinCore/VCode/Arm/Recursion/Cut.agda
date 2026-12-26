@@ -46,7 +46,6 @@ open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-unit; m-
   m-lam1; m-lamω; m-lamωᶜ; m-ct; m-in; m-condˡ; m-condʳ)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
-open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (rets; Answer)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms; σS; σS₀; atW)
 open import Once.LinCore.VCode.Arm.Recursion.Range fmt ans using (IsBin; bin-01; bin-10; binView; binS)
 open import Once.LinCore.VCode.Arm.Recursion.Fold0 fmt ans bw using (rngE; ∧₁; ∧₂)
@@ -229,7 +228,7 @@ module CK (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
           (own : Bool) (xT wC w : ℕ) (ks : List ℕ) (g : CanonicalName) (nils nodes : List SV)
           (ss : Syms) (hb : Bool) (k bs : ℕ) where
   open Lowering U ncty using (module TreeRecCode)
-  module TR = TreeRecCode own xT wC w ks g nils nodes rets
+  module TR = TreeRecCode own xT wC w ks g nils nodes
   open XS ss bs
 
   private
@@ -328,10 +327,10 @@ same-var ky (m-var x) (m-var x′) e′ =
 ------------------------------------------------------------------------
 
 module CX (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
-          (own : Bool) (xT wC w : ℕ) (ks : List ℕ) (g : CanonicalName) (nils nodes : List SV) (an : Answer)
+          (own : Bool) (xT wC w : ℕ) (ks : List ℕ) (g : CanonicalName) (nils nodes : List SV)
           (ss : Syms) (ky : Keyed ss) (k bs : ℕ) where
   open Lowering U ncty using (module TreeRecCode)
-  module TR = TreeRecCode own xT wC w ks g nils nodes an
+  module TR = TreeRecCode own xT wC w ks g nils nodes
   open XS ss bs
 
   private
@@ -448,7 +447,7 @@ module SP (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
           (own : Bool) (xT wC w : ℕ) (ks : List ℕ) (g : CanonicalName) (nils nodes : List SV)
           (ss : Syms) (ky : Keyed ss) where
   open Lowering U ncty using (module TreeRecCode; isField)
-  module TR = TreeRecCode own xT wC w ks g nils nodes rets
+  module TR = TreeRecCode own xT wC w ks g nils nodes
   open XS ss TR.b₀
 
   private

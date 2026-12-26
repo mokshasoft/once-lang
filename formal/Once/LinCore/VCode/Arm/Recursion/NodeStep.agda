@@ -116,13 +116,13 @@ module NSt {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
 
     -- (the lowering's node function at children `ks`, the cell `cellW lay-null …`: `Form.FM.Shape.eg`'s spelling)
     eg2-from : ∀ {g′ ks} → ks ≡ i ∷ l ∷ []
-             → Lowering.TreeRecCode.nodeFun U ncty own x (cellW lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))))) 1 ks g nils nodes rets ≡ just g′
-             → N2.TR.nodeFun ≡ just g′
+             → Lowering.TreeRecFun.nodeFun U ncty own x (cellW lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))))) 1 ks g nils nodes rets ≡ just g′
+             → N2.TRF.nodeFun ≡ just g′
     eg2-from refl q = q
 
     -- ★ THE NODE FUNCTION'S CODE FACTS, at the function `g′` the lowering gives (`nodeFun ≡ just g′`): the gates at its
     -- two joins (`NodeCode.NC.two`) and the answer at its one name. (Static: what `A1` decides on a program's code.)
-    module _ {g′ : VFun ℕ} (eg2 : N2.TR.nodeFun ≡ just g′) where
+    module _ {g′ : VFun ℕ} (eg2 : N2.TRF.nodeFun ≡ just g′) where
       private
         T2 = N2.two eg2
 
