@@ -1,0 +1,49 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.159, the other tree walks: tree-prune's B program: the arm's fold, owned (a node whose payload is a multiple
+-- of 3 becomes a leaf, its subtree freed; the kept cells in place), and the tree sum's (proved) to see it. The tree is
+-- grown in the unfold's state, one node a round (payload 1 … 13 from the bottom up), each node's right child a leaf;
+-- pruned (12 cut, with 11 … 1 below it), then summed: 13.
+-- Expected: exit 13
+
+import I.Linux.Syscalls as S
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+sumN : Int * (Int * Int) -> Int
+sumN t = fst t + (fst (snd t) + snd (snd t))
+
+sumT : Mu (K Unit + Id * (K Int * Id)) -> Int
+sumT = cata (case zeroI sumN)
+
+leafT : Unit -> Mu (K Unit + Id * (K Int * Id))
+leafT _ = In (inl unit)
+
+keepN : (Mu (K Unit + Id * (K Int * Id))) * (Int * Mu (K Unit + Id * (K Int * Id))) -> Unit -> Mu (K Unit + Id * (K Int * Id))
+keepN t _ = In (inr t)
+
+cutN : (Mu (K Unit + Id * (K Int * Id))) * (Int * Mu (K Unit + Id * (K Int * Id))) -> Unit -> Mu (K Unit + Id * (K Int * Id))
+cutN t _ = leafT unit
+
+pruneNode : (Mu (K Unit + Id * (K Int * Id))) * (Int * Mu (K Unit + Id * (K Int * Id))) -> Mu (K Unit + Id * (K Int * Id))
+pruneNode t = case (keepN t) (cutN t) (fst (snd t) % 3 == 0)
+
+pruneT : Mu (K Unit + Id * (K Int * Id)) -> Mu (K Unit + Id * (K Int * Id))
+pruneT = cata (case leafT pruneNode)
+
+stop : Int * Mu (K Unit + Id * (K Int * Id)) -> Unit -> Int + Void
+stop p _ = inl (sumT (pruneT (snd p)) % 256)
+
+next : Int * Mu (K Unit + Id * (K Int * Id)) -> Unit -> Void + Int * Mu (K Unit + Id * (K Int * Id))
+next p _ = inr (fst p + 1, In (inr (snd p, (fst p, In (inl unit)))))
+
+step : Int * Mu (K Unit + Id * (K Int * Id)) -> Int + Int * Mu (K Unit + Id * (K Int * Id))
+step p = case (next p) (stop p) (fst p == 14)
+
+build : Eff (Int * Mu (K Unit + Id * (K Int * Id))) Int
+build = ana step
+
+main : Eff Unit Void
+main = exit@S . (build . (\_ -> (1, In (inl unit))))
