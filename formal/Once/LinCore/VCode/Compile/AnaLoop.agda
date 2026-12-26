@@ -22,7 +22,7 @@
 
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.LinCore.Core.FlatTypes using (Lit)
-open import Data.Nat.Base using (ℕ; suc; zero; _≡ᵇ_)
+open import Data.Nat.Base using (ℕ; suc; zero; _≡ᵇ_; _+_; _*_)
 
 module Once.LinCore.VCode.Compile.AnaLoop (fmt : TargetNum) where
 
@@ -176,13 +176,17 @@ inlNext n h x bs bs′ =
   if eqL (targetsR h x bs) (targetsR h x bs′) then bs′ else inlR n h x bs′
 
 -- 3. the loop rotated: the head's test (a few pure instructions, then its branch) copied to each back edge, its own
--- names renamed fresh (`fr` on), so a copy's names are its own; the test reads only names and has no events, so its
+-- names renamed fresh (block `l`'s copy from `fr + l · nd`, `nd` the test's names), so each copy's names are its own
+-- (a comparison is fused with its branch only where its answer is read once); the test reads only names and has no events, so its
 -- copy keeps the trace
 defsK : VCode ℕ → List ℕ
 defsK = Once.LinCore.VCode.Compile.Simplify.defsK fmt
 
 testK : ℕ → VCode ℕ → Bool
 testK = Once.LinCore.VCode.Compile.Simplify.testK fmt
+
+nd : VCode ℕ → ℕ
+nd c = Data.List.Base.length (defsK c)
 
 freshL : ℕ → List ℕ → List ℕ
 freshL fr []       = []
@@ -207,7 +211,8 @@ rotH : ℕ → ℕ → ℕ → List (VBlock ℕ) → Maybe (VBlock ℕ) → List
 rotR fr h x bs = rotH fr h x bs (bodyAt bs h)
 rotH fr h x bs (just hb) =
   if testK 4 (VBlock.body hb) ∧ ownR (usesR h x bs) (VBlock.body hb)
-  then mapRi (λ l → onBody (backK h (VBlock.params hb) (renDefs fr (VBlock.body hb)))) h x 0 bs else bs
+  then mapRi (λ l → onBody (backK h (VBlock.params hb) (renDefs (fr + l * nd (VBlock.body hb)) (VBlock.body hb)))) h x 0 bs
+  else bs
 rotH fr h x bs nothing = bs
 
 defsM : Maybe (VBlock ℕ) → List ℕ
@@ -221,4 +226,4 @@ anaBlocks fr h x bs =
       b₂ = inlR (suc (Data.List.Base.length bs)) h x (litR h x (rotR fr h x b₁))
       us = usesR h x b₂
       b₃ = mapRi (λ l → onBody (inPlaceK us)) h x 0 b₂
-  in fr Data.Nat.Base.+ Data.List.Base.length (defsM (bodyAt bs h)) , deadR h x b₃
+  in fr + suc (Data.List.Base.length bs) * Data.List.Base.length (defsM (bodyAt bs h)) , deadR h x b₃
