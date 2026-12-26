@@ -767,7 +767,7 @@ du_anaSt_2344 v0 v1 v2 v3 v4
                 (coe
                    MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28
                    (coe
-                      MAlonzo.Code.Once.LinCore.VCode.Compile.AnaLoop.d_anaBlocks_876
+                      MAlonzo.Code.Once.LinCore.VCode.Compile.AnaLoop.d_anaBlocks_900
                       (coe v0) (coe d_fresh_2256 (coe v4)) (coe v2) (coe v3)
                       (coe d_blks_2258 (coe v4)))))
              (coe
@@ -782,7 +782,7 @@ du_anaSt_2344 v0 v1 v2 v3 v4
                    (coe
                       MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
                       (coe
-                         MAlonzo.Code.Once.LinCore.VCode.Compile.AnaLoop.d_anaBlocks_876
+                         MAlonzo.Code.Once.LinCore.VCode.Compile.AnaLoop.d_anaBlocks_900
                          (coe v0) (coe d_fresh_2256 (coe v4)) (coe v2) (coe v3)
                          (coe d_blks_2258 (coe v4))))))
       else coe v4
