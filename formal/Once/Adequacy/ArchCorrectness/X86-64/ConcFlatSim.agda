@@ -25,7 +25,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics
 open FrameSemantics using (frame-word)
 open import Once.CCC.Label using (once)
 open import Once.CCC.Target.X86-64.Syntax using
-  (slot-size; slots; reg; imm; mem; base+disp; mov; lea; add; sub; sbb; imul; imul3; imul1; sar; leax; leai; jb-fwd2; je-fwd3; local-3; cmp; test; jmp; je; jne; call; call-sym; ret; push; pop; nop; ud2; syscall; label; call-l; jbe-fwd; local-1; jbe-fwd2; local-2; cqto; idiv; setcc; movzb; jcc; clr)
+  (slot-size; slots; reg; imm; mem; base+disp; mov; lea; add; sub; sbb; imul; imul3; imul1; sar; leax; leai; jb-fwd2; je-fwd3; local-3; cmp; test; jmp; je; jne; call; call-sym; ret; push; pop; nop; ud2; syscall; label; call-l; jbe-fwd; local-1; jbe-fwd2; local-2; cqto; idiv; setcc; movzb; jcc; clr; ja-sym; jae-sym)
 open import Once.Target.X86-64.PhysReg using (Reg; rsp; rdi; rax; rsi)
 import Once.Target.GpOrder
 import Once.Target.X86-64.PhysReg
@@ -273,6 +273,8 @@ nonhalt-noncall prog s (clr _) eq hnh = refl
 nonhalt-noncall prog s jb-fwd2 eq hnh = refl
 nonhalt-noncall prog s je-fwd3 eq hnh = refl
 nonhalt-noncall prog s local-3 eq hnh = refl
+nonhalt-noncall prog s (ja-sym _) eq hnh = refl
+nonhalt-noncall prog s (jae-sym _) eq hnh = refl
 nonhalt-noncall prog s (cmp _ _)  eq hnh = refl
 nonhalt-noncall prog s (test _ _) eq hnh = refl
 nonhalt-noncall prog s (jmp _)    eq hnh = refl
