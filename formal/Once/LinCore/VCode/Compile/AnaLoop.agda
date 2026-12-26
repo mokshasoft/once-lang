@@ -35,6 +35,8 @@ open import Once.LinCore.VCode.Syntax fmt
 open import Once.LinCore.Core.Syntax fmt using (Sig)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (useI; defI; memN; eqL)
 import Once.LinCore.VCode.Compile.Simplify
+open import Once.CCC.Machine.SMCore using (free-link)
+import Data.Bool.ListAction
 
 ------------------------------------------------------------------------
 -- 3. The next state in place
@@ -151,6 +153,29 @@ onBody g b = vblock (VBlock.params b) (g (VBlock.body b))
 litR : ℕ → ℕ → List (VBlock ℕ) → List (VBlock ℕ)
 litR h x bs = mapRi (λ l → onBody (Once.LinCore.VCode.Compile.Simplify.litK fmt (usesR h x bs))) h x 0 bs
 
+-- 1b. a branch on a tag just written, the tag also passed on (`litR` leaves it: not its one use): the jump the tag picks
+-- (0 the first), the tag kept only where the jump passes it or the loop reads it elsewhere
+pickL : ℕ → ℕ → ℕ → ℕ
+pickL c l₀ l₁ = if c ≡ᵇ 0 then l₀ else l₁
+
+pickA : ℕ → List ℕ → List ℕ → List ℕ
+pickA c a₀ a₁ = if c ≡ᵇ 0 then a₀ else a₁
+
+tagJ : List ℕ → ℕ → ℕ → ℕ → List ℕ → List ℕ → VCode ℕ
+tagJ us t c l a as =
+  if not (memN t a) ∧ (countN t us ≡ᵇ suc (countN t as)) then jmp l a else vtag t c ⨾ jmp l a
+
+pickK : List ℕ → VCode ℕ → VCode ℕ
+pickK us (vtag t c ⨾ brt t′ l₀ a₀ l₁ a₁) =
+  if t ≡ᵇ t′ then tagJ us t c (pickL c l₀ l₁) (pickA c a₀ a₁) (a₀ ++ a₁) else vtag t c ⨾ brt t′ l₀ a₀ l₁ a₁
+{-# CATCHALL #-}
+pickK us (i ⨾ c) = i ⨾ pickK us c
+{-# CATCHALL #-}
+pickK us c       = c
+
+pickR : ℕ → ℕ → List (VBlock ℕ) → List (VBlock ℕ)
+pickR h x bs = mapRi (λ l → onBody (pickK (usesR h x bs))) h x 0 bs
+
 -- (4.) a block of the loop the head no longer reaches: empty (its label kept)
 reachR : ℕ → List (VBlock ℕ) → List ℕ
 reachR h bs = Once.LinCore.VCode.Compile.Simplify.reachN fmt (suc (Data.List.Base.length bs)) bs (h ∷ [])
@@ -238,10 +263,153 @@ defsM (just b) = defsK (VBlock.body b)
 defsM nothing  = []
 
 -- ★ the loop's blocks shaped (`fr`: the lowering's next fresh name): the names the copies took, and the blocks
+------------------------------------------------------------------------
+-- 6. (PROTOTYPE, measured both ways) THE FREE LIST ASKED ONCE: a round that frees nothing and calls nothing leaves an
+-- empty free list empty, so its one allocation pops while the list has a block and, at the first empty test, goes on in
+-- a copy of the loop whose allocation is the bump alone (`vbump`): gcc's two loops. The copy (the loop's blocks the
+-- head reaches) follows the function's blocks, then the allocation's two ways (the bump into the copy, the pop).
+------------------------------------------------------------------------
+
+unsafeI : VIns ℕ → Bool
+unsafeI (vfree _ _)      = true
+unsafeI (vfreec _ _ _)   = true
+unsafeI (vgive _ _)      = true
+unsafeI (vtake _ _)      = true
+unsafeI (vcall _ _ _)    = true
+unsafeI (vcallc _ _ _ _) = true
+unsafeI (vcallt _ _ _)   = true
+{-# CATCHALL #-}
+unsafeI _                = false
+
+insK : VCode ℕ → List (VIns ℕ)
+insK (i ⨾ c) = i ∷ insK c
+{-# CATCHALL #-}
+insK c       = []
+
+allocsI : VIns ℕ → List ℕ
+allocsI (valloc _ k) = k ∷ []
+{-# CATCHALL #-}
+allocsI _            = []
+
+bumpK : VCode ℕ → VCode ℕ
+bumpK (valloc d k ⨾ c) = vbump d k ⨾ bumpK c
+{-# CATCHALL #-}
+bumpK (i ⨾ c)          = i ⨾ bumpK c
+{-# CATCHALL #-}
+bumpK c                = c
+
+-- the allocating block's code: its head taken and tested at the allocation (`m` the bump way, `m + 1` the pop)
+splitK : ℕ → VCode ℕ → VCode ℕ
+splitK m (valloc d k ⨾ c) = vtake d k ⨾ brt d m [] (suc m) []
+{-# CATCHALL #-}
+splitK m (i ⨾ c)          = i ⨾ splitK m c
+{-# CATCHALL #-}
+splitK m c                = c
+
+-- the allocation's name, size and the code after it
+afterK : VCode ℕ → Maybe (ℕ × ℕ × VCode ℕ)
+afterK (valloc d k ⨾ c) = just (d , k , c)
+{-# CATCHALL #-}
+afterK (i ⨾ c)          = afterK c
+{-# CATCHALL #-}
+afterK c                = nothing
+
+-- the loop's block holding the allocation (past the head)
+orA : Maybe (ℕ × ℕ × VCode ℕ) → ℕ → Maybe (ℕ × ℕ × ℕ × VCode ℕ) → Maybe (ℕ × ℕ × ℕ × VCode ℕ)
+orA (just (d , k , c)) l m = just (l , d , k , c)
+orA nothing            l m = m
+
+findA : ℕ → ℕ → ℕ → List (VBlock ℕ) → Maybe (ℕ × ℕ × ℕ × VCode ℕ)
+findA h x l []       = nothing
+findA h x l (b ∷ bs) = orA (if chR h x l then afterK (VBlock.body b) else nothing) l (findA h x (suc l) bs)
+
+idxN : ℕ → List ℕ → Maybe ℕ
+idxN l []       = nothing
+idxN l (m ∷ ms) = if l ≡ᵇ m then just 0 else Data.Maybe.Base.map suc (idxN l ms)
+
+-- a label in the copy (`rs`: the copied, from `n` on), any other kept
+relabel : ℕ → List ℕ → ℕ → ℕ
+relabel n rs l = Data.Maybe.Base.maybe (λ i → n + i) l (idxN l rs)
+
+relK : (ℕ → ℕ) → VCode ℕ → VCode ℕ
+relK = Once.LinCore.VCode.Compile.Simplify.relK fmt
+
+-- a duplicated fragment's own temporaries (`ts`: defined once in its block and read only there), renamed from `off`, so
+-- each copy's are its own (Emit fuses a literal or a comparison only where its name is read once); the state's names,
+-- read past the block (the stop's arm reads them through the environment), are the same in both loops
+keepT : List ℕ → VCode ℕ → List ℕ → List ℕ
+keepT us c []       = []
+keepT us c (d ∷ ds) =
+  (if (countN d (defsK c) ≡ᵇ 1) ∧ (countN d us ≡ᵇ countN d (usesK c)) then d ∷ [] else []) ++ keepT us c ds
+
+tempsB : List ℕ → VCode ℕ → List ℕ
+tempsB us c = keepT us c (defsK c)
+
+renT : List ℕ → ℕ → VCode ℕ → VCode ℕ
+renT ts off c =
+  Once.LinCore.VCode.Compile.Simplify.renK fmt (Once.LinCore.VCode.Compile.Simplify.zipσ fmt ts (freshL off ts)) c
+
+copyB : List ℕ → ℕ → ℕ → ℕ → List ℕ → Maybe (VBlock ℕ) → VBlock ℕ
+copyB us off n i rs (just b) =
+  vblock (VBlock.params b) (relK (relabel n rs) (renT (tempsB us (VBlock.body b)) off (bumpK (VBlock.body b))))
+copyB us off n i rs nothing  = vblock [] leave
+
+copies : List ℕ → ℕ → ℕ → ℕ → List ℕ → List ℕ → List (VBlock ℕ) → List (VBlock ℕ)
+copies us nN off n rs []       bs = []
+copies us nN off n rs (l ∷ ls) bs = copyB us off n l rs (bodyAt bs l) ∷ copies us nN (off + nN) n rs ls bs
+
+twoAt : ℕ → ℕ → ℕ → ℕ → List ℕ → Maybe (ℕ × ℕ × ℕ × VCode ℕ) → List (VBlock ℕ) → ℕ × List (VBlock ℕ)
+twoAt nx h x n rs nothing                     bs = nx , bs
+twoAt nx h x n rs (just (la , d , k , rest)) bs =
+  let m  = n + Data.List.Base.length rs
+      us = usesR h x bs
+      nN = Data.List.Base.length (concatMap defsK (bodiesRi h x 0 bs))
+      tl = tempsB us (preK (valloc d k ∷ []) rest)
+      o₀ = suc nx
+  in o₀ + suc (Data.List.Base.length rs) * nN
+   , mapRi (λ l b → if l ≡ᵇ la then onBody (splitK m) b else b) h x 0 bs
+     ++ copies us nN (o₀ + nN) n rs rs bs
+     ++ vblock [] (renT tl o₀ (vbump d k ⨾ relK (relabel n rs) rest))
+      ∷ vblock [] (vld nx d free-link ⨾ vgive nx k ⨾ rest)
+      ∷ []
+
+keepR : ℕ → ℕ → List ℕ → List ℕ
+keepR h x []       = []
+keepR h x (l ∷ ls) = (if inR h x l then l ∷ [] else []) ++ keepR h x ls
+
+reachFrom : ℕ → List (VBlock ℕ) → List ℕ
+reachFrom l bs = Once.LinCore.VCode.Compile.Simplify.reachN fmt (suc (Data.List.Base.length bs)) bs (l ∷ [])
+
+-- the loop's blocks on the allocation's cycle: reached from block `la` and reaching it again (what leaves the loop,
+-- the stop's arm, is not copied: the copy jumps there as the original does)
+keepC : ℕ → List (VBlock ℕ) → List ℕ → List ℕ
+keepC la bs []       = []
+keepC la bs (l ∷ ls) = (if memN la (reachFrom l bs) then l ∷ [] else []) ++ keepC la bs ls
+
+bodyM : Maybe (VBlock ℕ) → List (VCode ℕ)
+bodyM (just b) = VBlock.body b ∷ []
+bodyM nothing  = []
+
+bodiesL : List (VBlock ℕ) → List ℕ → List (VCode ℕ)
+bodiesL bs []       = []
+bodiesL bs (l ∷ ls) = bodyM (bodyAt bs l) ++ bodiesL bs ls
+
+twoCyc : ℕ → ℕ → ℕ → List (VBlock ℕ) → Maybe (ℕ × ℕ × ℕ × VCode ℕ) → ℕ × List (VBlock ℕ)
+twoCyc nx h x bs nothing = nx , bs
+twoCyc nx h x bs (just a@(la , _)) =
+  let rs = keepC la bs (keepR h x (reachFrom la bs))
+      is = concatMap insK (bodiesL bs rs)
+  in if not (Data.Bool.ListAction.any unsafeI is) ∧ (Data.List.Base.length (concatMap allocsI is) ≡ᵇ 1)
+     then twoAt nx h x (Data.List.Base.length bs) rs (just a) bs
+     else nx , bs
+
+twoLoops : ℕ → ℕ → ℕ → List (VBlock ℕ) → ℕ × List (VBlock ℕ)
+twoLoops nx h x bs = twoCyc nx h x bs (findA h x 0 bs)
+
 anaBlocks : ℕ → ℕ → ℕ → List (VBlock ℕ) → ℕ × List (VBlock ℕ)
 anaBlocks fr h x bs =
   let b₁ = inlR (suc (Data.List.Base.length bs)) h x (litR h x bs)
-      b₂ = inlR (suc (Data.List.Base.length bs)) h x (litR h x (rotR fr h x b₁))
+      b₂ = pickR h x (inlR (suc (Data.List.Base.length bs)) h x (litR h x (rotR fr h x b₁)))
       us = usesR h x b₂
       b₃ = mapRi (λ l → onBody (λ c → flipK us (inPlaceK us c))) h x 0 b₂
-  in fr + suc (Data.List.Base.length bs) * Data.List.Base.length (defsM (bodyAt bs h)) , deadR h x b₃
+  in twoLoops (fr + suc (Data.List.Base.length bs) * Data.List.Base.length (defsM (bodyAt bs h))) h x (deadR h x b₃)
