@@ -61,6 +61,7 @@ open import Once.LinCore.VCode.Arm.Recursion.Cells fmt ans bw using (module TC)
 open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (Mts; Keyed; rngL)
 open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOut; module RecOut)
 open import Once.LinCore.VCode.Arm.Recursion.Moves fmt ans bw using (movOK)
+open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Answer)
 open import Once.LinCore.VCode.Arm.Recursion.NodeCode fmt bw using (module NC)
 open import Once.LinCore.VCode.Machine.LoadCell fmt ans bw using (module L)
 open import Once.LinCore.VCode.Arm.Recursion.Expr fmt ans bw using (module EX)
@@ -106,10 +107,10 @@ module B2S0N {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-miss)
   open Once.LinCore.VCode.Arm.Recursion.Worded fmt ans bw using (Worded)
 
-  module _ {G : LF} (fG : Flat G) {E : LTy} (FI : FoldI fG E) (own : Bool) (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (lok : LitOK) (oV : OpC)
+  module _ {G : LF} (fG : Flat G) {E : LTy} (FI : FoldI fG E) (own : Bool) (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (tl : Answer) (lok : LitOK) (oV : OpC)
            (k2 : kidsOf G 0 ≡ i ∷ l ∷ []) where
     open FoldI FI using (z; c)
-    module C = Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes lok (λ {s} {x} {y₀} → oV {s} {x} {y₀})
+    module C = Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes tl lok (λ {s} {x} {y₀} → oV {s} {x} {y₀})
     open C using (module N2; module TR)
     open TC {FS} U ncty wordOf ldConst fr Pv fG using (tids; wC)
     open Lowering U ncty using (readsF; cellOff)
@@ -159,20 +160,20 @@ module B2S0N {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
     fa-lt : ∀ {j} → j ∈ FA → j < wC
     fa-lt m = let (k , lt , q) = ∈-applyUpTo⁻ (λ k → k) m in subst (_< wC) (sym q) lt
 
-    module _ (j₀ j₁ : N2.J) (e₀ : N2.J₀ ≡ just j₀) where
-      open C.At j₀ j₁
+    module _ (j₀ j₁ : N2.J) (t : N2.T) (cut1 : List SV × List SV) (e₀ : N2.J₀ ≡ just j₀) where
+      open C.At j₀ j₁ t cut1
 
       V0 : JNM.JoinV own x wC 1 (i ∷ l ∷ []) g nils nodes 0 [] [] (proj₁ cut0) (proj₂ cut0) (TR.sym + TR.b₀)
              (proj₁ j₀) (proj₁ (proj₂ j₀)) (proj₁ (proj₂ (proj₂ j₀))) (proj₁ (proj₂ (proj₂ (proj₂ j₀)))) (proj₂ (proj₂ (proj₂ (proj₂ j₀))))
-      V0 = Once.LinCore.VCode.Arm.Recursion.Body2J0.B2J0.J0.V fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG FI own g x i l nils nodes lok
-             (λ {s} {x} {y₀} → oV {s} {x} {y₀}) j₀ j₁ e₀
+      V0 = Once.LinCore.VCode.Arm.Recursion.Body2J0.B2J0.J0.V fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG FI own g x i l nils nodes tl lok
+             (λ {s} {x} {y₀} → oV {s} {x} {y₀}) j₀ j₁ t cut1 e₀
 
       frc : ℕ
       frc = JNM.JoinV.frc V0
 
       t0 : List ℕ
-      t0 = Once.LinCore.VCode.Arm.Recursion.Body2J0.B2J0.J0.t0 fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG FI own g x i l nils nodes lok
-             (λ {s} {x} {y₀} → oV {s} {x} {y₀}) j₀ j₁ e₀
+      t0 = Once.LinCore.VCode.Arm.Recursion.Body2J0.B2J0.J0.t0 fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG FI own g x i l nils nodes tl lok
+             (λ {s} {x} {y₀} → oV {s} {x} {y₀}) j₀ j₁ t cut1 e₀
 
       -- ★ the nil path's facts on its code (A1 decides them)
       record GatesN : Set where
@@ -275,7 +276,7 @@ module B2S0N {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
             avs₀ = proj₁ (VC0 ι p n eN ky rN nR r0 r1)
             ss = nodeSyms p n
             n₀ = proj₂ T2.vn₀
-            fw = NF.fw fG FI own g x i l nils nodes lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) eE aEq N n xw
+            fw = NF.fw fG FI own g x i l nils nodes tl lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) eE aEq N n xw
             RS = Once.LinCore.VCode.Arm.Recursion.NodeRange.NRg.rs-node fmt ans bw fG FI eE rz rc p n wp
 
             -- child 0's symbol, child 0 nil: nil's answer
@@ -283,7 +284,7 @@ module B2S0N {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
                     → Mt (σS ss) z B u
             kid-nil u (ls-field jj h′ ej nj) q =
               ⊥-elim (Data.Nat.Properties.<-irrefl (sym ej)
-                        (NF.field-lt fG FI own g x i l nils nodes lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) eE aEq N n xw nj))
+                        (NF.field-lt fG FI own g x i l nils nodes tl lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) eE aEq N n xw nj))
             kid-nil {Bt b′} (mbase a) (ls-kid cn v nc ek nk) refl =
               let c0 = add0 TR.a₀ cn (trans ek (cong (_+ cn) aEq))
                   vq = just-inj (trans (sym (subst (λ c′ → Once.LinCore.VCode.Arm.Recursion.Slots.nth fmt ans bw (kidsN fG p n) c′ ≡ just (v , nc)) c0 nk))
@@ -325,7 +326,7 @@ module B2S0N {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
             Pr = record
               { hf = λ ()
               ; hFA = Data.List.Relation.Unary.All.[]
-              ; sym-f = λ mk _ lt → proj₂ (NF.fld fG FI own g x i l nils nodes lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) eE aEq N n xw mk lt)
+              ; sym-f = λ mk _ lt → proj₂ (NF.fld fG FI own g x i l nils nodes tl lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) eE aEq N n xw mk lt)
                                     , ∈-applyUpTo⁺ (λ k → k) (ltb lt)
               ; sym-n = λ _ rk lt _ → ⊥-elim (rdN rk lt)
               ; bel = C.bel-env frc [] (frc + wC) Data.Nat.Properties.≤-refl symb Data.List.Relation.Unary.All.[]
@@ -333,13 +334,13 @@ module B2S0N {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
               ; ptr = ptr
               ; xnf = λ {jj} _ q → Data.Nat.Properties.<⇒≢ (Data.Nat.Properties.<-≤-trans xf (Data.Nat.Properties.m≤m+n frc jj)) q
               ; xlt = Data.Nat.Properties.<-≤-trans xf (Data.Nat.Properties.m≤m+n frc wC)
-              ; cw = λ mj → NF.cell-at fG FI own g x i l nils nodes lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) eE aEq N n xw
-                               (NF.ne-of fG FI own g x i l nils nodes lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) eE aEq N n xw sl) (fa-lt mj)
+              ; cw = λ mj → NF.cell-at fG FI own g x i l nils nodes tl lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) eE aEq N n xw
+                               (NF.ne-of fG FI own g x i l nils nodes tl lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) eE aEq N n xw sl) (fa-lt mj)
               ; hlt = h }
 
             AT : AtJ (vstate frF blF (bodyAt 1) e₁ m stF) (bodyAt 2) stF xw m [] t0 avs₀
-            AT = Once.LinCore.VCode.Arm.Recursion.Body2J0.B2J0.J0.NilP.nilRun fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG FI own g x i l nils nodes lok
-                   (λ {s} {x} {y₀} → oV {s} {x} {y₀}) j₀ j₁ e₀ ci fw FA ss RdN stF xw avs₀ e₁ m Pr
+            AT = Once.LinCore.VCode.Arm.Recursion.Body2J0.B2J0.J0.NilP.nilRun fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG FI own g x i l nils nodes tl lok
+                   (λ {s} {x} {y₀} → oV {s} {x} {y₀}) j₀ j₁ t cut1 e₀ ci fw FA ss RdN stF xw avs₀ e₁ m Pr
                    (trans (set-miss eF tv (SV-Tag 0) x xtv) ex)
                    (mts-nil (proj₁ (proj₂ (VC0 ι p n eN ky rN nR r0 r1))) rgN)
                    pesN resN okN lenN (Data.Nat.Properties.<-≤-trans xf (Data.Nat.Properties.m≤m+n frc wC)) xt

@@ -58,6 +58,22 @@ module NCG (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
   retT : J → J × T
   retT (cc , nc , rc , rn , fr) = (cc , nc , rc , rn , fr) , ret rn , [] , suc fr
 
+  -- (`rets`: block 5's end, the `ret` of the answer's names)
+  retTail : J → T
+  retTail j = proj₂ (retT j)
+
+  -- the last child's join over its cuts `cut1` (`rets`: `cutR`, joinK's; a pick: its test's alone, joinP's first part)
+  J₁ : List SV × List SV → J → Maybe J
+  J₁ cut1 (_ , _ , _ , rn₀ , fr₁) = TR.joinC 1 (TR.freshL fr₁ (length rn₀)) rn₀ cut1 (fr₁ + length rn₀)
+
+  cutR : J → List SV × List SV
+  cutR (_ , _ , _ , rn₀ , fr₁) = TR.cutsK true 1 (TR.b₀ + length rn₀) (proj₁ TR.split) []
+
+  -- (`rets`: the last join's answer back from `lastOf`'s, `map retT (J₁ (cutR j₀) j₀)`)
+  ret-inv : ∀ m {jt} → Data.Maybe.Base.map retT m ≡ just jt → Σ J λ j₁ → m ≡ just j₁ × jt ≡ retT j₁
+  ret-inv (just j) refl = j , refl , refl
+  ret-inv nothing ()
+
   -- the last child's join and its end
   lastOf : Answer → J → Maybe (J × T)
   lastOf rets (_ , _ , _ , rn₀ , fr₁) =

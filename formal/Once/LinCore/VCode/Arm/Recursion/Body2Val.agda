@@ -128,21 +128,33 @@ module B2V (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
     module CK1 = CK U ncty own x wC 1 (i ∷ l ∷ []) g nils nodes (XH.Ext H) true 1 (TR.b₀ + nR)
     module X1 = XS (XH.Ext H) (TR.b₀ + nR)
 
-    cut1 : List SV × List SV
-    cut1 = TR.cutsK true 1 (TR.b₀ + nR) (proj₁ TR.split) []
+    -- (`rets`: the answer's expressions cut, `TreeRecCode.cutsK`)
+    cutR1 : List SV × List SV
+    cutR1 = TR.cutsK true 1 (TR.b₀ + nR) (proj₁ TR.split) []
 
-    R1 : X1.CutsR [] [] cut1 avN
-    R1 = CK1.cutsK-mt (XH.CutsR.mts SR) r1 [] [] cv[]
+    R1r : X1.CutsR [] [] cutR1 avN
+    R1r = CK1.cutsK-mt (XH.CutsR.mts SR) r1 [] [] cv[]
 
-    V1 : List BH
-    V1 = X1.CutsR.vs R1
+    -- ★ the last cuts `cut1`, the rest's values `avL` (`rets`: R1r; a pick: its test's cuts)
+    module L1 (cut1 : List SV × List SV) {avL : List (Σ LTy MV)} (R1 : X1.CutsR [] [] cut1 avL) where
+      V1 : List BH
+      V1 = X1.CutsR.vs R1
 
-    VC1 : Σ (List (Σ LTy MV)) λ avs → Mts (XH.Ext H) (proj₂ cut1) avs × AVs avs V1
-    VC1 = cv-mts (X1.CutsR.cv R1)
+      VC1 : Σ (List (Σ LTy MV)) λ avs → Mts (XH.Ext H) (proj₂ cut1) avs × AVs avs V1
+      VC1 = cv-mts (X1.CutsR.cv R1)
 
-    avs₁ : List (Σ LTy MV)
-    avs₁ = proj₁ VC1
+      avs₁ : List (Σ LTy MV)
+      avs₁ = proj₁ VC1
 
-    -- the rest's (the answer), over the held symbols and child 1's cuts'
-    mts1 : Mts (X1.Ext V1) (proj₁ cut1) avN
-    mts1 = X1.CutsR.mts R1
+      -- the rest's, over the held symbols and child 1's cuts'
+      mts1 : Mts (X1.Ext V1) (proj₁ cut1) avL
+      mts1 = X1.CutsR.mts R1
+
+  -- ★ the last cuts' values at every node: what a node function's stages are given (`rets`: R1r)
+  R1F : List SV × List SV → ℕ → Set
+  R1F cut1 nR = ∀ (i₀ : Id) (p : MV (LF∙ G (μt (Kone ⊕f G)))) (n : ℕ) (eN : nodes ≡ c ∷ []) (ky : Keyed (NVm.nodeSyms p n))
+                  (rN : rngL nodes ≡ true) (r0 : rngL (proj₂ TR.split) ≡ true) (r1 : rngL (proj₁ TR.split) ≡ true)
+              → Σ (List (Σ LTy MV)) λ avL → At.X1.CutsR i₀ p n eN ky rN nR r0 r1 [] [] cut1 avL
+
+  R1r : ∀ nR → R1F (TR.cutsK true 1 (TR.b₀ + nR) (proj₁ TR.split) []) nR
+  R1r nR i₀ p n eN ky rN r0 r1 = At.avN i₀ p n eN ky rN nR r0 r1 , At.R1r i₀ p n eN ky rN nR r0 r1

@@ -47,6 +47,7 @@ open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms)
 open import Once.LinCore.VCode.Arm.Recursion.Moves fmt ans bw using (movOK)
 open import Data.List.Relation.Unary.All using (All)
 open import Relation.Nullary using (¬_)
+open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Answer)
 open import Once.LinCore.VCode.Arm.Recursion.NodeCode fmt bw using (module NC)
 import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Machine.LoadCell
@@ -94,14 +95,14 @@ module B2C1 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
   open Once.LinCore.VCode.Arm.Recursion.BodyBase.BB fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (freed-trans; gets-sets-rev; freshL-u)
 
 
-  module _ {G : LF} (fG : Flat G) {E : LTy} (FI : FoldI fG E) (own : Bool) (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (lok : LitOK) (oV : OpC) where
-    module C = Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes lok (λ {s} {x} {y₀} → oV {s} {x} {y₀})
+  module _ {G : LF} (fG : Flat G) {E : LTy} (FI : FoldI fG E) (own : Bool) (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (tl : Answer) (lok : LitOK) (oV : OpC) where
+    module C = Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes tl lok (λ {s} {x} {y₀} → oV {s} {x} {y₀})
     open C using (module N2; module TR; module CCm; bel-env; env-mid; env-held; gets-par; ltb-1; x<sym)
     open TC {FS} U ncty wordOf ldConst fr Pv fG using (tids; wC)
     open Lowering U ncty using (seqI; cellOff)
 
-    module _ (j₀ j₁ : N2.J) where
-      open C.At j₀ j₁
+    module _ (j₀ j₁ : N2.J) (t : N2.T) (cut1 : List SV × List SV) where
+      open C.At j₀ j₁ t cut1
 
       rn₀ : List ℕ
       rn₀ = proj₁ (proj₂ (proj₂ (proj₂ j₀)))
@@ -109,12 +110,10 @@ module B2C1 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
       fr₁ = proj₂ (proj₂ (proj₂ (proj₂ j₀)))
       fs₁ : List ℕ
       fs₁ = TR.freshL fr₁ (length rn₀)
-      cut1 : List SV × List SV
-      cut1 = TR.cutsK true 1 (TR.b₀ + length rn₀) (proj₁ TR.split) []
 
-      module _ (e₁ : N2.J₁ j₀ ≡ just j₁) where
-        module J = Once.LinCore.VCode.Arm.Recursion.Body2J1.B2J1.J1 fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG FI own g x i l nils nodes lok
-                     (λ {s} {x} {y₀} → oV {s} {x} {y₀}) j₀ j₁ e₁
+      module _ (e₁ : N2.J₁ cut1 j₀ ≡ just j₁) where
+        module J = Once.LinCore.VCode.Arm.Recursion.Body2J1.B2J1.J1 fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG FI own g x i l nils nodes tl lok
+                     (λ {s} {x} {y₀} → oV {s} {x} {y₀}) j₀ j₁ t cut1 e₁
         open J using (V; t1)
         open JNM.JoinV V
 

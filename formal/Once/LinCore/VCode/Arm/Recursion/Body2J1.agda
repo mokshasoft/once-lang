@@ -46,6 +46,7 @@ open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms)
 open import Once.LinCore.VCode.Arm.Recursion.Moves fmt ans bw using (movOK)
 open import Data.List.Relation.Unary.All using (All)
 open import Relation.Nullary using (¬_)
+open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Answer)
 open import Once.LinCore.VCode.Arm.Recursion.NodeCode fmt bw using (module NC)
 import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Machine.LoadCell
@@ -89,14 +90,14 @@ module B2J1 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
   open Once.LinCore.VCode.Arm.Recursion.BodyBase.BB fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (room-step; freed-trans)
 
 
-  module _ {G : LF} (fG : Flat G) {E : LTy} (FI : FoldI fG E) (own : Bool) (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (lok : LitOK) (oV : OpC) where
-    module C = Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes lok (λ {s} {x} {y₀} → oV {s} {x} {y₀})
+  module _ {G : LF} (fG : Flat G) {E : LTy} (FI : FoldI fG E) (own : Bool) (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (tl : Answer) (lok : LitOK) (oV : OpC) where
+    module C = Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes tl lok (λ {s} {x} {y₀} → oV {s} {x} {y₀})
     open C using (module N2; module TR; module CCm; bel-env; env-mid; ltb-irr; ltb-2; x<sym)
     open TC {FS} U ncty wordOf ldConst fr Pv fG using (tids; wC)
     open Lowering U ncty using (seqI; cellOff)
 
-    module _ (j₀ j₁ : N2.J) where
-      open C.At j₀ j₁
+    module _ (j₀ j₁ : N2.J) (t : N2.T) (cut1 : List SV × List SV) where
+      open C.At j₀ j₁ t cut1
 
       -- child 0's rest's names (the held names), their fresh copies past the call, child 1's cuts
       rn₀ : List ℕ
@@ -105,10 +106,8 @@ module B2J1 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
       fr₁ = proj₂ (proj₂ (proj₂ (proj₂ j₀)))
       fs₁ : List ℕ
       fs₁ = TR.freshL fr₁ (length rn₀)
-      cut1 : List SV × List SV
-      cut1 = TR.cutsK true 1 (TR.b₀ + length rn₀) (proj₁ TR.split) []
 
-      module J1 (e₁ : N2.J₁ j₀ ≡ just j₁) where
+      module J1 (e₁ : N2.J₁ cut1 j₀ ≡ just j₁) where
         V : JNM.JoinV own x wC 1 (i ∷ l ∷ []) g nils nodes 1 fs₁ rn₀ (proj₁ cut1) (proj₂ cut1) (fr₁ + length rn₀)
               (proj₁ j₁) (proj₁ (proj₂ j₁)) (proj₁ (proj₂ (proj₂ j₁))) (proj₁ (proj₂ (proj₂ (proj₂ j₁)))) (proj₂ (proj₂ (proj₂ (proj₂ j₁))))
         V = JNM.joinV own x wC 1 (i ∷ l ∷ []) g nils nodes 1 fs₁ rn₀ (proj₁ cut1) (proj₂ cut1) (fr₁ + length rn₀) e₁
@@ -255,7 +254,7 @@ module B2J1 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
               N    : ℕ
               e′   : Env
               m′   : Mem
-              run  : stepsS Pv N (vstate frF blF (bodyAt 5) e m stF) ≡ vstate frF blF (ret rn₁) e′ m′ stF
+              run  : stepsS Pv N (vstate frF blF (bodyAt 5) e m stF) ≡ vstate frF blF (proj₁ t) e′ m′ stF
               tr   : Tr N (vstate frF blF (bodyAt 5) e m stF)
               ws   : List W
               get  : gets e′ rn₁ ≡ just ws
@@ -268,13 +267,13 @@ module B2J1 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
             → RetOut stF e m avs
           retRun stF avs e m P ds pes res = record
             { N = Wd.WOut.N Wo ; e′ = Wd.WOut.e′ Wo ; m′ = Wd.WOut.m′ Wo
-            ; run = subst (λ c → stepsS Pv (Wd.WOut.N Wo) (vstate frF blF c e m stF) ≡ vstate frF blF (ret rn₁) (Wd.WOut.e′ Wo) (Wd.WOut.m′ Wo) stF)
+            ; run = subst (λ c → stepsS Pv (Wd.WOut.N Wo) (vstate frF blF c e m stF) ≡ vstate frF blF (proj₁ t) (Wd.WOut.e′ Wo) (Wd.WOut.m′ Wo) stF)
                       (sym code5) (Wd.WOut.run Wo)
             ; tr = subst (λ c → Tr (Wd.WOut.N Wo) (vstate frF blF c e m stF)) (sym code5) (Wd.WOut.tr Wo)
             ; ws = Wd.WOut.ws Wo ; get = Wd.wout-gets Wo ; vals = Wd.WOut.vals Wo ; ro = Wd.WOut.ro Wo }
             where
-              Wo : Wd.WOut frF blF (ret rn₁) stF e m frn avs (proj₁ (proj₂ (proj₂ j₁))) rn₁ (proj₂ (proj₂ (proj₂ (proj₂ j₁)))) (Wd.haveOf [] (proj₁ cut1))
-              Wo = Wd.wordsRun [] (proj₁ cut1) avs frn ds pes res eR P frF blF (ret rn₁) stF
+              Wo : Wd.WOut frF blF (proj₁ t) stF e m frn avs (proj₁ (proj₂ (proj₂ j₁))) rn₁ (proj₂ (proj₂ (proj₂ (proj₂ j₁)))) (Wd.haveOf [] (proj₁ cut1))
+              Wo = Wd.wordsRun [] (proj₁ cut1) avs frn ds pes res eR P frF blF (proj₁ t) stF
               -- (the one place the block is compared with it)
-              code5 : bodyAt 5 ≡ seqI (proj₁ (proj₂ (proj₂ j₁))) (ret rn₁)
+              code5 : bodyAt 5 ≡ seqI (proj₁ (proj₂ (proj₂ j₁))) (proj₁ t)
               code5 = refl
