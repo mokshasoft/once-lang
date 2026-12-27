@@ -44,7 +44,7 @@ open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minl; minr; mone
 open import Once.LinCore.Events.Semantics fmt ans bw using (δ)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; module Machine)
-open import Once.LinCore.VCode.Arm.Walk.Assign fmt ans bw using (occ; assign; assign-map; assign-off; assign-in; assign-inj)
+open import Once.LinCore.VCode.Arm.Walk.Assign fmt ans bw using (occ; occ-↭; assign; assign-map; assign-off; assign-in; assign-inj)
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (module SlotsOf)
 open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs)
@@ -83,15 +83,6 @@ rng-uniq N (suc k) =
   Data.List.Relation.Unary.All.tabulate (λ m e → Data.Nat.Properties.<-irrefl refl (subst (suc N ≤_) (sym e) (proj₁ (rng-in (suc N) k m))))
   ∷ rng-uniq (suc N) k
 
--- ★ an id's count: the same in a list reordered
-occ-↭ : ∀ i {xs ys} → xs ↭ ys → occ i xs ≡ occ i ys
-occ-↭ i Data.List.Relation.Binary.Permutation.Propositional.refl          = refl
-occ-↭ i (Data.List.Relation.Binary.Permutation.Propositional.prep x p)    = cong (δ x i +_) (occ-↭ i p)
-occ-↭ i (Data.List.Relation.Binary.Permutation.Propositional.swap {xs} {ys} x y p) =
-  trans (cong (λ k → δ x i + (δ y i + k)) (occ-↭ i p))
-    (trans (sym (Data.Nat.Properties.+-assoc (δ x i) (δ y i) (occ i ys)))
-      (trans (cong (_+ occ i ys) (Data.Nat.Properties.+-comm (δ x i) (δ y i))) (Data.Nat.Properties.+-assoc (δ y i) (δ x i) (occ i ys))))
-occ-↭ i (Data.List.Relation.Binary.Permutation.Propositional.trans p q)   = trans (occ-↭ i p) (occ-↭ i q)
 
 module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)

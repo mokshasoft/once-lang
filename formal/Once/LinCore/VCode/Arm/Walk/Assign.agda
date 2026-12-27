@@ -14,6 +14,8 @@
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; z≤n; s≤s)
 import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; map; length)
+open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_)
+import Data.List.Relation.Binary.Permutation.Propositional
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -39,6 +41,16 @@ open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (elems)
 occ : Id → List Id → ℕ
 occ i []       = 0
 occ i (j ∷ js) = δ j i + occ i js
+
+-- ★ an id's count: the same in a list reordered
+occ-↭ : ∀ i {xs ys} → xs ↭ ys → occ i xs ≡ occ i ys
+occ-↭ i Data.List.Relation.Binary.Permutation.Propositional.refl          = refl
+occ-↭ i (Data.List.Relation.Binary.Permutation.Propositional.prep x p)    = cong (δ x i +_) (occ-↭ i p)
+occ-↭ i (Data.List.Relation.Binary.Permutation.Propositional.swap {xs} {ys} x y p) =
+  trans (cong (λ k → δ x i + (δ y i + k)) (occ-↭ i p))
+    (trans (sym (Data.Nat.Properties.+-assoc (δ x i) (δ y i) (occ i ys)))
+      (trans (cong (_+ occ i ys) (Data.Nat.Properties.+-comm (δ x i) (δ y i))) (Data.Nat.Properties.+-assoc (δ y i) (δ x i) (occ i ys))))
+occ-↭ i (Data.List.Relation.Binary.Permutation.Propositional.trans p q)   = trans (occ-↭ i p) (occ-↭ i q)
 
 -- a choice by a decision
 sel : ∀ {P : Set} → Dec P → ℕ → ℕ → ℕ

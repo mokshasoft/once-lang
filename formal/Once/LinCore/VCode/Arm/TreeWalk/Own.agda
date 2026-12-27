@@ -9,6 +9,7 @@
 ------------------------------------------------------------------------
 
 open import Data.Nat.Base using (ℕ; _≡ᵇ_; _<ᵇ_)
+import Data.Nat
 open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_; not; if_then_else_)
 open import Data.Bool.ListAction using (any)
 open import Data.List.Base using (List; []; _∷_; _++_)
@@ -174,3 +175,16 @@ reads-own {ks} {n} (sv-pair a b) r k o h = sp (reads-own b (readsT a r) k (∧-r
 reads-own (sv-op s a) r k o h = reads-own a r k (∧-r (pureSig s) o) h
 reads-own (sv-lit _) r k o h = inj₁ h
 reads-own sv-unit r k o h = inj₁ h
+
+-- and back: a field in the list is read
+in-has : ∀ {R : List ℕ} {k} → k ∈ R → has R k ≡ true
+in-has {y ∷ ys} {k} (here refl) = cong (_∨ any (k ≡ᵇ_) ys) (self k)
+  where
+    self : ∀ k′ → (k′ ≡ᵇ k′) ≡ true
+    self Data.Nat.zero    = refl
+    self (Data.Nat.suc k′) = self k′
+in-has {y ∷ ys} {k} (there m′) = by (k ≡ᵇ y)
+  where
+    by : ∀ b → b ∨ any (k ≡ᵇ_) ys ≡ true
+    by true  = refl
+    by false = in-has m′

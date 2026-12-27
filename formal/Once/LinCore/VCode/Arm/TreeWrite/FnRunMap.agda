@@ -120,6 +120,10 @@ import Once.LinCore.VCode.Sim.Step.WalkSiteL
 import Once.LinCore.VCode.Sim.FreeKeepsWords
 import Once.LinCore.VCode.Sim.AllocKeepsWords
 import Data.List.Relation.Unary.All.Properties
+import Once.LinCore.VCode.Arm.TreeWrite.MapMeaning
+import Once.LinCore.VCode.Arm.TreeWalk.Visited
+import Data.List.Relation.Binary.Permutation.Propositional.Properties
+open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; ↭-sym)
 import Once.LinCore.VCode.Trace.Residue
 
 private
@@ -175,19 +179,27 @@ module FRM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} using (treeW)
         open Once.LinCore.VCode.Arm.Recursion.Cells.TC fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG using (tids; tids-cnt)
         open Once.LinCore.VCode.Arm.TreeWrite.MapRen.MR fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG using (nids; cnt-tree; ag-len; vv-ren)
+        open Once.LinCore.VCode.Arm.TreeWrite.MapMeaning.MM fmt ans bw {FS} U ncty wordOf ldConst fr Pv ds′ pa alg (wsz E) (CR.ofN U ncty C) nA e using (src; module RPm; module MRP)
+        open Once.LinCore.VCode.Arm.TreeWrite.MapRen.MR.P fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG src using (ag-relabP; relab-relabP)
         open TCs fG using (cs)
 
         w = RecOutW.w (orunT C nA e v n)
-        AG = Once.LinCore.VCode.Arm.TreeWrite.MapAgree.MA.run-ag fmt ans bw {FS} U ncty wordOf ldConst fr Pv ds′ pa alg (wsz E) (CR.ofN U ncty C) nA e v n
+        AG = Once.LinCore.VCode.Arm.TreeWrite.MapAgree.MA.run-agP fmt ans bw {FS} U ncty wordOf ldConst fr Pv ds′ pa alg (wsz E) (CR.ofN U ncty C) nA e v n
 
-        -- ★ the answer's placement: its nodes at the walked nodes' blocks in order, its nils at 0
-        Bv = map θ (tids v)
+        -- ★ the walked tree at the answer's names: each child slot at the walked child it holds; its nodes the walked nodes, reordered
+        u = RPm.relabP v (er w)
+        AGu = ag-relabP v (er w) AG
+        TU : tids u ↭ tids v
+        TU = MRP.tids-relabP v (er w)
+
+        -- ★ the answer's placement: its nodes at the blocks of the walked nodes they sit in, its nils at 0
+        Bv = map θ (tids u)
         dθ : Id → ℕ
         dθ i = sel (1 Data.Nat.≤? occ i (nids w)) 0 (θ i)
         θ′ = assign (tids w) Bv dθ
 
         LEN : length (tids w) ≡ length Bv
-        LEN = trans (ag-len v w AG) (sym (Data.List.Properties.length-map θ (tids v)))
+        LEN = trans (ag-len u w AGu) (sym (Data.List.Properties.length-map θ (tids u)))
         ole : ∀ i → occ i (tids w) ≤ 1
         ole i = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n _ _) (subst (_≤ 1) (cnt-tree w i) (U1 i))
         MAP : map θ′ (tids w) ≡ Bv
@@ -196,7 +208,9 @@ module FRM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         nz0 i o = trans (assign-off (tids w) Bv dθ i (le1-off (occ i (tids w)) (occ i (nids w)) (subst (_≤ 1) (cnt-tree w i) (U1 i)) o))
                         (sel-yes o (1 Data.Nat.≤? occ i (nids w)) 0 (θ i))
         UQ : Unique Bv
-        UQ = subst Unique (Once.LinCore.VCode.Arm.TreeWalk.ChainFree.CF.ser-map fmt ans bw {FS} U ncty wordOf ldConst fr Pv θ (tids v)) (Cells.c-uniq CLv)
+        UQ = Once.LinCore.VCode.Arm.TreeWalk.Visited.uniq-↭ fmt ans bw
+               (subst Unique (Once.LinCore.VCode.Arm.TreeWalk.ChainFree.CF.ser-map fmt ans bw {FS} U ncty wordOf ldConst fr Pv θ (tids v)) (Cells.c-uniq CLv))
+               (Data.List.Relation.Binary.Permutation.Propositional.Properties.map⁺ θ (↭-sym TU))
 
         occ-pos : ∀ i → 1 ≤ cnt w i → 1 ≤ θ′ i → 1 ≤ occ i (tids w)
         occ-pos i hh q = by (occ i (tids w)) refl
@@ -213,21 +227,21 @@ module FRM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         injW i j′ hi hj q e′ = assign-inj (tids w) Bv dθ LEN UQ i j′ (occ-pos i hi q) (occ-pos j′ hj (subst (1 ≤_) e′ q)) e′
         plc : ∀ i → 1 ≤ cnt w i → 1 ≤ θ′ i → OldOrNew θ v (nxt m₀) (θ′ i)
         plc i hh q = let (k , mk , ek) = Data.List.Membership.Propositional.Properties.∈-map⁻ θ (assign-in (tids w) Bv dθ i LEN (occ-pos i hh q))
-                     in inj₁ (k , tids-cnt v mk , ek)
+                     in inj₁ (k , tids-cnt v (Data.List.Relation.Binary.Permutation.Propositional.Properties.∈-resp-↭ TU mk) , ek)
 
         CS = Once.LinCore.VCode.Arm.TreeWalk.ChainFree.CF.cs-tids fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG v
         held : ∀ {k} → k ∈ cs v → OldOrNew θ v (nxt m₀) (θ k)
         held {k} mk = inj₁ (k , tids-cnt v (subst (k ∈_) CS mk) , refl)
 
         module End (R : Res frm₀ bl₀ cK st₀ e₀ m₀ (nameOf j) as c (treeW θ v) (map θ (cs v))
-                           (λ h → VV (θ , h , Mem.alloc m₀) (RL.relab fG v (er w)) (treeW θ v ∷ []))) where
+                           (λ h → VV (θ , h , Mem.alloc m₀) u (treeW θ v ∷ []))) where
           mF = Res.m′ R
           AL : Mem.alloc mF ≡ Mem.alloc m₀
           AL = Res.al R
 
           -- the answer related at its own names, where the call leaves the heap
           VVw : VV (θ′ , LocState.heapMem (Mem.loc mF) , Mem.alloc mF) w (treeW θ v ∷ [])
-          VVw = subst (λ al → VV (θ′ , LocState.heapMem (Mem.loc mF) , al) w (treeW θ v ∷ [])) (sym AL) (vv-ren v w AG MAP nz0 (Res.got R))
+          VVw = subst (λ al → VV (θ′ , LocState.heapMem (Mem.loc mF) , al) w (treeW θ v ∷ [])) (sym AL) (vv-ren u w AGu MAP nz0 (subst (λ z → VV (θ , LocState.heapMem (Mem.loc mF) , Mem.alloc m₀) z (treeW θ v ∷ [])) (sym (relab-relabP v (er w) AG)) (Res.got R)))
 
           GR : Grow (Mem.alloc m₀) (Mem.alloc m₀)
           GR = record { g-next = Data.Nat.Properties.≤-refl ; g-size = λ _ _ → refl ; g-free = λ _ _ → refl }

@@ -49,7 +49,7 @@ open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minl; minr; mone
 open import Once.LinCore.Events.Semantics fmt ans bw using (cnt; er)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-var)
-open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layIn; kidsOf; own; module Node)
+open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layIn; kidsOf; own; module Node; has)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; VCode; VIns)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW; ordW)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; lay-null)
@@ -93,20 +93,22 @@ open import Once.LinCore.VCode.Arm.TreeWrite.CellWords fmt ans bw using (module 
 open import Once.LinCore.VCode.Arm.TreeWalk.Fields fmt ans bw using (module FL)
 open import Once.LinCore.Core.Syntax fmt using (coh)
 open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (m-var)
-open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (has)
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (nth-len; module View)
-open import Once.LinCore.VCode.Arm.TreeWalk.Own fmt ans bw using (has-∈)
+open import Once.LinCore.VCode.Arm.TreeWalk.Own fmt ans bw using (has-∈; in-has)
+open import Once.LinCore.VCode.Arm.TreeWrite.CopyStatic fmt ans bw using (kids-in; kids-uniq)
+import Data.List.Relation.Binary.Permutation.Propositional.Properties
+import Data.List.Membership.Propositional.Properties
 
 module MN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (P : List (VFun ℕ))
           {Γ′} (ds′ : Defs Γ′) {E G} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))) (x : ℕ)
           (C : CR.CovR U ncty ds′ G alg x) (nA : NotFn (μt (Kone ⊕f G))) (e : MV E) where
-  open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nA e using (T; wC; nE; mapCode; ansOf; module CoreAt; nth-fieldAt; module At)
-  open CR.CovR C using (fG; kids; nilS; nodeT; fs; p; qs; kE; kidV)
+  open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nA e using (T; wC; nE; mapCode; ansOf; module CoreAt; nth-fieldAt; module At; src; module RPm; mvs; permK)
+  open CR.CovR C using (fG; kids; nilS; nodeT; fs; p; qs; kE; kidV; inPl)
   open Lowering U ncty using (module TreeWrite; module TreeNames; cellOff; fieldAt)
   open TreeWrite x wC p qs fs using (changed; goW; kid)
-  open MS U ncty x wC p qs fs G kE using (mem-changed; word-split; uniq-ch; kid-var; kid-has; ch-var)
+  open MS U ncty x wC p qs fs G kE using (mem-changed; word-split; uniq-ch; kid-var; kid-has; ch-var; kid-src)
   open MRF ds′ pa alg nA fG kids nilS nodeT e using (cntM; yOf; slot-y; word-y)
   open MapRun ds′ pa alg nA fG kids nilS nodeT e using (map-run)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (LitOK; wh-hit)
@@ -147,46 +149,68 @@ module MN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       R = θ , h , al₀
 
       module Cell (tv : VV (θ , hp₀ , al₀) (mmu i (minr pv)) (treeW θ (mmu i (minr pv)) ∷ []))
-                  (hE : ∀ k → h (cellLoc c k) ≡ (NodeAt.WS.wrH vvp at nv) hp₀ ((NodeAt.WS.wrs vvp at nv) ok₀) (cellLoc c k))
+                  (hE : ∀ k → h (cellLoc c k) ≡ (NodeAt.WS.wrH vvp at nv) hp₀ ((NodeAt.WS.wrs vvp at nv) ok₀ ++ NodeAt.WS.mvW vvp at nv (NodeAt.WS.mvI vvp at nv)) (cellLoc c k))
                   (kidsV : All (λ kv → VV R (ansOf kv) (treeW θ (proj₁ kv) ∷ [])) (SM.LayerSem.kidsN LS pv nv)) where
         pv′ : MV (LF∙ G T)
-        pv′ = RL.relabL fG fG pv (coh G T (er p′))
+        pv′ = RPm.fillL fG (slots fG pv) 0 pv (coh G T (er p′))
 
-        RS₀ = RL.relab-slots fG fG pv p′
+        RS₀ = RPm.relabP-slots fG (slots fG pv) 0 pv p′ ([] , [] , sym (Data.List.Properties.++-identityʳ (slots fG pv)) , refl) (mvs pv)
+
+        -- (the children are the kid fields, each read from a kid field)
+        kidP : ∀ {q} → q ∈ p ∷ qs → kid q ≡ true
+        kidP {q} qm = trans (kid-has q) (in-has {kidsOf G 0} {q} (subst (q ∈_) kE qm))
+
+        srcIn : ∀ {k} → k ∈ p ∷ qs → src k ∈ p ∷ qs
+        srcIn {k} km = subst (src k ∈_) (sym kE) (Data.List.Relation.Binary.Permutation.Propositional.Properties.∈-resp-↭ permK
+                     (Data.List.Membership.Propositional.Properties.∈-map⁺ src (subst (k ∈_) kE km)))
+
+        -- ★ a child's field after the node's code: the walked word at its source field
+        kidAt : ∀ {q} → q ∈ p ∷ qs → h (cellLoc c (cellOff wC q)) ≡ hp₀ (cellLoc c (cellOff wC (src q)))
+        kidAt {q} qm = trans (hE (cellOff wC q))
+                     ((NodeAt.WS.kid-src-at vvp at nv) ok₀ hp₀ (subst Unique (sym kE) (kids-uniq G 0))
+                        (λ {k} km → (NodeAt.ND.hW vvp at nv) (proj₂ (kids-in G 0 (subst (src k ∈_) kE (srcIn km))))) qm (kidP qm))
 
         kidCase : ∀ j r → nth (slots fG pv′) j ≡ just (sk r) → Σ W λ w → SW R (sk r) w × (h (cellLoc c (cellOff wC j)) ≡ just w)
         kidCase j r q =
-          let (v , q′ , na , nb , re) = RL.rs-kid fG RS₀ q
+          let (v , q′ , na , nb , re) = RPm.rsP-kid RS₀ q
               (w , nwp , swv) = sws-nth (NodeAt.ND.SWp vvp at nv) na
               lt = subst (j <_) (sym (fmts-len FM)) (nth-len (slots fG p′) nb)
-              kj = trans (kid-has j) (sk-kid fG 0 pv na)
-              fv = kid-var kidV (has-∈ (p ∷ qs) j kj)
+              kj = trans (kid-has j) (sk-kid fG 0 p′ nb)
+              jm = has-∈ (p ∷ qs) j kj
+              fv = kid-src kidV inPl jm
               mem = mtvar (subst (λ e′ → Mt σc e′ T q′) fv (fmts-nth FM (nth-fieldAt fs j lt) nb))
               (j₁ , e₁ , v₁ , ny₁ , dv₁) = kid-entry fG 0 (yOf fG pv nv) mem
               (n′ , ny , km) = slot-y fG pv nv na
               vEq = sk-inj (trans (sym (subst (λ z → nth (slots fG (yOf fG pv nv)) z ≡ just (sk v₁)) (sym e₁) ny₁)) ny)
               kv = Data.List.Relation.Unary.All.lookup kidsV km
-              rE = trans re (cong (RL.relab fG v) (trans dv₁ (cong er vEq)))
+              rE = trans re (cong (RPm.relabP v) (trans dv₁ (cong er vEq)))
           in w
            , subst₂ (VV R) (sym rE) (sym (kid-word swv)) kv
-           , trans (hE (cellOff wC j))
-               (trans ((NodeAt.WS.wrH-miss vvp at nv) hp₀ ((NodeAt.WS.wrs vvp at nv) ok₀) (cellLoc c (cellOff wC j)) (λ m q″ → (NodeAt.WS.kid-off vvp at nv) ((NodeAt.WS.wrs-kid vvp at nv) ok₀ m) kj q″)) ((NodeAt.ND.at-wp vvp at nv) nwp))
+           , trans (kidAt jm) ((NodeAt.ND.at-wp vvp at nv) nwp)
 
         wordCase : ∀ j {b} (d : ⟦ b ⟧b) → nth (slots fG pv′) j ≡ just (sb {b} d) → Σ W λ w → SW R (sb d) w × (h (cellLoc c (cellOff wC j)) ≡ just w)
         wordCase j {b} d q = by (word-split lt (notKid na))
           where
-            RW = RL.rs-wrd fG RS₀ q
+            RW = RPm.rsP-wrd RS₀ q
             h0 = proj₁ RW
             na = proj₁ (proj₂ RW)
             nb = proj₂ (proj₂ RW)
             SN = sws-nth (NodeAt.ND.SWp vvp at nv) na
             lt = subst (j <_) (sym (fmts-len FM)) (nth-len (slots fG p′) nb)
+            -- (a word's field: the moves miss it)
+            mvs-miss : ∀ (hp : HeapLocation → Maybe W) → (NodeAt.WS.wrH vvp at nv) hp ((NodeAt.WS.wrs vvp at nv) ok₀ ++ NodeAt.WS.mvW vvp at nv (NodeAt.WS.mvI vvp at nv)) (cellLoc c (cellOff wC j))
+                     ≡ (NodeAt.WS.wrH vvp at nv) hp ((NodeAt.WS.wrs vvp at nv) ok₀) (cellLoc c (cellOff wC j))
+            mvs-miss hp = trans ((NodeAt.WS.wrH-++ vvp at nv) hp ((NodeAt.WS.wrs vvp at nv) ok₀) (NodeAt.WS.mvW vvp at nv (NodeAt.WS.mvI vvp at nv)) (cellLoc c (cellOff wC j)))
+                            ((NodeAt.WS.wrH-miss vvp at nv) ((NodeAt.WS.wrH vvp at nv) hp ((NodeAt.WS.wrs vvp at nv) ok₀)) (NodeAt.WS.mvW vvp at nv (NodeAt.WS.mvI vvp at nv)) (cellLoc c (cellOff wC j))
+                               ((NodeAt.WS.mv-word-miss vvp at nv) kidP {j} (notKid na)))
             by : _ → Σ W λ w → SW R (sb d) w × (h (cellLoc c (cellOff wC j)) ≡ just w)
             by (inj₁ mch) =
               let (b′ , y , yq , mm) = wrs-mem changed (λ m → m) mch
                   uq = subst Unique (sym ((NodeAt.WS.wrs-fst vvp at nv) ok₀)) uniq-ch
               in wordOf d , refl
-               , trans (hE (cellOff wC j)) ((NodeAt.WS.wrH-hit vvp at nv) hp₀ ((NodeAt.WS.wrs vvp at nv) ok₀) uq (subst (λ ww → (j , ww) ∈ (NodeAt.WS.wrs vvp at nv) ok₀) (sym (sb-word (trans (sym nb) yq))) mm))
+               , trans (hE (cellOff wC j))
+                   (trans (mvs-miss _)
+                     ((NodeAt.WS.wrH-hit vvp at nv) hp₀ ((NodeAt.WS.wrs vvp at nv) ok₀) uq (subst (λ ww → (j , ww) ∈ (NodeAt.WS.wrs vvp at nv) ok₀) (sym (sb-word (trans (sym nb) yq))) mm)))
             by (inj₂ fv) =
               let mem = mtvar (subst (λ e′ → Mt σc e′ (Bt b) (mbase d)) fv (fmts-nth FM (nth-fieldAt fs j lt) nb))
                   (j₁ , e₁ , h′ , ny₁ , dh) = own-entry fG 0 (yOf fG pv nv) mem
@@ -198,7 +222,7 @@ module MN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                         m₃ = subst (λ z → (z , e₂) ∈ changed) ((NodeAt.WS.off-inj vvp at nv) j₂ j ((NodeAt.WS.loc-inj vvp at nv) q″)) m₂
                     in ch-var m₃ (trans (proj₁ (proj₂ (mem-changed m₃))) fv)
               in proj₁ SN , trans (proj₂ (proj₂ SN)) wE
-               , trans (hE (cellOff wC j)) (trans ((NodeAt.WS.wrH-miss vvp at nv) hp₀ ((NodeAt.WS.wrs vvp at nv) ok₀) (cellLoc c (cellOff wC j)) notW) ((NodeAt.ND.at-wp vvp at nv) (proj₁ (proj₂ SN))))
+               , trans (hE (cellOff wC j)) (trans (mvs-miss _) (trans ((NodeAt.WS.wrH-miss vvp at nv) hp₀ ((NodeAt.WS.wrs vvp at nv) ok₀) (cellLoc c (cellOff wC j)) notW) ((NodeAt.ND.at-wp vvp at nv) (proj₁ (proj₂ SN)))))
 
         slotAt : ∀ j s → nth (slots fG pv′) j ≡ just s → Σ W λ w → SW R s w × (h (cellLoc c (cellOff wC j)) ≡ just w)
         slotAt j (sk r) q = kidCase j r q
@@ -215,7 +239,7 @@ module MN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                  (lb-of tv)
 
         res : VV R (ansOf (mmu i (minr pv) , nv)) (treeW θ (mmu i (minr pv)) ∷ [])
-        res = subst (λ w → VV R (RL.relab fG (mmu i (minr pv)) (er w)) (treeW θ (mmu i (minr pv)) ∷ [])) (sym wEq) cell
+        res = subst (λ w → VV R (RPm.relabP (mmu i (minr pv)) (er w)) (treeW θ (mmu i (minr pv)) ∷ [])) (sym wEq) cell
 
     -- ★★ the node's write: the answer's node
     mnode : At.MNode lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL waitL nodeC wcode c″ goE plW S θ hp₀ al₀
