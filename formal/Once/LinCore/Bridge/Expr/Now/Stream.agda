@@ -48,8 +48,10 @@ open import Once.LinCore.Events.Bisimilarity fmt ans using (_≈_; ≈-refl; ≈
 open _≈_ using (block≈)
 open import Agda.Builtin.Equality using (refl)
 open import Once.LinCore.Bridge.Expr.Now fmt ans
-  using (Gr; gr; Now; LayerNu; NowNu; forceN; bind-pure; NowT; nowT; now-id; now-fst; now-snd; now-terminal; now-inl; now-inr; now-initial;
-         now-apply; now-app; now-curry; now-curryᵖ; now-cod; now-top; ret-dom; at)
+  using (Gr; gr; Now; LayerNu; NowNu; bind-pure; NowT; nowT; now-id; now-fst; now-snd; now-terminal; now-inl; now-inr; now-initial;
+         now-apply; now-app; now-curry; now-curryᵖ; now-cod; now-top; ret-dom)
+open NowNu using (forceN)
+open NowT using (at)
 open import Once.LinCore.Bridge.Expr.Now.Fold fmt ans using (LayerNow; grTI; layN; layS; now-base)
 
 -- the stream functor of an IR functor

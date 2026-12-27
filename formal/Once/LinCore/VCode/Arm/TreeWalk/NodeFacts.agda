@@ -77,7 +77,7 @@ module NF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open VRelW {FS} U wordOf using (VV; place)
   open CellAt {FS} U ncty wordOf using (at-ord)
   open View {FS} U wordOf {G} fG using (SWs; vv-slots; sws-nth)
-  open SM fG using (T; slots)
+  open SlotsOf {G} using (T; slots)
   open SM.LayerSem LS using (kidsN; syms; sym-field; kid-slot)
   open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW; kid-word; KidsAt; ka[]; ka∷)
   open Once.LinCore.VCode.Arm.TreeWalk.TermRun.TM fmt ans bw {FS} U ncty wordOf ldConst fr P using (OwnF)

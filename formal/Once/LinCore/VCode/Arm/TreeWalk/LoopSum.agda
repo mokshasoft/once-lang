@@ -42,6 +42,7 @@ open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; f-i
 open import Once.LinCore.VCode.Arm.TreeWalk.Value fmt ans bw using (sumW)
 open import Once.LinCore.VCode.Arm.TreeWalk.TermsRun fmt ans bw using (accT)
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
+open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (module SlotsOf)
 open import Once.LinCore.VCode.Arm.Monoid.WordOp (TargetNum.int-bits fmt) using (wordMonoid; op-normed)
 open import Once.Spec.Word using (module Width)
 open Width (TargetNum.int-bits fmt) using (Word; _⊕_; norm)
@@ -67,7 +68,8 @@ accT-normed (t ∷ ts) a q = accT-normed ts (t ⊕ a) (op-normed plus t a)
 -- ★ a node's nodes below: its children's (`NodeVal.NVG.kidsN`, at any answers and counters)
 module KS {G : LF} {E : LTy} (fG : Flat G) (ansF : MV E → MV (μt (Kone ⊕f G)) → ℕ → MV (Bt int))
           (cntF : MV E → MV (μt (Kone ⊕f G)) → ℕ → ℕ) (e : MV E) where
-  open SM fG using (T; sz; szL; szs)
+  open SM fG using (sz; szL; szs)
+  open SlotsOf {G} using (T)
   open Once.LinCore.VCode.Arm.Recursion.NodeVal.NVG fmt ans bw fG ansF cntF e using (mapN; kidsN)
 
   szs-++ : ∀ as bs → szs (as ++ bs) ≡ szs as + szs bs
@@ -84,7 +86,8 @@ module KS {G : LF} {E : LTy} (fG : Flat G) (ansF : MV E → MV (μt (Kone ⊕f G
 module LS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (P : List (VFun ℕ)) {G : LF} (fG : Flat G) {es : List SV} (SS : SM.SumSem fG es) where
-  open SM fG using (T; sz; szL; szs)
+  open SM fG using (sz; szL; szs)
+  open SlotsOf {G} using (T)
   open SM.SumSem SS using (ansW; nil-zero)
   open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (isNil; pushK)
 

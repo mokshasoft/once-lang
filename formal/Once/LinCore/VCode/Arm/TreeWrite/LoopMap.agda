@@ -50,6 +50,7 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; VCode; vl
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW; ordW)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; lay-null)
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
+open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (module SlotsOf)
 open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs; uniq-↭; uniq-l; uniq-hd)
 open import Once.LinCore.VCode.Arm.TreeWrite.LoopSetup fmt ans bw using (module LM; sep; uniqR; mp; inL; inR)
 import Once.LinCore.VCode.Arm.Recursion.Push
@@ -89,7 +90,8 @@ module LR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open Code C
     open Setup S
     open Loop S θ hp₀ al₀
-    open SM fG using (T; sz; szL; szs)
+    open SM fG using (sz; szL; szs)
+    open SlotsOf {G} using (T)
     open SM.LayerSem LS using (kidsN; syms; kids-len; sz-kids)
     open TCs fG using (cs; csL; css)
     open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW; isNil; pushK; stkW; KidsAt; ka∷; ka[])
@@ -104,7 +106,7 @@ module LR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               (bp : blockAt bl popL ≡ just (vblock [] (vpop x ⨾ brt x endL [] 1 []))) (bh : blockAt bl 1 ≡ just (vblock [] nodeC))
               (be : blockAt bl endL ≡ just (vblock [] endC))
               (wb : Once.LinCore.VCode.Arm.TreeWrite.Waits.AW.Wait.WB fmt ans bw {FS} U ncty wordOf ldConst fr P {G}
-                      frm bl st x (TreeNames.t x) wC (Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK.ckI fmt bw U ncty x wC p qs fs x p ⨾ brt x popL [] 1 []) (Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK.ckI fmt bw U ncty x wC p qs fs (TreeNames.t x)) waitL qs)
+                      frm bl st x (TreeNames.t x) wC (Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK.ckI fmt bw U ncty x wC p qs fs x p ⨾ brt x popL [] 1 []) (Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK.ckI fmt bw U ncty x wC p qs fs) waitL qs)
               (kidP : TreeWrite.kid x wC p qs fs p ≡ true) (kidQ : ∀ {q} → q ∈ qs → TreeWrite.kid x wC p qs fs q ≡ true)
               (a₀ : AllocState {FS}) (M₀ : ℕ → Bool)
               (live : ∀ y → AllocState.freed al₀ y ≡ false → M₀ y ≡ false)

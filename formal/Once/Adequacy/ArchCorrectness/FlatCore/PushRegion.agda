@@ -53,7 +53,7 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (FlatState; module FlatState; by-call; by-push; leave-frame; leave-frame-aux; under; fetch; find-label; find-fn; flat-step-straight; straight-keeps; straight-go)
 open FlatState using (falloc; floc; fpc; fret)
 open FrameSemantics FS using (Frame; frame-base)
-open import Once.CCC.Codegen.PushZones {FS} using (PushCert; module PushCert; Zone; anyBump; anyBump-at; z-out; z-pro; z-in; inZ; OwedI; clears; ProI; pro-entry; pro-room; pro-lroom; pro-open; proShape?; notPro; CredKeep; CredTo; InI)
+open import Once.CCC.Codegen.PushZones {FS} using (PushCert; module PushCert; module ZoneRules; Zone; anyBump; anyBump-at; z-out; z-pro; z-in; inZ; OwedI; clears; ProI; pro-entry; pro-room; pro-lroom; pro-open; proShape?; notPro; CredKeep; CredTo; InI)
 open import Once.CCC.Codegen.StackDepth using (Cert; kind; falls-k; jumps-k)
 import Once.CCC.Machine.ListOpKeeps
 open import Once.CCC.Machine.SMCore using (module AbstractExec; instr-load; instr-store; instr-call-closure; instr-sigop;
@@ -175,7 +175,7 @@ record PBudget (hv : HeapView) (prog : AbstractTrace) (fs : FlatState) : Set whe
     pb-chain   : Chain hv pb-pc (fbase fs) (marks (falloc fs)) (fret fs) (saved-frames (falloc fs))
     pb-cert    : Cert (tbl prog) prog
     pb-ff      : FF prog
-open PBudget public
+open PBudget
 
 ------------------------------------------------------------------------
 -- THE STEPS
@@ -246,14 +246,14 @@ pb-enter {hv} {hv′} {prog} {fs} {fs′} {n} bg f hf hl hs chk pc′ fb′ mq r
         → PushCert.zone C (suc p) ≡ z-in × PushCert.cred C (suc p) ≤ n
     arm (pro-lroom _ z c) = z , c
     go : _ → PBudget hv′ prog fs′
-    go (oz-out e)    = ⊥-elim (proj₁ (PushCert.z-out-i C (fpc fs) _ f e) n refl)
+    go (oz-out e)    = ⊥-elim (proj₁ (ZoneRules.z-out-i (PushCert.rules C) (fpc fs) _ f e) n refl)
     go (oz-pro e bc) =
       pb-move (trans hs (Budget.bg-started bg)) C (λ _ → lim-mv {hv} {hv′} hf hl (front-lim′ bg)) (ir-in (proj₁ a))
         (subst (λ c → hfront hv′ + slots c ≤ fbase fs) (sym (cr-in C (proj₁ a)))
            (≤-trans (+-monoʳ-≤ (hfront hv′) (sl-mono (proj₂ a))) chk))
         (ch-base bc (saved-lower {hv} {hv′} (fret fs) (saved-frames (falloc fs)) (≤-reflexive hl) (Budget.saved-le bg)))
         (Budget.bg-cert bg) (Budget.bg-ff bg) pc′ fb′ mq rq sq
-      where a = arm (PushCert.z-pro-i C (fpc fs) _ f e)
+      where a = arm (ZoneRules.z-pro-i (PushCert.rules C) (fpc fs) _ f e)
 
 -- ★ (the other tree walks W1) …or A WALK'S, opened at its prologue's last zero check (`PushZones.pro-open`): no credit,
 -- the frontier below the frame (the main budget's), the chain's base its rows
@@ -272,12 +272,12 @@ pb-open {hv} {prog} {fs} {fs′} bg f zi pc′ fb′ mq rq sq = go (Budget.bg-ou
             out≢ ()
     opened (pro-open _ c) = c
     go : _ → PBudget hv prog fs′
-    go (oz-out e)    = ⊥-elim (out≢ (trans (sym (trans (PushCert.z-fall C _ _ f refl (inj₁ e)) e)) zi))
+    go (oz-out e)    = ⊥-elim (out≢ (trans (sym (trans (ZoneRules.z-fall (PushCert.rules C) _ _ f refl (inj₁ e)) e)) zi))
       where out≢ : z-out ≡ z-in → ⊥
             out≢ ()
     go (oz-pro e bc) =
       pb-move (Budget.bg-started bg) C (λ _ → front-lim′ bg) (ir-in zi)
-        (subst (λ c → hfront hv + slots c ≤ fbase fs) (sym (trans (cr-in C zi) (opened (PushCert.z-pro-i C (fpc fs) _ f e))))
+        (subst (λ c → hfront hv + slots c ≤ fbase fs) (sym (trans (cr-in C zi) (opened (ZoneRules.z-pro-i (PushCert.rules C) (fpc fs) _ f e))))
            (subst (_≤ fbase fs) (sym (+-identityʳ (hfront hv))) (≤-trans (front-lim′ bg) (lim-fbase bg))))
         (ch-base bc (Budget.saved-le bg))
         (Budget.bg-cert bg) (Budget.bg-ff bg) pc′ fb′ mq rq sq
@@ -293,10 +293,10 @@ open-r0 {prog = prog} {fs} {k} bg f zi = go (Budget.bg-out bg)
     pro (pro-room _)   = refl
     pro (pro-open _ _) = refl
     go : _ → k ≡ r0
-    go (oz-out e)   = ⊥-elim (out≢ (trans (sym (trans (PushCert.z-fall C _ _ f refl (inj₁ e)) e)) zi))
+    go (oz-out e)   = ⊥-elim (out≢ (trans (sym (trans (ZoneRules.z-fall (PushCert.rules C) _ _ f refl (inj₁ e)) e)) zi))
       where out≢ : z-out ≡ z-in → ⊥
             out≢ ()
-    go (oz-pro e _) = pro (PushCert.z-pro-i C (fpc fs) _ f e)
+    go (oz-pro e _) = pro (ZoneRules.z-pro-i (PushCert.rules C) (fpc fs) _ f e)
 
 -- PAST A PROLOGUE, FALLING THROUGH what spends no credit: frames kept
 pb-on : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState} {i : AbstractInstr}
@@ -315,7 +315,7 @@ pb-on {hv} {hv′} {prog} {fs} {fs′} {i} pb f fl cl zi le hf hl hs pc′ fb′
   where
     C = pb-pc pb
     zn : PushCert.zone C (suc (fpc fs)) ≡ z-in
-    zn = trans (PushCert.z-fall C (fpc fs) i f fl (inj₂ zi)) zi
+    zn = trans (ZoneRules.z-fall (PushCert.rules C) (fpc fs) i f fl (inj₂ zi)) zi
 
 -- …JUMPING to a label with no more credit
 pb-jump : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState} {i : AbstractInstr} {ℓ : _} {t : ℕ}
@@ -334,7 +334,7 @@ pb-jump {hv} {hv′} {prog} {fs} {fs′} {i} {ℓ} {t} pb f j fl zi le hf hl hs 
   where
     C = pb-pc pb
     zt : PushCert.zone C t ≡ z-in
-    zt = trans (PushCert.z-jump C (fpc fs) i ℓ t f j fl) zi
+    zt = trans (ZoneRules.z-jump (PushCert.rules C) (fpc fs) i ℓ t f j fl) zi
 
 -- A WORD PUSHED: one slot of credit spent, the frame it saved one slot up
 pb-keep : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState} {i : AbstractInstr}
@@ -354,7 +354,7 @@ pb-keep {hv} {hv′} {prog} {fs} {fs′} {i} pb f fl cl zi le hf hl hs pc′ fb�
     C = pb-pc pb
     c′ = PushCert.cred C (suc (fpc fs))
     zn : PushCert.zone C (suc (fpc fs)) ≡ z-in
-    zn = trans (PushCert.z-fall C (fpc fs) i f fl (inj₂ zi)) zi
+    zn = trans (ZoneRules.z-fall (PushCert.rules C) (fpc fs) i f fl (inj₂ zi)) zi
     cr : hfront hv + slots (PushCert.cred C (fpc fs)) ≤ fbase fs
     cr = subst (λ c → hfront hv + slots c ≤ fbase fs) (cr-in C zi) (pb-credit pb)
     spent : hfront hv + slots c′ + slots 1 ≤ fbase fs
@@ -381,7 +381,7 @@ pb-cpush {hv} {hv′} {prog} {fs} {fs′} {i} pb f fl cl zi z0 rm hf hl hs pc′
   where
     C = pb-pc pb
     zn : PushCert.zone C (suc (fpc fs)) ≡ z-in
-    zn = trans (PushCert.z-fall C (fpc fs) i f fl (inj₂ zi)) zi
+    zn = trans (ZoneRules.z-fall (PushCert.rules C) (fpc fs) i f fl (inj₂ zi)) zi
     spent : hfront hv + slots 0 + slots 1 ≤ fbase fs
     spent = subst (λ h → h + slots 1 ≤ fbase fs) (sym (+-identityʳ (hfront hv))) rm
     one≤ : slots 1 ≤ fbase fs
@@ -412,7 +412,7 @@ pb-pop {hv} {hv′} {prog} {fs} {fs′} {i} pb f fl cl zi le nb hf hl hs pc′ r
     C = pb-pc pb
     c′ = PushCert.cred C (suc (fpc fs))
     zn : PushCert.zone C (suc (fpc fs)) ≡ z-in
-    zn = trans (PushCert.z-fall C (fpc fs) i f fl (inj₂ zi)) zi
+    zn = trans (ZoneRules.z-fall (PushCert.rules C) (fpc fs) i f fl (inj₂ zi)) zi
     cr : hfront hv + slots (PushCert.cred C (fpc fs)) ≤ fbase fs
     cr = subst (λ c → hfront hv + slots c ≤ fbase fs) (cr-in C zi) (pb-credit pb)
     go : _ → PBudget hv′ prog fs′
@@ -449,11 +449,11 @@ pb-top {hv} {hv′} {prog} {fs} {fs′} {g} {j} pb f zi fj hf hl hs pc′ fb′ 
   where
     open import Data.Nat.Properties using (+-identityʳ)
     C = pb-pc pb
-    ii = PushCert.z-in-i C (fpc fs) _ f zi
+    ii = ZoneRules.z-in-i (PushCert.rules C) (fpc fs) _ f zi
     zj : PushCert.zone C j ≡ z-pro
     zj = proj₂ (proj₂ ii) j fj
     zn : PushCert.zone C (suc (fpc fs)) ≡ z-in
-    zn = trans (PushCert.z-fall C (fpc fs) _ f refl (inj₂ zi)) zi
+    zn = trans (ZoneRules.z-fall (PushCert.rules C) (fpc fs) _ f refl (inj₂ zi)) zi
     cr : hfront hv + slots (PushCert.cred C (fpc fs)) ≤ fbase fs
     cr = subst (λ c → hfront hv + slots c ≤ fbase fs) (cr-in C zi) (pb-credit pb)
     word : hfront hv + slots 1 ≤ fbase fs
@@ -493,7 +493,7 @@ pb-arm {hv} {hv′} {prog} {fs} {fs′} {n} pb f zp hf hl hs chk pc′ fb′ mq 
     arm : ∀ {p} → ProI prog (PushCert.zone C) (PushCert.cred C) p (instr-list (l-room n))
         → PushCert.zone C (suc p) ≡ z-in × PushCert.cred C (suc p) ≤ n
     arm (pro-lroom _ z c) = z , c
-    a = arm (PushCert.z-pro-i C (fpc fs) _ f zp)
+    a = arm (ZoneRules.z-pro-i (PushCert.rules C) (fpc fs) _ f zp)
 
 -- ★ A RETURN (its frame a call's): back to an in-region call's return, or out of the region (its base's rows: the
 -- main budget's return, `Budget.bg-ret-from`)
@@ -589,7 +589,7 @@ private
     where go : InR (pb-pc pb) _ → _
           go (ir-in z)  = z
           go (ir-pro z) = ⊥-elim (notPro prog (PushCert.zone (pb-pc pb)) (PushCert.cred (pb-pc pb)) np
-                                    (PushCert.z-pro-i (pb-pc pb) _ i f z))
+                                    (ZoneRules.z-pro-i (PushCert.rules (pb-pc pb)) _ i f z))
 
   -- …and so is a jump (no prologue jumps)
   past-jump : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} {i : AbstractInstr} {m : LabelId}
@@ -603,7 +603,7 @@ private
           pro (pro-open _ _)    ()
           go : InR (pb-pc pb) _ → _
           go (ir-in z)  = z
-          go (ir-pro z) = ⊥-elim (pro (PushCert.z-pro-i (pb-pc pb) _ i f z) jk)
+          go (ir-pro z) = ⊥-elim (pro (ZoneRules.z-pro-i (PushCert.rules (pb-pc pb)) _ i f z) jk)
 
 -- AN ENTRY IN THE REGION is a prologue's bare one (a callee's, entered by a top call): no reservation, the prologue
 -- goes on, and the stack is above the frontier (its credit is 0)
@@ -619,8 +619,8 @@ pb-entry-pro {prog = prog} {fs} {e} {b} pb f = go (pb-in pb)
         plain : ∀ {A : Set} → false ≡ true × A → ⊥
         plain (() , _)
         go : InR C (fpc fs) → (b ≡ 0) × (PushCert.zone C (fpc fs) ≡ z-pro) × (PushCert.zone C (suc (fpc fs)) ≡ z-pro)
-        go (ir-in z)  = ⊥-elim (plain (PushCert.z-in-i C (fpc fs) _ f z))
-        go (ir-pro z) = pro z (PushCert.z-pro-i C (fpc fs) _ f z)
+        go (ir-in z)  = ⊥-elim (plain (ZoneRules.z-in-i (PushCert.rules C) (fpc fs) _ f z))
+        go (ir-pro z) = pro z (ZoneRules.z-pro-i (PushCert.rules C) (fpc fs) _ f z)
 
 pb-front-pro : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState}
              → (pb : PBudget hv prog fs) → PushCert.zone (pb-pc pb) (fpc fs) ≡ z-pro → hfront hv + slots 0 ≤ fbase fs
@@ -635,7 +635,7 @@ pb-lroom-pro {fs = fs} pb f = go (pb-in pb)
         plain : ∀ {A : Set} → false ≡ true × A → ⊥
         plain (() , _)
         go : InR C (fpc fs) → PushCert.zone C (fpc fs) ≡ z-pro
-        go (ir-in z)  = ⊥-elim (plain (PushCert.z-in-i C (fpc fs) _ f z))
+        go (ir-in z)  = ⊥-elim (plain (ZoneRules.z-in-i (PushCert.rules C) (fpc fs) _ f z))
         go (ir-pro z) = z
 
 -- A ROOM IN THE REGION is a zero one (past the prologue its rule, in it the prologue's), and keeps the invariant
@@ -647,8 +647,8 @@ pb-room0 {prog = prog} {fs} {k} pb f = go (pb-in pb)
         pro (pro-room _) = refl
         pro (pro-open _ _) = refl
         go : InR C (fpc fs) → k ≡ r0
-        go (ir-in z)  = proj₁ (PushCert.z-in-i C (fpc fs) _ f z)
-        go (ir-pro z) = pro (PushCert.z-pro-i C (fpc fs) _ f z)
+        go (ir-in z)  = proj₁ (ZoneRules.z-in-i (PushCert.rules C) (fpc fs) _ f z)
+        go (ir-pro z) = pro (ZoneRules.z-pro-i (PushCert.rules C) (fpc fs) _ f z)
 
 pb-zroom : ∀ {hv : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState} {k : Once.CCC.Machine.SMCore.Room}
          → (pb : PBudget hv prog fs) → fetch prog (fpc fs) ≡ just (instr-room k)
@@ -666,9 +666,9 @@ pb-zroom {hv} {prog} {fs} {fs′} {k} pb f pc′ fb′ mq rq sq = go (pb-in pb)
             (subst (λ c′ → hfront hv + slots c′ ≤ fbase fs) (sym (trans (cr-in C z′) c)) (pb-front-pro pb zp))
             (pb-chain pb) (pb-cert pb) (pb-ff pb) pc′ fb′ mq rq sq
         go : InR C (fpc fs) → PBudget hv prog fs′
-        go (ir-in z)  = pb-on {hv} {hv} {prog} {fs} {fs′} {instr-room k} pb f refl refl z (proj₂ (PushCert.z-in-i C (fpc fs) _ f z))
+        go (ir-in z)  = pb-on {hv} {hv} {prog} {fs} {fs′} {instr-room k} pb f refl refl z (proj₂ (ZoneRules.z-in-i (PushCert.rules C) (fpc fs) _ f z))
                           refl refl refl pc′ fb′ mq rq sq
-        go (ir-pro z) = pro z (PushCert.z-pro-i C (fpc fs) _ f z)
+        go (ir-pro z) = pro z (ZoneRules.z-pro-i (PushCert.rules C) (fpc fs) _ f z)
 
 -- in the region, a step no prologue's is past one
 pb-in-z : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} {i : AbstractInstr}
@@ -690,7 +690,7 @@ pb-word {hv} {prog} {fs} pb z one =
 pb-in-i : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} {i : AbstractInstr}
         → (pb : PBudget hv prog fs) → fetch prog (fpc fs) ≡ just i → proShape? i ≡ false
         → InI prog (PushCert.zone (pb-pc pb)) (PushCert.cred (pb-pc pb)) (fpc fs) i
-pb-in-i {fs = fs} {i} pb f np = PushCert.z-in-i (pb-pc pb) (fpc fs) i f (past-pro pb f np)
+pb-in-i {fs = fs} {i} pb f np = ZoneRules.z-in-i (PushCert.rules (pb-pc pb)) (fpc fs) i f (past-pro pb f np)
 
 -- ★ (D833 option a) A CELL BUMPED UNDER THE STACK POINTER (`l-bumpt`), its check passed: the frontier risen at a new
 -- view, still below the frame in force; no credit past it; the frontier owed (above the limit, maybe) up to l-fits
@@ -711,7 +711,7 @@ pb-bump {hv} {hv′} {prog} {fs} {fs′} {d} {n} pb f c0 le hl hs pc′ fb′ mq
     zi : PushCert.zone C (fpc fs) ≡ z-in
     zi = past-pro pb f refl
     zn : PushCert.zone C (suc (fpc fs)) ≡ z-in
-    zn = trans (PushCert.z-fall C (fpc fs) _ f refl (inj₂ zi)) zi
+    zn = trans (ZoneRules.z-fall (PushCert.rules C) (fpc fs) _ f refl (inj₂ zi)) zi
     ow : PushCert.owed C (suc (fpc fs)) ≡ true
     ow = proj₂ (proj₂ (ow-in C f zi))
 
@@ -734,7 +734,7 @@ pb-fits {hv} {prog} {fs} {fs′} pb f le fit pc′ fb′ mq rq sq =
     zi : PushCert.zone C (fpc fs) ≡ z-in
     zi = past-pro pb f refl
     zn : PushCert.zone C (suc (fpc fs)) ≡ z-in
-    zn = trans (PushCert.z-fall C (fpc fs) _ f refl (inj₂ zi)) zi
+    zn = trans (ZoneRules.z-fall (PushCert.rules C) (fpc fs) _ f refl (inj₂ zi)) zi
 
 -- (…as the step goes, past its gate: `straight-go`)
 pb-bump-go : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {fs : FlatState} {d : _} {n : ℕ}
@@ -761,18 +761,18 @@ region-ops = record
       let C = pb-pc pb ; zi = past-pro pb f np in
       straight-keeps (PBudget hv prog) i fs
         (pb-on {hv} {hv} {prog} {fs} {straight-go i fs} {i} pb f (falls-of i lv) cl zi
-           (ck (PushCert.zone C) (PushCert.cred C) (fpc fs) (PushCert.z-in-i C (fpc fs) i f zi))
+           (ck (PushCert.zone C) (PushCert.cred C) (fpc fs) (ZoneRules.z-in-i (PushCert.rules C) (fpc fs) i f zi))
            refl refl refl refl (go-frame i fs) (ea-marks i (floc fs) (falloc fs)) refl (go-saved i fs))
         (mkPB (pb-started pb) (pb-pc pb) (pb-lim pb) (pb-in pb) (pb-credit pb) (pb-chain pb) (pb-cert pb) (pb-ff pb))
   ; o-plain = λ {hv} {prog} {fs} {fs′} {i} pb f nr lv np ck cl pc′ fb′ rq sq mq →
       let C = pb-pc pb ; zi = past-pro pb f np in
       pb-on {hv} {hv} {prog} {fs} {fs′} {i} pb f (falls-of i lv) cl zi
-        (ck (PushCert.zone C) (PushCert.cred C) (fpc fs) (PushCert.z-in-i C (fpc fs) i f zi))
+        (ck (PushCert.zone C) (PushCert.cred C) (fpc fs) (ZoneRules.z-in-i (PushCert.rules C) (fpc fs) i f zi))
         refl refl refl pc′ fb′ mq rq sq
   ; o-label = λ {hv} {hv′} {prog} {fs} {fs′} {m} {j} {i} pb r f jk fl ct hf hl hs pc′ fb′ rq sq mq →
       let C = pb-pc pb ; zi = past-jump pb f jk in
       pb-jump {hv} {hv′} {prog} {fs} {fs′} {i} {m} {j} pb f jk fl zi
-        (ct (PushCert.zone C) (PushCert.cred C) (fpc fs) (PushCert.z-in-i C (fpc fs) i f zi))
+        (ct (PushCert.zone C) (PushCert.cred C) (fpc fs) (ZoneRules.z-in-i (PushCert.rules C) (fpc fs) i f zi))
         hf hl hs pc′ fb′ mq rq sq }
 
 -- A POP'S FRAME: a push's (its mark false), and the frame under it one slot up — the chain's push row

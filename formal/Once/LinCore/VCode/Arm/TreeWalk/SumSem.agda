@@ -37,7 +37,7 @@ open import Once.Spec.Word using (module Width)
 open Width (TargetNum.int-bits fmt) using (Word; _⊕_; norm)
 
 module SM {G : LF} (fG : Flat G) where
-  open SlotsOf {G} using (T; Slot; sb; sk; slots) public
+  open SlotsOf {G} using (T; Slot; sb; sk; slots)
 
   -- a tree's nodes
   sz : MV T → ℕ

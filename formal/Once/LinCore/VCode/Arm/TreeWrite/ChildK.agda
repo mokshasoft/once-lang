@@ -12,8 +12,11 @@
 open import Data.Nat using (ℕ; _+_; _≡ᵇ_)
 open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
 open import Data.Bool.ListAction using (all)
-open import Data.List using (List; []; _∷_)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
+open import Data.List using (List; []; _∷_; map)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; cong; cong₂; subst)
+import Data.Nat.Properties
+import Data.Bool.Base
+open import Data.Unit.Base using (tt)
 open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.Spec.Numerics using (TargetNum)
 
@@ -59,3 +62,15 @@ module CK (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   -- (a child not moved: its field's load)
   ck-ld : ∀ y q → (src q ≡ᵇ q) ≡ true → ckI y q ≡ vld y x (cellOff wC q)
   ck-ld y q e = cong (λ b → if b then vld y x (cellOff wC q) else vmov y (flds + src q)) e
+
+  -- (a child moved: the move from its source's load name)
+  ck-mv : ∀ y q → (src q ≡ᵇ q) ≡ false → ckI y q ≡ vmov y (flds + src q)
+  ck-mv y q e = cong (λ b → if b then vld y x (cellOff wC q) else vmov y (flds + src q)) e
+
+  src-id : ∀ q → (src q ≡ᵇ q) ≡ true → src q ≡ q
+  src-id q e = Data.Nat.Properties.≡ᵇ⇒≡ (src q) q (subst Data.Bool.Base.T (sym e) tt)
+
+  -- (no child moved: the sources are the children)
+  map-src : ∀ qs′ → (∀ {q} → q ∈ qs′ → (src q ≡ᵇ q) ≡ true) → map src qs′ ≡ qs′
+  map-src []        _ = refl
+  map-src (q ∷ qs′) a = cong₂ _∷_ (src-id q (a (here refl))) (map-src qs′ (λ m → a (there m)))

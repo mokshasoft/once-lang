@@ -49,6 +49,7 @@ open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; null
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat)
 open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum fmt ans bw using (module CS)
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
+open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (module SlotsOf)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (own)
 open import Once.LinCore.VCode.Arm.Monoid.WordOp (TargetNum.int-bits fmt) using (wordMonoid; norm-norm)
 open import Once.Spec.Word using (module Width)
@@ -100,7 +101,8 @@ module FL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
             (j : ℕ) (ps : List ℕ) (θ : Id → ℕ) (hp₀ : HeapLocation → Maybe W) (al₀ : AllocState {FS})
             (st : List Susp) (a₀ : AllocState {FS}) (M₀ : ℕ → Bool) where
     open TreeNames x using (acc; t)
-    open SM fG using (T; sz)
+    open SM fG using (sz)
+    open SlotsOf {G} using (T)
     open SM.SumSem SS using (ansW; ans-normed; nil-zero)
     open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW; isNil)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (tag-tree; steps-∘; pop-run)

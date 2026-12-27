@@ -70,24 +70,24 @@ module AW {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
 
   -- `x` the node, `t` the child's name, `wC` the cell's width, `K` the code after the last child
-  module Wait (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (x t wC : ℕ) (K : VCode ℕ) (ck : ℕ → VIns ℕ) where
+  module Wait (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (x t wC : ℕ) (K : VCode ℕ) (ck : ℕ → ℕ → VIns ℕ) where
 
     -- the waits' code from push block `n`, each child's word put in `t` by `ck`
     wts : ℕ → List ℕ → VCode ℕ
     wts n []       = K
-    wts n (q ∷ qs) = ck q ⨾ brt t (suc n) [] n []
+    wts n (q ∷ qs) = ck t q ⨾ brt t (suc n) [] n []
 
     Heap : Set
     Heap = HeapLocation → Maybe W
 
-    -- ★ a child's word: at its field (`ck` its load), or in a name not `t` (`ck` its move)
-    KidOK : Env → Heap → Id → (Id → ℕ) → ℕ → MV T × ℕ → Set
-    KidOK e hp ci θ q (v , nv) = ((ck q ≡ vld t x (cellOff wC q)) × (hp (cellLoc ci (cellOff wC q)) ≡ just (treeW θ v)))
-                               ⊎ (Σ ℕ λ n → (ck q ≡ vmov t n) × (¬ n ≡ t) × (e n ≡ just (treeW θ v)))
+    -- ★ a child's word into `y`: at its field (`ck` its load), or in a name not `y` (`ck` its move)
+    KidOK : ℕ → Env → Heap → Id → (Id → ℕ) → ℕ → MV T × ℕ → Set
+    KidOK y e hp ci θ q (v , nv) = ((ck y q ≡ vld y x (cellOff wC q)) × (hp (cellLoc ci (cellOff wC q)) ≡ just (treeW θ v)))
+                                 ⊎ (Σ ℕ λ n → (ck y q ≡ vmov y n) × (¬ n ≡ y) × (e n ≡ just (treeW θ v)))
 
     data KOs (e : Env) (hp : Heap) (ci : Id) (θ : Id → ℕ) : List ℕ → List (MV T × ℕ) → Set where
       ko[] : KOs e hp ci θ [] []
-      ko∷  : ∀ {q qs k ks} → KidOK e hp ci θ q k → KOs e hp ci θ qs ks → KOs e hp ci θ (q ∷ qs) (k ∷ ks)
+      ko∷  : ∀ {q qs k ks} → KidOK t e hp ci θ q k → KOs e hp ci θ qs ks → KOs e hp ci θ (q ∷ qs) (k ∷ ks)
 
     -- (kept where the heap is and every name but `t`)
     ko-pres : ∀ {e e′ hp hp′ ci θ qs ks} → (∀ l → hp′ l ≡ hp l) → (∀ n → ¬ n ≡ t → e′ n ≡ e n) → KOs e hp ci θ qs ks → KOs e′ hp′ ci θ qs ks
@@ -96,7 +96,7 @@ module AW {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     ko-pres hh ee (ko∷ (inj₂ (n , c , nt , en)) K′) = ko∷ (inj₂ (n , c , nt , trans (ee n nt) en)) (ko-pres hh ee K′)
 
     -- (children at their fields, each loaded: the map's)
-    ka-ko : ∀ {e hp ci θ qs ks} → (∀ {q} → q ∈ qs → ck q ≡ vld t x (cellOff wC q)) → KidsAt hp ci θ wC qs ks → KOs e hp ci θ qs ks
+    ka-ko : ∀ {e hp ci θ qs ks} → (∀ {q} → q ∈ qs → ck t q ≡ vld t x (cellOff wC q)) → KidsAt hp ci θ wC qs ks → KOs e hp ci θ qs ks
     ka-ko c ka[] = ko[]
     ka-ko c (ka∷ h K′) = ko∷ (inj₁ (c (here refl) , h)) (ka-ko (λ m → c (there m)) K′)
 
@@ -125,23 +125,23 @@ module AW {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       same-push : ∀ w m → Same m (pushM w m)
       same-push w (Step.mem s al) = record { s-heap = λ _ → refl ; s-log = refl }
 
-    -- ★ a child's step: its word in `t`, the heap and the stack as they were
-    kstep : ∀ (ci : Id) θ q v nv c (e : Env) m {a₀ M L} → e x ≡ just (cellPtr ci) → KidOK e (LocState.heapMem (Mem.loc m)) ci θ q (v , nv)
+    -- ★ a child's step: its word in `y`, the heap and the stack as they were
+    kstep : ∀ y (ci : Id) θ q v nv c (e : Env) m {a₀ M L} → e x ≡ just (cellPtr ci) → KidOK y e (LocState.heapMem (Mem.loc m)) ci θ q (v , nv)
           → Stk a₀ M L m
-          → Σ Mem λ m₁ → (stepS P (vstate frm bl (ck q ⨾ c) e m st) ≡ vstate frm bl c (set e t (treeW θ v)) m₁ st) × Same m m₁ × Stk a₀ M L m₁
-                         × VResR (vstate frm bl (ck q ⨾ c) e m st)
-    kstep ci θ q v nv c e m ex (inj₁ (cq , hq)) S =
+          → Σ Mem λ m₁ → (stepS P (vstate frm bl (ck y q ⨾ c) e m st) ≡ vstate frm bl c (set e y (treeW θ v)) m₁ st) × Same m m₁ × Stk a₀ M L m₁
+                         × VResR (vstate frm bl (ck y q ⨾ c) e m st)
+    kstep y ci θ q v nv c e m ex (inj₁ (cq , hq)) S =
       ldM m (cellPtr ci) (treeW θ v)
-      , subst (λ i → stepS P (vstate frm bl (i ⨾ c) e m st) ≡ _) (sym cq) (ld-step frm bl c st t x (cellOff wC q) ci e m ex hq (Stk.hlt S))
+      , subst (λ i → stepS P (vstate frm bl (i ⨾ c) e m st) ≡ _) (sym cq) (ld-step frm bl c st y x (cellOff wC q) ci e m ex hq (Stk.hlt S))
       , same-ld (treeW θ v) m ci
       , stk-same S refl (λ _ _ → refl) (Stk.hlt S)
-      , (λ _ → res-at (vstate frm bl (ck q ⨾ c) e m st) (cong (_⨾ c) cq) (resL {e} {m} {x} {cellOff wC q} c (load-ok e m x ci (cellOff wC q) ex hq)))
-    kstep ci θ q v nv c e m ex (inj₂ (n , cq , nt , en)) S =
+      , (λ _ → res-at (vstate frm bl (ck y q ⨾ c) e m st) (cong (_⨾ c) cq) (resL {e} {m} {x} {cellOff wC q} c (load-ok e m x ci (cellOff wC q) ex hq)))
+    kstep y ci θ q v nv c e m ex (inj₂ (n , cq , nt , en)) S =
       m
-      , subst (λ i → stepS P (vstate frm bl (i ⨾ c) e m st) ≡ _) (sym cq) (mov-step frm bl c st t n e m en (Stk.hlt S))
+      , subst (λ i → stepS P (vstate frm bl (i ⨾ c) e m st) ≡ _) (sym cq) (mov-step frm bl c st y n e m en (Stk.hlt S))
       , same-refl m
       , S
-      , (λ _ → res-at (vstate frm bl (ck q ⨾ c) e m st) {vmov t n} {c} (cong (_⨾ c) cq) tt)
+      , (λ _ → res-at (vstate frm bl (ck y q ⨾ c) e m st) {vmov y n} {c} (cong (_⨾ c) cq) tt)
 
     -- ★★ THE WAITS' RUN
     waits-run : ∀ (n : ℕ) qs → WB n qs → ∀ (ci : Id) θ ks (e : Env) {a₀ M} pend base m → ¬ x ≡ t → e x ≡ just (cellPtr ci)
@@ -155,7 +155,7 @@ module AW {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         w = treeW θ v
         e₁ : Env
         e₁ = set e t w
-        KS = kstep ci θ q v nv (brt t (suc n) [] n []) e m ex kq S
+        KS = kstep t ci θ q v nv (brt t (suc n) [] n []) e m ex kq S
         m₁ : Mem
         m₁ = proj₁ KS
         SM₁ : Same m m₁

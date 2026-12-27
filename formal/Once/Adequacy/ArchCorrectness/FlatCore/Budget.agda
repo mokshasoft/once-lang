@@ -83,7 +83,7 @@ open CheckK {FS} using (till-step; till-room; own-before; before-suc)
 open NeedFacts {FS} using (boundary-next; entry-le)
 open PickCert {FS} using (at-fetch)
 open NoFall {FS} using (FF; leaves?)
-open import Once.CCC.Codegen.PushZones {FS} using (PushCert; module PushCert; Zone; z-out; z-pro; z-in; inZ; proShape?; notPro; ProI; pro-entry; pro-room; pro-lroom; pro-open; module Rules)
+open import Once.CCC.Codegen.PushZones {FS} using (PushCert; module PushCert; module ZoneRules; Zone; z-out; z-pro; z-in; inZ; proShape?; notPro; ProI; pro-entry; pro-room; pro-lroom; pro-open; module Rules)
 open FlatMachine {FS} using (by-call)
 open import Once.CCC.Codegen.StackDepth
   using (Depths; module Depths; Owner; o-start; o-entry; own; own-k; kind; Kind; k-call; k-clo; k-sig; k-entry
@@ -179,8 +179,8 @@ out-plain {prog} C {p} {i} o f fl ps =
 out-step : ∀ {prog : AbstractTrace} (C : PushCert prog) {p : ℕ} {i : AbstractInstr} {ms ms′ : List Bool}
          → OutZ C p ms → fetch prog p ≡ just i → falls-k (kind i) ≡ true → (∀ n → i ≡ instr-list (l-room n) → ⊥)
          → (PushCert.zone C (suc p) ≡ z-in → ⊥) → ms′ ≡ ms → OutZ C (suc p) ms′
-out-step C (oz-out e) f fl nl op me = oz-out (trans (PushCert.z-fall C _ _ f fl (inj₁ e)) e)
-out-step {prog} C {p} {i} {ms} {ms′} (oz-pro e bc) f fl nl op me = go (PushCert.z-pro-i C p i f e) nl
+out-step C (oz-out e) f fl nl op me = oz-out (trans (ZoneRules.z-fall (PushCert.rules C) _ _ f fl (inj₁ e)) e)
+out-step {prog} C {p} {i} {ms} {ms′} (oz-pro e bc) f fl nl op me = go (ZoneRules.z-pro-i (PushCert.rules C) p i f e) nl
   where
     go : ∀ {i′} → ProI prog (PushCert.zone C) (PushCert.cred C) p i′ → (∀ n → i′ ≡ instr-list (l-room n) → ⊥) → OutZ C (suc p) ms′
     go (pro-entry _ z)   _   = oz-pro z (trans (cong by-call me) bc)
@@ -192,10 +192,10 @@ out-step {prog} C {p} {i} {ms} {ms′} (oz-pro e bc) f fl nl op me = go (PushCer
 -- (W1) an entry opens no region: past it, outside or a prologue
 entry-shut : ∀ {prog : AbstractTrace} (C : PushCert prog) {p : ℕ} {m : EntryId} {b : ℕ} {ms : List Bool}
            → OutZ C p ms → fetch prog p ≡ just (instr-ctrl (c-entry m b)) → PushCert.zone C (suc p) ≡ z-in → ⊥
-entry-shut C (oz-out e) f zi = out≢ (trans (sym (trans (PushCert.z-fall C _ _ f refl (inj₁ e)) e)) zi)
+entry-shut C (oz-out e) f zi = out≢ (trans (sym (trans (ZoneRules.z-fall (PushCert.rules C) _ _ f refl (inj₁ e)) e)) zi)
   where out≢ : z-out ≡ z-in → ⊥
         out≢ ()
-entry-shut {prog} C {p} {m} {b} (oz-pro e _) f zi = go (PushCert.z-pro-i C p _ f e)
+entry-shut {prog} C {p} {m} {b} (oz-pro e _) f zi = go (ZoneRules.z-pro-i (PushCert.rules C) p _ f e)
   where
     go : ProI prog (PushCert.zone C) (PushCert.cred C) p (instr-ctrl (c-entry m b)) → ⊥
     go (pro-entry _ z) = pro≢ (trans (sym z) zi)
@@ -588,7 +588,7 @@ bg-call {hv} {prog} {fs} {fs′} {c} {j} {m} {b′} D r bg f bd ne cov fe le pc�
     not-pro (pro-lroom _ _ _) = t≢f (sym bd)
     -- (the callee's entry: outside, or a prologue entered by this call)
     land-out : OutZ (bg-pc bg) j (AllocState.marks (falloc fs′))
-    land-out = go (PushCert.z-entry (bg-pc bg) j m b′ fe)
+    land-out = go (ZoneRules.z-entry (PushCert.rules (bg-pc bg)) j m b′ fe)
       where go : PushCert.zone (bg-pc bg) j ≡ z-out ⊎ PushCert.zone (bg-pc bg) j ≡ z-pro → OutZ (bg-pc bg) j (AllocState.marks (falloc fs′))
             go (inj₁ e) = oz-out e
             go (inj₂ e) = oz-pro e bc′

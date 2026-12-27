@@ -86,7 +86,7 @@ module MC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     bl = mapBlocks is
 
     open Once.LinCore.VCode.Arm.TreeWrite.Waits.AW fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (module Wait)
-    open Wait frm bl st x t wC stepC (ckI t) using (wts; WB)
+    open Wait frm bl st x t wC stepC ckI using (wts; WB)
 
     blockAt-++ : ∀ (xs ys : List (VBlock ℕ)) k → blockAt (xs ++ ys) (length xs + k) ≡ blockAt ys k
     blockAt-++ []       ys k = refl

@@ -27,8 +27,11 @@ import Data.List.Relation.Unary.All
 import Data.List.Membership.Propositional.Properties
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 import Data.Empty
+import Data.Sum.Base
 open import Relation.Nullary using (¬_)
 import Relation.Nullary.Decidable.Core
+import Data.Unit.Base
+import Data.Bool.Base
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
@@ -73,7 +76,7 @@ module WR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Arm.Recursion.Expr.EX fmt ans bw {FS} U ncty wordOf ldConst fr P
     using (plainE; BelowE; EnvS; XOut; module XOut; seqI-++; gets-inv; OpC; module Run)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (LitOK; st-step; inb; stM; wh-miss; wh-hit)
-  open Once.LinCore.VCode.Arm.TreeWalk.TermRun.TM fmt ans bw {FS} U ncty wordOf ldConst fr P using (OwnF; hd-eq; vw-base)
+  open Once.LinCore.VCode.Arm.TreeWalk.TermRun.TM fmt ans bw {FS} U ncty wordOf ldConst fr P using (OwnF; own-lt; hd-eq; vw-base)
   open Lowering U ncty using (svCE; envF; seqI; module TreeWrite; module TreeNames)
   open EC U ncty using (svCE-own)
 
@@ -83,9 +86,6 @@ module WR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   private
     ∧-l : ∀ {a b} → a ∧ b ≡ true → a ≡ true
     ∧-l {true} _ = refl
-
-    own-lt : ∀ {ks n k} → OwnF ks n k → k < n
-    own-lt {ks} {n} {k} o = Data.Nat.Properties.<ᵇ⇒< k n (subst Data.Bool.Base.T (sym (∧-l o)) _)
 
   -- `x` the node, `i` its cell, `H` its words, `R` the fields loaded, `ss` the node's own symbols
   module Words (lok : LitOK) (oV : OpC) (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp)
@@ -219,6 +219,39 @@ module WR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
     mvW : List ℕ → List (ℕ × W)
     mvW = map (λ j → j , H (src j))
+
+    private
+      F : List ℕ → List ℕ
+      F = filterᵇ (λ j → not (src j ≡ᵇ j))
+
+      t≢f′ : true ≡ false → Data.Empty.⊥
+      t≢f′ ()
+
+      not-T : ∀ b → Data.Bool.Base.T (not b) → b ≡ false
+      not-T false _ = refl
+
+    -- (a moved field is moved; a moved child is among the moves)
+    fb-src : ∀ js {j} → j ∈ F js → (src j ≡ᵇ j) ≡ false
+    fb-src js {j} m = not-T (src j ≡ᵇ j) (proj₂ (Data.List.Membership.Propositional.Properties.∈-filter⁻ (λ j′ → Relation.Nullary.Decidable.Core.T? (not (src j′ ≡ᵇ j′))) {xs = js} m))
+
+    fb-in : ∀ js {q} → q ∈ js → (src q ≡ᵇ q) ≡ false → q ∈ F js
+    fb-in js {q} m e = Data.List.Membership.Propositional.Properties.∈-filter⁺ (λ j′ → Relation.Nullary.Decidable.Core.T? (not (src j′ ≡ᵇ j′))) m
+                         (subst (λ b → Data.Bool.Base.T (not b)) (sym e) Data.Unit.Base.tt)
+
+    mvI-in : ∀ {q} → q ∈ p ∷ qs → (src q ≡ᵇ q) ≡ false → q ∈ mvI
+    mvI-in m e = fb-in (p ∷ qs) m e
+
+    -- (a field not moved is not among the moves' fields; nor among the writes' where it is a child)
+    mv-miss : ∀ {q j w} → (src q ≡ᵇ q) ≡ true → (j , w) ∈ mvW mvI → ¬ cellLoc i (off j) ≡ cellLoc i (off q)
+    mv-miss {q} {j} {w} e m eqL = t≢f′ (trans (sym e) (subst (λ z → (src z ≡ᵇ z) ≡ false) jq (fb-src (p ∷ qs) (proj₁ (proj₂ X)))))
+      where
+        X = Data.List.Membership.Propositional.Properties.∈-map⁻ (λ j′ → j′ , H (src j′)) m
+        jq : proj₁ X ≡ q
+        jq = trans (sym (cong proj₁ (proj₂ (proj₂ X)))) (off-inj j q (loc-inj eqL))
+
+    wm-miss : ∀ {ws} (ok : WOk ws) {q} → kid q ≡ true → (src q ≡ᵇ q) ≡ true → ∀ {j w} → (j , w) ∈ wrs ok ++ mvW mvI → ¬ cellLoc i (off j) ≡ cellLoc i (off q)
+    wm-miss ok kq e m = Data.Sum.Base.[ (λ m₁ → kid-off (wrs-kid ok m₁) kq) , (λ m₂ → mv-miss e m₂) ]′
+                          (Data.List.Membership.Propositional.Properties.∈-++⁻ (wrs ok) m)
 
     moves-run : ∀ js c K (e₀ : Env) m → e₀ x ≡ just (cellPtr i) → FA e₀ → (∀ {j} → j ∈ js → src j ∈ R)
               → AllocState.freed (Mem.alloc m) (serial i) ≡ false

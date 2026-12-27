@@ -201,7 +201,6 @@ record PushCert (prog : AbstractTrace) : Set where
     -- (D833 option a)
     owed    : ℕ → Bool
     o-rules : ∀ pc i → fetch prog pc ≡ just i → (zone pc ≡ z-out → ⊥) → OwedI prog zone cred owed pc i
-  open ZoneRules rules public
 
 -- ★ WHAT A STEP DOES TO THE CREDIT, at any tables. `InI` reduces at a concrete step, so its supplier gives
 -- `λ _ _ _ → proj₂` (a plain step), `λ _ _ _ x → x t fl` (a jump's target).
@@ -216,6 +215,7 @@ CredTo prog i t = ∀ (zone : ℕ → Zone) (cred : ℕ → ℕ) pc → InI prog
 ------------------------------------------------------------------------
 module Rules {prog : AbstractTrace} (C : PushCert prog) where
   open PushCert C
+  open ZoneRules (PushCert.rules C)
 
   private
     t≢f : true ≡ false → ∀ {A : Set} → A
