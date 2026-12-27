@@ -3,9 +3,9 @@
 
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Arm.TreeWrite.MapNode — plan 0.159, the other tree walks, map B14o: ★★ THE OWNED MAP'S WRITTEN
--- CELL IS THE ANSWER'S NODE (`MapMeaning.MM.At.MNode`). Slot by slot (`build`): a child's slot holds the child's word,
--- not written, the child's answer at the walked child's place (`MapRunFacts.slot-y`, `MapFields.kid-entry`,
--- `Relab.rs-kid`); a changed word's slot the write's word (`wrH-hit`, the fields distinct); an unchanged word's slot its
+-- CELL IS THE ANSWER'S NODE (`MapMeaning.MM.At.MNode`). Slot by slot (`build`): child slot `j` holds the walked word
+-- at field `src j`, moved there or left (`Writes.kid-src-at`), the answer at the walked child there
+-- (`MapRunFacts.slot-y`, `MapFields.kid-entry`, `RelabP.RP.rsP-kid`; mirror M6); a changed word's slot the write's word (`wrH-hit`, the fields distinct); an unchanged word's slot its
 -- old word, the core's (`MapFields.own-entry`, `MapRunFacts.word-y`, `MapStatic.ch-var`); the cell its words in order
 -- (`CellWords`), live as the walked node's.
 ------------------------------------------------------------------------
@@ -86,6 +86,7 @@ import Once.LinCore.CoreOpt.Recognise.Tree
 import Once.LinCore.CoreOpt.Normalise
 import Once.LinCore.Core.Values
 import Data.List.Membership.Propositional.Properties
+import Once.LinCore.VCode.Arm.TreeWrite.Moved
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
 
 open import Once.LinCore.VCode.Arm.TreeWrite.MapMeaning fmt ans bw using (module MM)
@@ -104,7 +105,8 @@ module MN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (P : List (VFun ℕ))
           {Γ′} (ds′ : Defs Γ′) {E G} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))) (x : ℕ)
           (C : CR.CovR U ncty ds′ G alg x) (nA : NotFn (μt (Kone ⊕f G))) (e : MV E) where
-  open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nA e using (T; wC; nE; mapCode; ansOf; module CoreAt; nth-fieldAt; module At; src; module RPm; mvs; permK)
+  open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nA e using (T; wC; nE; mapCode; ansOf; module CoreAt; nth-fieldAt; module At)
+  open Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty C using (src; module RPm; mvs; srcIn)
   open CR.CovR C using (fG; kids; nilS; nodeT; fs; p; qs; kE; kidV; inPl)
   open Lowering U ncty using (module TreeWrite; module TreeNames; cellOff; fieldAt)
   open TreeWrite x wC p qs fs using (changed; goW; kid)
@@ -159,10 +161,6 @@ module MN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         -- (the children are the kid fields, each read from a kid field)
         kidP : ∀ {q} → q ∈ p ∷ qs → kid q ≡ true
         kidP {q} qm = trans (kid-has q) (in-has {kidsOf G 0} {q} (subst (q ∈_) kE qm))
-
-        srcIn : ∀ {k} → k ∈ p ∷ qs → src k ∈ p ∷ qs
-        srcIn {k} km = subst (src k ∈_) (sym kE) (Data.List.Relation.Binary.Permutation.Propositional.Properties.∈-resp-↭ permK
-                     (Data.List.Membership.Propositional.Properties.∈-map⁺ src (subst (k ∈_) kE km)))
 
         -- ★ a child's field after the node's code: the walked word at its source field
         kidAt : ∀ {q} → q ∈ p ∷ qs → h (cellLoc c (cellOff wC q)) ≡ hp₀ (cellLoc c (cellOff wC (src q)))

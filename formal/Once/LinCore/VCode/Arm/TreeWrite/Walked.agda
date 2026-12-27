@@ -25,6 +25,9 @@ import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 import Data.List.Relation.Unary.AllPairs
 open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; ↭-trans; ↭-reflexive)
+import Data.List.Relation.Binary.Permutation.Propositional
+import Data.List.Membership.Propositional.Properties
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 import Data.List.Relation.Binary.Permutation.Propositional.Properties
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Relation.Nullary using (¬_)
@@ -115,3 +118,54 @@ wks-pw {ks = k ∷ ks} ys       (pw∷ h r) sub = pw-walk k ys (pw∷ h r) sub
 wks-self : ∀ {X : Set} js (ks : List X) → Unique js → length js ≡ length ks → wks js js ks ≡ ks
 wks-self js []       u l = refl
 wks-self js (k ∷ ks) u l = find-self k js (k ∷ ks) u l
+
+-- ★ `f` one to one over distinct values
+uniq-map-inj : ∀ {f : ℕ → ℕ} {xs a b} → Unique (map f xs) → a ∈ xs → b ∈ xs → f a ≡ f b → a ≡ b
+uniq-map-inj {f} {x ∷ xs} u (here refl) (here refl) e = refl
+uniq-map-inj {f} {x ∷ xs} (u Data.List.Relation.Unary.AllPairs.∷ us) (here refl) (there mb) e =
+  Data.Empty.⊥-elim (Data.List.Relation.Unary.All.lookup u (Data.List.Membership.Propositional.Properties.∈-map⁺ f mb) e)
+uniq-map-inj {f} {x ∷ xs} (u Data.List.Relation.Unary.AllPairs.∷ us) (there ma) (here refl) e =
+  Data.Empty.⊥-elim (Data.List.Relation.Unary.All.lookup u (Data.List.Membership.Propositional.Properties.∈-map⁺ f ma) (sym e))
+uniq-map-inj {f} {x ∷ xs} (u Data.List.Relation.Unary.AllPairs.∷ us) (there ma) (there mb) e = uniq-map-inj us ma mb e
+
+-- ★★ THE WALK UNDONE: where `src` permutes the fields `ks`, the field each field is walked from (`inv`), found among
+-- the walked ones; `src` after it, and it after `src`, the field itself
+module Inv (src : ℕ → ℕ) (ks : List ℕ) where
+  inv : ℕ → ℕ
+  inv k = find k (map src ks) ks k
+
+  private
+    pw-src : ∀ js → (∀ {x} → x ∈ js → x ∈ ks) → PW (λ y x → (src x ≡ y) × (x ∈ ks)) (map src js) js
+    pw-src []       sub = pw[]
+    pw-src (j ∷ js) sub = pw∷ (refl , sub (here refl)) (pw-src js (λ m → sub (there m)))
+
+    at : ∀ {k} → k ∈ map src ks → (src (inv k) ≡ k) × (inv k ∈ ks)
+    at {k} m = pw-find k (pw-src ks (λ x → x)) m
+
+  src-inv : ∀ {k} → k ∈ map src ks → src (inv k) ≡ k
+  src-inv m = proj₁ (at m)
+
+  inv-in : ∀ {k} → k ∈ map src ks → inv k ∈ ks
+  inv-in m = proj₂ (at m)
+
+  inv-src : Unique (map src ks) → ∀ {j} → j ∈ ks → inv (src j) ≡ j
+  inv-src u {j} m = let ms = Data.List.Membership.Propositional.Properties.∈-map⁺ src m in uniq-map-inj u (inv-in ms) m (src-inv ms)
+
+  -- (`inv` permutes the fields too)
+  inv-↭ : Unique (map src ks) → map src ks ↭ ks → map inv ks ↭ ks
+  inv-↭ u p = ↭-trans (Data.List.Relation.Binary.Permutation.Propositional.Properties.map⁺ inv (Data.List.Relation.Binary.Permutation.Propositional.↭-sym p))
+                      (↭-reflexive (go ks (λ m → m)))
+    where
+      go : ∀ js → (∀ {x} → x ∈ js → x ∈ ks) → map inv (map src js) ≡ js
+      go []       sub = refl
+      go (j ∷ js) sub = cong₂ _∷_ (inv-src u (sub (here refl))) (go js (λ m → sub (there m)))
+
+-- ★ two facts over one list of values, one over fields `js` and one over `map f js`: both at each field
+pw-zip : ∀ {X : Set} {P Q : ℕ → X → Set} {f : ℕ → ℕ} {js ks} → PW P js ks → PW Q (map f js) ks → PW (λ j k → P j k × Q (f j) k) js ks
+pw-zip pw[]        pw[]        = pw[]
+pw-zip (pw∷ p ps) (pw∷ q qs) = pw∷ (p , q) (pw-zip ps qs)
+
+-- (at a field: its value's)
+pw-∈ : ∀ {X : Set} {P : ℕ → X → Set} {js ks j} → PW P js ks → j ∈ js → Σ X λ k → P j k
+pw-∈ (pw∷ p ps) (here refl) = _ , p
+pw-∈ (pw∷ p ps) (there m)   = pw-∈ ps m

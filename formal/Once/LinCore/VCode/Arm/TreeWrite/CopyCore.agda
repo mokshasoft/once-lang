@@ -24,6 +24,7 @@ open import Data.List using (List; []; _∷_; length)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+import Data.List.Properties
 open import Data.Unit.Base using (tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
@@ -57,7 +58,7 @@ open import Once.LinCore.VCode.Arm.TreeWrite.CoverRead fmt ans bw using (module 
 open import Once.LinCore.VCode.Arm.TreeWrite.MapSem fmt ans bw using (noAns; layerSem)
 open import Once.LinCore.VCode.Arm.TreeWrite.MapStatic fmt ans bw using (module MS)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyStatic fmt ans bw using (module CS)
-open import Once.LinCore.VCode.Arm.TreeWrite.Relab fmt ans bw using (module RL)
+import Once.LinCore.VCode.Arm.TreeWrite.Moved
 import Once.LinCore.VCode.Arm.TreeWrite.MapFields
 import Once.LinCore.VCode.Arm.TreeWrite.Shape
 
@@ -104,7 +105,8 @@ private
 module CA (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x : ℕ} (C : CR.CovR U ncty ds′ G alg x)
           {E′} {e : MV E′} (M : MapCore (CR.CovR.fG C) e (CR.CovR.c C)) (nA : NotFn (μt (Kone ⊕f G))) where
-  open CR.CovR C using (fG; fs; p; qs; kE; wE; kidV; ok; cE; fsE)
+  open CR.CovR C using (fG; fs; p; qs; kE; wE; kidV; ok; cE; fsE; inPl)
+  open Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty C using (src; module RPm; mvs)
   open MapCore M using (run; cnt; yOf; same-y; slot-y; node-mt)
   open Lowering U ncty using (module TreeWrite; cellOff; fieldAt)
   open SlotsOf {G} using (Slot; sb; sk; slots)
@@ -120,15 +122,15 @@ module CA (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   nE = Data.Nat.Properties.≡ᵇ⇒≡ (proj₂ (layIn G 0)) wC (subst Data.Bool.Base.T (sym wE) tt)
 
   open TreeWrite x wC p qs fs using (words; kid)
-  open MS U ncty x wC p qs fs G kE using (kid-has; kid-var; module Placed)
+  open MS U ncty x wC p qs fs G kE using (kid-has; kid-src; module Placed)
   open CS U ncty x wC p qs fs using (mem-words)
 
   LS : SM.LayerSem fG
   LS = layerSem fG cnt e
 
-  -- ★ the answer at a subtree: the run's, at the subtree's names
+  -- ★ the answer at a subtree: the run's, at the subtree's names, each child slot `q` at the walked child `src q`
   ansOf : MV T × ℕ → MV T
-  ansOf (v , n) = RL.relab fG v (er (run v n))
+  ansOf (v , n) = RPm.relabP v (er (run v n))
 
   nth-fieldAt : ∀ (vs : List SV) j → j < length vs → nth vs j ≡ just (fieldAt vs j)
   nth-fieldAt (v ∷ vs) zero    _        = refl
@@ -200,38 +202,32 @@ module CA (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
 
     -- ★ the answer's layer, the walked node's names on the core's answer
     pv′ : MV (LF∙ G T)
-    pv′ = RL.relabL fG fG pv (coh G T (er p′))
+    pv′ = RPm.fillL fG (slots fG pv) 0 pv (coh G T (er p′))
 
-    -- ★ a child's slot of the answer: its answer at the child the walk meets, the child at its position
+    RS₀ = RPm.relabP-slots fG (slots fG pv) 0 pv p′ ([] , [] , sym (Data.List.Properties.++-identityʳ (slots fG pv)) , refl) (mvs pv)
+
+    -- ★ a child's slot `j` of the answer: its answer at the child the walk meets at field `src j`
     record KidAt (j : ℕ) (r : MV T) : Set where
       field
         v   : MV T
         n′  : ℕ
         rE  : r ≡ ansOf (v , n′)
         km  : (v , n′) ∈ SM.LayerSem.kidsN LS pv nv
-        cn  : ℕ
-        nc  : ℕ
-        ncn : nth (p ∷ qs) cn ≡ just j
-        nk  : nth (SM.LayerSem.kidsN LS pv nv) cn ≡ just (v , nc)
+        at  : nth (slots fG pv) (src j) ≡ just (sk v)
+        jm  : j ∈ p ∷ qs
 
     kidAt : ∀ j r → nth (slots fG pv′) j ≡ just (sk r) → KidAt j r
     kidAt j r q =
-      let (v , q′ , na , nb , re) = RL.rs-kid fG (RL.relab-slots fG fG pv p′) q
+      let (v , q′ , na , nb , re) = RPm.rsP-kid RS₀ q
           lt = subst (j <_) (sym (fmts-len FM)) (nth-len (slots fG p′) nb)
-          kj = trans (kid-has j) (sk-kid fG 0 pv na)
-          fv = kid-var kidV (has-∈ (p ∷ qs) j kj)
+          kj = trans (kid-has j) (sk-kid fG 0 p′ nb)
+          fv = kid-src kidV inPl (has-∈ (p ∷ qs) j kj)
           mem = mtvar (subst (λ e′ → Mt σc e′ T q′) fv (fmts-nth FM (nth-fieldAt fs j lt) nb))
           (j₁ , e₁ , v₁ , ny₁ , dv₁) = kid-entry fG 0 (yOf pv nv) mem
           (n′ , ny , km) = slot-y pv nv na
           vEq = sk-inj′ (trans (sym (subst (λ z → nth (slots fG (yOf pv nv)) z ≡ just (sk v₁)) (sym e₁) ny₁)) ny)
-          (cn , ncn) = has-nth (p ∷ qs) j kj
-          ncn′ = subst (λ l → nth l cn ≡ just j) kE ncn
-          lt2 = subst (cn <_) (SM.LayerSem.kids-len LS pv nv) (nth-len (kidsOf G 0) ncn′)
-          (vn , nk) = nth-some (SM.LayerSem.kidsN LS pv nv) cn lt2
-          (j₂ , e₂ , ns) = SM.LayerSem.kid-slot LS pv nv {v = proj₁ vn} {nc = proj₂ vn} ncn′ nk
-          vE = sk-inj′ (trans (sym (subst (λ z → nth (slots fG pv) z ≡ just (sk (proj₁ vn))) (sym e₂) ns)) na)
-      in record { v = v ; n′ = n′ ; rE = trans re (cong (RL.relab fG v) (trans dv₁ (cong er vEq))) ; km = km
-                ; cn = cn ; nc = proj₂ vn ; ncn = ncn ; nk = subst (λ v′ → nth (SM.LayerSem.kidsN LS pv nv) cn ≡ just (v′ , proj₂ vn)) vE nk }
+      in record { v = v ; n′ = n′ ; rE = trans re (cong (RPm.relabP v) (trans dv₁ (cong er vEq))) ; km = km
+                ; at = na ; jm = has-∈ (p ∷ qs) j kj }
 
     -- ★ a word's slot of the answer: an own field's, the core's answer's word there
     record WordAt (j : ℕ) {b} (d : ⟦ b ⟧b) : Set where
@@ -242,7 +238,7 @@ module CA (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
 
     wordAt : ∀ j {b} (d : ⟦ b ⟧b) → nth (slots fG pv′) j ≡ just (sb {b} d) → WordAt j d
     wordAt j {b} d q =
-      let (h0 , na , nb) = RL.rs-wrd fG (RL.relab-slots fG fG pv p′) q
+      let (h0 , na , nb) = RPm.rsP-wrd RS₀ q
       in record { nk = notKid na ; lt = subst (j <_) (sym (fmts-len FM)) (nth-len (slots fG p′) nb) ; nb = nb }
 
   -- a slot's word from each slot's

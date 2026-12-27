@@ -88,17 +88,16 @@ module PZ {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     ka∷  : ∀ {q qs v n ks} → hp (cellLoc ci (cellOff wC q)) ≡ just (treeW θ v) → KidsAt hp ci θ wC qs ks → KidsAt hp ci θ wC (q ∷ qs) ((v , n) ∷ ks)
 
   -- ★ the walked children (`Walked.wks`) at their source fields: a fact pointwise, walked as `Walked` walks
-  private
-    KP : (HeapLocation → Maybe W) → Id → (Id → ℕ) → ℕ → ℕ → MV T × ℕ → Set
-    KP hp ci θ wC q v = hp (cellLoc ci (cellOff wC q)) ≡ just (treeW θ (proj₁ v))
+  KP : (HeapLocation → Maybe W) → Id → (Id → ℕ) → ℕ → ℕ → MV T × ℕ → Set
+  KP hp ci θ wC q v = hp (cellLoc ci (cellOff wC q)) ≡ just (treeW θ (proj₁ v))
 
-    ka-pw : ∀ {hp ci θ wC qs ks} → KidsAt hp ci θ wC qs ks → PW (KP hp ci θ wC) qs ks
-    ka-pw ka[]      = pw[]
-    ka-pw (ka∷ h K) = pw∷ h (ka-pw K)
+  ka-pw : ∀ {hp ci θ wC qs ks} → KidsAt hp ci θ wC qs ks → PW (KP hp ci θ wC) qs ks
+  ka-pw ka[]      = pw[]
+  ka-pw (ka∷ h K) = pw∷ h (ka-pw K)
 
-    pw-ka : ∀ {hp ci θ wC qs ks} → PW (KP hp ci θ wC) qs ks → KidsAt hp ci θ wC qs ks
-    pw-ka pw[]      = ka[]
-    pw-ka (pw∷ h K) = ka∷ h (pw-ka K)
+  pw-ka : ∀ {hp ci θ wC qs ks} → PW (KP hp ci θ wC) qs ks → KidsAt hp ci θ wC qs ks
+  pw-ka pw[]      = ka[]
+  pw-ka (pw∷ h K) = ka∷ h (pw-ka K)
 
   ka-walk : ∀ {hp ci θ wC js ks} ys → KidsAt hp ci θ wC js ks → (∀ {y} → y ∈ ys → y ∈ js) → KidsAt hp ci θ wC ys (wks js ys ks)
   ka-walk ys K sub = pw-ka (wks-pw ys (ka-pw K) sub)

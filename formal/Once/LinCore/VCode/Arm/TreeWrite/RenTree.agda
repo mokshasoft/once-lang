@@ -8,7 +8,7 @@
 -- keeping its shape; related at θ, a tree renamed is related at θ ∘ ρ (`vv-renρ`); the names `ρOf is js` take the list
 -- `is` to `js` (`ρ-map`, over ids held once; two placements `Walk.Assign.assign`, one a component); renaming the answer's
 -- names back gives the view (`ren-relab`, one shape: `MapRen.MR.Ag`, either way round `ag-sym`, as many nils `ag-nlen`);
--- the answer's words at its own names are the answer (`relab-back`).
+-- the copy's answer at the view is the answer (`RelabBack.RB.Back.back`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -206,25 +206,3 @@ module RT {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         ST = map-split ρ (tidsL fa a′) (tidsL fb b′) (tidsL fa a) (tidsL fb b) (sym (ag-lenL fa a′ a x)) mt
         SN = map-split ρ (nidsL fa a′) (nidsL fb b′) (nidsL fa a) (nidsL fb b) (sym (ag-nlenL fa a′ a x)) mn
 
-  -- ★ a tree's own words at its names, whatever words it was given: the tree
-  mutual
-    relab-back : ∀ (w : MV T) d → RL.relab fG (RL.relab fG w d) (er w) ≡ w
-    relab-back (mmu i (minl mone)) d = refl
-    relab-back (mmu i (minr p)) (Once.LinCore.Core.Syntax.inμ (Data.Sum.Base.inj₁ _)) = cong (λ q → mmu i (minr q)) (relabL-self fG p)
-    relab-back (mmu i (minr p)) (Once.LinCore.Core.Syntax.inμ (Data.Sum.Base.inj₂ d)) = cong (λ q → mmu i (minr q)) (relabL-back fG p d)
-
-    relabL-back : ∀ {H} (fH : Flat H) (p : MV (LF∙ H T)) d → RL.relabL fG fH (RL.relabL fG fH p d) (coh H T (er p)) ≡ p
-    relabL-back f-id p d = relab-back p d
-    relabL-back f-one mone d = refl
-    relabL-back f-b (mbase h) d = refl
-    relabL-back (f-pair fa fb) (mpair a b) (x , y) = cong₂ mpair (relabL-back fa a x) (relabL-back fb b y)
-
-    relab-self : ∀ (w : MV T) → RL.relab fG w (er w) ≡ w
-    relab-self (mmu i (minl mone)) = refl
-    relab-self (mmu i (minr p))    = cong (λ q → mmu i (minr q)) (relabL-self fG p)
-
-    relabL-self : ∀ {H} (fH : Flat H) (p : MV (LF∙ H T)) → RL.relabL fG fH p (coh H T (er p)) ≡ p
-    relabL-self f-id p = relab-self p
-    relabL-self f-one mone = refl
-    relabL-self f-b (mbase h) = refl
-    relabL-self (f-pair fa fb) (mpair a b) = cong₂ mpair (relabL-self fa a) (relabL-self fb b)
