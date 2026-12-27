@@ -4,7 +4,7 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Arm.TreeWrite.Moved — plan 0.159, the other tree walks, mirror M6: ★ A COVER'S MOVES. Child
 -- slot `q` of a node's answer is the walked child at field `src q` (`Lowering.TreeWrite.src`); the cover's children
--- permute so (`permK`): each `src q` a child (`srcIn`), every layer's child moved onto a child (`mvs`). For the owned
+-- permute so (the cover's `isP`, `Walked.isPerm-sound`; `permK`): each `src q` a child (`srcIn`), every layer's child moved onto a child (`mvs`). For the owned
 -- map's proofs (`MapMeaning`, `MapNode`) and the lent copy's (`CopyCore`).
 ------------------------------------------------------------------------
 
@@ -35,11 +35,12 @@ open import Once.LinCore.VCode.Arm.TreeWalk.Own fmt ans bw using (has-∈)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoverRead fmt ans bw using (module CR)
 open import Once.LinCore.VCode.Arm.TreeWrite.MapFields fmt ans bw using (module MF)
 import Once.LinCore.VCode.Arm.TreeWrite.ChildK
+import Once.LinCore.VCode.Arm.TreeWrite.Walked
 import Once.LinCore.VCode.Arm.TreeWrite.RelabP
 
 module MD (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x : ℕ} (C : CR.CovR U ncty ds′ G alg x) where
-  open CR.CovR C using (fG; fs; p; qs; kE; inPl)
+  open CR.CovR C using (fG; fs; p; qs; kE; isP)
   open SlotsOf {G} using (sk; slots)
 
   -- the walked child each child slot reads
@@ -51,7 +52,7 @@ module MD (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
 
   -- ★ the children permute (a map's: each its own)
   perm : map src (p ∷ qs) ↭ p ∷ qs
-  perm = ↭-reflexive (CKm.map-src (p ∷ qs) (λ m → Once.LinCore.VCode.Arm.TreeWrite.ChildK.all-∈ fmt bw (λ j → src j ≡ᵇ j) {p ∷ qs} inPl m))
+  perm = Once.LinCore.VCode.Arm.TreeWrite.Walked.isPerm-sound (map src (p ∷ qs)) (p ∷ qs) isP
 
   permK : map src (kidsOf G 0) ↭ kidsOf G 0
   permK = subst (λ ks → map src ks ↭ ks) kE perm

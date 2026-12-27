@@ -105,7 +105,7 @@ private
 module CA (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x : ℕ} (C : CR.CovR U ncty ds′ G alg x)
           {E′} {e : MV E′} (M : MapCore (CR.CovR.fG C) e (CR.CovR.c C)) (nA : NotFn (μt (Kone ⊕f G))) where
-  open CR.CovR C using (fG; fs; p; qs; kE; wE; kidV; ok; cE; fsE; inPl)
+  open CR.CovR C using (fG; fs; p; qs; kE; wE; kidV; ok; cE; fsE)
   open Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty C using (src; module RPm; mvs)
   open MapCore M using (run; cnt; yOf; same-y; slot-y; node-mt)
   open Lowering U ncty using (module TreeWrite; cellOff; fieldAt)
@@ -221,7 +221,7 @@ module CA (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       let (v , q′ , na , nb , re) = RPm.rsP-kid RS₀ q
           lt = subst (j <_) (sym (fmts-len FM)) (nth-len (slots fG p′) nb)
           kj = trans (kid-has j) (sk-kid fG 0 p′ nb)
-          fv = kid-src kidV inPl (has-∈ (p ∷ qs) j kj)
+          fv = kid-src kidV (has-∈ (p ∷ qs) j kj)
           mem = mtvar (subst (λ e′ → Mt σc e′ T q′) fv (fmts-nth FM (nth-fieldAt fs j lt) nb))
           (j₁ , e₁ , v₁ , ny₁ , dv₁) = kid-entry fG 0 (yOf pv nv) mem
           (n′ , ny , km) = slot-y pv nv na

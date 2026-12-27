@@ -311,19 +311,6 @@ module WR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         by false e = trans (wrH-++ hp (wrs ok) (mvW mvI) _)
                        (trans (wrH-hit (wrH hp (wrs ok)) (mvW mvI) UM (Data.List.Membership.Propositional.Properties.∈-map⁺ (λ j′ → j′ , H (src j′)) (mvI-in qm e))) (sym (hs qm)))
 
-    -- (a map moves no child: no moves)
-    moves-none : all (λ j → src j ≡ᵇ j) (p ∷ qs) ≡ true → mvI ≡ []
-    moves-none = go (p ∷ qs)
-      where
-        go : ∀ js → all (λ j → src j ≡ᵇ j) js ≡ true → filterᵇ (λ j → not (src j ≡ᵇ j)) js ≡ []
-        go []       _ = refl
-        go (j ∷ js) a = by (src j ≡ᵇ j) refl a
-          where
-            by : ∀ b → (src j ≡ᵇ j) ≡ b → b ∧ all (λ j′ → src j′ ≡ᵇ j′) js ≡ true → filterᵇ (λ j′ → not (src j′ ≡ᵇ j′)) (j ∷ js) ≡ []
-            by true  q a′ = trans (Data.List.Properties.filter-reject (λ j′ → Relation.Nullary.Decidable.Core.T? (not (src j′ ≡ᵇ j′)))
-                                     (λ t → subst (λ z → Data.Bool.Base.T (not z)) q t)) (go js a′)
-            by false q ()
-
     -- ★★ THE WRITES' RUN
     writes-run : (∀ {j} → j ∈ mvI → src j < n)
                → ∀ ws (ok : WOk ws) c {code c″} → goW ws c ≡ just (code , c″) → flds + n ≤ c

@@ -124,7 +124,7 @@ module CN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open CR.CovR C using (fG; fs; p; qs; kE; kidV)
   open Lowering U ncty using (module TreeWrite; cellOff; fieldAt)
   open TreeWrite x wC p qs fs using (words; kid)
-  open MS U ncty x wC p qs fs G kE using (kid-var; kid-has)
+  open MS U ncty x wC p qs fs G kE using (kid-has)
   open CS U ncty x wC p qs fs using (word-in; uniq-words)
   open SlotsOf {G} using (sb; sk; slots)
   open Once.LinCore.VCode.Arm.TreeWrite.MapFields.MF fmt ans bw {G} using (fmts-nth; fmts-len; sk-kid; kid-entry)

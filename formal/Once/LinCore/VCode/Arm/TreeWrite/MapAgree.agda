@@ -117,7 +117,7 @@ module MA {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           {Γ′} (ds′ : Defs Γ′) {E G} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))) (x : ℕ)
           (C : CR.CovR U ncty ds′ G alg x) (nA : NotFn (μt (Kone ⊕f G))) (e : MV E) where
   open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nA e using (T; module CoreAt; nth-fieldAt)
-  open CR.CovR C using (fG; kids; nilS; nodeT; fs; p; qs; kE; kidV; nz; inPl)
+  open CR.CovR C using (fG; kids; nilS; nodeT; fs; p; qs; kE; kidV; nz)
   open Lowering U ncty using (module TreeWrite; fieldAt)
   open MS U ncty x (wCT G) p qs fs G kE using (kid-has; kid-src)
   open MRF ds′ pa alg nA fG kids nilS nodeT e using (yOf)
@@ -146,7 +146,7 @@ module MA {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   mk i pv n j q nb =
     let lt = subst (j <_) (sym (fmts-len (CoreAt.FM i pv n))) (nth-len (slots fG (CoreAt.p′ i pv n)) nb)
         kj = trans (kid-has j) (sk-kid fG 0 (CoreAt.p′ i pv n) nb)
-        fv = kid-src kidV inPl (has-∈ (p ∷ qs) j kj)
+        fv = kid-src kidV (has-∈ (p ∷ qs) j kj)
         mem = mtvar (subst (λ e′ → Mt (CoreAt.σc i pv n) e′ T q) fv (fmts-nth (CoreAt.FM i pv n) (nth-fieldAt fs j lt) nb))
         (j₁ , e₁ , v₁ , ny₁ , dv₁) = kid-entry fG 0 (yOf fG pv n) mem
     in j₁ , v₁ , e₁ , ny₁ , dv₁

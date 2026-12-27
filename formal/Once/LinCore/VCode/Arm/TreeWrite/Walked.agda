@@ -16,6 +16,8 @@ module Once.LinCore.VCode.Arm.TreeWrite.Walked where
 open import Data.Nat using (ℕ; zero; suc; _≡ᵇ_)
 import Data.Nat.Properties
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+import Data.Maybe.Base
 import Data.Bool.Base
 open import Data.List using (List; []; _∷_; map; length)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -169,3 +171,44 @@ pw-zip (pw∷ p ps) (pw∷ q qs) = pw∷ (p , q) (pw-zip ps qs)
 pw-∈ : ∀ {X : Set} {P : ℕ → X → Set} {js ks j} → PW P js ks → j ∈ js → Σ X λ k → P j k
 pw-∈ (pw∷ p ps) (here refl) = _ , p
 pw-∈ (pw∷ p ps) (there m)   = pw-∈ ps m
+
+-- ★★ A PERMUTATION, DECIDED: each value of the first list taken out of the second (`remove`), none left
+remove : ℕ → List ℕ → Maybe (List ℕ)
+remove x []       = nothing
+remove x (y ∷ ys) = if x ≡ᵇ y then just ys else Data.Maybe.Base.map (y ∷_) (remove x ys)
+
+isPerm  : List ℕ → List ℕ → Bool
+isPermM : List ℕ → Maybe (List ℕ) → Bool
+isPerm []       []      = true
+isPerm []       (_ ∷ _) = false
+isPerm (x ∷ xs) ys      = isPermM xs (remove x ys)
+isPermM xs nothing  = false
+isPermM xs (just r) = isPerm xs r
+
+private
+  map-just : ∀ {y : ℕ} {r} m → Data.Maybe.Base.map (y ∷_) m ≡ just r → Σ (List ℕ) λ r′ → (m ≡ just r′) × (r ≡ y ∷ r′)
+  map-just (just r′) refl = r′ , refl , refl
+
+-- (a value taken out: the rest, it first, a permutation of the list)
+remove-↭ : ∀ x ys {r} → remove x ys ≡ just r → ys ↭ x ∷ r
+remove-↭ x (y ∷ ys) {r} e = by (x ≡ᵇ y) refl
+  where
+    by : ∀ b → (x ≡ᵇ y) ≡ b → y ∷ ys ↭ x ∷ r
+    by true  q = subst (λ z → z ∷ ys ↭ x ∷ r) (≡ᵇ-eq q)
+                   (subst (λ t → x ∷ ys ↭ x ∷ t) (just-inj (trans (sym (cong (λ b → if b then just ys else Data.Maybe.Base.map (y ∷_) (remove x ys)) q)) e)) Data.List.Relation.Binary.Permutation.Propositional.↭-refl)
+      where
+        just-inj : ∀ {a b : List ℕ} → just a ≡ just b → a ≡ b
+        just-inj refl = refl
+    by false q = let (r′ , e′ , re) = map-just (remove x ys) (trans (sym (cong (λ b → if b then just ys else Data.Maybe.Base.map (y ∷_) (remove x ys)) q)) e)
+                 in subst (λ t → y ∷ ys ↭ x ∷ t) (sym re)
+                      (↭-trans (Data.List.Relation.Binary.Permutation.Propositional.prep y (remove-↭ x ys e′))
+                               (Data.List.Relation.Binary.Permutation.Propositional.swap y x Data.List.Relation.Binary.Permutation.Propositional.↭-refl))
+
+-- ★ decided so: a permutation
+isPerm-sound : ∀ xs ys → isPerm xs ys ≡ true → xs ↭ ys
+isPerm-sound []       []       _ = Data.List.Relation.Binary.Permutation.Propositional.↭-refl
+isPerm-sound (x ∷ xs) ys       h = go (remove x ys) refl h
+  where
+    go : ∀ m → remove x ys ≡ m → isPermM xs m ≡ true → x ∷ xs ↭ ys
+    go (just r) e h′ = ↭-trans (Data.List.Relation.Binary.Permutation.Propositional.prep x (isPerm-sound xs r h′))
+                               (Data.List.Relation.Binary.Permutation.Propositional.↭-sym (remove-↭ x ys e))

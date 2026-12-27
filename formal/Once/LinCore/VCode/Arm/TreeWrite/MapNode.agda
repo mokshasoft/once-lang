@@ -107,10 +107,10 @@ module MN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (C : CR.CovR U ncty ds′ G alg x) (nA : NotFn (μt (Kone ⊕f G))) (e : MV E) where
   open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nA e using (T; wC; nE; mapCode; ansOf; module CoreAt; nth-fieldAt; module At)
   open Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty C using (src; module RPm; mvs; srcIn)
-  open CR.CovR C using (fG; kids; nilS; nodeT; fs; p; qs; kE; kidV; inPl)
+  open CR.CovR C using (fG; kids; nilS; nodeT; fs; p; qs; kE; kidV)
   open Lowering U ncty using (module TreeWrite; module TreeNames; cellOff; fieldAt)
   open TreeWrite x wC p qs fs using (changed; goW; kid)
-  open MS U ncty x wC p qs fs G kE using (mem-changed; word-split; uniq-ch; kid-var; kid-has; ch-var; kid-src)
+  open MS U ncty x wC p qs fs G kE using (mem-changed; word-split; uniq-ch; kid-has; ch-var; kid-src)
   open MRF ds′ pa alg nA fG kids nilS nodeT e using (cntM; yOf; slot-y; word-y)
   open MapRun ds′ pa alg nA fG kids nilS nodeT e using (map-run)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (LitOK; wh-hit)
@@ -175,7 +175,7 @@ module MN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               lt = subst (j <_) (sym (fmts-len FM)) (nth-len (slots fG p′) nb)
               kj = trans (kid-has j) (sk-kid fG 0 p′ nb)
               jm = has-∈ (p ∷ qs) j kj
-              fv = kid-src kidV inPl jm
+              fv = kid-src kidV jm
               mem = mtvar (subst (λ e′ → Mt σc e′ T q′) fv (fmts-nth FM (nth-fieldAt fs j lt) nb))
               (j₁ , e₁ , v₁ , ny₁ , dv₁) = kid-entry fG 0 (yOf fG pv nv) mem
               (n′ , ny , km) = slot-y fG pv nv na

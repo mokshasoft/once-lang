@@ -100,7 +100,7 @@ module CM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (CB : CNB.CovNB U ncty ds′ G alg x) {E′} {e : MV E′} (Mc : MapCore (CNB.CovNB.fG CB) e (CNB.CovNB.c CB))
           (nA : NotFn (μt (Kone ⊕f G))) where
   open CA U ncty (CR.ofNB U ncty CB) Mc nA using (T; wC; nE; LS; ansOf; module CoreAt; off-in)
-  open CNB.CovNB CB using (fG; fs; p; qs; kE; ok; is; cpE; fsE; inPl)
+  open CNB.CovNB CB using (fG; fs; p; qs; kE; ok; is; cpE; fsE)
   open Lowering U ncty using (module TreeWrite; module TreeNames; cellOff)
   open TreeWrite x wC p qs fs using (words)
   open MS U ncty x wC p qs fs G kE using (module Placed)

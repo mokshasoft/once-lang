@@ -13,6 +13,7 @@
 
 open import Data.Nat using (ℕ; _+_; _≡ᵇ_; _<ᵇ_)
 open import Data.List using (List; []; _∷_; length; filterᵇ)
+open import Once.LinCore.VCode.Arm.TreeWrite.Walked using (isPerm)
 open import Data.Bool.ListAction using (all)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
@@ -59,8 +60,8 @@ module CR (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       tO     : treeOf (Kone ⊕f G) ≡ just (p , qs)
       kE     : p ∷ qs ≡ kidsOf G 0
       wE     : (proj₂ (layIn G 0) ≡ᵇ wCT G) ≡ true
-      inPl   : all (λ i → TreeWrite.src x (wCT G) p qs fs i ≡ᵇ i) (p ∷ qs) ≡ true
-      kidV   : all (λ i → isVar i (Lowering.fieldAt U ncty fs i)) (p ∷ qs) ≡ true
+      isP    : isPerm (Data.List.map (TreeWrite.src x (wCT G) p qs fs) (p ∷ qs)) (p ∷ qs) ≡ true
+      kidV   : all (λ i → isVar (TreeWrite.src x (wCT G) p qs fs i) (Lowering.fieldAt U ncty fs i)) (p ∷ qs) ≡ true
 
   -- ★ the owned map's cover reads it
   ofN : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x} → CN.CovN U ncty ds′ G alg x → CovR ds′ G alg x
@@ -68,7 +69,7 @@ module CR (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     { fG = CN.CovN.fG C ; kids = CN.CovN.kids C ; z = CN.CovN.z C ; c = CN.CovN.c C ; nilS = CN.CovN.nilS C ; nodeT = CN.CovN.nodeT C
     ; sl = CN.CovN.sl C ; fs = CN.CovN.fs C ; nodeE = CN.CovN.nodeE C ; nz = CN.CovN.nz C ; ok = CN.CovN.ok C ; y = CN.CovN.y C
     ; cE = CN.CovN.cE C ; fsE = CN.CovN.fsE C ; p = CN.CovN.p C ; qs = CN.CovN.qs C ; tO = CN.CovN.tO C ; kE = CN.CovN.kE C
-    ; wE = CN.CovN.wE C ; inPl = CN.CovN.inPl C ; kidV = CN.CovN.kidV C }
+    ; wE = CN.CovN.wE C ; isP = CN.CovN.isP C ; kidV = CN.CovN.kidV C }
 
   -- ★ the lent map's cover reads it
   ofNB : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x} → CNB.CovNB U ncty ds′ G alg x → CovR ds′ G alg x
@@ -76,4 +77,4 @@ module CR (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     { fG = CNB.CovNB.fG C ; kids = CNB.CovNB.kids C ; z = CNB.CovNB.z C ; c = CNB.CovNB.c C ; nilS = CNB.CovNB.nilS C
     ; nodeT = CNB.CovNB.nodeT C ; sl = CNB.CovNB.sl C ; fs = CNB.CovNB.fs C ; nodeE = CNB.CovNB.nodeE C ; nz = CNB.CovNB.nz C
     ; ok = CNB.CovNB.ok C ; y = CNB.CovNB.y C ; cE = CNB.CovNB.cE C ; fsE = CNB.CovNB.fsE C ; p = CNB.CovNB.p C ; qs = CNB.CovNB.qs C
-    ; tO = CNB.CovNB.tO C ; kE = CNB.CovNB.kE C ; wE = CNB.CovNB.wE C ; inPl = CNB.CovNB.inPl C ; kidV = CNB.CovNB.kidV C }
+    ; tO = CNB.CovNB.tO C ; kE = CNB.CovNB.kE C ; wE = CNB.CovNB.wE C ; isP = CNB.CovNB.isP C ; kidV = CNB.CovNB.kidV C }
