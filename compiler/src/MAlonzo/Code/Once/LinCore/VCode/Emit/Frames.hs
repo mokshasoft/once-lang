@@ -232,7 +232,7 @@ d_exec'45'abstract_68 ::
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
 d_exec'45'abstract_68 v0
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_7004
+      MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_7076
       (coe v0)
 -- Once.LinCore.VCode.Emit.Frames._.load-src
 d_load'45'src_78 ::
@@ -244,7 +244,7 @@ d_load'45'src_78 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1098
 d_load'45'src_78 v0
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.d_load'45'src_6860 (coe v0)
+      MAlonzo.Code.Once.CCC.Machine.SMCore.d_load'45'src_6932 (coe v0)
 -- Once.LinCore.VCode.Emit.Frames._.reg-guard
 d_reg'45'guard_80 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
@@ -259,7 +259,7 @@ du_reg'45'guard_80 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1098 ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1098
 du_reg'45'guard_80
-  = coe MAlonzo.Code.Once.CCC.Machine.SMCore.du_reg'45'guard_6850
+  = coe MAlonzo.Code.Once.CCC.Machine.SMCore.du_reg'45'guard_6922
 -- Once.LinCore.VCode.Emit.Frames._.sigop-store-at
 d_sigop'45'store'45'at_86 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
@@ -283,7 +283,7 @@ d_store'45'place_90 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1098
 d_store'45'place_90 v0
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.d_store'45'place_6940 (coe v0)
+      MAlonzo.Code.Once.CCC.Machine.SMCore.d_store'45'place_7012 (coe v0)
 -- Once.LinCore.VCode.Emit.Frames._.tsize
 d_tsize_92 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->

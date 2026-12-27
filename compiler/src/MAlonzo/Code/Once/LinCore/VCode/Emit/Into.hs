@@ -358,7 +358,7 @@ du_load'45'src_238 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1098
 du_load'45'src_238 v0
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.d_load'45'src_6860 (coe v0)
+      MAlonzo.Code.Once.CCC.Machine.SMCore.d_load'45'src_6932 (coe v0)
 -- Once.LinCore.VCode.Emit.Into._.src-rd-to
 d_src'45'rd'45'to_242 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -374,7 +374,7 @@ du_src'45'rd'45'to_242 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1098 -> Bool
 du_src'45'rd'45'to_242 v0
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.d_src'45'rd'45'to_6806
+      MAlonzo.Code.Once.CCC.Machine.SMCore.d_src'45'rd'45'to_6878
       (coe v0)
 -- Once.LinCore.VCode.Emit.Into.Const
 d_Const_252 a0 a1 a2 a3 = ()

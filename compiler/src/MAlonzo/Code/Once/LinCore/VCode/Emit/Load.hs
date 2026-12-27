@@ -342,7 +342,7 @@ du_reg'45'rd_238 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractReg_54 -> Bool
 du_reg'45'rd_238 v0
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.d_reg'45'rd_6756 (coe v0)
+      MAlonzo.Code.Once.CCC.Machine.SMCore.d_reg'45'rd_6828 (coe v0)
 -- Once.LinCore.VCode.Emit.Load._.exec-load-at-resolved
 d_exec'45'load'45'at'45'resolved_244 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->

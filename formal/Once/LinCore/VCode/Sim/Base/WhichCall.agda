@@ -125,6 +125,8 @@ data ArmKey : ∀ {σ : BSig} → Key σ → Set where
   store-key : ∀ {σ : BSig} {κ : Key σ} {m} → verdictOf κ ≡ just (store-map m) → ArmKey κ
   rec-key   : ∀ {σ : BSig} {κ : Key σ} → recOn κ ≡ true → ArmKey κ
   tree-key  : ∀ {F pq} → treeOf F ≡ just pq → ArmKey (kfree (μt F))
+  -- (the other tree walks, drop D1) a tree's copy (`Lowering.treeCopyOr`: the lent tree map's copy at the identity)
+  copy-key  : ∀ {F pq} → treeOf F ≡ just pq → ArmKey (kcopy (μt F))
   -- (plan 0.159 arm 5 B0) a fold the list write takes (`listOn`, `Lowering.listArm?`)
   list-key  : ∀ {σ : BSig} {κ : Key σ} → listOn κ ≡ true → ArmKey κ
   -- (plan 0.159, the other tree walks B0) a fold a tree walk takes (`walkOn`, `Lowering.walkArm?`, `lentWalkArm?`)
@@ -134,6 +136,7 @@ data ArmKey : ∀ {σ : BSig} → Key σ → Set where
 NonRec : ∀ {σ : BSig} {κ : Key σ} → ArmKey κ → Set
 NonRec (store-key _) = Data.Unit.⊤
 NonRec (tree-key _)  = Data.Unit.⊤
+NonRec (copy-key _)  = Data.Unit.⊤
 NonRec (rec-key _)   = ⊥
 NonRec (list-key _)  = Data.Unit.⊤
 NonRec (walk-key _)  = Data.Unit.⊤
@@ -163,6 +166,27 @@ private
     (list-key ())
     (walk-key ())
     (tree-key q′) → just≢nothing (trans (sym q′) q)
+
+  -- (drop D1) a tree's copy, as its free
+  treeC? : ∀ F m → treeOf F ≡ m → ArmKey (kcopy (μt F)) ⊎ NotArm (kcopy (μt F))
+  treeC? F (just pq) q = inj₁ (copy-key q)
+  treeC? F nothing   q = inj₂ λ where
+    (store-key ())
+    (rec-key ())
+    (list-key ())
+    (walk-key ())
+    (copy-key q′) → just≢nothing (trans (sym q′) q)
+
+  copy? : ∀ T → ArmKey (kcopy T) ⊎ NotArm (kcopy T)
+  copy? (μt F)   = treeC? F (treeOf F) refl
+  copy? One      = inj₂ λ where (store-key ()); (rec-key ()); (list-key ()); (walk-key ())
+  copy? Zero     = inj₂ λ where (store-key ()); (rec-key ()); (list-key ()); (walk-key ())
+  copy? (A ⊗t B) = inj₂ λ where (store-key ()); (rec-key ()); (list-key ()); (walk-key ())
+  copy? (A ⊕t B) = inj₂ λ where (store-key ()); (rec-key ()); (list-key ()); (walk-key ())
+  copy? (Ct l X) = inj₂ λ where (store-key ()); (rec-key ()); (list-key ()); (walk-key ())
+  copy? (Fn m g A B) = inj₂ λ where (store-key ()); (rec-key ()); (list-key ()); (walk-key ())
+  copy? (Nu F)   = inj₂ λ where (store-key ()); (rec-key ()); (list-key ()); (walk-key ())
+  copy? (Bt b)   = inj₂ λ where (store-key ()); (rec-key ()); (list-key ()); (walk-key ())
 
   free? : ∀ T → ArmKey (kfree T) ⊎ NotArm (kfree T)
   free? (μt F)   = tree? F (treeOf F) refl
@@ -215,7 +239,7 @@ arm? (kfree T)              = free? T
 arm? (kbody1 _ _ _) = inj₂ λ where (store-key ()); (rec-key ()); (list-key ()); (walk-key ())
 arm? (kbodyω _ _ _) = inj₂ λ where (store-key ()); (rec-key ()); (list-key ()); (walk-key ())
 arm? (kobs _ _ _  ) = inj₂ λ where (store-key ()); (rec-key ()); (list-key ()); (walk-key ())
-arm? (kcopy _     ) = inj₂ λ where (store-key ()); (rec-key ()); (list-key ()); (walk-key ())
+arm? (kcopy T)              = copy? T
 arm? (ktr1 _ _ _  ) = inj₂ λ where (store-key ()); (rec-key ()); (list-key ()); (walk-key ())
 arm? (ktrω _ _ _  ) = inj₂ λ where (store-key ()); (rec-key ()); (list-key ()); (walk-key ())
 arm? (ktro _ _ _  ) = inj₂ λ where (store-key ()); (rec-key ()); (list-key ()); (walk-key ())

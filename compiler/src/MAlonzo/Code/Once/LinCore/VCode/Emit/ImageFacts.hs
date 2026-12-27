@@ -186,7 +186,7 @@ du_bodyOf_276 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758]
 du_bodyOf_276 v0 v1 v2 v3 v4 v5 v6 v7
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Image.EveryInstruction.du_bodyOf_2898
+      MAlonzo.Code.Once.LinCore.VCode.Image.EveryInstruction.du_bodyOf_2902
       (coe v0) v1 v3 v4 v5 v6 v7
 -- Once.LinCore.VCode.Emit.ImageFacts._.label-of?
 d_label'45'of'63'_482 ::
@@ -284,7 +284,7 @@ d_body'45'ne_552 ::
   (MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26 -> ()) ->
   (MAlonzo.Code.Once.CCC.Label.T_LabelId_6 -> ()) ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758 ->
-  MAlonzo.Code.Once.LinCore.VCode.Image.EveryInstruction.T_BForm_928 ->
+  MAlonzo.Code.Once.LinCore.VCode.Image.EveryInstruction.T_BForm_932 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_body'45'ne_552 = erased
 -- Once.LinCore.VCode.Emit.ImageFacts.dull-nl
@@ -315,7 +315,7 @@ d_body'45'nl_588 ::
   (MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26 -> ()) ->
   MAlonzo.Code.Once.CCC.Label.T_LabelId_6 ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758 ->
-  MAlonzo.Code.Once.LinCore.VCode.Image.EveryInstruction.T_BForm_928 ->
+  MAlonzo.Code.Once.LinCore.VCode.Image.EveryInstruction.T_BForm_932 ->
   MAlonzo.Code.Once.LinCore.Machine.LabelCount.T_NL_26
 d_body'45'nl_588 = erased
 -- Once.LinCore.VCode.Emit.ImageFacts._.find-entry
@@ -521,7 +521,7 @@ du_bodyOf_890 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758]
 du_bodyOf_890 v0 v1 v2 v3 v4 v5
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Image.EveryInstruction.du_bodyOf_2898
+      MAlonzo.Code.Once.LinCore.VCode.Image.EveryInstruction.du_bodyOf_2902
       (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
 -- Once.LinCore.VCode.Emit.ImageFacts.Entries.bodyNE
 d_bodyNE_896 ::
@@ -559,10 +559,10 @@ du_bodyNE_896 v0 v1 v2 v3 v4 v5 v6 v7 v8
   = coe
       MAlonzo.Code.Data.List.Relation.Unary.All.du_map_164 erased
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Image.EveryInstruction.du_bodyOf_2898
+         MAlonzo.Code.Once.LinCore.VCode.Image.EveryInstruction.du_bodyOf_2902
          (coe v0) (coe v2) (coe v4) (coe v5) (coe v6) (coe v7) (coe v8))
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Image.EveryInstruction.du_bodyO_2906
+         MAlonzo.Code.Once.LinCore.VCode.Image.EveryInstruction.du_bodyO_2910
          (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5) (coe v6)
          (coe v7) (coe v8)
          (coe
@@ -609,7 +609,7 @@ du_restNE_902 v0 v1 v2 v3 v4 v5 v6 v7 v8
             MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.d_funC_3148 (coe v0)
             (coe v2) (coe v4) (coe v5) (coe v6) (coe v7) (coe v8)))
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Image.EveryInstruction.du_restO_2924
+         MAlonzo.Code.Once.LinCore.VCode.Image.EveryInstruction.du_restO_2928
          (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5) (coe v6)
          (coe v7) (coe v8)
          (coe
@@ -1612,7 +1612,7 @@ du_codeNL_1578 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14
             (coe v2) (coe v4) (coe v5) (coe v8) (coe v9) (coe v10) (coe v11)
             (coe v12) (coe v13) (coe v14) (coe v15) (coe v16)))
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Image.EveryInstruction.du_codeF_2756
+         MAlonzo.Code.Once.LinCore.VCode.Image.EveryInstruction.du_codeF_2760
          v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14 v15 v16
          (coe
             v17 v15
@@ -1841,7 +1841,7 @@ du_entryNL_1760 v0 v1 v2 v3 v4 v5 v6
             MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.du_paramsIn_2432
             (coe v2) (coe v4) (coe v5) (coe (0 :: Integer)) (coe v6)))
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Image.EveryInstruction.du_entryF_2168
+         MAlonzo.Code.Once.LinCore.VCode.Image.EveryInstruction.du_entryF_2172
          (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5) (coe v6))
 -- Once.LinCore.VCode.Emit.ImageFacts._.labOf
 d_labOf_1770 ::
@@ -13649,7 +13649,7 @@ d_go_4322 ::
   Integer ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758 ->
-  MAlonzo.Code.Once.LinCore.VCode.Image.EveryInstruction.T_BForm_928 ->
+  MAlonzo.Code.Once.LinCore.VCode.Image.EveryInstruction.T_BForm_932 ->
   MAlonzo.Code.Once.LinCore.Machine.LabelCount.T_NL_26
 d_go_4322 = erased
 -- Once.LinCore.VCode.Emit.ImageFacts.Counts.plainN
@@ -13909,7 +13909,7 @@ du_W_4494 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14 v15 v16
                  (coe v0) (coe v2) (coe v4) (coe v5) (coe v9) (coe v11) (coe v14)
                  (coe v20) (coe v21))
               (coe
-                 MAlonzo.Code.Once.LinCore.VCode.Image.EveryInstruction.du_brF_2558
+                 MAlonzo.Code.Once.LinCore.VCode.Image.EveryInstruction.du_brF_2562
                  (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5) (coe v6)
                  (coe v7) (coe v8) (coe v9) (coe v10) (coe v11) (coe v12)
                  (coe v25))))

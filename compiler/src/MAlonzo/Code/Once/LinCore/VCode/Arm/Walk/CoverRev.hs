@@ -418,7 +418,7 @@ du_acc_742 ::
   Integer
 du_acc_742 v0 v1 v2 v3 v4 v5 v6 v7
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_acc_10096 v3 v5
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_acc_10294 v3 v5
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.endL
 d_endL_744 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -450,7 +450,7 @@ du_endL_744 ::
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
 du_endL_744 v0 v1 v2 v3 v4 v5 v6 v7
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_endL_10106
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_endL_10304
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.envW
 d_envW_746 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -483,7 +483,7 @@ du_envW_746 ::
   Integer -> Maybe Integer
 du_envW_746 v0 v1 v2 v3 v4 v5 v6 v7 v8
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_envW_10108 v3 v5
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_envW_10306 v3 v5
       v8
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.fields
 d_fields_748 ::
@@ -506,7 +506,7 @@ d_fields_748 ::
   Integer -> Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
 d_fields_748 v0 v1
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_fields_10148
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_fields_10346
       (coe v0) (coe v1)
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.fieldsR
 d_fieldsR_750 ::
@@ -528,7 +528,7 @@ d_fieldsR_750 ::
   Integer -> Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
 d_fieldsR_750 v0 v1
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_fieldsR_10246
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_fieldsR_10444
       (coe v0) (coe v1)
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.flds
 d_flds_752 ::
@@ -562,7 +562,7 @@ du_flds_752 ::
   Integer
 du_flds_752 v0 v1 v2 v3 v4 v5 v6 v7
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_flds_10094 v3
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_flds_10292 v3
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.fn
 d_fn_754 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -583,7 +583,7 @@ d_fn_754 ::
   Maybe MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
 d_fn_754 v0 v1
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_fn_10306 (coe v0)
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_fn_10504 (coe v0)
       (coe v1)
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.freeN
 d_freeN_756 ::
@@ -619,7 +619,7 @@ du_freeN_756 ::
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VCode_188
 du_freeN_756 v0 v1 v2 v3 v4 v5 v6 v7 v8
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_freeN_10216 v2 v3
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_freeN_10414 v2 v3
       v4 v8
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.has
 d_has_758 ::
@@ -653,7 +653,7 @@ du_has_758 ::
   [Integer] -> Integer -> Bool
 du_has_758 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_has_10124 v8 v9
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_has_10322 v8 v9
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.ldA
 d_ldA_760 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -686,7 +686,7 @@ du_ldA_760 ::
   Integer -> MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26
 du_ldA_760 v0 v1 v2 v3 v4 v5 v6 v7 v8
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_ldA_10134 v3 v4 v8
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_ldA_10332 v3 v4 v8
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.listLent
 d_listLent_762 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -725,7 +725,7 @@ du_listLent_762 ::
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
 du_listLent_762 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listLent_10222 v2
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listLent_10420 v2
       v3 v4 v5 v7 v8 v9 v10
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.listOwn
 d_listOwn_764 ::
@@ -765,7 +765,7 @@ du_listOwn_764 ::
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
 du_listOwn_764 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listOwn_10220 v3
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listOwn_10418 v3
       v4 v5 v7 v8 v9 v10
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.listReuse
 d_listReuse_766 ::
@@ -805,7 +805,7 @@ du_listReuse_766 ::
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
 du_listReuse_766 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listReuse_10298 v3
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listReuse_10496 v3
       v4 v5 v7 v8 v9 v10
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.loads
 d_loads_768 ::
@@ -841,7 +841,7 @@ du_loads_768 ::
   [Integer] -> [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26]
 du_loads_768 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_loads_10138 v3 v4
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_loads_10336 v3 v4
       v5 v8 v9
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.m
 d_m_770 ::
@@ -874,7 +874,7 @@ du_m_770 ::
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
 du_m_770 v0 v1 v2 v3 v4 v5 v6 v7
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_m_10092 v3
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_m_10290 v3
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.nodeL
 d_nodeL_772 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -906,7 +906,7 @@ du_nodeL_772 ::
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
 du_nodeL_772 v0 v1 v2 v3 v4 v5 v6 v7
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_nodeL_10100
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_nodeL_10298
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.popL
 d_popL_774 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -938,7 +938,7 @@ du_popL_774 ::
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
 du_popL_774 v0 v1 v2 v3 v4 v5 v6 v7
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_popL_10102
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_popL_10300
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.readsR
 d_readsR_776 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -975,7 +975,7 @@ du_readsR_776 ::
   [Integer] -> [Integer]
 du_readsR_776 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_readsR_10276 v8 v9
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_readsR_10474 v8 v9
       v10
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.reuse?
 d_reuse'63'_778 ::
@@ -1011,7 +1011,7 @@ du_reuse'63'_778 ::
   Maybe [MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774]
 du_reuse'63'_778 v0 v1 v2 v3 v4 v5 v6 v7 v8
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_reuse'63'_10240 v2
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_reuse'63'_10438 v2
       v4 v6 v8
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.startL
 d_startL_780 ::
@@ -1044,7 +1044,7 @@ du_startL_780 ::
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
 du_startL_780 v0 v1 v2 v3 v4 v5 v6 v7
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_startL_10098
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_startL_10296
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.step
 d_step_782 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -1064,7 +1064,7 @@ d_step_782 ::
   Integer -> Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
 d_step_782 v0 v1
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_step_10182 (coe v0)
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_step_10380 (coe v0)
       (coe v1)
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.stepM
 d_stepM_784 ::
@@ -1086,7 +1086,7 @@ d_stepM_784 ::
   Integer -> Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
 d_stepM_784 v0 v1
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_stepM_10208
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_stepM_10406
       (coe v0) (coe v1)
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.stepR
 d_stepR_786 ::
@@ -1107,7 +1107,7 @@ d_stepR_786 ::
   Integer -> Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
 d_stepR_786 v0 v1
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_stepR_10290
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_stepR_10488
       (coe v0) (coe v1)
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.t
 d_t_788 ::
@@ -1140,7 +1140,7 @@ du_t_788 ::
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
 du_t_788 v0 v1 v2 v3 v4 v5 v6 v7
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_t_10090 v3
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_t_10288 v3
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.takeL
 d_takeL_790 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -1172,7 +1172,7 @@ du_takeL_790 ::
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
 du_takeL_790 v0 v1 v2 v3 v4 v5 v6 v7
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_takeL_10104
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_takeL_10302
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.Lowering.AccWalkCode.wA
 d_wA_792 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -1204,16 +1204,16 @@ du_wA_792 ::
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
 du_wA_792 v0 v1 v2 v3 v4 v5 v6 v7
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_wA_10112 v6
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_wA_10310 v6
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.pushF
-d_pushF_1680 ::
+d_pushF_1682 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   [MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774]
-d_pushF_1680 ~v0 ~v1 = du_pushF_1680
-du_pushF_1680 ::
+d_pushF_1682 ~v0 ~v1 = du_pushF_1682
+du_pushF_1682 ::
   [MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774]
-du_pushF_1680
+du_pushF_1682
   = coe
       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
       (coe
@@ -1226,77 +1226,77 @@ du_pushF_1680
             (coe (2 :: Integer)))
          (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.PushRead
-d_PushRead_1696 a0 a1 a2 a3 a4 a5 a6 a7 a8 = ()
-data T_PushRead_1696
-  = C_constructor_1752 MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774
+d_PushRead_1698 a0 a1 a2 a3 a4 a5 a6 a7 a8 = ()
+data T_PushRead_1698
+  = C_constructor_1754 MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774
                        MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774
                        MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774
                        MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.PushRead.fz
-d_fz_1732 ::
-  T_PushRead_1696 ->
+d_fz_1734 ::
+  T_PushRead_1698 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774
-d_fz_1732 v0
+d_fz_1734 v0
   = case coe v0 of
-      C_constructor_1752 v1 v2 v3 v4 -> coe v1
+      C_constructor_1754 v1 v2 v3 v4 -> coe v1
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.PushRead.zl
-d_zl_1734 ::
-  T_PushRead_1696 ->
+d_zl_1736 ::
+  T_PushRead_1698 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774
-d_zl_1734 v0
+d_zl_1736 v0
   = case coe v0 of
-      C_constructor_1752 v1 v2 v3 v4 -> coe v2
+      C_constructor_1754 v1 v2 v3 v4 -> coe v2
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.PushRead.fc
-d_fc_1736 ::
-  T_PushRead_1696 ->
+d_fc_1738 ::
+  T_PushRead_1698 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774
-d_fc_1736 v0
+d_fc_1738 v0
   = case coe v0 of
-      C_constructor_1752 v1 v2 v3 v4 -> coe v3
+      C_constructor_1754 v1 v2 v3 v4 -> coe v3
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.PushRead.cl
-d_cl_1738 ::
-  T_PushRead_1696 ->
+d_cl_1740 ::
+  T_PushRead_1698 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774
-d_cl_1738 v0
+d_cl_1740 v0
   = case coe v0 of
-      C_constructor_1752 v1 v2 v3 v4 -> coe v4
+      C_constructor_1754 v1 v2 v3 v4 -> coe v4
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.PushRead.nilA
-d_nilA_1740 ::
-  T_PushRead_1696 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_nilA_1740 = erased
+d_nilA_1742 ::
+  T_PushRead_1698 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_nilA_1742 = erased
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.PushRead.nilL
-d_nilL_1742 ::
-  T_PushRead_1696 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_nilL_1742 = erased
+d_nilL_1744 ::
+  T_PushRead_1698 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_nilL_1744 = erased
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.PushRead.nilO
-d_nilO_1744 ::
-  T_PushRead_1696 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_nilO_1744 = erased
+d_nilO_1746 ::
+  T_PushRead_1698 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_nilO_1746 = erased
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.PushRead.consA
-d_consA_1746 ::
-  T_PushRead_1696 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_consA_1746 = erased
+d_consA_1748 ::
+  T_PushRead_1698 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_consA_1748 = erased
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.PushRead.consL
-d_consL_1748 ::
-  T_PushRead_1696 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_consL_1748 = erased
+d_consL_1750 ::
+  T_PushRead_1698 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_consL_1750 = erased
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.PushRead.consO
-d_consO_1750 ::
-  T_PushRead_1696 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_consO_1750 = erased
+d_consO_1752 ::
+  T_PushRead_1698 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_consO_1752 = erased
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.got
-d_got_1760 ::
+d_got_1762 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   () -> Maybe AgdaAny -> Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_got_1760 ~v0 ~v1 ~v2 v3 = du_got_1760 v3
-du_got_1760 ::
+d_got_1762 ~v0 ~v1 ~v2 v3 = du_got_1762 v3
+du_got_1762 ::
   Maybe AgdaAny -> Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_got_1760 v0
+du_got_1762 v0
   = case coe v0 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v1
         -> coe
@@ -1305,16 +1305,16 @@ du_got_1760 v0
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v0
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.isV2
-d_isV2_1766 ::
+d_isV2_1768 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   Maybe MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774 ->
   Maybe MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_isV2_1766 ~v0 ~v1 v2 = du_isV2_1766 v2
-du_isV2_1766 ::
+d_isV2_1768 ~v0 ~v1 v2 = du_isV2_1768 v2
+du_isV2_1768 ::
   Maybe MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774 ->
   Maybe MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-du_isV2_1766 v0
+du_isV2_1768 v0
   = let v1 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
     coe
       (case coe v0 of
@@ -1329,16 +1329,16 @@ du_isV2_1766 v0
                 _ -> coe v1
          _ -> coe v1)
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.isPush
-d_isPush_1772 ::
+d_isPush_1774 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   Maybe MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774 ->
   Maybe MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_isPush_1772 ~v0 ~v1 v2 = du_isPush_1772 v2
-du_isPush_1772 ::
+d_isPush_1774 ~v0 ~v1 v2 = du_isPush_1774 v2
+du_isPush_1774 ::
   Maybe MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774 ->
   Maybe MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-du_isPush_1772 v0
+du_isPush_1774 v0
   = let v1 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
     coe
       (case coe v0 of
@@ -1379,7 +1379,7 @@ du_isPush_1772 v0
                 _ -> coe v1
          _ -> coe v1)
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.pushRead?
-d_pushRead'63'_1790 ::
+d_pushRead'63'_1792 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
@@ -1389,10 +1389,10 @@ d_pushRead'63'_1790 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  Maybe T_PushRead_1696
-d_pushRead'63'_1790 v0 ~v1 v2 v3 v4 v5 v6 v7 v8
-  = du_pushRead'63'_1790 v0 v2 v3 v4 v5 v6 v7 v8
-du_pushRead'63'_1790 ::
+  Maybe T_PushRead_1698
+d_pushRead'63'_1792 v0 ~v1 v2 v3 v4 v5 v6 v7 v8
+  = du_pushRead'63'_1792 v0 v2 v3 v4 v5 v6 v7 v8
+du_pushRead'63'_1792 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
@@ -1401,12 +1401,12 @@ du_pushRead'63'_1790 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  Maybe T_PushRead_1696
-du_pushRead'63'_1790 v0 v1 v2 v3 v4 v5 v6 v7
+  Maybe T_PushRead_1698
+du_pushRead'63'_1792 v0 v1 v2 v3 v4 v5 v6 v7
   = coe
       MAlonzo.Code.Data.Maybe.Base.du__'62''62''61'__72
       (coe
-         du_got_1760
+         du_got_1762
          (coe
             MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.d_normal_1628 (coe v0)
             (coe v1) (coe v2) (coe v3)
@@ -1426,7 +1426,7 @@ du_pushRead'63'_1790 v0 v1 v2 v3 v4 v5 v6 v7
             coe
               MAlonzo.Code.Data.Maybe.Base.du__'62''62''61'__72
               (coe
-                 du_got_1760
+                 du_got_1762
                  (coe
                     MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.d_callL_1130
                     (coe v0) (coe MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28 (coe v8))
@@ -1438,7 +1438,7 @@ du_pushRead'63'_1790 v0 v1 v2 v3 v4 v5 v6 v7
                     coe
                       MAlonzo.Code.Data.Maybe.Base.du__'62''62''61'__72
                       (coe
-                         du_isV2_1766
+                         du_isV2_1768
                          (coe
                             MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.d_callSV_1108
                             (coe v0) (coe MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28 (coe v8))
@@ -1450,7 +1450,7 @@ du_pushRead'63'_1790 v0 v1 v2 v3 v4 v5 v6 v7
                             coe
                               MAlonzo.Code.Data.Maybe.Base.du__'62''62''61'__72
                               (coe
-                                 du_got_1760
+                                 du_got_1762
                                  (coe
                                     MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.d_normal_1628
                                     (coe v0) (coe v1) (coe v2) (coe v3)
@@ -1477,7 +1477,7 @@ du_pushRead'63'_1790 v0 v1 v2 v3 v4 v5 v6 v7
                                     coe
                                       MAlonzo.Code.Data.Maybe.Base.du__'62''62''61'__72
                                       (coe
-                                         du_got_1760
+                                         du_got_1762
                                          (coe
                                             MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.d_callL_1130
                                             (coe v0)
@@ -1490,7 +1490,7 @@ du_pushRead'63'_1790 v0 v1 v2 v3 v4 v5 v6 v7
                                             coe
                                               MAlonzo.Code.Data.Maybe.Base.du__'62''62''61'__72
                                               (coe
-                                                 du_isPush_1772
+                                                 du_isPush_1774
                                                  (coe
                                                     MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.d_callSV_1108
                                                     (coe v0)
@@ -1505,7 +1505,7 @@ du_pushRead'63'_1790 v0 v1 v2 v3 v4 v5 v6 v7
                                                     coe
                                                       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
                                                       (coe
-                                                         C_constructor_1752
+                                                         C_constructor_1754
                                                          (MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28
                                                             (coe v8))
                                                          (MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28
@@ -1515,7 +1515,7 @@ du_pushRead'63'_1790 v0 v1 v2 v3 v4 v5 v6 v7
                                                          (MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28
                                                             (coe v12)))))))))))))))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.accum-push
-d_accum'45'push_1826 ::
+d_accum'45'push_1828 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
@@ -1525,54 +1525,54 @@ d_accum'45'push_1826 ::
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  T_PushRead_1696 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_accum'45'push_1826 = erased
+  T_PushRead_1698 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_accum'45'push_1828 = erased
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._._.cl
-d_cl_1842 ::
-  T_PushRead_1696 ->
+d_cl_1844 ::
+  T_PushRead_1698 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774
-d_cl_1842 v0 = coe d_cl_1738 (coe v0)
+d_cl_1844 v0 = coe d_cl_1740 (coe v0)
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._._.consA
-d_consA_1844 ::
-  T_PushRead_1696 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_consA_1844 = erased
+d_consA_1846 ::
+  T_PushRead_1698 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_consA_1846 = erased
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._._.consL
-d_consL_1846 ::
-  T_PushRead_1696 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_consL_1846 = erased
+d_consL_1848 ::
+  T_PushRead_1698 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_consL_1848 = erased
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._._.consO
-d_consO_1848 ::
-  T_PushRead_1696 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_consO_1848 = erased
+d_consO_1850 ::
+  T_PushRead_1698 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_consO_1850 = erased
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._._.fc
-d_fc_1850 ::
-  T_PushRead_1696 ->
+d_fc_1852 ::
+  T_PushRead_1698 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774
-d_fc_1850 v0 = coe d_fc_1736 (coe v0)
+d_fc_1852 v0 = coe d_fc_1738 (coe v0)
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._._.fz
-d_fz_1852 ::
-  T_PushRead_1696 ->
+d_fz_1854 ::
+  T_PushRead_1698 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774
-d_fz_1852 v0 = coe d_fz_1732 (coe v0)
+d_fz_1854 v0 = coe d_fz_1734 (coe v0)
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._._.nilA
-d_nilA_1854 ::
-  T_PushRead_1696 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_nilA_1854 = erased
+d_nilA_1856 ::
+  T_PushRead_1698 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_nilA_1856 = erased
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._._.nilL
-d_nilL_1856 ::
-  T_PushRead_1696 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_nilL_1856 = erased
+d_nilL_1858 ::
+  T_PushRead_1698 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_nilL_1858 = erased
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._._.nilO
-d_nilO_1858 ::
-  T_PushRead_1696 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_nilO_1858 = erased
+d_nilO_1860 ::
+  T_PushRead_1698 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_nilO_1860 = erased
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._._.zl
-d_zl_1860 ::
-  T_PushRead_1696 ->
+d_zl_1862 ::
+  T_PushRead_1698 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774
-d_zl_1860 v0 = coe d_zl_1734 (coe v0)
+d_zl_1862 v0 = coe d_zl_1736 (coe v0)
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.RN
-d_RN_1862 ::
+d_RN_1864 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
@@ -1582,17 +1582,17 @@ d_RN_1862 ::
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  T_PushRead_1696 ->
+  T_PushRead_1698 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774 ->
   Maybe
     MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864
-d_RN_1862 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 v6 ~v7 ~v8 ~v9 = du_RN_1862 v6
-du_RN_1862 ::
+d_RN_1864 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 v6 ~v7 ~v8 ~v9 = du_RN_1864 v6
+du_RN_1864 ::
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774 ->
   Maybe
     MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864
-du_RN_1862 v0
+du_RN_1864 v0
   = coe
       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.du_readNode_1058
       (coe
@@ -1605,7 +1605,7 @@ du_RN_1862 v0
             (coe v0)))
       (coe (2 :: Integer))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.APC
-d_APC_1864 ::
+d_APC_1866 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
@@ -1615,11 +1615,11 @@ d_APC_1864 ::
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  T_PushRead_1696 ->
+  T_PushRead_1698 ->
   Maybe MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774
-d_APC_1864 v0 ~v1 v2 v3 v4 v5 v6 v7 v8 ~v9
-  = du_APC_1864 v0 v2 v3 v4 v5 v6 v7 v8
-du_APC_1864 ::
+d_APC_1866 v0 ~v1 v2 v3 v4 v5 v6 v7 v8 ~v9
+  = du_APC_1866 v0 v2 v3 v4 v5 v6 v7 v8
+du_APC_1866 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
@@ -1629,7 +1629,7 @@ du_APC_1864 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   Maybe MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774
-du_APC_1864 v0 v1 v2 v3 v4 v5 v6 v7
+du_APC_1866 v0 v1 v2 v3 v4 v5 v6 v7
   = coe
       MAlonzo.Code.Data.Maybe.Base.du__'62''62''61'__72
       (coe
@@ -1679,7 +1679,7 @@ du_APC_1864 v0 v1 v2 v3 v4 v5 v6 v7
                          MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.C_sv'45'var_784
                          (coe (2 :: Integer)))))))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.APn
-d_APn_1874 ::
+d_APn_1876 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
@@ -1689,10 +1689,10 @@ d_APn_1874 ::
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  T_PushRead_1696 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_APn_1874 = erased
+  T_PushRead_1698 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_APn_1876 = erased
 -- Once.LinCore.VCode.Arm.Walk.CoverRev._.APc
-d_APc_1886 ::
+d_APc_1888 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
@@ -1702,10 +1702,10 @@ d_APc_1886 ::
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  T_PushRead_1696 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_APc_1886 = erased
+  T_PushRead_1698 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_APc_1888 = erased
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.accFn₀
-d_accFn'8320'_1920 ::
+d_accFn'8320'_1922 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -1716,12 +1716,12 @@ d_accFn'8320'_1920 ::
   MAlonzo.Code.Once.LinCore.Image.Machine.T_BSig_1028 ->
   MAlonzo.Code.Once.LinCore.Image.Machine.T_Key_1052 ->
   Maybe MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-d_accFn'8320'_1920 v0 v1 v2 v3
+d_accFn'8320'_1922 v0 v1 v2 v3
   = coe
       MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_accFn'8320'_4520
       (coe v0) (coe v1) (coe v2) (coe v3)
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.Step′
-d_Step'8242'_1928 ::
+d_Step'8242'_1930 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -1736,9 +1736,9 @@ d_Step'8242'_1928 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   ()
-d_Step'8242'_1928 = erased
+d_Step'8242'_1930 = erased
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.acc
-d_acc_1930 ::
+d_acc_1932 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -1753,8 +1753,8 @@ d_acc_1930 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
-d_acc_1930 ~v0 ~v1 ~v2 ~v3 = du_acc_1930
-du_acc_1930 ::
+d_acc_1932 ~v0 ~v1 ~v2 ~v3 = du_acc_1932
+du_acc_1932 ::
   Bool ->
   Integer ->
   Integer ->
@@ -1762,11 +1762,11 @@ du_acc_1930 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
-du_acc_1930 v0 v1 v2 v3 v4 v5
+du_acc_1932 v0 v1 v2 v3 v4 v5
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_acc_10096 v1 v3
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_acc_10294 v1 v3
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.endL
-d_endL_1932 ::
+d_endL_1934 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -1781,8 +1781,8 @@ d_endL_1932 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
-d_endL_1932 ~v0 ~v1 ~v2 ~v3 = du_endL_1932
-du_endL_1932 ::
+d_endL_1934 ~v0 ~v1 ~v2 ~v3 = du_endL_1934
+du_endL_1934 ::
   Bool ->
   Integer ->
   Integer ->
@@ -1790,10 +1790,10 @@ du_endL_1932 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
-du_endL_1932 v0 v1 v2 v3 v4 v5
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_endL_10106
+du_endL_1934 v0 v1 v2 v3 v4 v5
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_endL_10304
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.envW
-d_envW_1934 ::
+d_envW_1936 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -1808,8 +1808,8 @@ d_envW_1934 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer -> Maybe Integer
-d_envW_1934 ~v0 ~v1 ~v2 ~v3 = du_envW_1934
-du_envW_1934 ::
+d_envW_1936 ~v0 ~v1 ~v2 ~v3 = du_envW_1936
+du_envW_1936 ::
   Bool ->
   Integer ->
   Integer ->
@@ -1817,12 +1817,12 @@ du_envW_1934 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer -> Maybe Integer
-du_envW_1934 v0 v1 v2 v3 v4 v5 v6
+du_envW_1936 v0 v1 v2 v3 v4 v5 v6
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_envW_10108 v1 v3
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_envW_10306 v1 v3
       v6
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.fields
-d_fields_1936 ::
+d_fields_1938 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -1840,12 +1840,12 @@ d_fields_1936 ::
   Integer ->
   [MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774] ->
   Integer -> Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_fields_1936 v0 v1 v2 v3
+d_fields_1938 v0 v1 v2 v3
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_fields_10148
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_fields_10346
       (coe v0) (coe v1) (coe v2) (coe v3)
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.fieldsR
-d_fieldsR_1938 ::
+d_fieldsR_1940 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -1862,12 +1862,12 @@ d_fieldsR_1938 ::
   Integer ->
   [MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774] ->
   Integer -> Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_fieldsR_1938 v0 v1 v2 v3
+d_fieldsR_1940 v0 v1 v2 v3
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_fieldsR_10246
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_fieldsR_10444
       (coe v0) (coe v1) (coe v2) (coe v3)
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.flds
-d_flds_1940 ::
+d_flds_1942 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -1882,8 +1882,8 @@ d_flds_1940 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
-d_flds_1940 ~v0 ~v1 ~v2 ~v3 = du_flds_1940
-du_flds_1940 ::
+d_flds_1942 ~v0 ~v1 ~v2 ~v3 = du_flds_1942
+du_flds_1942 ::
   Bool ->
   Integer ->
   Integer ->
@@ -1891,11 +1891,11 @@ du_flds_1940 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
-du_flds_1940 v0 v1 v2 v3 v4 v5
+du_flds_1942 v0 v1 v2 v3 v4 v5
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_flds_10094 v1
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_flds_10292 v1
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.fn
-d_fn_1942 ::
+d_fn_1944 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -1912,12 +1912,12 @@ d_fn_1942 ::
   MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
   [Integer] ->
   Maybe MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-d_fn_1942 v0 v1 v2 v3
+d_fn_1944 v0 v1 v2 v3
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_fn_10306 (coe v0)
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_fn_10504 (coe v0)
       (coe v1) (coe v2) (coe v3)
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.freeN
-d_freeN_1944 ::
+d_freeN_1946 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -1933,8 +1933,8 @@ d_freeN_1944 ::
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VCode_188 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VCode_188
-d_freeN_1944 ~v0 ~v1 ~v2 ~v3 = du_freeN_1944
-du_freeN_1944 ::
+d_freeN_1946 ~v0 ~v1 ~v2 ~v3 = du_freeN_1946
+du_freeN_1946 ::
   Bool ->
   Integer ->
   Integer ->
@@ -1943,12 +1943,12 @@ du_freeN_1944 ::
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VCode_188 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VCode_188
-du_freeN_1944 v0 v1 v2 v3 v4 v5 v6
+du_freeN_1946 v0 v1 v2 v3 v4 v5 v6
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_freeN_10216 v0 v1
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_freeN_10414 v0 v1
       v2 v6
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.has
-d_has_1946 ::
+d_has_1948 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -1963,8 +1963,8 @@ d_has_1946 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   [Integer] -> Integer -> Bool
-d_has_1946 ~v0 ~v1 ~v2 ~v3 = du_has_1946
-du_has_1946 ::
+d_has_1948 ~v0 ~v1 ~v2 ~v3 = du_has_1948
+du_has_1948 ::
   Bool ->
   Integer ->
   Integer ->
@@ -1972,11 +1972,11 @@ du_has_1946 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   [Integer] -> Integer -> Bool
-du_has_1946 v0 v1 v2 v3 v4 v5 v6 v7
+du_has_1948 v0 v1 v2 v3 v4 v5 v6 v7
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_has_10124 v6 v7
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_has_10322 v6 v7
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.ldA
-d_ldA_1948 ::
+d_ldA_1950 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -1991,8 +1991,8 @@ d_ldA_1948 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer -> MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26
-d_ldA_1948 ~v0 ~v1 ~v2 ~v3 = du_ldA_1948
-du_ldA_1948 ::
+d_ldA_1950 ~v0 ~v1 ~v2 ~v3 = du_ldA_1950
+du_ldA_1950 ::
   Bool ->
   Integer ->
   Integer ->
@@ -2000,11 +2000,11 @@ du_ldA_1948 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer -> MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26
-du_ldA_1948 v0 v1 v2 v3 v4 v5 v6
+du_ldA_1950 v0 v1 v2 v3 v4 v5 v6
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_ldA_10134 v1 v2 v6
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_ldA_10332 v1 v2 v6
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.listLent
-d_listLent_1950 ::
+d_listLent_1952 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2022,8 +2022,8 @@ d_listLent_1950 ::
   [Integer] ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-d_listLent_1950 ~v0 ~v1 ~v2 ~v3 = du_listLent_1950
-du_listLent_1950 ::
+d_listLent_1952 ~v0 ~v1 ~v2 ~v3 = du_listLent_1952
+du_listLent_1952 ::
   Bool ->
   Integer ->
   Integer ->
@@ -2034,12 +2034,12 @@ du_listLent_1950 ::
   [Integer] ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-du_listLent_1950 v0 v1 v2 v3 v4 v5 v6 v7 v8
+du_listLent_1952 v0 v1 v2 v3 v4 v5 v6 v7 v8
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listLent_10222 v0
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listLent_10420 v0
       v1 v2 v3 v5 v6 v7 v8
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.listOwn
-d_listOwn_1952 ::
+d_listOwn_1954 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2057,8 +2057,8 @@ d_listOwn_1952 ::
   [Integer] ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-d_listOwn_1952 ~v0 ~v1 ~v2 ~v3 = du_listOwn_1952
-du_listOwn_1952 ::
+d_listOwn_1954 ~v0 ~v1 ~v2 ~v3 = du_listOwn_1954
+du_listOwn_1954 ::
   Bool ->
   Integer ->
   Integer ->
@@ -2069,12 +2069,12 @@ du_listOwn_1952 ::
   [Integer] ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-du_listOwn_1952 v0 v1 v2 v3 v4 v5 v6 v7 v8
+du_listOwn_1954 v0 v1 v2 v3 v4 v5 v6 v7 v8
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listOwn_10220 v1
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listOwn_10418 v1
       v2 v3 v5 v6 v7 v8
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.listReuse
-d_listReuse_1954 ::
+d_listReuse_1956 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2092,8 +2092,8 @@ d_listReuse_1954 ::
   [Integer] ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-d_listReuse_1954 ~v0 ~v1 ~v2 ~v3 = du_listReuse_1954
-du_listReuse_1954 ::
+d_listReuse_1956 ~v0 ~v1 ~v2 ~v3 = du_listReuse_1956
+du_listReuse_1956 ::
   Bool ->
   Integer ->
   Integer ->
@@ -2104,12 +2104,12 @@ du_listReuse_1954 ::
   [Integer] ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-du_listReuse_1954 v0 v1 v2 v3 v4 v5 v6 v7 v8
+du_listReuse_1956 v0 v1 v2 v3 v4 v5 v6 v7 v8
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listReuse_10298 v1
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listReuse_10496 v1
       v2 v3 v5 v6 v7 v8
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.loads
-d_loads_1956 ::
+d_loads_1958 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2125,8 +2125,8 @@ d_loads_1956 ::
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   [Integer] ->
   [Integer] -> [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26]
-d_loads_1956 ~v0 ~v1 ~v2 ~v3 = du_loads_1956
-du_loads_1956 ::
+d_loads_1958 ~v0 ~v1 ~v2 ~v3 = du_loads_1958
+du_loads_1958 ::
   Bool ->
   Integer ->
   Integer ->
@@ -2135,12 +2135,12 @@ du_loads_1956 ::
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   [Integer] ->
   [Integer] -> [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26]
-du_loads_1956 v0 v1 v2 v3 v4 v5 v6 v7
+du_loads_1958 v0 v1 v2 v3 v4 v5 v6 v7
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_loads_10138 v1 v2
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_loads_10336 v1 v2
       v3 v6 v7
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.m
-d_m_1958 ::
+d_m_1960 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2155,8 +2155,8 @@ d_m_1958 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
-d_m_1958 ~v0 ~v1 ~v2 ~v3 = du_m_1958
-du_m_1958 ::
+d_m_1960 ~v0 ~v1 ~v2 ~v3 = du_m_1960
+du_m_1960 ::
   Bool ->
   Integer ->
   Integer ->
@@ -2164,10 +2164,10 @@ du_m_1958 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
-du_m_1958 v0 v1 v2 v3 v4 v5
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_m_10092 v1
+du_m_1960 v0 v1 v2 v3 v4 v5
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_m_10290 v1
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.nodeL
-d_nodeL_1960 ::
+d_nodeL_1962 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2182,8 +2182,8 @@ d_nodeL_1960 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
-d_nodeL_1960 ~v0 ~v1 ~v2 ~v3 = du_nodeL_1960
-du_nodeL_1960 ::
+d_nodeL_1962 ~v0 ~v1 ~v2 ~v3 = du_nodeL_1962
+du_nodeL_1962 ::
   Bool ->
   Integer ->
   Integer ->
@@ -2191,10 +2191,10 @@ du_nodeL_1960 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
-du_nodeL_1960 v0 v1 v2 v3 v4 v5
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_nodeL_10100
+du_nodeL_1962 v0 v1 v2 v3 v4 v5
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_nodeL_10298
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.popL
-d_popL_1962 ::
+d_popL_1964 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2209,8 +2209,8 @@ d_popL_1962 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
-d_popL_1962 ~v0 ~v1 ~v2 ~v3 = du_popL_1962
-du_popL_1962 ::
+d_popL_1964 ~v0 ~v1 ~v2 ~v3 = du_popL_1964
+du_popL_1964 ::
   Bool ->
   Integer ->
   Integer ->
@@ -2218,10 +2218,10 @@ du_popL_1962 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
-du_popL_1962 v0 v1 v2 v3 v4 v5
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_popL_10102
+du_popL_1964 v0 v1 v2 v3 v4 v5
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_popL_10300
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.readsR
-d_readsR_1964 ::
+d_readsR_1966 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2238,8 +2238,8 @@ d_readsR_1964 ::
   Integer ->
   [MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774] ->
   [Integer] -> [Integer]
-d_readsR_1964 ~v0 ~v1 ~v2 ~v3 = du_readsR_1964
-du_readsR_1964 ::
+d_readsR_1966 ~v0 ~v1 ~v2 ~v3 = du_readsR_1966
+du_readsR_1966 ::
   Bool ->
   Integer ->
   Integer ->
@@ -2249,12 +2249,12 @@ du_readsR_1964 ::
   Integer ->
   [MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774] ->
   [Integer] -> [Integer]
-du_readsR_1964 v0 v1 v2 v3 v4 v5 v6 v7 v8
+du_readsR_1966 v0 v1 v2 v3 v4 v5 v6 v7 v8
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_readsR_10276 v6 v7
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_readsR_10474 v6 v7
       v8
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.reuse?
-d_reuse'63'_1966 ::
+d_reuse'63'_1968 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2270,8 +2270,8 @@ d_reuse'63'_1966 ::
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Step_856 ->
   Maybe [MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774]
-d_reuse'63'_1966 ~v0 ~v1 ~v2 ~v3 = du_reuse'63'_1966
-du_reuse'63'_1966 ::
+d_reuse'63'_1968 ~v0 ~v1 ~v2 ~v3 = du_reuse'63'_1968
+du_reuse'63'_1968 ::
   Bool ->
   Integer ->
   Integer ->
@@ -2280,12 +2280,12 @@ du_reuse'63'_1966 ::
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Step_856 ->
   Maybe [MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774]
-du_reuse'63'_1966 v0 v1 v2 v3 v4 v5 v6
+du_reuse'63'_1968 v0 v1 v2 v3 v4 v5 v6
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_reuse'63'_10240 v0
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_reuse'63'_10438 v0
       v2 v4 v6
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.startL
-d_startL_1968 ::
+d_startL_1970 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2300,8 +2300,8 @@ d_startL_1968 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
-d_startL_1968 ~v0 ~v1 ~v2 ~v3 = du_startL_1968
-du_startL_1968 ::
+d_startL_1970 ~v0 ~v1 ~v2 ~v3 = du_startL_1970
+du_startL_1970 ::
   Bool ->
   Integer ->
   Integer ->
@@ -2309,10 +2309,10 @@ du_startL_1968 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
-du_startL_1968 v0 v1 v2 v3 v4 v5
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_startL_10098
+du_startL_1970 v0 v1 v2 v3 v4 v5
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_startL_10296
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.step
-d_step_1970 ::
+d_step_1972 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2328,12 +2328,12 @@ d_step_1970 ::
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Step_856 ->
   Integer -> Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_step_1970 v0 v1 v2 v3
+d_step_1972 v0 v1 v2 v3
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_step_10182 (coe v0)
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_step_10380 (coe v0)
       (coe v1) (coe v2) (coe v3)
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.stepM
-d_stepM_1972 ::
+d_stepM_1974 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2350,12 +2350,12 @@ d_stepM_1972 ::
   Maybe
     MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Step_856 ->
   Integer -> Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_stepM_1972 v0 v1 v2 v3
+d_stepM_1974 v0 v1 v2 v3
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_stepM_10208
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_stepM_10406
       (coe v0) (coe v1) (coe v2) (coe v3)
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.stepR
-d_stepR_1974 ::
+d_stepR_1976 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2371,12 +2371,12 @@ d_stepR_1974 ::
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   [MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774] ->
   Integer -> Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_stepR_1974 v0 v1 v2 v3
+d_stepR_1976 v0 v1 v2 v3
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_stepR_10290
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_stepR_10488
       (coe v0) (coe v1) (coe v2) (coe v3)
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.t
-d_t_1976 ::
+d_t_1978 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2391,8 +2391,8 @@ d_t_1976 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
-d_t_1976 ~v0 ~v1 ~v2 ~v3 = du_t_1976
-du_t_1976 ::
+d_t_1978 ~v0 ~v1 ~v2 ~v3 = du_t_1978
+du_t_1978 ::
   Bool ->
   Integer ->
   Integer ->
@@ -2400,10 +2400,10 @@ du_t_1976 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
-du_t_1976 v0 v1 v2 v3 v4 v5
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_t_10090 v1
+du_t_1978 v0 v1 v2 v3 v4 v5
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_t_10288 v1
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.takeL
-d_takeL_1978 ::
+d_takeL_1980 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2418,8 +2418,8 @@ d_takeL_1978 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
-d_takeL_1978 ~v0 ~v1 ~v2 ~v3 = du_takeL_1978
-du_takeL_1978 ::
+d_takeL_1980 ~v0 ~v1 ~v2 ~v3 = du_takeL_1980
+du_takeL_1980 ::
   Bool ->
   Integer ->
   Integer ->
@@ -2427,10 +2427,10 @@ du_takeL_1978 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
-du_takeL_1978 v0 v1 v2 v3 v4 v5
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_takeL_10104
+du_takeL_1980 v0 v1 v2 v3 v4 v5
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_takeL_10302
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR._.AccWalkCode.wA
-d_wA_1980 ::
+d_wA_1982 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2445,8 +2445,8 @@ d_wA_1980 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
-d_wA_1980 ~v0 ~v1 ~v2 ~v3 = du_wA_1980
-du_wA_1980 ::
+d_wA_1982 ~v0 ~v1 ~v2 ~v3 = du_wA_1982
+du_wA_1982 ::
   Bool ->
   Integer ->
   Integer ->
@@ -2454,10 +2454,10 @@ du_wA_1980 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Accum_864 ->
   Integer
-du_wA_1980 v0 v1 v2 v3 v4 v5
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_wA_10112 v4
+du_wA_1982 v0 v1 v2 v3 v4 v5
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_wA_10310 v4
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.wCL
-d_wCL_1982 ::
+d_wCL_1984 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2466,10 +2466,10 @@ d_wCL_1982 ::
    MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34 ->
    MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34) ->
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer
-d_wCL_1982 ~v0 ~v1 ~v2 ~v3 v4 = du_wCL_1982 v4
-du_wCL_1982 ::
+d_wCL_1984 ~v0 ~v1 ~v2 ~v3 v4 = du_wCL_1984 v4
+du_wCL_1984 ::
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer
-du_wCL_1982 v0
+du_wCL_1984 v0
   = coe
       MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_cellW_2498
       (coe
@@ -2490,7 +2490,7 @@ du_wCL_1982 v0
                   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.MonoidInversion.du_LIST_974
                   (coe v0)))))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.Step′
-d_Step'8242'_1996 ::
+d_Step'8242'_1998 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2500,9 +2500,9 @@ d_Step'8242'_1996 ::
    MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34) ->
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Bool -> Integer -> ()
-d_Step'8242'_1996 = erased
+d_Step'8242'_1998 = erased
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.acc
-d_acc_1998 ::
+d_acc_2000 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2512,14 +2512,14 @@ d_acc_1998 ::
    MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34) ->
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Bool -> Integer -> Integer
-d_acc_1998 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 v6 = du_acc_1998 v6
-du_acc_1998 :: Integer -> Integer
-du_acc_1998 v0
+d_acc_2000 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 v6 = du_acc_2000 v6
+du_acc_2000 :: Integer -> Integer
+du_acc_2000 v0
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_acc_10096 (coe v0)
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_acc_10294 (coe v0)
       (coe (2 :: Integer))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.endL
-d_endL_2000 ::
+d_endL_2002 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2529,12 +2529,12 @@ d_endL_2000 ::
    MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34) ->
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Bool -> Integer -> Integer
-d_endL_2000 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 = du_endL_2000
-du_endL_2000 :: Integer
-du_endL_2000
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_endL_10106
+d_endL_2002 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 = du_endL_2002
+du_endL_2002 :: Integer
+du_endL_2002
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_endL_10304
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.envW
-d_envW_2002 ::
+d_envW_2004 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2544,14 +2544,14 @@ d_envW_2002 ::
    MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34) ->
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Bool -> Integer -> Integer -> Maybe Integer
-d_envW_2002 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 v6 = du_envW_2002 v6
-du_envW_2002 :: Integer -> Integer -> Maybe Integer
-du_envW_2002 v0
+d_envW_2004 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 v6 = du_envW_2004 v6
+du_envW_2004 :: Integer -> Integer -> Maybe Integer
+du_envW_2004 v0
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_envW_10108
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_envW_10306
       (coe v0) (coe (2 :: Integer))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.fields
-d_fields_2004 ::
+d_fields_2006 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2566,11 +2566,11 @@ d_fields_2004 ::
   Integer ->
   [MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774] ->
   Integer -> Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_fields_2004 v0 v1 v2 v3 v4 v5 v6
+d_fields_2006 v0 v1 v2 v3 v4 v5 v6
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_fields_10148
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_fields_10346
       (coe v0) (coe v1) (coe v2) (coe v3) (coe v5) (coe v6)
-      (coe du_wCL_1982 (coe v4)) (coe (2 :: Integer))
+      (coe du_wCL_1984 (coe v4)) (coe (2 :: Integer))
       (coe
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_μt_196
          (coe
@@ -2582,9 +2582,9 @@ d_fields_2004 v0 v1 v2 v3 v4 v5 v6
          (coe (1 :: Integer))
          (coe
             MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.C_build_862
-            (coe du_pushF_1680)))
+            (coe du_pushF_1682)))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.fieldsR
-d_fieldsR_2006 ::
+d_fieldsR_2008 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2598,11 +2598,11 @@ d_fieldsR_2006 ::
   Integer ->
   [MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774] ->
   Integer -> Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_fieldsR_2006 v0 v1 v2 v3 v4 v5 v6
+d_fieldsR_2008 v0 v1 v2 v3 v4 v5 v6
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_fieldsR_10246
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_fieldsR_10444
       (coe v0) (coe v1) (coe v2) (coe v3) (coe v5) (coe v6)
-      (coe du_wCL_1982 (coe v4)) (coe (2 :: Integer))
+      (coe du_wCL_1984 (coe v4)) (coe (2 :: Integer))
       (coe
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_μt_196
          (coe
@@ -2614,9 +2614,9 @@ d_fieldsR_2006 v0 v1 v2 v3 v4 v5 v6
          (coe (1 :: Integer))
          (coe
             MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.C_build_862
-            (coe du_pushF_1680)))
+            (coe du_pushF_1682)))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.flds
-d_flds_2008 ::
+d_flds_2010 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2626,14 +2626,14 @@ d_flds_2008 ::
    MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34) ->
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Bool -> Integer -> Integer
-d_flds_2008 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 v6 = du_flds_2008 v6
-du_flds_2008 :: Integer -> Integer
-du_flds_2008 v0
+d_flds_2010 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 v6 = du_flds_2010 v6
+du_flds_2010 :: Integer -> Integer
+du_flds_2010 v0
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_flds_10094
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_flds_10292
       (coe v0)
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.fn
-d_fn_2010 ::
+d_fn_2012 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2647,11 +2647,11 @@ d_fn_2010 ::
   MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
   [Integer] ->
   Maybe MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-d_fn_2010 v0 v1 v2 v3 v4 v5 v6
+d_fn_2012 v0 v1 v2 v3 v4 v5 v6
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_fn_10306 (coe v0)
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_fn_10504 (coe v0)
       (coe v1) (coe v2) (coe v3) (coe v5) (coe v6)
-      (coe du_wCL_1982 (coe v4)) (coe (2 :: Integer))
+      (coe du_wCL_1984 (coe v4)) (coe (2 :: Integer))
       (coe
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_μt_196
          (coe
@@ -2663,9 +2663,9 @@ d_fn_2010 v0 v1 v2 v3 v4 v5 v6
          (coe (1 :: Integer))
          (coe
             MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.C_build_862
-            (coe du_pushF_1680)))
+            (coe du_pushF_1682)))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.freeN
-d_freeN_2012 ::
+d_freeN_2014 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2678,19 +2678,19 @@ d_freeN_2012 ::
   Integer ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VCode_188 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VCode_188
-d_freeN_2012 ~v0 ~v1 ~v2 ~v3 v4 v5 v6 = du_freeN_2012 v4 v5 v6
-du_freeN_2012 ::
+d_freeN_2014 ~v0 ~v1 ~v2 ~v3 v4 v5 v6 = du_freeN_2014 v4 v5 v6
+du_freeN_2014 ::
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Bool ->
   Integer ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VCode_188 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VCode_188
-du_freeN_2012 v0 v1 v2
+du_freeN_2014 v0 v1 v2
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_freeN_10216
-      (coe v1) (coe v2) (coe du_wCL_1982 (coe v0))
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_freeN_10414
+      (coe v1) (coe v2) (coe du_wCL_1984 (coe v0))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.has
-d_has_2014 ::
+d_has_2016 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2700,12 +2700,12 @@ d_has_2014 ::
    MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34) ->
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Bool -> Integer -> [Integer] -> Integer -> Bool
-d_has_2014 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 = du_has_2014
-du_has_2014 :: [Integer] -> Integer -> Bool
-du_has_2014
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_has_10124
+d_has_2016 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 = du_has_2016
+du_has_2016 :: [Integer] -> Integer -> Bool
+du_has_2016
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_has_10322
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.ldA
-d_ldA_2016 ::
+d_ldA_2018 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2717,17 +2717,17 @@ d_ldA_2016 ::
   Bool ->
   Integer ->
   Integer -> MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26
-d_ldA_2016 ~v0 ~v1 ~v2 ~v3 v4 ~v5 v6 = du_ldA_2016 v4 v6
-du_ldA_2016 ::
+d_ldA_2018 ~v0 ~v1 ~v2 ~v3 v4 ~v5 v6 = du_ldA_2018 v4 v6
+du_ldA_2018 ::
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Integer ->
   Integer -> MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26
-du_ldA_2016 v0 v1
+du_ldA_2018 v0 v1
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_ldA_10134 (coe v1)
-      (coe du_wCL_1982 (coe v0))
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_ldA_10332 (coe v1)
+      (coe du_wCL_1984 (coe v0))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.listLent
-d_listLent_2018 ::
+d_listLent_2020 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2742,9 +2742,9 @@ d_listLent_2018 ::
   [Integer] ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-d_listLent_2018 ~v0 ~v1 ~v2 ~v3 v4 v5 v6
-  = du_listLent_2018 v4 v5 v6
-du_listLent_2018 ::
+d_listLent_2020 ~v0 ~v1 ~v2 ~v3 v4 v5 v6
+  = du_listLent_2020 v4 v5 v6
+du_listLent_2020 ::
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Bool ->
   Integer ->
@@ -2752,19 +2752,19 @@ du_listLent_2018 ::
   [Integer] ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-du_listLent_2018 v0 v1 v2
+du_listLent_2020 v0 v1 v2
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listLent_10222
-      (coe v1) (coe v2) (coe du_wCL_1982 (coe v0)) (coe (2 :: Integer))
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listLent_10420
+      (coe v1) (coe v2) (coe du_wCL_1984 (coe v0)) (coe (2 :: Integer))
       (coe
          MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.C_accum_878
          (coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18)
          (coe (1 :: Integer))
          (coe
             MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.C_build_862
-            (coe du_pushF_1680)))
+            (coe du_pushF_1682)))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.listOwn
-d_listOwn_2020 ::
+d_listOwn_2022 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2779,27 +2779,27 @@ d_listOwn_2020 ::
   [Integer] ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-d_listOwn_2020 ~v0 ~v1 ~v2 ~v3 v4 ~v5 v6 = du_listOwn_2020 v4 v6
-du_listOwn_2020 ::
+d_listOwn_2022 ~v0 ~v1 ~v2 ~v3 v4 ~v5 v6 = du_listOwn_2022 v4 v6
+du_listOwn_2022 ::
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Integer ->
   MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
   [Integer] ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-du_listOwn_2020 v0 v1
+du_listOwn_2022 v0 v1
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listOwn_10220
-      (coe v1) (coe du_wCL_1982 (coe v0)) (coe (2 :: Integer))
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listOwn_10418
+      (coe v1) (coe du_wCL_1984 (coe v0)) (coe (2 :: Integer))
       (coe
          MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.C_accum_878
          (coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18)
          (coe (1 :: Integer))
          (coe
             MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.C_build_862
-            (coe du_pushF_1680)))
+            (coe du_pushF_1682)))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.listReuse
-d_listReuse_2022 ::
+d_listReuse_2024 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2814,28 +2814,28 @@ d_listReuse_2022 ::
   [Integer] ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-d_listReuse_2022 ~v0 ~v1 ~v2 ~v3 v4 ~v5 v6
-  = du_listReuse_2022 v4 v6
-du_listReuse_2022 ::
+d_listReuse_2024 ~v0 ~v1 ~v2 ~v3 v4 ~v5 v6
+  = du_listReuse_2024 v4 v6
+du_listReuse_2024 ::
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Integer ->
   MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
   [Integer] ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-du_listReuse_2022 v0 v1
+du_listReuse_2024 v0 v1
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listReuse_10298
-      (coe v1) (coe du_wCL_1982 (coe v0)) (coe (2 :: Integer))
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listReuse_10496
+      (coe v1) (coe du_wCL_1984 (coe v0)) (coe (2 :: Integer))
       (coe
          MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.C_accum_878
          (coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18)
          (coe (1 :: Integer))
          (coe
             MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.C_build_862
-            (coe du_pushF_1680)))
+            (coe du_pushF_1682)))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.loads
-d_loads_2024 ::
+d_loads_2026 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2848,18 +2848,18 @@ d_loads_2024 ::
   Integer ->
   [Integer] ->
   [Integer] -> [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26]
-d_loads_2024 ~v0 ~v1 ~v2 ~v3 v4 ~v5 v6 = du_loads_2024 v4 v6
-du_loads_2024 ::
+d_loads_2026 ~v0 ~v1 ~v2 ~v3 v4 ~v5 v6 = du_loads_2026 v4 v6
+du_loads_2026 ::
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Integer ->
   [Integer] ->
   [Integer] -> [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26]
-du_loads_2024 v0 v1
+du_loads_2026 v0 v1
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_loads_10138
-      (coe v1) (coe du_wCL_1982 (coe v0)) (coe (2 :: Integer))
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_loads_10336
+      (coe v1) (coe du_wCL_1984 (coe v0)) (coe (2 :: Integer))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.m
-d_m_2026 ::
+d_m_2028 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2869,13 +2869,13 @@ d_m_2026 ::
    MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34) ->
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Bool -> Integer -> Integer
-d_m_2026 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 v6 = du_m_2026 v6
-du_m_2026 :: Integer -> Integer
-du_m_2026 v0
+d_m_2028 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 v6 = du_m_2028 v6
+du_m_2028 :: Integer -> Integer
+du_m_2028 v0
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_m_10092 (coe v0)
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_m_10290 (coe v0)
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.nodeL
-d_nodeL_2028 ::
+d_nodeL_2030 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2885,12 +2885,12 @@ d_nodeL_2028 ::
    MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34) ->
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Bool -> Integer -> Integer
-d_nodeL_2028 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 = du_nodeL_2028
-du_nodeL_2028 :: Integer
-du_nodeL_2028
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_nodeL_10100
+d_nodeL_2030 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 = du_nodeL_2030
+du_nodeL_2030 :: Integer
+du_nodeL_2030
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_nodeL_10298
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.popL
-d_popL_2030 ::
+d_popL_2032 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2900,12 +2900,12 @@ d_popL_2030 ::
    MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34) ->
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Bool -> Integer -> Integer
-d_popL_2030 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 = du_popL_2030
-du_popL_2030 :: Integer
-du_popL_2030
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_popL_10102
+d_popL_2032 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 = du_popL_2032
+du_popL_2032 :: Integer
+du_popL_2032
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_popL_10300
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.readsR
-d_readsR_2032 ::
+d_readsR_2034 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2919,15 +2919,15 @@ d_readsR_2032 ::
   Integer ->
   [MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774] ->
   [Integer] -> [Integer]
-d_readsR_2032 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 = du_readsR_2032
-du_readsR_2032 ::
+d_readsR_2034 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 = du_readsR_2034
+du_readsR_2034 ::
   Integer ->
   [MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774] ->
   [Integer] -> [Integer]
-du_readsR_2032
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_readsR_10276
+du_readsR_2034
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_readsR_10474
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.reuse?
-d_reuse'63'_2034 ::
+d_reuse'63'_2036 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2940,24 +2940,24 @@ d_reuse'63'_2034 ::
   Integer ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Step_856 ->
   Maybe [MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774]
-d_reuse'63'_2034 ~v0 ~v1 ~v2 ~v3 v4 v5 ~v6
-  = du_reuse'63'_2034 v4 v5
-du_reuse'63'_2034 ::
+d_reuse'63'_2036 ~v0 ~v1 ~v2 ~v3 v4 v5 ~v6
+  = du_reuse'63'_2036 v4 v5
+du_reuse'63'_2036 ::
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Bool ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Step_856 ->
   Maybe [MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774]
-du_reuse'63'_2034 v0 v1
+du_reuse'63'_2036 v0 v1
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_reuse'63'_10240
-      (coe v1) (coe du_wCL_1982 (coe v0))
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_reuse'63'_10438
+      (coe v1) (coe du_wCL_1984 (coe v0))
       (coe
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_μt_196
          (coe
             MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.MonoidInversion.du_LIST_974
             (coe v0)))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.startL
-d_startL_2036 ::
+d_startL_2038 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2967,12 +2967,12 @@ d_startL_2036 ::
    MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34) ->
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Bool -> Integer -> Integer
-d_startL_2036 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 = du_startL_2036
-du_startL_2036 :: Integer
-du_startL_2036
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_startL_10098
+d_startL_2038 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 = du_startL_2038
+du_startL_2038 :: Integer
+du_startL_2038
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_startL_10296
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.step
-d_step_2038 ::
+d_step_2040 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -2985,11 +2985,11 @@ d_step_2038 ::
   Integer ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Step_856 ->
   Integer -> Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_step_2038 v0 v1 v2 v3 v4 v5 v6
+d_step_2040 v0 v1 v2 v3 v4 v5 v6
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_step_10182 (coe v0)
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_step_10380 (coe v0)
       (coe v1) (coe v2) (coe v3) (coe v5) (coe v6)
-      (coe du_wCL_1982 (coe v4)) (coe (2 :: Integer))
+      (coe du_wCL_1984 (coe v4)) (coe (2 :: Integer))
       (coe
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_μt_196
          (coe
@@ -3001,9 +3001,9 @@ d_step_2038 v0 v1 v2 v3 v4 v5 v6
          (coe (1 :: Integer))
          (coe
             MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.C_build_862
-            (coe du_pushF_1680)))
+            (coe du_pushF_1682)))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.stepM
-d_stepM_2040 ::
+d_stepM_2042 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -3017,11 +3017,11 @@ d_stepM_2040 ::
   Maybe
     MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.T_Step_856 ->
   Integer -> Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_stepM_2040 v0 v1 v2 v3 v4 v5 v6
+d_stepM_2042 v0 v1 v2 v3 v4 v5 v6
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_stepM_10208
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_stepM_10406
       (coe v0) (coe v1) (coe v2) (coe v3) (coe v5) (coe v6)
-      (coe du_wCL_1982 (coe v4)) (coe (2 :: Integer))
+      (coe du_wCL_1984 (coe v4)) (coe (2 :: Integer))
       (coe
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_μt_196
          (coe
@@ -3033,9 +3033,9 @@ d_stepM_2040 v0 v1 v2 v3 v4 v5 v6
          (coe (1 :: Integer))
          (coe
             MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.C_build_862
-            (coe du_pushF_1680)))
+            (coe du_pushF_1682)))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.stepR
-d_stepR_2042 ::
+d_stepR_2044 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -3048,11 +3048,11 @@ d_stepR_2042 ::
   Integer ->
   [MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.T_SV_774] ->
   Integer -> Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_stepR_2042 v0 v1 v2 v3 v4 v5 v6
+d_stepR_2044 v0 v1 v2 v3 v4 v5 v6
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_stepR_10290
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_stepR_10488
       (coe v0) (coe v1) (coe v2) (coe v3) (coe v5) (coe v6)
-      (coe du_wCL_1982 (coe v4)) (coe (2 :: Integer))
+      (coe du_wCL_1984 (coe v4)) (coe (2 :: Integer))
       (coe
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_μt_196
          (coe
@@ -3064,9 +3064,9 @@ d_stepR_2042 v0 v1 v2 v3 v4 v5 v6
          (coe (1 :: Integer))
          (coe
             MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.C_build_862
-            (coe du_pushF_1680)))
+            (coe du_pushF_1682)))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.t
-d_t_2044 ::
+d_t_2046 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -3076,13 +3076,13 @@ d_t_2044 ::
    MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34) ->
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Bool -> Integer -> Integer
-d_t_2044 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 v6 = du_t_2044 v6
-du_t_2044 :: Integer -> Integer
-du_t_2044 v0
+d_t_2046 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 v6 = du_t_2046 v6
+du_t_2046 :: Integer -> Integer
+du_t_2046 v0
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_t_10090 (coe v0)
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_t_10288 (coe v0)
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.takeL
-d_takeL_2046 ::
+d_takeL_2048 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -3092,12 +3092,12 @@ d_takeL_2046 ::
    MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34) ->
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Bool -> Integer -> Integer
-d_takeL_2046 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 = du_takeL_2046
-du_takeL_2046 :: Integer
-du_takeL_2046
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_takeL_10104
+d_takeL_2048 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 = du_takeL_2048
+du_takeL_2048 :: Integer
+du_takeL_2048
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_takeL_10302
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.AW.wA
-d_wA_2048 ::
+d_wA_2050 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -3107,19 +3107,19 @@ d_wA_2048 ::
    MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34) ->
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Bool -> Integer -> Integer
-d_wA_2048 ~v0 ~v1 ~v2 ~v3 v4 ~v5 ~v6 = du_wA_2048 v4
-du_wA_2048 ::
+d_wA_2050 ~v0 ~v1 ~v2 ~v3 v4 ~v5 ~v6 = du_wA_2050 v4
+du_wA_2050 ::
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer
-du_wA_2048 v0
+du_wA_2050 v0
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_wA_10112
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_wA_10310
       (coe
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_μt_196
          (coe
             MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.MonoidInversion.du_LIST_974
             (coe v0)))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.c
-d_c_2050 ::
+d_c_2052 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -3129,16 +3129,16 @@ d_c_2050 ::
    MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34) ->
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Bool -> Integer -> Integer
-d_c_2050 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 v6 = du_c_2050 v6
-du_c_2050 :: Integer -> Integer
-du_c_2050 v0
+d_c_2052 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 v6 = du_c_2052 v6
+du_c_2052 :: Integer -> Integer
+du_c_2052 v0
   = coe
       addInt (coe (3 :: Integer))
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_acc_10096 (coe v0)
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_acc_10294 (coe v0)
          (coe (2 :: Integer)))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.psA
-d_psA_2052 ::
+d_psA_2054 ::
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
   (MAlonzo.Code.Once.LinCore.Core.Syntax.T_LF_136 ->
    MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
@@ -3146,9 +3146,9 @@ d_psA_2052 ::
    MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34) ->
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Bool -> Integer -> [Integer]
-d_psA_2052 ~v0 ~v1 ~v2 ~v3 v4 = du_psA_2052 v4
-du_psA_2052 :: Integer -> [Integer]
-du_psA_2052 v0
+d_psA_2054 ~v0 ~v1 ~v2 ~v3 v4 = du_psA_2054 v4
+du_psA_2054 :: Integer -> [Integer]
+du_psA_2054 v0
   = coe
       MAlonzo.Code.Data.List.Base.du__'43''43'__32
       (coe MAlonzo.Code.Data.List.Base.d_upTo_402 v0)
@@ -3156,7 +3156,7 @@ du_psA_2052 v0
          MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe v0)
          (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.stepR
-d_stepR_2054 ::
+d_stepR_2056 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -3167,24 +3167,24 @@ d_stepR_2054 ::
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Bool ->
   Integer -> [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26]
-d_stepR_2054 ~v0 ~v1 ~v2 ~v3 v4 ~v5 v6 = du_stepR_2054 v4 v6
-du_stepR_2054 ::
+d_stepR_2056 ~v0 ~v1 ~v2 ~v3 v4 ~v5 v6 = du_stepR_2056 v4 v6
+du_stepR_2056 ::
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Integer -> [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26]
-du_stepR_2054 v0 v1
+du_stepR_2056 v0 v1
   = coe
       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
       (coe
          MAlonzo.Code.Once.LinCore.VCode.Syntax.C_vst_50 (coe v1)
          (coe
             MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_cellOff_6704
-            (coe du_wCL_1982 (coe v0)) (coe (1 :: Integer)))
+            (coe du_wCL_1984 (coe v0)) (coe (1 :: Integer)))
          (coe
-            MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_acc_10096 (coe v1)
+            MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_acc_10294 (coe v1)
             (coe (2 :: Integer))))
       (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.walkR
-d_walkR_2056 ::
+d_walkR_2058 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -3195,21 +3195,21 @@ d_walkR_2056 ::
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Bool ->
   Integer -> MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-d_walkR_2056 ~v0 ~v1 ~v2 ~v3 v4 ~v5 v6 = du_walkR_2056 v4 v6
-du_walkR_2056 ::
+d_walkR_2058 ~v0 ~v1 ~v2 ~v3 v4 ~v5 v6 = du_walkR_2058 v4 v6
+du_walkR_2058 ::
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Integer -> MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-du_walkR_2056 v0 v1
+du_walkR_2058 v0 v1
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listReuse_10298
-      (coe v1) (coe du_wCL_1982 (coe v0)) (coe (2 :: Integer))
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listReuse_10496
+      (coe v1) (coe du_wCL_1984 (coe v0)) (coe (2 :: Integer))
       (coe
          MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.C_accum_878
          (coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18)
          (coe (1 :: Integer))
          (coe
             MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.C_build_862
-            (coe du_pushF_1680)))
+            (coe du_pushF_1682)))
       (coe MAlonzo.Code.Once.LinCore.Lower.du_nameA_818 (0 :: Integer))
       (coe
          MAlonzo.Code.Data.List.Base.du__'43''43'__32
@@ -3219,9 +3219,9 @@ du_walkR_2056 v0 v1
             (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))
       (coe
          MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-         (coe du_stepR_2054 (coe v0) (coe v1)) (coe du_c_2050 (coe v1)))
+         (coe du_stepR_2056 (coe v0) (coe v1)) (coe du_c_2052 (coe v1)))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.stepL
-d_stepL_2058 ::
+d_stepL_2060 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -3232,19 +3232,19 @@ d_stepL_2058 ::
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Bool ->
   Integer -> [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26]
-d_stepL_2058 ~v0 ~v1 ~v2 ~v3 v4 ~v5 v6 = du_stepL_2058 v4 v6
-du_stepL_2058 ::
+d_stepL_2060 ~v0 ~v1 ~v2 ~v3 v4 ~v5 v6 = du_stepL_2060 v4 v6
+du_stepL_2060 ::
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Integer -> [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26]
-du_stepL_2058 v0 v1
+du_stepL_2060 v0 v1
   = coe
       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
       (coe
          MAlonzo.Code.Once.LinCore.VCode.Syntax.C_valloc_64
          (coe
-            MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_m_10092 (coe v1))
+            MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_m_10290 (coe v1))
          (coe
-            MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_wA_10112
+            MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_wA_10310
             (coe
                MAlonzo.Code.Once.LinCore.Core.Syntax.C_μt_196
                (coe
@@ -3253,18 +3253,18 @@ du_stepL_2058 v0 v1
       (coe
          MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
          (coe
-            MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_ldA_10134 (coe v1)
-            (coe du_wCL_1982 (coe v0)) (coe (0 :: Integer)))
+            MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_ldA_10332 (coe v1)
+            (coe du_wCL_1984 (coe v0)) (coe (0 :: Integer)))
          (coe
             MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
             (coe
                MAlonzo.Code.Once.LinCore.VCode.Syntax.C_vst_50
                (coe
-                  MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_m_10092 (coe v1))
+                  MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_m_10290 (coe v1))
                (coe
                   MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_cellOff_6704
                   (coe
-                     MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_wA_10112
+                     MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_wA_10310
                      (coe
                         MAlonzo.Code.Once.LinCore.Core.Syntax.C_μt_196
                         (coe
@@ -3272,18 +3272,18 @@ du_stepL_2058 v0 v1
                            (coe v0))))
                   (coe (0 :: Integer)))
                (coe
-                  MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_flds_10094
+                  MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_flds_10292
                   (coe v1)))
             (coe
                MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                (coe
                   MAlonzo.Code.Once.LinCore.VCode.Syntax.C_vst_50
                   (coe
-                     MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_m_10092 (coe v1))
+                     MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_m_10290 (coe v1))
                   (coe
                      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_cellOff_6704
                      (coe
-                        MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_wA_10112
+                        MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_wA_10310
                         (coe
                            MAlonzo.Code.Once.LinCore.Core.Syntax.C_μt_196
                            (coe
@@ -3291,20 +3291,20 @@ du_stepL_2058 v0 v1
                               (coe v0))))
                      (coe (1 :: Integer)))
                   (coe
-                     MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_acc_10096 (coe v1)
+                     MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_acc_10294 (coe v1)
                      (coe (2 :: Integer))))
                (coe
                   MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                   (coe
                      MAlonzo.Code.Once.LinCore.VCode.Syntax.C_vmov_34
                      (coe
-                        MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_acc_10096 (coe v1)
+                        MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_acc_10294 (coe v1)
                         (coe (2 :: Integer)))
                      (coe
-                        MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_m_10092 (coe v1)))
+                        MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_m_10290 (coe v1)))
                   (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CodeR.walkRB
-d_walkRB_2060 ::
+d_walkRB_2062 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -3315,40 +3315,40 @@ d_walkRB_2060 ::
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Bool ->
   Integer -> MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-d_walkRB_2060 ~v0 ~v1 ~v2 ~v3 v4 v5 v6 = du_walkRB_2060 v4 v5 v6
-du_walkRB_2060 ::
+d_walkRB_2062 ~v0 ~v1 ~v2 ~v3 v4 v5 v6 = du_walkRB_2062 v4 v5 v6
+du_walkRB_2062 ::
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   Bool ->
   Integer -> MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-du_walkRB_2060 v0 v1 v2
+du_walkRB_2062 v0 v1 v2
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listLent_10222
-      (coe v1) (coe v2) (coe du_wCL_1982 (coe v0)) (coe (2 :: Integer))
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listLent_10420
+      (coe v1) (coe v2) (coe du_wCL_1984 (coe v0)) (coe (2 :: Integer))
       (coe
          MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.C_accum_878
          (coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18)
          (coe (1 :: Integer))
          (coe
             MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate.C_build_862
-            (coe du_pushF_1680)))
+            (coe du_pushF_1682)))
       (coe MAlonzo.Code.Once.LinCore.Lower.du_nameA_818 (0 :: Integer))
       (coe
          MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe v2)
          (coe MAlonzo.Code.Data.List.Base.d_upTo_402 v2))
       (coe
          MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-         (coe du_stepL_2058 (coe v0) (coe v2)) (coe du_c_2050 (coe v2)))
+         (coe du_stepL_2060 (coe v0) (coe v2)) (coe du_c_2052 (coe v2)))
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CovR
-d_CovR_2076 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 = ()
-newtype T_CovR_2076 = C_constructor_2096 T_PushRead_1696
+d_CovR_2078 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 = ()
+newtype T_CovR_2078 = C_constructor_2098 T_PushRead_1698
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.CovR.R
-d_R_2094 :: T_CovR_2076 -> T_PushRead_1696
-d_R_2094 v0
+d_R_2096 :: T_CovR_2078 -> T_PushRead_1698
+d_R_2096 v0
   = case coe v0 of
-      C_constructor_2096 v1 -> coe v1
+      C_constructor_2098 v1 -> coe v1
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.accR
-d_accR_2114 ::
+d_accR_2116 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -3363,10 +3363,10 @@ d_accR_2114 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Gr_158 ->
   MAlonzo.Code.Once.SourcePath.T_SrcPath_60 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  T_CovR_2076 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_accR_2114 = erased
+  T_CovR_2078 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_accR_2116 = erased
 -- Once.LinCore.VCode.Arm.Walk.CoverRev.CR.accRB
-d_accRB_2142 ::
+d_accRB_2144 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
@@ -3382,5 +3382,5 @@ d_accRB_2142 ::
   MAlonzo.Code.Once.SourcePath.T_SrcPath_60 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  T_CovR_2076 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_accRB_2142 = erased
+  T_CovR_2078 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_accRB_2144 = erased

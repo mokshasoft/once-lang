@@ -323,7 +323,7 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                                                          (coe
                                                             MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                                                             (coe
-                                                               MAlonzo.Code.Once.LinCore.VCode.Passes.NodeDecided.d_nodesOK'63'_1792
+                                                               MAlonzo.Code.Once.LinCore.VCode.Passes.NodeDecided.d_nodesOK'63'_1894
                                                                (coe v0) (coe v1) (coe v2) (coe v3))
                                                             (coe ("yes" :: Data.Text.Text))
                                                             (coe ("no" :: Data.Text.Text)))
@@ -335,7 +335,7 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                                                                (coe
                                                                   MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                                                                   (coe
-                                                                     MAlonzo.Code.Once.LinCore.VCode.Passes.NodeDecided.d_lentRec'63'_1794
+                                                                     MAlonzo.Code.Once.LinCore.VCode.Passes.NodeDecided.d_lentRec'63'_1896
                                                                      (coe v0) (coe v1) (coe v2)
                                                                      (coe v3))
                                                                   (coe ("yes" :: Data.Text.Text))
@@ -371,7 +371,7 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                                                                            (coe
                                                                               MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                                                                               (coe
-                                                                                 MAlonzo.Code.Once.LinCore.VCode.Passes.WalkDecided.d_walkCov'63'_2330
+                                                                                 MAlonzo.Code.Once.LinCore.VCode.Passes.WalkDecided.d_walkCov'63'_2332
                                                                                  (coe v0) (coe v1)
                                                                                  (coe v2) (coe v3))
                                                                               (coe
@@ -631,12 +631,12 @@ d_pushLn_124 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
                (coe
                   du_pushYN_118
                   (coe
-                     MAlonzo.Code.Once.CCC.Codegen.PushCheck.d_pushOK'63'_1338 (coe v0)
+                     MAlonzo.Code.Once.CCC.Codegen.PushCheck.d_pushOK'63'_1326 (coe v0)
                      (coe
                         d_pushIm_102 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
                         (coe v6) (coe v7) (coe v8)))
                   (coe
-                     MAlonzo.Code.Once.CCC.Codegen.PushCheck.d_pushWhy_1712 (coe v0)
+                     MAlonzo.Code.Once.CCC.Codegen.PushCheck.d_pushWhy_1700 (coe v0)
                      (coe
                         d_pushIm_102 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
                         (coe v6) (coe v7) (coe v8))))

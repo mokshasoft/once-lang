@@ -45,7 +45,7 @@ open import Once.SourcePath using (SrcPath)
 
 module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
   open In U using (CIn)
-  open Lowering U ncty using (lowBlock; armOr; recWrap; listOr; listArm?; lentListArm?; walkArm?; lentWalkArm?; treeFoldLoop; named; listLoop; svCE; module WalkBack; backStep; oneWord; backCode; restored; ownedAfter; lentArmOr; lentBackOr; treeFreeOr; blockFun)
+  open Lowering U ncty using (lowBlock; armOr; recWrap; listOr; listArm?; lentListArm?; walkArm?; lentWalkArm?; treeFoldLoop; named; listLoop; svCE; module WalkBack; backStep; oneWord; backCode; restored; ownedAfter; lentArmOr; lentBackOr; treeFreeOr; treeCopyOr; treeCopy?; blockFun)
 
   -- a property of every function block `j`'s schemas make (`mkFun (e-fn (nameOf j))`, unfolded)
   Named : ℕ → (VFun ℕ → Set) → Set
@@ -128,6 +128,22 @@ module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
   treeFreeOr-p j F (just (p , qs)) d n h = n _ _ _
   treeFreeOr-p j F nothing         d n h = h
 
+  -- (drop D1) a tree's copy, the lent map's at the identity under the block's name
+  treeCopyOr-p : ∀ {P} j F m d → Named j P → P d → P (treeCopyOr j F m d)
+  treeCopyOr-p {P} j F m d n h = listOr-p {P} j true (treeCopy? j F m) d n h
+
+  -- the types whose copy may be a loop's
+  kcopy-p : ∀ {P} j T (e : CIn (blockᴵ (kcopy T))) → Named j P → P (lowBlock j (kcopy T) e) → P (blockFun j (kcopy T) e)
+  kcopy-p {P} j (μt F)   e n h = treeCopyOr-p {P} j F (treeOf F) (lowBlock j (kcopy (μt F)) e) n h
+  kcopy-p j One        e n h = h
+  kcopy-p j Zero       e n h = h
+  kcopy-p j (A ⊗t B)   e n h = h
+  kcopy-p j (A ⊕t B)   e n h = h
+  kcopy-p j (Ct l X)   e n h = h
+  kcopy-p j (Fn m g A B) e n h = h
+  kcopy-p j (Nu F)     e n h = h
+  kcopy-p j (Bt b)     e n h = h
+
   -- the types whose free may be a loop's
   kfree-p : ∀ {P} j T (e : CIn (blockᴵ (kfree T))) → Named j P → P (lowBlock j (kfree T) e) → P (blockFun j (kfree T) e)
   kfree-p {P} j (μt F)   e n h = treeFreeOr-p {P} j F (treeOf F) (lowBlock j (kfree (μt F)) e) n h
@@ -148,7 +164,7 @@ module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
   blockFun-p j (kbody1 _ _ _) e n h = h
   blockFun-p j (kbodyω _ _ _) e n h = h
   blockFun-p j (kobs _ _ _)   e n h = h
-  blockFun-p j (kcopy _)      e n h = h
+  blockFun-p {P} j (kcopy T)              e n h = kcopy-p {P} j T e n h
   blockFun-p j (ktr1 _ _ _)   e n h = h
   blockFun-p j (ktrω _ _ _)   e n h = h
   blockFun-p j (ktro _ _ _)   e n h = h
