@@ -35,7 +35,7 @@
 --             concrete code-address load and jump use.
 ------------------------------------------------------------------------
 
-open import Data.Nat.Base using (ℕ)
+open import Data.Nat.Base using (ℕ; suc)
 open import Data.Bool.Base using (Bool; false)
 open import Data.Maybe.Base using (Maybe; just)
 open import Data.Product using (Σ; _×_; _,_)
@@ -224,7 +224,7 @@ chain-compiled {hv} prog fs s n {cf} {cl} cc nf pc′ = record
   ; pc-off = pc′
   ; ret-eq = Relation.Binary.PropositionalEquality.subst
                (λ a → RetAddrs (blk-off prog) (memory s) (link-claim s) (flink fs) (frames-of a) (AllocState.marks a) (fret fs))
-               (sym (Data.Product.proj₂ (AbstractExec.chain-alloc {FS} n (next-heap-ref (falloc fs))
+               (sym (Data.Product.proj₂ (AbstractExec.chain-alloc {FS} n (suc (next-heap-ref (falloc fs)))
                        (readReg (regs (floc fs)) cf) (readReg (regs (floc fs)) cl) (floc fs) (falloc fs))))
                (ret-eq cc)
   ; code-eq = code-eq cc }

@@ -2924,6 +2924,21 @@ module AbstractExec {FS : FrameSemantics} where
           (chain-alloc-upd n f nx l (proj₁ (freeBlock v s al)) (proj₂ (freeBlock v s al)) k)
   step-alloc-upd n f v l true  false nothing   s al k = refl
 
+  -- (plan 0.159) a block the gate admits is a heap pointer, so it is its own block
+  self-block : ∀ n v bs fr → baseAt n v bs fr ≡ true → sameBlock (heapRefOf v) (heapRefOf v) ≡ true
+  self-block n (SV-Ptr (AtDynamic hl)) bs fr e = ≡ᵇ-refl (HeapRef.ref-id (HeapLocation.heap-ref hl))
+  self-block n (SV-Ptr (AtStack _ _)) bs fr ()
+  self-block n (SV-Tag _) bs fr ()
+  self-block n (SV-Lit _ _) bs fr ()
+  self-block n (SV-Code _) bs fr ()
+
+  -- ★ plan 0.159: a chain of one live block, with any fuel left, is the free of that block (the hand's FREE2 is the
+  -- chain code at first = last)
+  chain-one : ∀ n f v s (al : AllocState {FS}) → baseOk n v al ≡ true → chainFree n (suc f) v v s al ≡ freeBlock v s al
+  chain-one n f v s al e =
+    trans (cong (λ g → chainStep n f v v g (sameBlock (heapRefOf v) (heapRefOf v)) (linkOf v s) s al) e)
+          (cong (λ b → chainStep n f v v true b (linkOf v s) s al) (self-block n v (block-size al) (freed al) e))
+
 
   -- D527: what a load reads into register `r`, and what a store writes from it.
   -- Generic in the register; each form is the old fixed-operand form's
@@ -3032,9 +3047,11 @@ module AbstractExec {FS : FrameSemantics} where
   -- of anything but a live block's base: `Flat.free-ok`.)
   exec-abstract (instr-free-heap n) s alloc = freeBlock (readReg (regs s) Input1) s alloc
 
-  -- D633: the chain free, its walk's fuel the blocks so far
+  -- D633: the chain free, its walk's fuel the blocks so far and one: every block it frees is one handed out (below the
+  -- counter), so the counter bounds the walk; the one more is the last block's, reached with no link left to follow,
+  -- so a chain of one block is the free of that block whatever the counter (plan 0.159: a free is a chain of one)
   exec-abstract (instr-free-chain n f l) s alloc =
-    chainFree n (AllocState.next-heap-ref alloc) (readReg (regs s) f) (readReg (regs s) l) s alloc
+    chainFree n (suc (AllocState.next-heap-ref alloc)) (readReg (regs s) f) (readReg (regs s) l) s alloc
 
   -- plan 0.159 C3: this machine reuses no block, so its free lists are empty: the head taken is null, the one
   -- given back is dropped; the bump is the allocation

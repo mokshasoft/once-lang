@@ -27,7 +27,7 @@ open import Data.Bool.Base using (Bool; true; false; _∨_; not)
 open import Once.SigOp.Info using (SigOpInfo; effect; EffectShape; Pure; Halts; Emits; Answers)
 open import Once.Type using (fits-int; fits-float)
 open import Data.Product.Base using (proj₁; proj₂)
-open import Data.Nat.Base using (ℕ)
+open import Data.Nat.Base using (ℕ; suc)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans)
 
 open import Once.CCC.FrameSemantics using (FrameSemantics)
@@ -152,7 +152,7 @@ module LeftPres {FS : FrameSemantics} where
   abs-left (instr-free-heap n) s alloc = refl
   abs-left (instr-room n) s alloc = refl
   -- D633: the chain free writes the heap, or faults
-  abs-left (instr-free-chain n cf cl) s alloc = chain-keeps lft (λ _ _ → refl) (λ _ → refl) n (AllocState.next-heap-ref alloc) (readReg (regs s) cf) (readReg (regs s) cl) s alloc
+  abs-left (instr-free-chain n cf cl) s alloc = chain-keeps lft (λ _ _ → refl) (λ _ → refl) n (suc (AllocState.next-heap-ref alloc)) (readReg (regs s) cf) (readReg (regs s) cl) s alloc
   abs-left (instr-ctrl c) s alloc = refl
   abs-left (instr-list k) s alloc = Once.CCC.Machine.ListOpKeeps.list-keeps lft (λ _ _ → refl) (λ _ _ _ → refl) (λ _ → refl) k s alloc
 
@@ -396,7 +396,7 @@ module FaultPres {FS : FrameSemantics} where
   abs-fault (instr-free-heap n) s alloc _ = refl
   abs-fault (instr-room n) s alloc _ = refl
   abs-fault (instr-free-chain n cf cl) s alloc h =
-    chain-flt n (AllocState.next-heap-ref alloc) (readReg (regs s) cf) (readReg (regs s) cl) s alloc h
+    chain-flt n (suc (AllocState.next-heap-ref alloc)) (readReg (regs s) cf) (readReg (regs s) cl) s alloc h
   abs-fault (instr-reg-op op) s alloc _ = refl
   abs-fault (instr-ctrl c) s alloc _ = refl
   abs-fault (instr-list (l-link r h)) s alloc hp = link-flt {s} {proj₁ (exec-abstract (instr-list (l-link r h)) s alloc)} (Once.CCC.Machine.ListOpKeeps.LinkOr.link-or {FS} LocState.halted (λ _ → refl) flt (λ _ _ _ → refl) r h s alloc) hp

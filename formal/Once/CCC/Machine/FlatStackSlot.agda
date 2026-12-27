@@ -30,7 +30,7 @@ module Once.CCC.Machine.FlatStackSlot (FS : FrameSemantics) where
 
 open import Once.CCC.Label using (LabelId)
 
-open import Data.Nat.Base using (ℕ)
+open import Data.Nat.Base using (ℕ; suc)
 open import Data.Bool.Base using (Bool; true; false)
 open import Once.Type using (fits-int; fits-float)
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -172,7 +172,7 @@ flat-same-frames (instr-free-chain n cf cl) prog fs ff =
   straight-keeps (λ t → SameFrames t fs) (instr-free-chain n cf cl) fs
     (mkSameFrames (cong frame-slots ca) (cong saved-frames ca) refl (cong current-frame ca) (cong marks ca)) (mkSameFrames refl refl refl refl refl)
   where
-    ca = proj₂ (chain-alloc _ (AllocState.next-heap-ref (falloc fs)) (readReg (regs (floc fs)) cf) (readReg (regs (floc fs)) cl) (floc fs) (falloc fs))
+    ca = proj₂ (chain-alloc _ (suc (AllocState.next-heap-ref (falloc fs))) (readReg (regs (floc fs)) cf) (readReg (regs (floc fs)) cl) (floc fs) (falloc fs))
 
 -- (`flat-stack-slot`, the single-field projection, is GONE: `SegWF` carries the
 -- whole frame stack now, so every consumer wants `flat-same-frames` itself.)

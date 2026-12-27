@@ -270,7 +270,7 @@ exec-other (instr-alloc-heap ar n)     s al o = other-refl _ s
 exec-other (instr-reg-op op)        s al o = other-refl _ s
 exec-other (instr-ctrl c)           s al o = other-refl _ s
 exec-other (instr-free-heap n)      s al o = other-refl _ s
-exec-other (instr-free-chain n cf cl)     s al o = by-eq _ s (proj₁ (exec-abstract (instr-free-chain n cf cl) s al)) (chain-stack n (AllocState.next-heap-ref al) (readReg (regs s) cf) (readReg (regs s) cl) s al)
+exec-other (instr-free-chain n cf cl)     s al o = by-eq _ s (proj₁ (exec-abstract (instr-free-chain n cf cl) s al)) (chain-stack n (suc (AllocState.next-heap-ref al)) (readReg (regs s) cf) (readReg (regs s) cl) s al)
 exec-other (instr-room k)           s al o = other-refl _ s
 exec-other (instr-list k)           s al o = by-eq _ s (proj₁ (exec-abstract (instr-list k) s al)) (Once.CCC.Machine.ListOpKeeps.list-keeps stackMem (λ _ _ → refl) (λ _ _ _ → refl) (λ _ → refl) k s al)
 
@@ -474,7 +474,7 @@ exec-slot b (instr-alloc-heap ar n)     s al o = refl
 exec-slot b (instr-reg-op op)        s al o = refl
 exec-slot b (instr-ctrl c)           s al o = refl
 exec-slot b (instr-free-heap n)      s al o = refl
-exec-slot b (instr-free-chain n cf cl)     s al o = cong (λ m → m (current-frame al) b) (chain-stack n (AllocState.next-heap-ref al) (readReg (regs s) cf) (readReg (regs s) cl) s al)
+exec-slot b (instr-free-chain n cf cl)     s al o = cong (λ m → m (current-frame al) b) (chain-stack n (suc (AllocState.next-heap-ref al)) (readReg (regs s) cf) (readReg (regs s) cl) s al)
 exec-slot b (instr-room k)           s al o = refl
 exec-slot b (instr-list k)           s al o = cong (λ m → m (current-frame al) b) (Once.CCC.Machine.ListOpKeeps.list-keeps stackMem (λ _ _ → refl) (λ _ _ _ → refl) (λ _ → refl) k s al)
 
@@ -522,7 +522,7 @@ exec-saved (instr-alloc-heap ar n)   s al = refl
 exec-saved (instr-reg-op op)      s al = refl
 exec-saved (instr-ctrl c)         s al = refl
 exec-saved (instr-free-heap n)    s al = refl
-exec-saved (instr-free-chain n cf cl)   s al = cong savedOf (proj₂ (chain-alloc n (AllocState.next-heap-ref al) (readReg (regs s) cf) (readReg (regs s) cl) s al))
+exec-saved (instr-free-chain n cf cl)   s al = cong savedOf (proj₂ (chain-alloc n (suc (AllocState.next-heap-ref al)) (readReg (regs s) cf) (readReg (regs s) cl) s al))
 exec-saved (instr-room k)         s al = refl
 exec-saved (instr-list k)      s al = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ savedOf (λ _ _ _ → refl) k s al
 

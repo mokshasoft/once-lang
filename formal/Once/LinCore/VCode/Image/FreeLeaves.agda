@@ -369,7 +369,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   q-s n (x-tag _ _)                  = tt
   q-s n (x-code _ _)                 = tt
   q-s n (x-alloc _ _ _)              = tt
-  q-s n (x-free _)                   = tt
+  q-s n (x-free _ _ _)                   = tt
   q-s n (x-chain _ _ _)                  = tt
   q-s n (x-sig (p , _))              = λ ext → not-true (free n) (λ e → t≢f (trans (sym (p e)) (external-not-internal ext)))
   q-s n (x-fn (p , _))               = (λ { _ fc-fn → p }) , (λ { (wd-push ()) ; (wd-pop _ ()) })

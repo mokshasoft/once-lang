@@ -327,7 +327,7 @@ module Step (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
           pc = fpc fs
           O = readReg (LocState.regs s) cf
           I = readReg (LocState.regs s) cl
-          N = AllocState.next-heap-ref al
+          N = suc (AllocState.next-heap-ref al)
           BI = base-of al k I eb
           t = b-ref BI
           nfw : LocState.faulted (proj₁ (AE.chainFree k N O (blk t) s al)) ≡ false
