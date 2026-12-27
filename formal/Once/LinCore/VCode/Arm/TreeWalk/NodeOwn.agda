@@ -76,7 +76,7 @@ module NO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Arm.Monoid.Trace.T fmt ans bw {FS} U ncty wordOf ldConst fr P using (load-ok)
   open Once.LinCore.VCode.Arm.Recursion.Sunk.SL fmt ans bw {FS} U ncty wordOf ldConst fr P using (resL)
   open Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (tag-tree; steps-∘; kept-same)
-  open TS {FS} U ncty wordOf ldConst fr P using (module Terms)
+  open TS {FS} U ncty wordOf ldConst fr P using (module Out)
   open Lowering U ncty using (module TreeSumCode; module TreeNames; module TreeRead; cellOff; noLeaf)
 
   -- (entered frames keep the blocks' sizes)
@@ -84,11 +84,13 @@ module NO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   size-enterN Data.Nat.zero a y = refl
   size-enterN (suc k) a y = size-enterN k a y
 
-  module Node (lok : LitOK) (oV : OpC) (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp)
-              (x wC p : ℕ) (qs : List ℕ) (add : Sig) (addA : isAdd add ≡ true) (n : ℕ) (ks : List ℕ) where
+  module Node (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp)
+              (x wC p : ℕ) (qs : List ℕ)
+              -- the carried part (the sum's accumulator, `TermsRun.TS.Out.AccH`; none, a walk with no terms), kept off it
+              (Ac : ⟦ int ⟧b → Env → Set) (ac-set : ∀ {A} e y w → ¬ y ≡ TreeNames.acc x → Ac A e → Ac A (set e y w)) where
     open TreeNames x using (acc; flds; l)
     module R = TreeRead true x wC p qs [] noLeaf (acc ∷ [])
-    open TreeSumCode true x wC p qs add using (terms)
+    open Out frm bl st x using (TsOut; module TsOut)
 
     -- the node block's tail: the waiting children's pushes, then the link, the first child's load and the branch
     stepO : VCode ℕ
@@ -107,7 +109,7 @@ module NO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         m′   : Mem
         run  : stepsS P N (vstate frm bl cd e₀ m₀ st) ≡ vstate frm bl (if isNil vp then popC else nodeC) e′ m′ st
         xE   : e′ x ≡ just (treeW θ vp)
-        accE : e′ acc ≡ just (wordOf {int} (accT ts A))
+        accE : Ac (accT ts A) e′
         lE   : e′ l ≡ just (cellPtr ci)
         keepE : ∀ y → y < flds → ¬ y ≡ acc → ¬ y ≡ x → ¬ y ≡ l → e′ y ≡ e₀ y
         stk  : Stk a₀ M rs m′
@@ -133,27 +135,22 @@ module NO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     llt = s≤s (s≤s (Data.Nat.Properties.m≤n+m x 4))
 
     -- ★★ THE OWNED NODE BLOCK'S RUN
-    node-own : ∀ (ci : Id) (H : ℕ → W) (ss : Syms) (sym-ok : ∀ {k b h} → (k , (b , h)) ∈ ss → OwnF ks n k → H k ≡ wordOf {b} h)
-             → ∀ es {ts} → Vals (σS ss) es ts → all (own ks n) es ≡ true → all plainE es ≡ true
-             → ∀ c {cd c″} → terms es c (λ _ → R.D.nextC) ≡ just (cd , c″) → flds + n ≤ c
+    -- (over the node's terms' run `O1`: the sum's `TermsRun.terms-run`, a walk with no terms `terms-nil`)
+    node-own : ∀ (ci : Id) {cd : VCode ℕ}
              → ∀ (popC nodeC : VCode ℕ) → blockAt bl 1 ≡ just (vblock [] nodeC) → blockAt bl 2 ≡ just (vblock [] popC)
-             → ∀ (e₀ : Env) m {A} θ {a₀ M} pend base kidsQ vp {lw} → e₀ x ≡ just (cellPtr ci) → e₀ acc ≡ just (wordOf {int} A)
-             → e₀ l ≡ just lw
-             → (∀ {j} → OwnF ks n j → LocState.heapMem (Mem.loc m) (cellLoc ci (cellOff wC j)) ≡ just (H j))
+             → ∀ (e₀ : Env) m {ts A} θ {a₀ M} pend base kidsQ vp {lw} → TsOut cd R.D.nextC e₀ m (Ac (accT ts A))
+             → e₀ x ≡ just (cellPtr ci) → e₀ l ≡ just lw
              → KidsAt (LocState.heapMem (Mem.loc m)) ci θ wC qs kidsQ
              → LocState.heapMem (Mem.loc m) (cellLoc ci (cellOff wC p)) ≡ just (treeW θ vp)
              → cellOff wC p ≡ suc p
              → M (serial ci) ≡ false → 0 < AllocState.block-size a₀ (serial ci)
              → Stk a₀ M (stkW θ pend ++ base) m
              → NOut cd e₀ m popC nodeC vp θ ts A a₀ M (stkW θ (pushK kidsQ pend) ++ base) ci lw
-    node-own ci H ss sym-ok es {ts} V ow pl c {cd} {c″} tcE flc popC nodeC b1 b2 e₀ m {A} θ {a₀} {M} pend base kidsQ vp {lw}
-             ex ea el hO KA hp offP fr0 bs0 S = record
+    node-own ci {cd} popC nodeC b1 b2 e₀ m {ts} {A} θ {a₀} {M} pend base kidsQ vp {lw}
+             O1 ex el KA hp offP fr0 bs0 S = record
       { N = NN ; e′ = e₅ ; m′ = m₅ ; run = RUN ; xE = XE ; accE = ACC ; lE = LE ; keepE = KEEP ; stk = STK
       ; hpW = HPW ; hpO = HPO ; log = LOG ; tr = TR }
       where
-        open Terms lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st true x wC p qs add addA n ks ci H using (TsOut; module TsOut; terms-run)
-        O1 : TsOut cd R.D.nextC e₀ m ts A
-        O1 = terms-run ss sym-ok es V ow pl c (λ _ → R.D.nextC) tcE flc e₀ m ex ea hO (Stk.hlt S)
         e₁ : Env
         e₁ = TsOut.e′ O1
         m₁ : Mem
@@ -230,8 +227,8 @@ module NO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         RUN = steps-∘ (TsOut.N O1) (PzOut.N O2 + 4) σ₀ σ₁ σ₆ R1 (steps-∘ (PzOut.N O2) 4 σ₁ σ₂ σ₆ (PzOut.run O2) R3)
         XE : e₅ x ≡ just (treeW θ vp)
         XE = set-hit e₄ x w
-        ACC : e₅ acc ≡ just (wordOf {int} (accT ts A))
-        ACC = trans (set-miss e₄ x w acc (λ q → x≢acc (sym q))) (trans (set-miss e₁ l (cellPtr ci) acc (λ q → l≢acc (sym q))) (TsOut.accE O1))
+        ACC : Ac (accT ts A) e₅
+        ACC = ac-set e₄ x w x≢acc (ac-set e₁ l (cellPtr ci) l≢acc (TsOut.hold O1))
         LE : e₅ l ≡ just (cellPtr ci)
         LE = trans (set-miss e₄ x w l l≢x) (set-hit e₁ l (cellPtr ci))
         KEEP : ∀ y → y < flds → ¬ y ≡ acc → ¬ y ≡ x → ¬ y ≡ l → e₅ y ≡ e₀ y

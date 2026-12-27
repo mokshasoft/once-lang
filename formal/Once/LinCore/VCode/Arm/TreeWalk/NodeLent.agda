@@ -73,7 +73,7 @@ module NL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; tr-+; tr-step; steps-+; res-at)
   open Once.LinCore.VCode.Arm.Monoid.Trace.T fmt ans bw {FS} U ncty wordOf ldConst fr P using (load-ok)
   open Once.LinCore.VCode.Arm.Recursion.Sunk.SL fmt ans bw {FS} U ncty wordOf ldConst fr P using (resL)
-  open TS {FS} U ncty wordOf ldConst fr P using (module Terms)
+  open TS {FS} U ncty wordOf ldConst fr P using (module Terms; module Out)
   open Lowering U ncty using (module TreeSumCode; module TreeNames; module TreeRead; cellOff; noLeaf)
 
   -- the tag test of a tree's word: whether it is nil
@@ -171,8 +171,9 @@ module NL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     node-lent ci H ss sym-ok es {ts} V ow pl c {cd} {c″} tcE flc popC nodeC b1 b2 e₀ m {A} θ {a₀} {M} pend base kidsQ vp ex ea hO KA hp S = record
       { N = NN ; e′ = e₃ ; m′ = m₃ ; run = RUN ; xE = XE ; accE = ACC ; keepE = KEEP ; stk = STK ; same = SAME ; tr = TR }
       where
-        open Terms lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st false x wC p qs add addA n ks ci H using (TsOut; module TsOut; terms-run)
-        O1 : TsOut cd R.D.nextC e₀ m ts A
+        open Terms lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st false x wC p qs add addA n ks ci H using (terms-run)
+        open Out frm bl st x using (TsOut; module TsOut; AccH)
+        O1 : TsOut cd R.D.nextC e₀ m (AccH (accT ts A))
         O1 = terms-run ss sym-ok es V ow pl c (λ _ → R.D.nextC) tcE flc e₀ m ex ea hO (Stk.hlt S)
         e₁ : Env
         e₁ = TsOut.e′ O1
@@ -232,7 +233,7 @@ module NL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         XE : e₃ x ≡ just (treeW θ vp)
         XE = set-hit e₁ x w
         ACC : e₃ acc ≡ just (wordOf {int} (accT ts A))
-        ACC = trans (set-miss e₁ x w acc (λ q → x≢acc (sym q))) (TsOut.accE O1)
+        ACC = trans (set-miss e₁ x w acc (λ q → x≢acc (sym q))) (TsOut.hold O1)
         KEEP : ∀ y → y < flds → ¬ y ≡ acc → ¬ y ≡ x → e₃ y ≡ e₀ y
         KEEP y lt na nx = trans (set-miss e₁ x w y nx) (TsOut.keepE O1 y lt na)
         STK : Stk a₀ M (stkW θ (pushK kidsQ pend) ++ base) m₃

@@ -77,6 +77,28 @@ module TS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Arm.TreeWalk.TermRun.TM fmt ans bw {FS} U ncty wordOf ldConst fr P using (OwnF; module Term)
   open Lowering U ncty using (module TreeSumCode; module TreeNames; svCE; envF; readsF; seqI)
 
+  -- ★ the terms' run's outcome, over the node's registers (`x`) alone
+  module Out (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (x : ℕ) where
+    open TreeNames x using (acc; flds)
+
+    -- ★ what a node's terms' run gives: `H` of the registers after (the carried part: the sum's accumulator, `AccH`;
+    -- a walk with no terms carries none)
+    record TsOut (cd K : VCode ℕ) (e₀ : Env) (m₀ : Mem) (H : Env → Set) : Set where
+      field
+        N    : ℕ
+        e′   : Env
+        m′   : Mem
+        run  : stepsS P N (vstate frm bl cd e₀ m₀ st) ≡ vstate frm bl K e′ m′ st
+        hold : H e′
+        keepE : ∀ y → y < flds → ¬ y ≡ acc → e′ y ≡ e₀ y
+        kept : Kept m₀ m′
+        stk  : ∀ f j → LocState.stackMem (Mem.loc m′) f j ≡ LocState.stackMem (Mem.loc m₀) f j
+        tr   : Tr N (vstate frm bl cd e₀ m₀ st)
+
+    -- the sum's carried part: the accumulator holds `A`
+    AccH : ⟦ int ⟧b → Env → Set
+    AccH A e = e acc ≡ just (wordOf {int} A)
+
   -- `x` the node; `own` whether the walk owns the tree; `p`, `qs` its children's fields
   module Terms (lok : LitOK) (oV : OpC) (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp)
                (own? : Bool) (x wC p : ℕ) (qs : List ℕ) (add : Sig) (addA : isAdd add ≡ true)
@@ -94,6 +116,7 @@ module TS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     x≢acc q = Data.Nat.Properties.<-irrefl q (Data.Nat.Properties.m<n+m x (Data.Nat.Properties.0<1+n {3}))
 
     open Term lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x flds wC n ks i H acc xlt alt add addA using (HeapO; TOut; module TOut; term-run)
+    open Out frm bl st x using (TsOut; module TsOut; AccH)
 
     -- the code's loads are `ldsC`'s
     lds-eq : ∀ R K → loads R K ≡ ldsC x flds wC R K
@@ -101,17 +124,11 @@ module TS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     lds-eq (j ∷ R) K = cong (vld (flds + j) x (Lowering.cellOff U ncty wC j) ⨾_) (lds-eq R K)
       where _ = 0
 
-    record TsOut (cd K : VCode ℕ) (e₀ : Env) (m₀ : Mem) (ts : List ⟦ int ⟧b) (A : ⟦ int ⟧b) : Set where
-      field
-        N    : ℕ
-        e′   : Env
-        m′   : Mem
-        run  : stepsS P N (vstate frm bl cd e₀ m₀ st) ≡ vstate frm bl K e′ m′ st
-        accE : e′ acc ≡ just (wordOf {int} (accT ts A))
-        keepE : ∀ y → y < flds → ¬ y ≡ acc → e′ y ≡ e₀ y
-        kept : Kept m₀ m′
-        stk  : ∀ f j → LocState.stackMem (Mem.loc m′) f j ≡ LocState.stackMem (Mem.loc m₀) f j
-        tr   : Tr N (vstate frm bl cd e₀ m₀ st)
+    -- ★ no terms: no step, whatever is carried kept
+    terms-nil : ∀ c k {cd c″} → terms [] c k ≡ just (cd , c″) → ∀ (e₀ : Env) m (H : Env → Set) → H e₀
+              → LocState.halted (Mem.loc m) ≡ false → TsOut cd (k c″) e₀ m H
+    terms-nil c k refl e₀ m H h hm = record
+      { N = 0 ; e′ = e₀ ; m′ = m ; run = refl ; hold = h ; keepE = λ _ _ _ → refl ; kept = kept-refl m hm ; stk = λ _ _ → refl ; tr = λ _ () }
 
     -- ★★ THE TERMS' RUN
     terms-run : ∀ (ss : Syms) (sym-ok : ∀ {k b h} → (k , (b , h)) ∈ ss → OwnF ks n k → H k ≡ wordOf {b} h)
@@ -119,25 +136,25 @@ module TS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               → ∀ c k {cd c″} → terms es c k ≡ just (cd , c″) → flds + n ≤ c
               → ∀ (e₀ : Env) m {A} → e₀ x ≡ just (cellPtr i) → e₀ acc ≡ just (wordOf {int} A) → HeapO m
               → LocState.halted (Mem.loc m) ≡ false
-              → TsOut cd (k c″) e₀ m ts A
+              → TsOut cd (k c″) e₀ m (AccH (accT ts A))
     terms-run ss sym-ok [] v[] ow pl c k refl flc e₀ m ex ea hO hm = record
-      { N = 0 ; e′ = e₀ ; m′ = m ; run = refl ; accE = ea ; keepE = λ _ _ _ → refl ; kept = kept-refl m hm ; stk = λ _ _ → refl ; tr = λ _ () }
+      { N = 0 ; e′ = e₀ ; m′ = m ; run = refl ; hold = ea ; keepE = λ _ _ _ → refl ; kept = kept-refl m hm ; stk = λ _ _ → refl ; tr = λ _ () }
     terms-run ss sym-ok (e ∷ es) {t ∷ ts} (v∷ {x = mbase .t} mt V) ow pl c k {cd} {c″} h flc e₀ m {A} ex ea hO hm =
       go (svCE e (envF flds) c) refl h
       where
-        go : ∀ mc → svCE e (envF flds) c ≡ mc → termAt e es k mc ≡ just (cd , c″) → TsOut cd (k c″) e₀ m (t ∷ ts) A
+        go : ∀ mc → svCE e (envF flds) c ≡ mc → termAt e es k mc ≡ just (cd , c″) → TsOut cd (k c″) e₀ m (AccH (accT (t ∷ ts) A))
         go (just (is , (v ∷ []) , c′)) eqC h′ = go2 (terms es c′ k) refl h′
           where
             T1 : ∀ K → TOut K is v e₀ m (readsF e []) t A c c′
             T1 K = term-run ss sym-ok e mt (∧-l (own ks n e) ow) (∧-l (plainE e) pl) c eqC flc K e₀ m ex ea hO hm
             go2 : ∀ r → terms es c′ k ≡ r
                 → Data.Maybe.Base.map (λ q → loads (readsF e []) (seqI is (vop add (v ∷ acc ∷ []) (acc ∷ []) ⨾ proj₁ q)) , proj₂ q) r ≡ just (cd , c″)
-                → TsOut cd (k c″) e₀ m (t ∷ ts) A
+                → TsOut cd (k c″) e₀ m (AccH (accT (t ∷ ts) A))
             go2 (just (cd′ , .c″)) eR refl = record
               { N = TOut.N O + TsOut.N O₂ ; e′ = TsOut.e′ O₂ ; m′ = TsOut.m′ O₂
               ; run = trans (cong (λ cd₀ → stepsS P (TOut.N O + TsOut.N O₂) (vstate frm bl cd₀ e₀ m st)) LE)
                         (trans (steps-+ (TOut.N O) (TsOut.N O₂) _) (trans (cong (stepsS P (TsOut.N O₂)) (TOut.run O)) (TsOut.run O₂)))
-              ; accE = TsOut.accE O₂
+              ; hold = TsOut.hold O₂
               ; keepE = λ y lt ne → trans (TsOut.keepE O₂ y lt ne) (TOut.keepE O y lt ne)
               ; kept = kept-trans (TOut.kept O) (TsOut.kept O₂)
               ; stk = λ f j → trans (TsOut.stk O₂ f j) (TOut.stk O f j)
@@ -149,7 +166,7 @@ module TS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                 LE : loads (readsF e []) (seqI is (vop add (v ∷ acc ∷ []) (acc ∷ []) ⨾ cd′))
                    ≡ ldsC x flds wC (readsF e []) (seqI is (vop add (v ∷ acc ∷ []) (acc ∷ []) ⨾ cd′))
                 LE = lds-eq (readsF e []) _
-                O₂ : TsOut cd′ (k c″) (TOut.e′ O) (TOut.m′ O) ts (t ⊕ A)
+                O₂ : TsOut cd′ (k c″) (TOut.e′ O) (TOut.m′ O) (AccH (accT ts (t ⊕ A)))
                 O₂ = terms-run ss sym-ok es V (∧-r (own ks n e) ow) (∧-r (plainE e) pl) c′ k eR
                        (Data.Nat.Properties.≤-trans flc (TOut.up O)) (TOut.e′ O) (TOut.m′ O)
                        (trans (TOut.keepE O x xlt x≢acc) ex) (TOut.accE O)
