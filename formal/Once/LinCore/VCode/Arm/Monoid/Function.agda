@@ -359,6 +359,11 @@ module C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
       (cong (Machine.retS {FS} {ℕ} Data.Nat._≟_ ldConst fr (vstate frm bl (ret (res ∷ [])) e m (susp b bl₀ e₀ c rs ∷ st)) (susp b bl₀ e₀ c rs ∷ st))
             (trans (cong (maybe′ (λ w′ → maybe′ (λ ws → just (w′ ∷ ws)) nothing (gets e [])) nothing) ew) refl))
 
+  -- …returning no word (a tree's free): the caller's names as it left them
+  ret0-step : ∀ frm bl (e : Env) m b bl₀ e₀ c st → LocState.halted (Mem.loc m) ≡ false
+            → stepS P (vstate frm bl (ret []) e m (susp b bl₀ e₀ c [] ∷ st)) ≡ vstate b bl₀ c e₀ (leaveM frm m) st
+  ret0-step frm bl e m b bl₀ e₀ c st h = step-run refl h
+
   -- a running machine's call of a function it finds
   call-step : ∀ frm bl c st f as rs (e : Env) m {F ws} → findFn P (e-fn f) ≡ just F → gets e as ≡ just ws
             → LocState.halted (Mem.loc m) ≡ false
