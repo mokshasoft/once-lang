@@ -48,7 +48,7 @@ module TWC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; stepsS; findFn; Susp; susp; ∅; enterM)
   open Once.LinCore.VCode.Machine.Leave fmt {FS} ldConst fr using (leaveM-ok)
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (Freed; module Freed; step+)
-  open Once.LinCore.VCode.Arm.Monoid.Function.C fmt ans bw {FS} U ncty wordOf ldConst fr P using (ret-step; call-step)
+  open Once.LinCore.VCode.Arm.Monoid.Function.C fmt ans bw {FS} U ncty wordOf ldConst fr P using (ret-step; ret0-step; call-step)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; tr-+)
   open Once.LinCore.VCode.Arm.Walk.Loop.WL fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-then; steps-then)
 
@@ -92,3 +92,40 @@ module TWC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
       RT : stepS P σR ≡ vstate frm₀ bl₀ cK (set e₀ r w) mF st₀
       RT = trans (ret-step (fr F) (VFun.blocks F) acc e′ m′ frm₀ bl₀ e₀ cK (r ∷ []) st₀ ea (Freed.f-hlt FD))
                  (cong (λ q → vstate frm₀ bl₀ cK (set e₀ r w) q st₀) (leaveM-ok (fr F) m′ mkm fsm))
+
+  -- ★ …of one answering nothing (a tree's free), from its body's run to `ret []`: the caller's names as they were
+  callNone : ∀ (F : VFun ℕ) (g : CanonicalName) → findFn P (e-fn g) ≡ just F
+           → ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ as ws {is}
+           → gets e₀ as ≡ just ws → LocState.halted (Mem.loc m₀) ≡ false
+           → (Σ ℕ λ N → Σ Env λ e′ → Σ Mem λ m′
+                → stepsS P N (vstate (fr F) (VFun.blocks F) (VFun.entry F) (sets ∅ (VFun.params F) ws) (enterM (fr F) m₀) (susp frm₀ bl₀ e₀ cK [] ∷ st₀))
+                  ≡ vstate (fr F) (VFun.blocks F) (ret []) e′ m′ (susp frm₀ bl₀ e₀ cK [] ∷ st₀)
+                × Freed (enterM (fr F) m₀) m′ is
+                × Tr N (vstate (fr F) (VFun.blocks F) (VFun.entry F) (sets ∅ (VFun.params F) ws) (enterM (fr F) m₀) (susp frm₀ bl₀ e₀ cK [] ∷ st₀)))
+           → Σ ℕ λ N → Σ Mem λ m′ → stepsS P N (vstate frm₀ bl₀ (vcall g as [] ⨾ cK) e₀ m₀ st₀) ≡ vstate frm₀ bl₀ cK e₀ m′ st₀
+             × Freed m₀ m′ is
+             × Tr N (vstate frm₀ bl₀ (vcall g as [] ⨾ cK) e₀ m₀ st₀)
+  callNone F g fF frm₀ bl₀ cK st₀ e₀ m₀ as ws {is} eg hm (N₁ , e′ , m′ , R1 , FD , TR) =
+    suc (N₁ + 1) , mF
+    , step+ (N₁ + 1) σ₀ σ₁ S1 (steps-then N₁ 1 σ₁ σR _ R1 (step+ 0 σR _ RT refl))
+    , record { f-miss = Freed.f-miss FD ; f-hit = Freed.f-hit FD ; f-M = Freed.f-M FD
+             ; f-al = cong (FlatMachine.leave-frame {FS}) (Freed.f-al FD) ; f-M-miss = Freed.f-M-miss FD
+             ; f-hlt = Freed.f-hlt FD ; f-log = Freed.f-log FD }
+    , tr-then S1 (λ _ → tt) (tr-+ TR (subst (Tr 1) (sym R1) (tr-then RT (λ _ → tt) (λ _ ()))))
+    where
+      stF = susp frm₀ bl₀ e₀ cK [] ∷ st₀
+      eP = sets ∅ (VFun.params F) ws
+      mE = enterM (fr F) m₀
+      σ₀ = vstate frm₀ bl₀ (vcall g as [] ⨾ cK) e₀ m₀ st₀
+      σ₁ = vstate (fr F) (VFun.blocks F) (VFun.entry F) eP mE stF
+      σR = vstate (fr F) (VFun.blocks F) (ret []) e′ m′ stF
+      S1 : stepS P σ₀ ≡ σ₁
+      S1 = call-step frm₀ bl₀ cK st₀ g as [] e₀ m₀ fF eg hm
+      fsm : AllocState.frame-slots (Mem.alloc m′) ≡ fr F
+      fsm = cong AllocState.frame-slots (Freed.f-al FD)
+      mkm : FlatMachine.by-call {FS} (AllocState.marks (Mem.alloc m′)) ≡ Data.Bool.Base.true
+      mkm = cong (λ a → FlatMachine.by-call {FS} (AllocState.marks a)) (Freed.f-al FD)
+      mF = mem (Mem.loc m′) (FlatMachine.leave-frame {FS} (Mem.alloc m′))
+      RT : stepS P σR ≡ vstate frm₀ bl₀ cK e₀ mF st₀
+      RT = trans (ret0-step (fr F) (VFun.blocks F) e′ m′ frm₀ bl₀ e₀ cK st₀ (Freed.f-hlt FD))
+                 (cong (λ q → vstate frm₀ bl₀ cK e₀ q st₀) (leaveM-ok (fr F) m′ mkm fsm))
