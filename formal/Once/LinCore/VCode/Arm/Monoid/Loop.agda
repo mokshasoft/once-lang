@@ -530,10 +530,10 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
                     (proj₂ (freeAll (b ∷ bs) (Mem.loc (withI (blk t) (withO (blk b) m))) (Mem.alloc m)))
   chain-run k (mem s al) b bs t lk lv pos u lt =
     trans (cong (λ g → if g then mem (proj₁ C) (proj₂ C) else _) gate)
-          (cong (λ r → mem (proj₁ r) (proj₂ r)) (walk-ok k (AllocState.next-heap-ref al) b bs t s′ al lk lv pos u (uniq-bound _ (b ∷ bs) u lt)))
+          (cong (λ r → mem (proj₁ r) (proj₂ r)) (walk-ok k (suc (AllocState.next-heap-ref al)) b bs t s′ al lk lv pos u (Data.Nat.Properties.m≤n⇒m≤1+n (uniq-bound _ (b ∷ bs) u lt))))
     where
       s′ = Mem.loc (withI (blk t) (withO (blk b) (mem s al)))
-      C = AbstractExec.chainFree {FS} k (AllocState.next-heap-ref al) (blk b) (blk t) s′ al
+      C = AbstractExec.chainFree {FS} k (suc (AllocState.next-heap-ref al)) (blk b) (blk t) s′ al
       lvt = Data.List.Relation.Unary.All.lookup lv (lnk-last (LocState.heapMem s) b bs t lk)
       gate : FlatMachine.gate-ok {FS} (instr-free-chain k Output Input1) s′ al ≡ true
       gate = cong₂ Data.Bool._∧_ (base-t k b al (proj₁ (Data.List.Relation.Unary.All.head lv)) (proj₂ (Data.List.Relation.Unary.All.head lv)) pos)

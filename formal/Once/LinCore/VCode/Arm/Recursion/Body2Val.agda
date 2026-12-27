@@ -34,7 +34,6 @@ open import Once.LinCore.Core.Values fmt bw using (MV; Id; mmu; minr)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (kidsOf)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
-open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (rets)
 open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOut; module RecOut)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; Syms; σS; w-bt; nodeIn; module Induction)
 open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt)
@@ -61,23 +60,27 @@ module B2V (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
            {E G} (fG : Flat G) (FI : FoldI fG E) (eE : MV E) (own : Bool)
            (x wC : ℕ) (i l : ℕ) (g : CanonicalName) (nils nodes : List SV) where
   open Lowering U ncty using (module TreeRecCode)
-  module TR = TreeRecCode own x wC 1 (i ∷ l ∷ []) g nils nodes rets
+  module TR = TreeRecCode own x wC 1 (i ∷ l ∷ []) g nils nodes
   open FoldI FI using (ansF; cntF; c; node-mtI)
   module NVm = Once.LinCore.VCode.Arm.Recursion.NodeVal.NVG fmt ans bw fG ansF cntF eE
 
-  -- ★ the node's values, at one node `(i₀ , p)` with R3's counter `n`
+  -- (`rets`: the node's one expression, the answer, at its value)
+  avR : Id → MV (LF∙ G (μt (Kone ⊕f G))) → ℕ → List (Σ LTy MV)
+  avR i₀ p n = (Bt int , ansF eE (mmu i₀ (minr p)) n) ∷ []
+
+  mtsR : ∀ i₀ p n → nodes ≡ c ∷ [] → Mts (NVm.nodeSyms p n) nodes (avR i₀ p n)
+  mtsR i₀ p n eN = subst (λ ns → Mts (NVm.nodeSyms p n) ns (avR i₀ p n)) (sym eN) (node-mtI eE i₀ p n Mts.∷ Mts.[])
+
+  -- ★ the node's values, at one node `(i₀ , p)` with R3's counter `n`, its expressions' values `avN` (`rets`: `mtsR`;
+  -- a pick: a, b and c's)
   module At (i₀ : Id) (p : MV (LF∙ G (μt (Kone ⊕f G)))) (n : ℕ)
-            (eN : nodes ≡ c ∷ []) (ky : Keyed (NVm.nodeSyms p n)) (rN : rngL nodes ≡ true)
+            {avN : List (Σ LTy MV)} (eN : Mts (NVm.nodeSyms p n) nodes avN) (ky : Keyed (NVm.nodeSyms p n)) (rN : rngL nodes ≡ true)
             (nR : ℕ) (r0 : rngL (proj₂ TR.split) ≡ true) (r1 : rngL (proj₁ TR.split) ≡ true) where
     ss : Syms
     ss = NVm.nodeSyms p n
 
-    -- the answer's value
-    avN : List (Σ LTy MV)
-    avN = (Bt int , ansF eE (mmu i₀ (minr p)) n) ∷ []
-
     mtsN : Mts ss nodes avN
-    mtsN = subst (λ ns → Mts ss ns avN) (sym eN) (node-mtI eE i₀ p n Mts.∷ Mts.[])
+    mtsN = eN
 
     module SPm = SP U ncty own x wC 1 (i ∷ l ∷ []) g nils nodes ss ky
     module XH = XS ss TR.b₀
@@ -129,21 +132,33 @@ module B2V (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
     module CK1 = CK U ncty own x wC 1 (i ∷ l ∷ []) g nils nodes (XH.Ext H) true 1 (TR.b₀ + nR)
     module X1 = XS (XH.Ext H) (TR.b₀ + nR)
 
-    cut1 : List SV × List SV
-    cut1 = TR.cutsK true 1 (TR.b₀ + nR) (proj₁ TR.split) []
+    -- (`rets`: the answer's expressions cut, `TreeRecCode.cutsK`)
+    cutR1 : List SV × List SV
+    cutR1 = TR.cutsK true 1 (TR.b₀ + nR) (proj₁ TR.split) []
 
-    R1 : X1.CutsR [] [] cut1 avN
-    R1 = CK1.cutsK-mt (XH.CutsR.mts SR) r1 [] [] cv[]
+    R1r : X1.CutsR [] [] cutR1 avN
+    R1r = CK1.cutsK-mt (XH.CutsR.mts SR) r1 [] [] cv[]
 
-    V1 : List BH
-    V1 = X1.CutsR.vs R1
+    -- ★ the last cuts `cut1`, the rest's values `avL` (`rets`: R1r; a pick: its test's cuts)
+    module L1 (cut1 : List SV × List SV) {avL : List (Σ LTy MV)} (R1 : X1.CutsR [] [] cut1 avL) where
+      V1 : List BH
+      V1 = X1.CutsR.vs R1
 
-    VC1 : Σ (List (Σ LTy MV)) λ avs → Mts (XH.Ext H) (proj₂ cut1) avs × AVs avs V1
-    VC1 = cv-mts (X1.CutsR.cv R1)
+      VC1 : Σ (List (Σ LTy MV)) λ avs → Mts (XH.Ext H) (proj₂ cut1) avs × AVs avs V1
+      VC1 = cv-mts (X1.CutsR.cv R1)
 
-    avs₁ : List (Σ LTy MV)
-    avs₁ = proj₁ VC1
+      avs₁ : List (Σ LTy MV)
+      avs₁ = proj₁ VC1
 
-    -- the rest's (the answer), over the held symbols and child 1's cuts'
-    mts1 : Mts (X1.Ext V1) (proj₁ cut1) avN
-    mts1 = X1.CutsR.mts R1
+      -- the rest's, over the held symbols and child 1's cuts'
+      mts1 : Mts (X1.Ext V1) (proj₁ cut1) avL
+      mts1 = X1.CutsR.mts R1
+
+  -- ★ the last cuts' values at every node: what a node function's stages are given (`rets`: R1r)
+  R1F : List SV × List SV → ℕ → Set
+  R1F cut1 nR = ∀ (i₀ : Id) (p : MV (LF∙ G (μt (Kone ⊕f G)))) (n : ℕ) {avN : List (Σ LTy MV)} (eN : Mts (NVm.nodeSyms p n) nodes avN) (ky : Keyed (NVm.nodeSyms p n))
+                  (rN : rngL nodes ≡ true) (r0 : rngL (proj₂ TR.split) ≡ true) (r1 : rngL (proj₁ TR.split) ≡ true)
+              → Σ (List (Σ LTy MV)) λ avL → At.X1.CutsR i₀ p n eN ky rN nR r0 r1 [] [] cut1 avL
+
+  R1r : ∀ nR → R1F (TR.cutsK true 1 (TR.b₀ + nR) (proj₁ TR.split) []) nR
+  R1r nR i₀ p n {avN} eN ky rN r0 r1 = avN , At.R1r i₀ p n eN ky rN nR r0 r1

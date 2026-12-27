@@ -48,7 +48,8 @@ open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt)
 open import Once.LinCore.VCode.Arm.Recursion.Moves fmt ans bw using (movOK)
 open import Data.List.Relation.Unary.All using (All)
 open import Relation.Nullary using (¬_)
-open import Once.LinCore.VCode.Arm.Recursion.NodeCode fmt bw using (module NC)
+open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Answer)
+open import Once.LinCore.VCode.Arm.Recursion.NodeCode fmt bw using (module NCG)
 import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Trace.Residue
@@ -128,9 +129,9 @@ module B2 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
     -- (L1) over a fold (`NodeVal.FoldI`: its answer word `ansW`) and the mode (`own`: the code's, `NodeCode.NC own`)
     module Code (fG : Flat G) {E : LTy} (FI : Once.LinCore.VCode.Arm.Recursion.NodeVal.FoldI fmt ans bw fG E) (own : Bool)
-                (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (lok : LitOK) (oV : OpC) where
+                (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (tl : Answer) (lok : LitOK) (oV : OpC) where
       open TC {FS} U ncty wordOf ldConst fr Pv fG using (tids; wC)
-      module N2 = NC U ncty own x wC 1 i l g nils nodes
+      module N2 = NCG U ncty own x wC 1 i l g nils nodes tl
       module TR = N2.TR
       open Lowering U ncty using (seqI; cellOff)
       open FlatMachine {FS} using (tag-test)
@@ -307,9 +308,9 @@ module B2 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         in w , subst (λ c → hpR R (cellLoc (place (θR R) i) (cellOff c j)) ≡ just w) (wp-wC N (Data.Nat.Properties.≤-trans (Data.Nat.Base.s≤s Data.Nat.Base.z≤n) lt))
                      (at-ord (NodeV.wp N) (NodeV.at N) nw) , sw
 
-      module At (j₀ j₁ : N2.J) where
+      module At (j₀ j₁ : N2.J) (t : N2.T) (cut1 : List SV × List SV) where
         Fn : VFun ℕ
-        Fn = N2.fun j₀ j₁
+        Fn = N2.fun j₀ (j₁ , t)
 
         blF : List (VBlock ℕ)
         blF = VFun.blocks Fn
@@ -319,7 +320,7 @@ module B2 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
         -- (the branch's name, past every other)
         tv : ℕ
-        tv = suc (proj₂ (proj₂ (proj₂ (proj₂ j₁))))
+        tv = proj₂ (proj₂ t)
 
         -- block `k`'s code
         bodyAt : ℕ → VCode ℕ

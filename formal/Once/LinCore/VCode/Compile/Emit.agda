@@ -627,7 +627,9 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
                                       else load-from-slot (sl s) ∷ instr-store Output (p-at (proj₂ b) j) ∷ [])
     insC (vaddr d p j)  = let b = base p in proj₁ b ++ into d (s-addr-at (proj₂ b) j)
     insC (valloc d j)   = if RegOps.alloc-any ro ∧ inReg d then instr-alloc-heap (gp d) j ∷ [] else instr-alloc-heap Output j ∷ put d
-    insC (vfree p j)    = get Input1 p ∷ instr-free-heap j ∷ []
+    -- (plan 0.159: a block freed is a chain of one, its first and its last the same — the hand's FREE2, two moves: its
+    -- link := the head, the head := it; no scratch word saved, no move into a fixed register)
+    insC (vfree p j)    = ldOr Input1 p ++ instr-free-chain j (regOr Input1 p) (regOr Input1 p) ∷ []
     insC (vfreec f l j) = ldOr Output f ++ ldOr Input1 l ++ instr-free-chain j (regOr Output f) (regOr Input1 l) ∷ []
     insC (vpush s)      = if inReg s then instr-ctrl (c-push (gp s)) ∷ [] else load-from-slot (sl s) ∷ instr-ctrl (c-push Output) ∷ []
     insC (vpushz p j)   = let b = base p in proj₁ b ++ instr-ctrl (c-push-at (proj₂ b) j) ∷ []

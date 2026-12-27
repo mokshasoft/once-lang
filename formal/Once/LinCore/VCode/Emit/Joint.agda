@@ -143,8 +143,8 @@ kp-free n = keeps-of (instr-free-heap n) (λ _ _ → refl) (λ _ _ → refl)
 -- (D650) the chain free marks blocks alone
 kp-chain : ∀ n cf cl → Keeps (instr-free-chain n cf cl)
 kp-chain n cf cl = keeps-of (instr-free-chain n cf cl)
-  (λ s al → cong AllocState.frame-slots (proj₂ (AbstractExec.chain-alloc {FS} n (AllocState.next-heap-ref al) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s al)))
-  (λ s al → cong AllocState.current-frame (proj₂ (AbstractExec.chain-alloc {FS} n (AllocState.next-heap-ref al) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s al)))
+  (λ s al → cong AllocState.frame-slots (proj₂ (AbstractExec.chain-alloc {FS} n (suc (AllocState.next-heap-ref al)) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s al)))
+  (λ s al → cong AllocState.current-frame (proj₂ (AbstractExec.chain-alloc {FS} n (suc (AllocState.next-heap-ref al)) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s al)))
 
 -- ★ D558: the flat `out-nz` — the frame kept; when it runs, the pc on by one
 nz-slots : ∀ v fs → AllocState.frame-slots (falloc (do-nz v fs)) ≡ AllocState.frame-slots (falloc fs)
@@ -1037,13 +1037,19 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
           go : ∀ b → Q (if b then instr-load (s-reg (Gp (col p))) Input1 else instr-load (s-word (p-slot (slot k B (col p)))) Input1)
           go true  = q₁
           go false = q₂
+      -- (plan 0.159: the chain of one, its ends the name's register or `Input1` loaded)
+      fq : ∀ {Q : AbstractInstr → Set} → (∀ src r → Q (instr-load src r)) → (∀ cf cl → Q (instr-free-chain j cf cl))
+         → ∀ b → All Q ((if b then [] else get Input1 p ∷ [])
+                         ++ (instr-free-chain j (if b then Gp (col p) else Input1) (if b then Gp (col p) else Input1) ∷ []))
+      fq {Q} ql qc true  = qc _ _ ∷ []
+      fq {Q} ql qc false = get-q {Q} (ql _ _) (ql _ _) ∷ qc _ _ ∷ []
       facts : KeepFacts (vfree p j) e m fs
       facts = record
         { k-def  = refl
-        ; k-str  = get-q {Straight} (st-load _ _) (st-load _ _) ∷ st-free j ∷ []
-        ; k-keep = get-q {Keeps} (kp-load _ _) (kp-load _ _) ∷ kp-free j ∷ []
+        ; k-str  = fq {Straight} st-load (λ _ _ → st-free-chain j) (col p <ᵇ k)
+        ; k-keep = fq {Keeps} kp-load (kp-chain j) (col p <ᵇ k)
         ; k-step = λ {Lin} {out} nsE us nm live →
-                     vfree-step p j e m fs {Lin} {out} {x} ep (us p (self-mem p)) (Run.rel Rn) (Run.runs Rn) (fits fs (Run.slots Rn) p) nm live
+                     vfree-step gpfit p j e m fs {Lin} {out} {x} ep (us p (self-mem p)) (Run.rel Rn) (Run.runs Rn) (fits fs (Run.slots Rn) p) nm live
         ; k-env  = λ n → cong (λ r → proj₁ r n) st-eq
         ; k-hns  = λ nsE H → subst (λ r → HeapNS (Mem.loc (proj₂ r))) (sym st-eq) (vfree-hns x j m H) }
 

@@ -18,7 +18,7 @@ open import Data.Bool.Base using (Bool; true; false)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
-open import Data.Nat.Base using (ℕ; _≤_; z≤n)
+open import Data.Nat.Base using (ℕ; suc; _≤_; z≤n)
 open import Data.Nat.Properties using (≤-refl)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; cong; subst)
@@ -57,7 +57,7 @@ frames-ea (instr-reg-op r) s a = refl
 frames-ea (instr-ctrl c) s a = refl
 frames-ea (instr-free-heap n) s a = refl
 frames-ea (instr-free-chain n cf cl) s a =
-  cong frames (proj₂ (AbstractExec.chain-alloc {FS} _ (AllocState.next-heap-ref a) (readReg (regs s) cf) (readReg (regs s) cl) s a))
+  cong frames (proj₂ (AbstractExec.chain-alloc {FS} _ (suc (AllocState.next-heap-ref a)) (readReg (regs s) cf) (readReg (regs s) cl) s a))
 frames-ea (instr-room k) s a = refl
 frames-ea (instr-list k) s a = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ frames (λ _ _ _ → refl) k s a
 

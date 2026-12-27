@@ -51,6 +51,7 @@ open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms)
 open import Once.LinCore.VCode.Arm.Recursion.Moves fmt ans bw using (movOK)
 open import Data.List.Relation.Unary.All using (All)
 open import Relation.Nullary using (¬_)
+open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Answer)
 open import Once.LinCore.VCode.Arm.Recursion.NodeCode fmt bw using (module NC)
 import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Machine.LoadCell
@@ -94,14 +95,14 @@ module B2J0 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
   open Once.LinCore.VCode.Arm.Recursion.BodyBase.BB fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (room-step; freed-trans)
 
 
-  module _ {G : LF} (fG : Flat G) {E : LTy} (FI : FoldI fG E) (own : Bool) (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (lok : LitOK) (oV : OpC) where
-    module C = Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes lok (λ {s} {x} {y₀} → oV {s} {x} {y₀})
+  module _ {G : LF} (fG : Flat G) {E : LTy} (FI : FoldI fG E) (own : Bool) (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (tl : Answer) (lok : LitOK) (oV : OpC) where
+    module C = Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes tl lok (λ {s} {x} {y₀} → oV {s} {x} {y₀})
     open C using (module N2; module TR; module CCm; bel-env; env-mid; ltb-irr; ltb-2; x<sym)
     open TC {FS} U ncty wordOf ldConst fr Pv fG using (tids; wC)
     open Lowering U ncty using (seqI; cellOff)
 
-    module _ (j₀ j₁ : N2.J) where
-      open C.At j₀ j₁
+    module _ (j₀ j₁ : N2.J) (t : N2.T) (cut1 : List SV × List SV) where
+      open C.At j₀ j₁ t cut1
 
       ----------------------------------------------------------------
       -- 5. ★ Child 0's join, its nil path: the folded cuts' words moved to the join's names
@@ -184,10 +185,10 @@ module B2J0 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
 
           -- (the pointer's pushed word popped into `f0`)
           f0 : ℕ
-          f0 = suc (suc (proj₂ (proj₂ (proj₂ (proj₂ j₁))))) + 0
+          f0 = suc (proj₂ (proj₂ t)) + 0
 
           rest0 : VCode ℕ
-          rest0 = seqI (TR.moves (x ∷ []) (TR.freshL (suc (suc (proj₂ (proj₂ (proj₂ (proj₂ j₁)))))) 1))
+          rest0 = seqI (TR.moves (x ∷ []) (TR.freshL (suc (proj₂ (proj₂ t))) 1))
                        (seqI (proj₁ j₀) (jmp (TR.joinL 0 (proj₁ (proj₂ j₀))) []))
 
           record AfterOut (stF : List Susp) (xw : W) (e₂ : Env) (m₂ : Mem) (avs : List (Σ LTy MV)) : Set where

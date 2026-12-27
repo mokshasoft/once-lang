@@ -566,7 +566,7 @@ private
   ea-marks (instr-free-heap _)         s al = refl
   ea-marks (instr-room _)              s al = refl
   ea-marks (instr-free-chain _ cf cl)  s al =
-    cong marks (proj₂ (AbstractExec.chain-alloc {FS} _ (AllocState.next-heap-ref al) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s al))
+    cong marks (proj₂ (AbstractExec.chain-alloc {FS} _ (suc (AllocState.next-heap-ref al)) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s al))
   ea-marks (instr-list k)              s al = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ marks (λ _ _ _ → refl) k s al
 
   go-saved : ∀ (i : AbstractInstr) (fs : FlatState) → saved-frames (falloc (straight-go i fs)) ≡ saved-frames (falloc fs)

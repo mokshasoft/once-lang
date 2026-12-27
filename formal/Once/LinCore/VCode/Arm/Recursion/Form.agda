@@ -39,7 +39,7 @@ open import Once.LinCore.Lower fmt bw using (nameOf; nameR)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VIns; _⨾_; vcall; ret; brt; vld)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; normal; envOf; pureSig; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-hidden; sv-lit; sv-op;
   sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct; sv-in; sv-cond; sv-app)
-open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Recursion; module Recursion; recursion; recursion?; module Layer; straight; Answer; rets; pick; picked; picked-pick)
+open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Recursion; module Recursion; recursion; recursion?; module Layer; straight; Answer; rets; pick; picked; picked-pick; pickParts; pick-cs)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layerOf; layIn; treeFold?; kidsOf)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; general; forward-monoid; store-map)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; recOn; recGate; genOf; verdictOf; cellW; muLay; treeOf)
@@ -97,7 +97,7 @@ private
   walk-off nothing  r e = refl
 
 module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
-  open Lowering U ncty using (blockFun; armOr; lentArmOr; recWrap; recForm; listOr; listArm?; listArm-off; lentListArm-off; lentListArm?; walkArm-off; lentWalkArm-off; treeRecursion; treeAt; treeFields; lowBlock; module TreeRecCode; seqI; Code; svCE; mkFun; readsF; cellOff)
+  open Lowering U ncty using (blockFun; armOr; lentArmOr; recWrap; recForm; listOr; listArm?; listArm-off; lentListArm-off; lentListArm?; walkArm-off; lentWalkArm-off; treeRecursion; treeAt; treeFields; lowBlock; module TreeRecCode; module TreeRecFun; seqI; Code; svCE; mkFun; readsF; cellOff)
   open import Once.LinCore.Image.Universe fmt bw using (module In)
   open In U using (CIn)
   open import Once.LinCore.Image.Machine fmt bw using (blockᴵ)
@@ -165,7 +165,14 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   -- straight, at no symbol) at names below `zFr` (`zB`)
   -- (L1) generic in the mode (`own`), the environment's width (`wE`: owned the algebra's, lent the lent pair's
   -- second part's) and the parameters (`ps`: owned the environment's names then the tree's, lent the tree's first)
-  record ShapeG {Γ′} (own : Bool) (wE : ℕ) (ps : List ℕ) (ds′ : Defs Γ′) (F : LF) {E X} (alg : Tm Γ′ E X (Bt int)) (j : ℕ) (fs : List (VFun ℕ)) : Set where
+  -- (a node's expressions, by the answer form: `rets` its one word, a pick its sides and test, `pickParts`' order)
+  nodesOf : Answer → SV → List SV
+  nodesOf rets c              = c ∷ []
+  nodesOf pick (sv-cond c a b) = a ∷ b ∷ c ∷ []
+  {-# CATCHALL #-}
+  nodesOf pick _              = []
+
+  record ShapeT {Γ′} (tl : Answer) (own : Bool) (wE : ℕ) (ps : List ℕ) (ds′ : Defs Γ′) (F : LF) {E X} (alg : Tm Γ′ E X (Bt int)) (j : ℕ) (fs : List (VFun ℕ)) : Set where
     field
       o g′  : VFun ℕ
       efs   : fs ≡ o ∷ g′ ∷ []
@@ -188,7 +195,11 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       tp    : ℕ
       tqs   : List ℕ
       eT    : treeOf F ≡ just (tp , tqs)
-      eg    : TreeRecCode.nodeFun own wE (cellW (muLay F) (wsz (LF∙ F (μt F)))) 1 (tp ∷ Data.List.Base.reverse tqs) (nameR j) (zS ∷ []) (cS ∷ []) rets ≡ just g′
+      eg    : TreeRecFun.nodeFun own wE (cellW (muLay F) (wsz (LF∙ F (μt F)))) 1 (tp ∷ Data.List.Base.reverse tqs) (nameR j) (zS ∷ []) (nodesOf tl cS) tl ≡ just g′
+
+  -- (`rets`: the shape every arm's proof reads)
+  ShapeG : ∀ {Γ′} (own : Bool) (wE : ℕ) (ps : List ℕ) (ds′ : Defs Γ′) (F : LF) {E X} (alg : Tm Γ′ E X (Bt int)) (j : ℕ) (fs : List (VFun ℕ)) → Set
+  ShapeG own wE ps ds′ F alg j fs = ShapeT rets own wE ps ds′ F alg j fs
 
   -- (what the recogniser read is a pick: a node's answer one word of two by a test, plan 0.159's height (b); its code
   -- the recursion's with a branch at the end, its proof owed (the decisions take it as uncovered))
@@ -212,17 +223,17 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   -- ★★ an `Int` answer's recursion, where it gives code: the code's shape (or it is a pick)
   shapeG : ∀ own wE ps j {Γ′} (ds′ : Defs Γ′) F {E X} (alg : Tm Γ′ E X (Bt int)) {fs}
          → recGate ds′ F alg ≡ true → recForm own j wE ps ds′ F (Bt int) alg ≡ just fs
-         → ShapeG own wE ps ds′ F alg j fs ⊎ Picked ds′ F alg
+         → ShapeG own wE ps ds′ F alg j fs ⊎ ShapeT pick own wE ps ds′ F alg j fs
   shapeG own wE ps j ds′ F {E} alg {fs} gt q =
     let qR = gate-m gt q
     in byRec (recursion? ds′ F alg) refl qR
     where
       -- what the recogniser read, at an `Int` answer: the width 1, one nil word
-      Read : ℕ → List SV → List SV → Set
-      Read w zs cs = Σ SV λ z → (w ≡ 1) × (zs ≡ z ∷ []) × (straight 0 z ≡ true) × (normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just z)
-                   × Σ LF λ G → (layerOf F ≡ just G) × Σ SV λ c → (cs ≡ c ∷ []) × (normal ds′ alg (envOf E) (sv-inr (proj₁ (Layer.layer (Bt int) G 0 (proj₂ (layIn G 0))))) ≡ just c)
+      Read : Answer → ℕ → List SV → List SV → Set
+      Read tl w zs cs = Σ SV λ z → (w ≡ 1) × (zs ≡ z ∷ []) × (straight 0 z ≡ true) × (normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just z)
+                   × Σ LF λ G → (layerOf F ≡ just G) × Σ SV λ c → (cs ≡ nodesOf tl c) × (normal ds′ alg (envOf E) (sv-inr (proj₁ (Layer.layer (Bt int) G 0 (proj₂ (layIn G 0))))) ≡ just c)
 
-      readR : ∀ {w zs cs} → recursion? ds′ F alg ≡ just (recursion w zs cs rets) → Read w zs cs
+      readR : ∀ {w zs cs} → recursion? ds′ F alg ≡ just (recursion w zs cs rets) → Read rets w zs cs
       readR {w} {zs} {cs} er =
         let (G , eG) = bind-inv (layerOf F) er
             q₁ = bind-k (layerOf F) eG er
@@ -237,94 +248,127 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
           rec-eq : ∀ {z c} → recursion 1 (z ∷ []) (c ∷ []) rets ≡ recursion w zs cs rets → (w ≡ 1) × (zs ≡ z ∷ []) × (cs ≡ c ∷ [])
           rec-eq refl = refl , refl , refl
 
-      byRec : ∀ m → recursion? ds′ F alg ≡ m → treeRecursion own j wE ps F m ≡ just fs → ShapeG own wE ps ds′ F alg j fs ⊎ Picked ds′ F alg
-      byRec (just (recursion w zs cs pick)) er qt = inj₂ (_ , er , refl)
-      byRec (just (recursion w zs cs rets)) er qt = inj₁ (byW (readR er) qt)
+      -- (a pick: the straight read failed, the pick's did)
+      readP : ∀ {w zs cs} → recursion? ds′ F alg ≡ just (recursion w zs cs pick) → Read pick w zs cs
+      readP {w} {zs} {cs} er =
+        let (G , eG) = bind-inv (layerOf F) er
+            q₁ = bind-k (layerOf F) eG er
+            (z , ez) = bind-inv (normal ds′ alg (envOf E) (sv-inl sv-unit)) q₁
+            q₂ = bind-k (normal ds′ alg (envOf E) (sv-inl sv-unit)) ez q₁
+            (c , ec) = bind-inv (normal ds′ alg (envOf E) (sv-inr (proj₁ (Layer.layer (Bt int) G 0 (proj₂ (layIn G 0)))))) q₂
+            q₃ = bind-k (normal ds′ alg (envOf E) (sv-inr (proj₁ (Layer.layer (Bt int) G 0 (proj₂ (layIn G 0)))))) ec q₂
+            m = proj₂ (layIn G 0) + Data.List.Base.length (kidsOf G 0) * 1
+            q₄ = not-rets (Data.Bool.ListAction.all (straight 0) (z ∷ []) ∧ Data.Bool.ListAction.all (straight m) (c ∷ [])) q₃
+            (st , q₅) = if-pk (Data.Bool.ListAction.all (straight 0) (z ∷ [])) q₄
+            ((a , b , c′) , ep , er′) = map-inv (pickParts m 1 (c ∷ [])) q₅
+            (e1 , e2 , e3) = rec-eq er′
+            ecs = pick-cs m 1 (c ∷ []) ep
+        in z , e1 , e2 , ∧₁ (straight 0 z) st , ez , G , eG , c
+           , trans e3 (cong (nodesOf pick) (sym (hd ecs)))
+           , ec
         where
-          byW : Read w zs cs → treeRecursion own j wE ps F (just (recursion w zs cs rets)) ≡ just fs → ShapeG own wE ps ds′ F alg j fs
-          byW (z , refl , refl , st , nz , G , eG , c , refl , nc) qt′ = byTree (treeOf F) refl qt′
-            where
-              wC = cellW (muLay F) (wsz (LF∙ F (μt F)))
+          not-rets : ∀ b {w′ u v e} → (if b then just (recursion w′ u v rets) else e) ≡ just (recursion w zs cs pick) → e ≡ just (recursion w zs cs pick)
+          not-rets true  ()
+          not-rets false q = q
+          if-pk : ∀ b {m′ : Maybe Recursion} → (if b then m′ else nothing) ≡ just (recursion w zs cs pick) → (b ≡ true) × (m′ ≡ just (recursion w zs cs pick))
+          if-pk true  q = refl , q
+          if-pk false ()
+          rec-eq : ∀ {z a b c′} → recursion 1 (z ∷ []) (a ∷ b ∷ c′ ∷ []) pick ≡ recursion w zs cs pick
+                 → (w ≡ 1) × (zs ≡ z ∷ []) × (cs ≡ a ∷ b ∷ c′ ∷ [])
+          rec-eq refl = refl , refl , refl
+          hd : ∀ {x y : SV} → x ∷ [] ≡ y ∷ [] → x ≡ y
+          hd refl = refl
 
-              byTree : ∀ t → treeOf F ≡ t → treeAt own j wE ps F 1 (z ∷ []) (c ∷ []) rets wC (treeOf F) ≡ just fs → ShapeG own wE ps ds′ F alg j fs
-              byTree (just (p , qs)) et qa = byFns (if-m (treeFields F ≡ᵇ wC) (subst (λ t′ → treeAt own j wE ps F 1 (z ∷ []) (c ∷ []) rets wC t′ ≡ just fs) et qa))
-                where
-                  module TR = TreeRecCode own wE wC 1 (p ∷ Data.List.Base.reverse qs) (nameR j) (z ∷ []) (c ∷ []) rets
-
-                  -- (nil's expression reads no field: its words' code is its own)
-                  sinkL-nil : ∀ is → TR.sinkL [] is ≡ is
-                  sinkL-nil []       = refl
-                  sinkL-nil (i ∷ is) = cong (i ∷_) (sinkL-nil is)
-
-                  new-nil : TR.newOf [] z ≡ []
-                  new-nil = cong (Data.List.Base.filterᵇ (λ i → (i <ᵇ TR.a₀) ∧ not (any (i ≡ᵇ_) []))) (readsF-st z [] st)
-
-                  -- the names nil's code reads: below the fresh ones
-                  envB : ∀ {v x} → TR.env TR.sym [] v ≡ just x → x < TR.sym + TR.b₀
-                  envB {v} {x} q′ = byA (v <ᵇ TR.a₀) refl q′
-                    where
-                      ab : TR.a₀ ≤ TR.b₀
-                      ab = Data.Nat.Properties.m≤m+n TR.a₀ _
-                      byB : ∀ t → (v <ᵇ TR.b₀) ≡ t → (if t then just (TR.sym + v) else TR.heldAt [] (v ∸ TR.b₀)) ≡ just x → x < TR.sym + TR.b₀
-                      byB true  eb refl = Data.Nat.Properties.+-monoʳ-< TR.sym (Data.Nat.Properties.<ᵇ⇒< v TR.b₀ (subst T (sym eb) tt))
-                      byB false eb ()
-                      byA : ∀ t → (v <ᵇ TR.a₀) ≡ t → (if t then just (TR.sym + v) else (if v <ᵇ TR.b₀ then just (TR.sym + v) else TR.heldAt [] (v ∸ TR.b₀))) ≡ just x
-                          → x < TR.sym + TR.b₀
-                      byA true  ea refl = Data.Nat.Properties.+-monoʳ-< TR.sym
-                                            (Data.Nat.Properties.<-≤-trans (Data.Nat.Properties.<ᵇ⇒< v TR.a₀ (subst T (sym ea) tt)) ab)
-                      byA false ea q″ = byB (v <ᵇ TR.b₀) refl q″
-
-                  ld : ℕ → VIns ℕ
-                  ld i = vld (TR.sym + i) wE (cellOff wC i)
-
-                  byZ : ∀ mc → svCE z (TR.env TR.sym []) (TR.sym + TR.b₀) ≡ mc → ∀ zz → TR.words TR.sym [] [] (z ∷ []) (TR.sym + TR.b₀) ≡ just zz
-                      → ∀ o g′ → TR.nodeFun ≡ just g′ → fs ≡ o ∷ g′ ∷ [] → ps ≡ VFun.params o → brt wE 1 [] 0 [] ≡ VFun.entry o
-                      → vblock [] (vcall (nameR j) (wE ∷ []) (TR.ans 0) ⨾ ret (TR.ans 0)) ∷ vblock [] (seqI (proj₁ zz) (ret (proj₁ (proj₂ zz)))) ∷ [] ≡ VFun.blocks o
-                      → ShapeG own wE ps ds′ F alg j fs
-                  byZ (just (is , (v ∷ []) , fr′)) ec zz ez o g′ eg efs eP eE eB = record
-                    { o = o ; g′ = g′ ; efs = efs ; aN = TR.sym + (wC + 0 * 1 + 0) ; zr = v ; zc = is
-                    ; eP = sym eP ; eE = sym eE
-                    ; eB = trans (sym eB) (cong₂ (λ c r → vblock [] (vcall (nameR j) (wE ∷ []) (TR.ans 0) ⨾ ret (TR.ans 0)) ∷ vblock [] (seqI c (ret r)) ∷ []) zcE zrE)
-                    ; zS = z ; zN = nz ; zEn = TR.env TR.sym [] ; zFr = TR.sym + TR.b₀ ; zFr′ = fr′ ; zB = envB ; zCE = ec
-                    ; G′ = G ; eG = eG ; cS = c ; cN = nc ; tp = p ; tqs = qs ; eT = et ; eg = eg }
-                    where
-                      ezz = just-inj (trans (sym ez) (cong (TR.oneW TR.sym [] [] z []) ec))
-                      zcE : proj₁ zz ≡ is
-                      zcE = trans (cong proj₁ ezz)
-                              (trans (cong (λ l → TR.sinkL (Data.List.Base.map ld l) is ++ []) new-nil)
-                                     (trans (cong (_++ []) (sinkL-nil is)) (Data.List.Properties.++-identityʳ is)))
-                      zrE : proj₁ (proj₂ zz) ≡ v ∷ []
-                      zrE = cong (λ y → proj₁ (proj₂ y)) ezz
-                  byZ nothing ec zz ez o g′ eg efs eP eE eB = absurd (trans (sym ez) (cong (TR.oneW TR.sym [] [] z []) ec))
-                    where absurd : just zz ≡ nothing → ShapeG own wE ps ds′ F alg j fs
-                          absurd ()
-                  byZ (just (is , [] , fr′)) ec zz ez o g′ eg efs eP eE eB = absurd (trans (sym ez) (cong (TR.oneW TR.sym [] [] z []) ec))
-                    where absurd : just zz ≡ nothing → ShapeG own wE ps ds′ F alg j fs
-                          absurd ()
-                  byZ (just (is , (v ∷ u ∷ us) , fr′)) ec zz ez o g′ eg efs eP eE eB = absurd (trans (sym ez) (cong (TR.oneW TR.sym [] [] z []) ec))
-                    where absurd : just zz ≡ nothing → ShapeG own wE ps ds′ F alg j fs
-                          absurd ()
-
-                  byFns : TR.fns j ps ≡ just fs → ShapeG own wE ps ds′ F alg j fs
-                  byFns qf =
-                    let (o , eo) = bind-inv (TR.foldFun j ps) qf
-                        (g′ , eg , efs) = map-inv TR.nodeFun (bind-k (TR.foldFun j ps) eo qf)
-                        (zz , ez , ezo) = map-inv (TR.words TR.sym [] [] (z ∷ []) (TR.sym + TR.b₀)) eo
-                    in byZ (svCE z (TR.env TR.sym []) (TR.sym + TR.b₀)) refl zz ez o g′ eg (sym efs)
-                           (cong VFun.params ezo) (cong VFun.entry ezo) (cong VFun.blocks ezo)
-              byTree nothing et qa = absurd (subst (λ t′ → treeAt own j wE ps F 1 (z ∷ []) (c ∷ []) rets wC t′ ≡ just fs) et qa)
-                where absurd : nothing ≡ just fs → ShapeG own wE ps ds′ F alg j fs
-                      absurd ()
+      byW : ∀ tl {w zs cs} → Read tl w zs cs → treeRecursion own j wE ps F (just (recursion w zs cs tl)) ≡ just fs → ShapeT tl own wE ps ds′ F alg j fs
+      byRec : ∀ m → recursion? ds′ F alg ≡ m → treeRecursion own j wE ps F m ≡ just fs → ShapeG own wE ps ds′ F alg j fs ⊎ ShapeT pick own wE ps ds′ F alg j fs
+      byRec (just (recursion w zs cs pick)) er qt = inj₂ (byW pick (readP er) qt)
+      byRec (just (recursion w zs cs rets)) er qt = inj₁ (byW rets (readR er) qt)
       byRec nothing er ()
+
+      byW tl (z , refl , refl , st , nz , G , eG , c , refl , nc) qt′ = byTree (treeOf F) refl qt′
+        where
+          wC = cellW (muLay F) (wsz (LF∙ F (μt F)))
+
+          byTree : ∀ t → treeOf F ≡ t → treeAt own j wE ps F 1 (z ∷ []) (nodesOf tl c) tl wC (treeOf F) ≡ just fs → ShapeT tl own wE ps ds′ F alg j fs
+          byTree (just (p , qs)) et qa = byFns (if-m (treeFields F ≡ᵇ wC) (subst (λ t′ → treeAt own j wE ps F 1 (z ∷ []) (nodesOf tl c) tl wC t′ ≡ just fs) et qa))
+            where
+              module TR = TreeRecCode own wE wC 1 (p ∷ Data.List.Base.reverse qs) (nameR j) (z ∷ []) (nodesOf tl c)
+              module TRF = TreeRecFun own wE wC 1 (p ∷ Data.List.Base.reverse qs) (nameR j) (z ∷ []) (nodesOf tl c) tl
+
+              -- (nil's expression reads no field: its words' code is its own)
+              sinkL-nil : ∀ is → TR.sinkL [] is ≡ is
+              sinkL-nil []       = refl
+              sinkL-nil (i ∷ is) = cong (i ∷_) (sinkL-nil is)
+
+              new-nil : TR.newOf [] z ≡ []
+              new-nil = cong (Data.List.Base.filterᵇ (λ i → (i <ᵇ TR.a₀) ∧ not (any (i ≡ᵇ_) []))) (readsF-st z [] st)
+
+              -- the names nil's code reads: below the fresh ones
+              envB : ∀ {v x} → TR.env TR.sym [] v ≡ just x → x < TR.sym + TR.b₀
+              envB {v} {x} q′ = byA (v <ᵇ TR.a₀) refl q′
+                where
+                  ab : TR.a₀ ≤ TR.b₀
+                  ab = Data.Nat.Properties.m≤m+n TR.a₀ _
+                  byB : ∀ t → (v <ᵇ TR.b₀) ≡ t → (if t then just (TR.sym + v) else TR.heldAt [] (v ∸ TR.b₀)) ≡ just x → x < TR.sym + TR.b₀
+                  byB true  eb refl = Data.Nat.Properties.+-monoʳ-< TR.sym (Data.Nat.Properties.<ᵇ⇒< v TR.b₀ (subst T (sym eb) tt))
+                  byB false eb ()
+                  byA : ∀ t → (v <ᵇ TR.a₀) ≡ t → (if t then just (TR.sym + v) else (if v <ᵇ TR.b₀ then just (TR.sym + v) else TR.heldAt [] (v ∸ TR.b₀))) ≡ just x
+                      → x < TR.sym + TR.b₀
+                  byA true  ea refl = Data.Nat.Properties.+-monoʳ-< TR.sym
+                                        (Data.Nat.Properties.<-≤-trans (Data.Nat.Properties.<ᵇ⇒< v TR.a₀ (subst T (sym ea) tt)) ab)
+                  byA false ea q″ = byB (v <ᵇ TR.b₀) refl q″
+
+              ld : ℕ → VIns ℕ
+              ld i = vld (TR.sym + i) wE (cellOff wC i)
+
+              byZ : ∀ mc → svCE z (TR.env TR.sym []) (TR.sym + TR.b₀) ≡ mc → ∀ zz → TR.words TR.sym [] [] (z ∷ []) (TR.sym + TR.b₀) ≡ just zz
+                  → ∀ o g′ → TRF.nodeFun ≡ just g′ → fs ≡ o ∷ g′ ∷ [] → ps ≡ VFun.params o → brt wE 1 [] 0 [] ≡ VFun.entry o
+                  → vblock [] (vcall (nameR j) (wE ∷ []) (TR.ans 0) ⨾ ret (TR.ans 0)) ∷ vblock [] (seqI (proj₁ zz) (ret (proj₁ (proj₂ zz)))) ∷ [] ≡ VFun.blocks o
+                  → ShapeT tl own wE ps ds′ F alg j fs
+              byZ (just (is , (v ∷ []) , fr′)) ec zz ez o g′ eg efs eP eE eB = record
+                { o = o ; g′ = g′ ; efs = efs ; aN = TR.sym + (wC + 0 * 1 + 0) ; zr = v ; zc = is
+                ; eP = sym eP ; eE = sym eE
+                ; eB = trans (sym eB) (cong₂ (λ c r → vblock [] (vcall (nameR j) (wE ∷ []) (TR.ans 0) ⨾ ret (TR.ans 0)) ∷ vblock [] (seqI c (ret r)) ∷ []) zcE zrE)
+                ; zS = z ; zN = nz ; zEn = TR.env TR.sym [] ; zFr = TR.sym + TR.b₀ ; zFr′ = fr′ ; zB = envB ; zCE = ec
+                ; G′ = G ; eG = eG ; cS = c ; cN = nc ; tp = p ; tqs = qs ; eT = et ; eg = eg }
+                where
+                  ezz = just-inj (trans (sym ez) (cong (TR.oneW TR.sym [] [] z []) ec))
+                  zcE : proj₁ zz ≡ is
+                  zcE = trans (cong proj₁ ezz)
+                          (trans (cong (λ l → TR.sinkL (Data.List.Base.map ld l) is ++ []) new-nil)
+                                 (trans (cong (_++ []) (sinkL-nil is)) (Data.List.Properties.++-identityʳ is)))
+                  zrE : proj₁ (proj₂ zz) ≡ v ∷ []
+                  zrE = cong (λ y → proj₁ (proj₂ y)) ezz
+              byZ nothing ec zz ez o g′ eg efs eP eE eB = absurd (trans (sym ez) (cong (TR.oneW TR.sym [] [] z []) ec))
+                where absurd : just zz ≡ nothing → ShapeT tl own wE ps ds′ F alg j fs
+                      absurd ()
+              byZ (just (is , [] , fr′)) ec zz ez o g′ eg efs eP eE eB = absurd (trans (sym ez) (cong (TR.oneW TR.sym [] [] z []) ec))
+                where absurd : just zz ≡ nothing → ShapeT tl own wE ps ds′ F alg j fs
+                      absurd ()
+              byZ (just (is , (v ∷ u ∷ us) , fr′)) ec zz ez o g′ eg efs eP eE eB = absurd (trans (sym ez) (cong (TR.oneW TR.sym [] [] z []) ec))
+                where absurd : just zz ≡ nothing → ShapeT tl own wE ps ds′ F alg j fs
+                      absurd ()
+
+              byFns : TRF.fns j ps ≡ just fs → ShapeT tl own wE ps ds′ F alg j fs
+              byFns qf =
+                let (o , eo) = bind-inv (TR.foldFun j ps) qf
+                    (g′ , eg , efs) = map-inv TRF.nodeFun (bind-k (TR.foldFun j ps) eo qf)
+                    (zz , ez , ezo) = map-inv (TR.words TR.sym [] [] (z ∷ []) (TR.sym + TR.b₀)) eo
+                in byZ (svCE z (TR.env TR.sym []) (TR.sym + TR.b₀)) refl zz ez o g′ eg (sym efs)
+                       (cong VFun.params ezo) (cong VFun.entry ezo) (cong VFun.blocks ezo)
+          byTree nothing et qa = absurd (subst (λ t′ → treeAt own j wE ps F 1 (z ∷ []) (nodesOf tl c) tl wC t′ ≡ just fs) et qa)
+            where absurd : nothing ≡ just fs → ShapeT tl own wE ps ds′ F alg j fs
+                  absurd ()
+
 
   -- the owned fold's: the environment's names, then the tree's
   Shape : ∀ {Γ′} (ds′ : Defs Γ′) (F : LF) {E X} (alg : Tm Γ′ E X (Bt int)) (j : ℕ) (fs : List (VFun ℕ)) → Set
   Shape ds′ F {E} alg j fs = ShapeG true (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ F alg j fs
 
-  module Shape = ShapeG
+  module Shape = ShapeT
 
   -- ★★ an `Int` answer's recursion, where it gives code: the code's shape
   shape : ∀ j {Γ′} (ds′ : Defs Γ′) F {E X} (alg : Tm Γ′ E X (Bt int)) {fs}
         → recGate ds′ F alg ≡ true → recForm true j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ F (Bt int) alg ≡ just fs
-        → Shape ds′ F alg j fs ⊎ Picked ds′ F alg
+        → Shape ds′ F alg j fs ⊎ ShapeT pick true (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ F alg j fs
   shape j ds′ F {E} alg gt q = shapeG true (wsz E) (upTo (wsz E) ++ wsz E ∷ []) j ds′ F alg gt q

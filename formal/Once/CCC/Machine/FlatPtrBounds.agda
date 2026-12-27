@@ -38,7 +38,7 @@ module Once.CCC.Machine.FlatPtrBounds (FS : FrameSemantics) where
 
 open import Once.CCC.Label using (LabelId)
 
-open import Data.Nat using (ℕ; _<_; _≤_; _≟_)
+open import Data.Nat using (ℕ; suc; _<_; _≤_; _≟_)
 open import Data.Nat.Properties using (<⇒≢; <ᵇ⇒<)
 open import Data.Bool.Base using (Bool; true; false; T; not)
 open import Data.Bool using () renaming (_∨_ to _∨_)
@@ -580,7 +580,7 @@ pb-abstract (instr-free-chain n cf cl)    ls alloc ff am wfS wf =
   chain-ind (λ s al → PBInv (block-size al) s)
     (λ v s al p → mkPtrBounds (pb-regs p) (λ hl → freeMem-keeps (PtrB? (block-size al)) v (heapMem s) hl tt (pb-heap p hl)) (pb-stack p))
     (λ s al p → mkPtrBounds (pb-regs p) (pb-heap p) (pb-stack p))
-    n (next-heap-ref alloc) (readReg (regs ls) cf) (readReg (regs ls) cl) ls alloc wf
+    n (suc (next-heap-ref alloc)) (readReg (regs ls) cf) (readReg (regs ls) cl) ls alloc wf
 pb-abstract (instr-room n)     ls alloc ff am wfS wf = wf
 -- the case is unemittable since item 6 (`case` compiles to flat control)
 pb-abstract instr-call-closure    ls alloc ff am wfS wf = wf
@@ -797,7 +797,7 @@ bs-keep (instr-load src r)        ls alloc v sb p = p
 bs-keep (instr-store r pl)        ls alloc v sb p = p
 bs-keep (instr-free-heap n)       ls alloc v sb p = p
 bs-keep (instr-free-chain n f l)  ls alloc v sb p =
-  subst (λ a → PtrB (block-size a) v) (sym (proj₂ (chain-alloc n (next-heap-ref alloc) (readReg (regs ls) f) (readReg (regs ls) l) ls alloc))) p
+  subst (λ a → PtrB (block-size a) v) (sym (proj₂ (chain-alloc n (suc (next-heap-ref alloc)) (readReg (regs ls) f) (readReg (regs ls) l) ls alloc))) p
 bs-keep (instr-list (l-take d n)) ls alloc v sb p = p
 bs-keep (instr-list (l-give r n)) ls alloc v sb p = p
 bs-keep (instr-list l-fits)       ls alloc v sb p = p

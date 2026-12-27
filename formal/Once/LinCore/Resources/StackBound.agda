@@ -74,7 +74,7 @@ slots-ea (instr-ctrl c) s a = refl
 slots-ea (instr-free-heap n) s a = refl
 -- D633: the chain free marks blocks freed alone
 slots-ea (instr-free-chain n f l) s a =
-  cong frame-slots (proj₂ (AbstractExec.chain-alloc {FS} _ (AllocState.next-heap-ref a) (readReg (LocState.regs s) f) (readReg (LocState.regs s) l) s a))
+  cong frame-slots (proj₂ (AbstractExec.chain-alloc {FS} _ (suc (AllocState.next-heap-ref a)) (readReg (LocState.regs s) f) (readReg (LocState.regs s) l) s a))
 slots-ea (instr-room k) s a = refl
 slots-ea (instr-list k) s a = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ frame-slots (λ _ _ _ → refl) k s a
 
@@ -90,7 +90,7 @@ marks-ea (instr-reg-op r) s a = refl
 marks-ea (instr-ctrl c) s a = refl
 marks-ea (instr-free-heap n) s a = refl
 marks-ea (instr-free-chain n f l) s a =
-  cong marks (proj₂ (AbstractExec.chain-alloc {FS} _ (AllocState.next-heap-ref a) (readReg (LocState.regs s) f) (readReg (LocState.regs s) l) s a))
+  cong marks (proj₂ (AbstractExec.chain-alloc {FS} _ (suc (AllocState.next-heap-ref a)) (readReg (LocState.regs s) f) (readReg (LocState.regs s) l) s a))
 marks-ea (instr-room k) s a = refl
 marks-ea (instr-list k) s a = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ marks (λ _ _ _ → refl) k s a
 

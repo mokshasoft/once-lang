@@ -18,7 +18,7 @@
 module Once.CCC.Machine.FlatLog where
 
 open import Data.Unit.Base using (⊤)
-open import Data.Nat.Base using (ℕ)
+open import Data.Nat.Base using (ℕ; suc)
 open import Data.Empty using (⊥)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.List.Base using (List)
@@ -142,7 +142,7 @@ module LogPres {FS : FrameSemantics} where
   exec-abstract-log (instr-free-heap n)      _ s alloc = refl
   exec-abstract-log (instr-room n)      _ s alloc = refl
   -- D633: the chain free writes the heap, or faults
-  exec-abstract-log (instr-free-chain n cf cl) _ s alloc = chain-keeps log (λ _ _ → refl) (λ _ → refl) n (AllocState.next-heap-ref alloc) (readReg (regs s) cf) (readReg (regs s) cl) s alloc
+  exec-abstract-log (instr-free-chain n cf cl) _ s alloc = chain-keeps log (λ _ _ → refl) (λ _ → refl) n (suc (AllocState.next-heap-ref alloc)) (readReg (regs s) cf) (readReg (regs s) cl) s alloc
   exec-abstract-log (instr-ctrl c)           _ s alloc = refl
   exec-abstract-log (instr-list k)           _ s alloc = Once.CCC.Machine.ListOpKeeps.list-keeps log (λ _ _ → refl) (λ _ _ _ → refl) (λ _ → refl) k s alloc
 

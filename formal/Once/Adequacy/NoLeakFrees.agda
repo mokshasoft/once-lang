@@ -163,7 +163,7 @@ open AbstractExec {FS} using (heapRefOf)
 
 -- the chain free changes the allocator's marks alone
 chain-al : ∀ n f l fs → Σ (ℕ → Bool) λ m → proj₂ (exec-abstract (instr-free-chain n f l) (floc fs) (falloc fs)) ≡ record (falloc fs) { freed = m }
-chain-al n f l fs = AbstractExec.chain-alloc {FS} n (next-heap-ref (falloc fs)) (readReg (LocState.regs (floc fs)) f)
+chain-al n f l fs = AbstractExec.chain-alloc {FS} n (suc (next-heap-ref (falloc fs))) (readReg (LocState.regs (floc fs)) f)
                   (readReg (LocState.regs (floc fs)) l) (floc fs) (falloc fs)
 
 -- (an instruction is an allocation, a free, or neither: D528, `Footprint.heapOpView`)
@@ -236,5 +236,5 @@ step-freed-mono i prog fs r e = by (heapOpView i)
                        (AbstractExec.freeMark-mono {FS} (readReg (LocState.regs (floc fs)) Input1) (freed (falloc fs)) r e) e
     by (ho-chain n f l) = straight-keeps (λ t → freed (falloc t) r ≡ true) (instr-free-chain n f l) fs
                         (AbstractExec.chain-ind {FS} (λ _ al → freed al r ≡ true) (λ v _ al → AbstractExec.freeMark-mono {FS} v (freed al) r) (λ _ _ p → p)
-                           n (next-heap-ref (falloc fs)) (readReg (LocState.regs (floc fs)) f) (readReg (LocState.regs (floc fs)) l) (floc fs) (falloc fs) e) e
+                           n (suc (next-heap-ref (falloc fs))) (readReg (LocState.regs (floc fs)) f) (readReg (LocState.regs (floc fs)) l) (floc fs) (falloc fs) e) e
     by (ho-none h) = trans (Relation.Binary.PropositionalEquality.cong (λ f → f r) (Data.Product.proj₁ (Data.Product.proj₂ (step-hk i prog fs (no-alloc-of h) (no-free-op h))))) e

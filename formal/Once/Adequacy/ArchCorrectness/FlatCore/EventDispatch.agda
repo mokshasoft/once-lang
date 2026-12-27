@@ -424,7 +424,7 @@ module Dispatch (sup : Supply) where
                                        (flat-ctrls n prog (flat-exec-instr (instr-list (l-room k)) prog fs)) (c + 1))
                       (sym (trans (block-run-exec ev env (LocState.ev-log (floc fs)) c 1 (compile-trace prog) s ex hs')
                                   (RT.run-events-exhausted ev env (LocState.ev-log (floc fs)) 0 (compile-trace prog) s'
-                                     (sigop-call host-exhausted-symbol) hs' ft' (sigop-matchCall host-exhausted-symbol))))
+                                     (proj₁ ft') hs' (proj₁ (proj₂ ft')) (proj₂ (proj₂ ft')))))
                       (inj₂ (refl , proj₁ (flat-events n prog (flat-exec-instr (instr-list (l-room k)) prog fs)) , refl))
 
   -- THE CLOSURE BODY ENTRY — `c-thunk m b` ↔ `label (thunk m) ; sub rsp, 8b`.
@@ -1489,7 +1489,7 @@ module Dispatch (sup : Supply) where
   leave-step (suc n) ev env prog fs s cc h ftq =
     1 , inj₁ (RT.run-events-leave ev env (LocState.ev-log (floc fs)) 0 (compile-trace prog) s
           (sigop-call host-leave-symbol) (trans (CFC.FlatCorr.halt-eq (dataCorr cc)) h)
-          (leave-concrete-fetch prog fs s cc ftq) (sigop-matchCall host-leave-symbol)
+          (leave-concrete-fetch prog fs s cc ftq) (sigop-matchCall s host-leave-symbol)
     , s≤s z≤n)
 
   -- Plan 0.123 A.4: THE ROOM CHECK. The flat step is a no-op. Room: the arch's
@@ -1516,7 +1516,7 @@ module Dispatch (sup : Supply) where
                                    (flat-ctrls n prog (flat-exec-instr (instr-room k) prog fs)) (c + 1))
                   (sym (trans (block-run-exec ev env (LocState.ev-log (floc fs)) c 1 (compile-trace prog) s ex hs')
                               (RT.run-events-exhausted ev env (LocState.ev-log (floc fs)) 0 (compile-trace prog) s'
-                                 (sigop-call host-exhausted-symbol) hs' ft' (sigop-matchCall host-exhausted-symbol))))
+                                 (proj₁ ft') hs' (proj₁ (proj₂ ft')) (proj₂ (proj₂ ft')))))
                   (inj₂ (refl , proj₁ (flat-events n prog (flat-exec-instr (instr-room k) prog fs)) , refl))
 
   -- (plan 0.159 C3) THE STEPS BOTH ENGINES RUN, at any invariant: every instruction a push region may hold past its
@@ -1730,7 +1730,7 @@ module Dispatch (sup : Supply) where
       cp-ctrl c cp-at   = s≤s z≤n
       -- (run out of room at its check: no event yet)
       cp-out : ∀ {i′} → CheckedPush i′ → ∀ c s' → exec c (compile-trace prog) s ≡ just s' → xhalted s' ≡ false
-             → mfetch (compile-trace prog) (xpc s') ≡ just (sigop-call host-exhausted-symbol)
+             → Exhausts (compile-trace prog) s'
              → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                    (event-of i′ fs ▹ flat-events n prog (flat-exec-instr i′ prog fs)) (ctrl-of i′ + flat-ctrls n prog (flat-exec-instr i′ prog fs)) M)
       cp-out {i′} cp-push c s' ex hs' ft' =
@@ -1738,14 +1738,14 @@ module Dispatch (sup : Supply) where
                                        (ctrl-of i′ + flat-ctrls n prog (flat-exec-instr i′ prog fs)) (c + 1))
                       (sym (trans (block-run-exec ev env (LocState.ev-log (floc fs)) c 1 (compile-trace prog) s ex hs')
                                   (RT.run-events-exhausted ev env (LocState.ev-log (floc fs)) 0 (compile-trace prog) s'
-                                     (sigop-call host-exhausted-symbol) hs' ft' (sigop-matchCall host-exhausted-symbol))))
+                                     (proj₁ ft') hs' (proj₁ (proj₂ ft')) (proj₂ (proj₂ ft')))))
                       (inj₂ (refl , proj₁ (flat-events n prog (flat-exec-instr i′ prog fs)) , refl))
       cp-out {i′} cp-at c s' ex hs' ft' =
         c + 1 , subst (λ o → AgreeAt o (flat-events n prog (flat-exec-instr i′ prog fs))
                                        (ctrl-of i′ + flat-ctrls n prog (flat-exec-instr i′ prog fs)) (c + 1))
                       (sym (trans (block-run-exec ev env (LocState.ev-log (floc fs)) c 1 (compile-trace prog) s ex hs')
                                   (RT.run-events-exhausted ev env (LocState.ev-log (floc fs)) 0 (compile-trace prog) s'
-                                     (sigop-call host-exhausted-symbol) hs' ft' (sigop-matchCall host-exhausted-symbol))))
+                                     (proj₁ ft') hs' (proj₁ (proj₂ ft')) (proj₂ (proj₂ ft')))))
                       (inj₂ (refl , proj₁ (flat-events n prog (flat-exec-instr i′ prog fs)) , refl))
       post : ∀ {hv′} (p : PushView i prog fs) → RoomAt p hv s
            → CFC.HeapView.hfront hv′ ≡ CFC.HeapView.hfront hv → CFC.HeapView.hlim hv′ ≡ CFC.HeapView.hlim hv
@@ -2062,14 +2062,14 @@ module Dispatch (sup : Supply) where
         hpost = subst (λ t → halted (floc t) ≡ false) (sym sp) h
         -- (run out of room at its check: no event yet)
         out : ∀ c s' → exec c (compile-trace prog) s ≡ just s' → xhalted s' ≡ false
-            → mfetch (compile-trace prog) (xpc s') ≡ just (sigop-call host-exhausted-symbol) → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
+            → Exhausts (compile-trace prog) s' → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                    (event-of I fs ▹ flat-events n prog (flat-exec-instr I prog fs)) (ctrl-of I + flat-ctrls n prog (flat-exec-instr I prog fs)) M)
         out c s' ex hs' ft' =
           c + 1 , subst (λ o → AgreeAt o (flat-events n prog (flat-exec-instr I prog fs))
                                          (ctrl-of I + flat-ctrls n prog (flat-exec-instr I prog fs)) (c + 1))
                         (sym (trans (block-run-exec ev env (LocState.ev-log (floc fs)) c 1 (compile-trace prog) s ex hs')
                                     (RT.run-events-exhausted ev env (LocState.ev-log (floc fs)) 0 (compile-trace prog) s'
-                                       (sigop-call host-exhausted-symbol) hs' ft' (sigop-matchCall host-exhausted-symbol))))
+                                       (proj₁ ft') hs' (proj₁ (proj₂ ft')) (proj₂ (proj₂ ft')))))
                         (inj₂ (refl , proj₁ (flat-events n prog (flat-exec-instr I prog fs)) , refl))
         go : _ → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                    (event-of I fs ▹ flat-events n prog (flat-exec-instr I prog fs)) (ctrl-of I + flat-ctrls n prog (flat-exec-instr I prog fs)) M)
@@ -2093,14 +2093,14 @@ module Dispatch (sup : Supply) where
         hpost = subst (λ t → halted (floc t) ≡ false) (sym sp) h
         -- (run out of room at its check: no event yet)
         out : ∀ c s' → exec c (compile-trace prog) s ≡ just s' → xhalted s' ≡ false
-            → mfetch (compile-trace prog) (xpc s') ≡ just (sigop-call host-exhausted-symbol) → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
+            → Exhausts (compile-trace prog) s' → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                    (event-of I fs ▹ flat-events n prog (flat-exec-instr I prog fs)) (ctrl-of I + flat-ctrls n prog (flat-exec-instr I prog fs)) M)
         out c s' ex hs' ft' =
           c + 1 , subst (λ o → AgreeAt o (flat-events n prog (flat-exec-instr I prog fs))
                                          (ctrl-of I + flat-ctrls n prog (flat-exec-instr I prog fs)) (c + 1))
                         (sym (trans (block-run-exec ev env (LocState.ev-log (floc fs)) c 1 (compile-trace prog) s ex hs')
                                     (RT.run-events-exhausted ev env (LocState.ev-log (floc fs)) 0 (compile-trace prog) s'
-                                       (sigop-call host-exhausted-symbol) hs' ft' (sigop-matchCall host-exhausted-symbol))))
+                                       (proj₁ ft') hs' (proj₁ (proj₂ ft')) (proj₂ (proj₂ ft')))))
                         (inj₂ (refl , proj₁ (flat-events n prog (flat-exec-instr I prog fs)) , refl))
         go : _ → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                    (event-of I fs ▹ flat-events n prog (flat-exec-instr I prog fs)) (ctrl-of I + flat-ctrls n prog (flat-exec-instr I prog fs)) M)
@@ -2244,7 +2244,7 @@ module Dispatch (sup : Supply) where
             nf = subst (λ t → LocState.faulted (floc t) ≡ false) (FlatMachine.straight-pass {FS} (instr-free-chain k cf cl) fs gk) ok
             hpost : halted (floc (flat-exec-instr (instr-free-chain k cf cl) prog fs)) ≡ false
             hpost = subst (λ t → halted (floc t) ≡ false) (sym (FlatMachine.straight-pass {FS} (instr-free-chain k cf cl) fs gk))
-                      (trans (AbstractExec.chain-halt {FS} k (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) cf) (readReg (regs (floc fs)) cl) (floc fs) (falloc fs) nf) h)
+                      (trans (AbstractExec.chain-halt {FS} k (suc (next-heap-ref (falloc fs))) (readReg (regs (floc fs)) cf) (readReg (regs (floc fs)) cl) (floc fs) (falloc fs) nf) h)
     -- D643/D644: a register SigOp: past its gate (the run's), its block step
     events-running-fetch {hv} n ev env prog fs s (instr-reg-op (r-sigop si as d)) cc bg wf h ftq fl = shared-step budget-ops n (events-agree n) ev env prog fs s _ (sh-sigop si as d) cc bg wf h ftq fl
     events-running-fetch {hv} n ev env prog fs s (instr-load (s-word (p-at r′ k)) r) cc bg wf h ftq fl = shared-step budget-ops n (events-agree n) ev env prog fs s _ (sh-at r′ k r) cc bg wf h ftq fl
@@ -2417,5 +2417,5 @@ module Dispatch (sup : Supply) where
     c + 1 , subst (λ o → AgreeAt o (flat-events (suc N) prog fs) (flat-ctrls (suc N) prog fs) (c + 1))
                   (sym (trans (block-run-exec ev env (LocState.ev-log (floc fs)) c 1 (compile-trace prog) s ex hs′)
                               (RT.run-events-exhausted ev env (LocState.ev-log (floc fs)) 0 (compile-trace prog) s′
-                                 (sigop-call host-exhausted-symbol) hs′ ft′ (sigop-matchCall host-exhausted-symbol))))
+                                 (proj₁ ft′) hs′ (proj₁ (proj₂ ft′)) (proj₂ (proj₂ ft′)))))
                   (inj₂ (refl , proj₁ (flat-events (suc N) prog fs) , refl))

@@ -336,6 +336,11 @@ find-local-3 prog from = find-local-3-go (drop from prog) from
 ------------------------------------------------------------------------
 
 -- D491: a forward skip, taken to the label found (a missing label halts), else on
+-- plan 0.159: when a conditional jump to a symbol jumps: `ja` above (CF and ZF clear), `jae` above or equal (CF clear)
+ja-fires jae-fires : State → Bool
+ja-fires s  = not (cf (flags s) ∨ zf (flags s))
+jae-fires s = not (cf (flags s))
+
 jump-fwd : State → Bool → Maybe ℕ → Maybe State
 jump-fwd s true  (just pc') = just (record s { pc = pc' })
 jump-fwd s true  nothing    = just (record s { halted = true })
@@ -540,6 +545,11 @@ execInstr prog s je-fwd3 = jump-fwd s (zf (flags s)) (find-local-3 prog (pc s + 
 execInstr prog s local-3 = just (record s { pc = pc s + 1 })
 
 execInstr prog s local-2 = just (record s { pc = pc s + 1 })
+
+-- the room check's failure jumps to the Host's `exhausted`, outside this semantics as `call-sym` is: modeled as halt
+-- (when it jumps: `ja-fires`, `jae-fires`, which the trace reads as the call, `RunTrace.matchCall`)
+execInstr prog s (ja-sym _) = jump-fwd s (ja-fires s) nothing
+execInstr prog s (jae-sym _) = jump-fwd s (jae-fires s) nothing
 
 -- call: push return address, jump to target
 execInstr prog s (call target) =

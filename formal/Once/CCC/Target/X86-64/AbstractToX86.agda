@@ -30,7 +30,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
 -- Import X86 syntax
 open import Data.Bool.Base using (Bool; true; false)
 open import Once.CCC.Target.X86-64.Syntax
-  using (Operand; base; base+disp; rip+label; rip+sym; reg; mem; imm; mov; lea; add; sub; sbb; imul; cmp; push; pop; call; call-l; call-sym; ret; jmp; je; jne; jcc; Cc; cc-e; cc-ne; cc-l; cc-ge; cc-g; cc-le; test; setcc; movzb; label; jbe-fwd; local-1; jbe-fwd2; jb-fwd2; je-fwd3; local-3; local-2; Program; slot-size; slots)
+  using (Operand; base; base+disp; rip+label; rip+sym; reg; mem; imm; mov; lea; add; sub; sbb; imul; cmp; push; pop; call; call-l; call-sym; ret; jmp; je; jne; jcc; Cc; cc-e; cc-ne; cc-l; cc-ge; cc-g; cc-le; test; setcc; movzb; label; jbe-fwd2; je-fwd3; local-3; local-2; ja-sym; jae-sym; Program; slot-size; slots)
 open import Once.Target.X86-64.PhysReg using (Reg; rax; rdi; rsi; rsp; r15; rbp; rbx; r12; r11; r13; r14; gp-order)
 import Once.Target.GpOrder
 
@@ -66,31 +66,27 @@ slot-to-disp n = n ℕ.* slot-size
 -- The mapping follows the SlotMachine operational semantics.
 ------------------------------------------------------------------------
 
--- D488 (a3): the cells' part: `leaq 8h(%r15), %r11 ; cmpq L, %r11 ; jbe 1f ; call once_exhausted ; 1:`
+-- D488 (a3): the cells' part: `leaq 8h(%r15), %r11 ; cmpq L, %r11 ; ja once_exhausted` (the failure out of line: the Host ends the run, so no call)
 heap-code : ℕ → Program
 heap-code zero      = []
 heap-code h@(suc _) =
   lea r11 (base+disp r15 (slots h)) ∷
   cmp (reg r11) (mem (rip+sym alloc-record-symbol 0)) ∷
-  jbe-fwd ∷
-  call-sym host-exhausted-symbol ∷
-  local-1 ∷ []
+  ja-sym host-exhausted-symbol ∷ []
 
--- …the stack's: `movq L, %r11 ; leaq 8s(%r11), %r11 ; cmpq %rsp, %r11 ; jbe 1f ; call ; 1:`
+-- …the stack's: `movq L, %r11 ; leaq 8s(%r11), %r11 ; cmpq %rsp, %r11 ; ja once_exhausted`
 stack-code : ℕ → Program
 stack-code zero      = []
 stack-code s@(suc _) =
   mov (reg r11) (mem (rip+sym alloc-record-symbol 0)) ∷
   lea r11 (base+disp r11 (slots s)) ∷
   cmp (reg r11) (reg rsp) ∷
-  jbe-fwd ∷
-  call-sym host-exhausted-symbol ∷
-  local-1 ∷ []
+  ja-sym host-exhausted-symbol ∷ []
 
 -- D491 (the moving limit): the stack part of a check with words `s` (cells `h`): if the
 -- stack fits above the limit, on (`movq L, %r11 ; leaq 8s(%r11), %r11 ; cmpq %rsp, %r11 ;
 -- jbe 2f`); else the region must hold the cells and the stack below `%rsp` (`leaq
--- 8(h+s)(%r15), %r11 ; cmpq %rsp, %r11 ; jbe 1f ; call once_exhausted ; 1:`, which also
+-- 8(h+s)(%r15), %r11 ; cmpq %rsp, %r11 ; ja once_exhausted`, which also
 -- makes `%rsp − 8s` borrow-free) and the limit moves down to it (`movq %rsp, %r11 ; subq
 -- $8s, %r11 ; movq %r11, L ; 2:`). The cells' part (`heap-code h`) follows, against the
 -- limit as it now is. The fast path is the old stack part's four instructions.
@@ -99,9 +95,7 @@ lower-slow : ℕ → ℕ → Program
 lower-slow h s =
   lea r11 (base+disp r15 (slots (h + s))) ∷
   cmp (reg r11) (reg rsp) ∷
-  jbe-fwd ∷
-  call-sym host-exhausted-symbol ∷
-  local-1 ∷
+  ja-sym host-exhausted-symbol ∷
   mov (reg r11) (reg rsp) ∷
   sub (reg r11) (imm (slots s)) ∷
   mov (mem (rip+sym alloc-record-symbol 0)) (reg r11) ∷
@@ -120,15 +114,15 @@ lower-code h s =
 -- pushes allocates nothing and calls nothing while a pushed word is there (`VCode.Compile.Lower.TreeDown`), and
 -- has popped them all when it ends, so nothing reads `L` meanwhile and the stack is above it again after.
 push-room : Program
-push-room = cmp (reg r15) (reg rsp) ∷ jb-fwd2 ∷ call-sym host-exhausted-symbol ∷ local-2 ∷ []
+push-room = cmp (reg r15) (reg rsp) ∷ jae-sym host-exhausted-symbol ∷ []
 
 -- ★ plan 0.159 C4: a fresh block's room in a loop with words pushed: the frontier past it at or below the stack pointer
 top-room : ℕ → Program
-top-room h = lea r11 (base+disp r15 (slots h)) ∷ cmp (reg r11) (reg rsp) ∷ jbe-fwd ∷ call-sym host-exhausted-symbol ∷ local-1 ∷ []
+top-room h = lea r11 (base+disp r15 (slots h)) ∷ cmp (reg r11) (reg rsp) ∷ ja-sym host-exhausted-symbol ∷ []
 
 -- …and where the loop is left, its words popped: the frontier at or below the limit, as all other code has it
 fits-code : Program
-fits-code = cmp (reg r15) (mem (rip+sym alloc-record-symbol 0)) ∷ jbe-fwd ∷ call-sym host-exhausted-symbol ∷ local-1 ∷ []
+fits-code = cmp (reg r15) (mem (rip+sym alloc-record-symbol 0)) ∷ ja-sym host-exhausted-symbol ∷ []
 
 room-code : ℕ → ℕ → Program
 room-code h zero        = heap-code h
@@ -279,8 +273,8 @@ compile-abstract (instr-list (l-room n))    = top-room n
 compile-abstract (instr-list o) = []
 -- instr-room k (plan 0.123 A.4): the next k words fit iff the frontier plus
 -- them is at or below the stack pointer; if not, call the Host's `once_exhausted`,
--- which ends the run. r11 is no role's, and `jbe 1f` skips the call.
--- x86: leaq 8k(%r15), %r11 ; cmpq %rsp, %r11 ; jbe 1f ; call once_exhausted ; 1:
+-- which ends the run. r11 is no role's, and `ja` jumps to it only on failure.
+-- x86: leaq 8k(%r15), %r11 ; cmpq %rsp, %r11 ; ja once_exhausted
 -- D485: a check of no words emits nothing (the layout keeps the frontier at or below
 -- the stack pointer: `FlatCorrespondence.sep`)
 -- D488 (a3): the check is two parts against the stack limit `L` (record word 0):
@@ -330,9 +324,7 @@ compile-abstract (instr-ctrl (c-entry e b))        = label (callee e) ∷ spAdj 
 compile-abstract (instr-ctrl (c-start b rsv))          =
   lea r11 (base+disp r15 (slots (rsv + b))) ∷
   cmp (reg r11) (reg rsp) ∷
-  jbe-fwd ∷
-  call-sym host-exhausted-symbol ∷
-  local-1 ∷
+  ja-sym host-exhausted-symbol ∷
   sub (reg rsp) (imm (slots b)) ∷
   mov (reg r11) (reg rsp) ∷
   sub (reg r11) (imm (slots rsv)) ∷

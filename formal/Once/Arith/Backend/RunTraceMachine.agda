@@ -50,7 +50,7 @@ module RunMachine
   (pc            : State → ℕ)
   (fetch         : Program → ℕ → Maybe Instr)
   (execInstr     : Program → State → Instr → Maybe State)
-  (matchCall     : Instr → Maybe String)
+  (matchCall     : State → Instr → Maybe String)
   (ret-call      : List SigOpEvent → String → State → Maybe State)
   (dispatchArith : Payload → State → State)
   where
@@ -79,7 +79,7 @@ module RunMachine
     δ-h true  h s = stop [] ST.halted
     δ-h false h s = δ-f (fetch prog (pc s)) h s
     δ-f nothing  h s = stop [] ST.halted
-    δ-f (just i) h s = δ-i i (matchCall i) h s
+    δ-f (just i) h s = δ-i i (matchCall s i) h s
     δ-i i (just lbl) h s = δ-s lbl (lbl ≟ host-leave-symbol) h s
     δ-i i nothing    h s = δ-e (execInstr prog s i) h
     δ-s lbl (yes _) h s = stop [] (ST.returned tt)
@@ -109,28 +109,28 @@ module RunMachine
       reach-f : ∀ M h s (mi : Maybe Instr) → fetch prog (pc s) ≡ mi → halted s ≡ false → ∀ {e}
               → proj₂ (run-events-fetch ev env h M prog s mi) ≡ just e
               → Reaches (h , s) (calls (run-events-fetch ev env h M prog s mi)) e
-      reach-i : ∀ M h s i (ml : Maybe String) → matchCall i ≡ ml → fetch prog (pc s) ≡ just i → halted s ≡ false → ∀ {e}
+      reach-i : ∀ M h s i (ml : Maybe String) → matchCall s i ≡ ml → fetch prog (pc s) ≡ just i → halted s ≡ false → ∀ {e}
               → proj₂ (run-events-instr ev env h M prog s i ml) ≡ just e
               → Reaches (h , s) (calls (run-events-instr ev env h M prog s i ml)) e
       reach-s : ∀ M h s i lbl (d : Dec (lbl ≡ host-leave-symbol)) → (lbl ≟ host-leave-symbol) ≡ d
-              → matchCall i ≡ just lbl → fetch prog (pc s) ≡ just i → halted s ≡ false → ∀ {e}
+              → matchCall s i ≡ just lbl → fetch prog (pc s) ≡ just i → halted s ≡ false → ∀ {e}
               → proj₂ (run-events-site ev env h M prog s lbl d) ≡ just e
               → Reaches (h , s) (calls (run-events-site ev env h M prog s lbl d)) e
       reach-x : ∀ M h s i lbl (d : Dec (lbl ≡ host-exhausted-symbol)) → (lbl ≟ host-exhausted-symbol) ≡ d
               → ∀ {¬p} → (lbl ≟ host-leave-symbol) ≡ no ¬p
-              → matchCall i ≡ just lbl → fetch prog (pc s) ≡ just i → halted s ≡ false → ∀ {e}
+              → matchCall s i ≡ just lbl → fetch prog (pc s) ≡ just i → halted s ≡ false → ∀ {e}
               → proj₂ (run-events-host ev env h M prog s lbl d) ≡ just e
               → Reaches (h , s) (calls (run-events-host ev env h M prog s lbl d)) e
       reach-c : ∀ M h s i lbl (mp : Maybe Payload) → env lbl ≡ mp → ∀ {¬p} → (lbl ≟ host-leave-symbol) ≡ no ¬p
               → ∀ {¬q} → (lbl ≟ host-exhausted-symbol) ≡ no ¬q
-              → matchCall i ≡ just lbl → fetch prog (pc s) ≡ just i
+              → matchCall s i ≡ just lbl → fetch prog (pc s) ≡ just i
               → halted s ≡ false → ∀ {e}
               → proj₂ (run-events-call ev env h M prog s lbl mp) ≡ just e
               → Reaches (h , s) (calls (run-events-call ev env h M prog s lbl mp)) e
       reach-r : ∀ M h h′ s es (r : Maybe State) → δ (h , s) ≡ δ-r es h′ r → ∀ {e}
               → proj₂ (run-events-ret ev env h′ M prog r) ≡ just e
               → Reaches (h , s) (calls (es ▹ run-events-ret ev env h′ M prog r)) e
-      reach-e : ∀ M h s i (ms : Maybe State) → execInstr prog s i ≡ ms → matchCall i ≡ nothing → fetch prog (pc s) ≡ just i
+      reach-e : ∀ M h s i (ms : Maybe State) → execInstr prog s i ≡ ms → matchCall s i ≡ nothing → fetch prog (pc s) ≡ just i
               → halted s ≡ false → ∀ {e}
               → proj₂ (run-events-exec ev env h M prog s ms) ≡ just e
               → Reaches (h , s) (calls (run-events-exec ev env h M prog s ms)) e
@@ -148,7 +148,7 @@ module RunMachine
     reach-h M h s false hs q = reach-f M h s (fetch prog (pc s)) refl hs q
 
     reach-f M h s nothing  fq hs q = stopAt (trans (cong (λ b → δ-h b h s) hs) (cong (λ m → δ-f m h s) fq)) q
-    reach-f M h s (just i) fq hs q = reach-i M h s i (matchCall i) refl fq hs q
+    reach-f M h s (just i) fq hs q = reach-i M h s i (matchCall s i) refl fq hs q
 
     reach-i M h s i (just lbl) mq fq hs q = reach-s M h s i lbl (lbl ≟ host-leave-symbol) refl mq fq hs q
 
@@ -219,7 +219,7 @@ module RunMachine
     rn-h n h s true  = refl
     rn-h n h s false = rn-f n h s (fetch prog (pc s))
     rn-f n h s nothing  = refl
-    rn-f n h s (just i) = rn-i n h s i (matchCall i)
+    rn-f n h s (just i) = rn-i n h s i (matchCall s i)
     rn-i n h s i (just lbl) = rn-s n h s lbl (lbl ≟ host-leave-symbol)
     rn-i n h s i nothing    = rn-e n h s (execInstr prog s i)
     rn-s n h s lbl (yes _) = refl

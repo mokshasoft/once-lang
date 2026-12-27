@@ -152,10 +152,10 @@ record Machine (E : Emitter) : Set₁ where
 ------------------------------------------------------------------------
 -- plan 0.111 S2.1 (D769): the moves before an external call, each an ordinary
 -- step: no call, the machine running after it, the pc one on.
-data Moves {Instr State : Set} (matchCall : Instr → Maybe String) (step : State → Instr → Maybe State)
+data Moves {Instr State : Set} (matchCall : State → Instr → Maybe String) (step : State → Instr → Maybe State)
            (halted : State → Bool) (pc : State → ℕ) : List Instr → State → State → Set where
   moves-none : ∀ {s} → Moves matchCall step halted pc [] s s
-  moves-one  : ∀ {x xs s s₁ s₂} → matchCall x ≡ nothing → step s x ≡ just s₁ → halted s₁ ≡ false
+  moves-one  : ∀ {x xs s s₁ s₂} → matchCall s x ≡ nothing → step s x ≡ just s₁ → halted s₁ ≡ false
              → pc s₁ ≡ suc (pc s) → Moves matchCall step halted pc xs s₁ s₂
              → Moves matchCall step halted pc (x ∷ xs) s s₂
 
@@ -164,7 +164,8 @@ record TraceLoop (E : Emitter) (M : Machine E) : Set₁ where
   open Machine M using (State; mexecInstr; xhalted; xpc)
   field
     Payload : Set
-    matchCall : Instr → Maybe String
+    -- (plan 0.159) read from the state: x86-64's conditional jump to a symbol is a call where it jumps
+    matchCall : State → Instr → Maybe String
     -- plan 0.105: the state after an EXTERNAL call to a label returns, at the
     -- binary's log before it — the world's answer in the return register
     -- (`RunTraceCore.ret-call`, each arch's `RunTrace.ret-call`).
@@ -198,11 +199,11 @@ record TraceLoop (E : Emitter) (M : Machine E) : Set₁ where
                          ≡ ext-setup si ++ sigop-call (once-symbol-path (SigOpInfo.name si)) ∷ []
     ext-moves : ∀ {A B} (si : SigOpInfo A B) prog s → xhalted s ≡ false
               → Moves matchCall (mexecInstr prog) xhalted xpc (ext-setup si) s (ext-pre si s)
-    sigop-matchCall : ∀ lbl → matchCall (sigop-call lbl) ≡ just lbl
+    sigop-matchCall : ∀ s lbl → matchCall s (sigop-call lbl) ≡ just lbl
     -- …and the program's leave (D320) to one call of the Host's symbol.
     leave-lowering : compile-abstract (instr-ctrl c-leave) ≡ sigop-call host-leave-symbol ∷ []
     -- A step that leaves the machine RUNNING was not a `call-sym`:
     -- `execInstr (call-sym _)` always halts. One clause per instruction at the
     -- arch, and the only place the engine would need the instruction set.
     nonhalt-noncall : ∀ prog s j {s₁} → mexecInstr prog s j ≡ just s₁
-                    → xhalted s₁ ≡ false → matchCall j ≡ nothing
+                    → xhalted s₁ ≡ false → matchCall s j ≡ nothing

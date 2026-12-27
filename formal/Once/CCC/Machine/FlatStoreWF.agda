@@ -870,7 +870,7 @@ mutual
     wf-write-reg d _ (wf-rkill (FrameSemantics.fs-rkill FS si (ropndLits as)) wf) (rsig-below (next-heap-ref alloc) si (effect si) (fits-in-reg? B) (decodeM (SigOpInfo.baseA si) (opndWords ls as))
                           (dec-okM (SigOpInfo.baseA si) (opndWords ls as) (words-below ls as wf))) , ≤-refl
   wf-abstract (instr-free-chain n f l) ls alloc wf =
-    wf-chainFree n (next-heap-ref alloc) (readReg (regs ls) f) (readReg (regs ls) l) ls alloc wf
+    wf-chainFree n (suc (next-heap-ref alloc)) (readReg (regs ls) f) (readReg (regs ls) l) ls alloc wf
 
   wf-trace : ∀ (t : AbstractTrace) (ls : LocState FS) (alloc : AllocState {FS})
            → StoreWF (next-heap-ref alloc) ls → Preserves ls alloc (exec-trace t ls alloc)

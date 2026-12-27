@@ -38,7 +38,7 @@ module Once.Adequacy.ArchCorrectness.X86-64.StepLemmas where
 
 open import Once.Memory.Memory using (≡ᵇ-refl)
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _≡ᵇ_; _<_; s≤s; z≤n)
-open import Data.Bool using (true; false; if_then_else_; _∨_)
+open import Data.Bool using (true; false; if_then_else_; _∨_; not)
 open import Data.List.Base using ([]; _∷_; drop)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (_×_; _,_)
@@ -454,6 +454,20 @@ step-jbe-not : ∀ {prog s}
              → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
 step-jbe-not ft be rewrite ft | be = refl
 
+-- plan 0.159: a room check's jump to the Host's `once_exhausted` falls through when it passes
+-- (`ja`: carry or zero set, below or equal; `jae`: carry set, below)
+step-ja-not : ∀ {prog s nm}
+            → fetch prog (pc s) ≡ just (ja-sym nm)
+            → (cf (flags s) ∨ zf (flags s)) ≡ true
+            → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
+step-ja-not {prog} {s} ft be = trans (fetch-exec {prog} ft) (cong (λ b → jump-fwd s (not b) nothing) be)
+
+step-jae-not : ∀ {prog s nm}
+             → fetch prog (pc s) ≡ just (jae-sym nm)
+             → cf (flags s) ≡ true
+             → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
+step-jae-not {prog} {s} ft be = trans (fetch-exec {prog} ft) (cong (λ b → jump-fwd s (not b) nothing) be)
+
 step-local-1 : ∀ {prog s}
              → fetch prog (pc s) ≡ just local-1
              → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
@@ -516,13 +530,11 @@ fl3-at : ∀ {prog i x} → fetch prog i ≡ just x → find-local-3 prog i ≡ 
 fl3-at {prog} {i} f = cong (λ l → find-local-3-go l i) (drop-fetch {prog} {i} f)
 
 find-local-3-past-push : ∀ {prog i nm r}
-  → fetch prog i ≡ just (cmp (reg r15) (reg rsp)) → fetch prog (1 + i) ≡ just jb-fwd2
-  → fetch prog (2 + i) ≡ just (call-sym nm) → fetch prog (3 + i) ≡ just local-2
-  → fetch prog (4 + i) ≡ just (push (reg r)) → fetch prog (5 + i) ≡ just local-3
-  → find-local-3 prog i ≡ just (5 + i)
-find-local-3-past-push {prog} {i} f0 f1 f2 f3 f4 f5 =
-  trans (fl3-at {prog} {i} f0) (trans (fl3-at {prog} {1 + i} f1) (trans (fl3-at {prog} {2 + i} f2)
-    (trans (fl3-at {prog} {3 + i} f3) (trans (fl3-at {prog} {4 + i} f4) (fl3-at {prog} {5 + i} f5)))))
+  → fetch prog i ≡ just (cmp (reg r15) (reg rsp)) → fetch prog (1 + i) ≡ just (jae-sym nm)
+  → fetch prog (2 + i) ≡ just (push (reg r)) → fetch prog (3 + i) ≡ just local-3
+  → find-local-3 prog i ≡ just (3 + i)
+find-local-3-past-push {prog} {i} f0 f1 f2 f3 =
+  trans (fl3-at {prog} {i} f0) (trans (fl3-at {prog} {1 + i} f1) (trans (fl3-at {prog} {2 + i} f2) (fl3-at {prog} {3 + i} f3)))
 
 step-je3-taken : ∀ {prog s tgt}
                → fetch prog (pc s) ≡ just je-fwd3
@@ -558,18 +570,17 @@ find-local-1-past-lower {prog} {i} f1 f2 f3 f4 =
     (trans (fl1-at {prog} {suc (suc i)} f3) (fl1-at {prog} {suc (suc (suc i))} f4)))
 
 -- D491: past the region's check and the limit's store, the next `2:`
--- (`lea ; cmp ; jbe 1f ; call ; 1: ; mov ; sub ; mov ; 2:`)
+-- (`lea ; cmp ; ja once_exhausted ; mov ; sub ; mov ; 2:`)
 find-local-2-past-lower : ∀ {prog i r b d n nm m}
   → fetch prog i ≡ just (lea r (base+disp b d)) → fetch prog (suc i) ≡ just (cmp (reg r) (reg rsp))
-  → fetch prog (2 + i) ≡ just jbe-fwd → fetch prog (3 + i) ≡ just (call-sym nm)
-  → fetch prog (4 + i) ≡ just local-1 → fetch prog (5 + i) ≡ just (mov (reg r) (reg rsp))
-  → fetch prog (6 + i) ≡ just (sub (reg r) (imm n)) → fetch prog (7 + i) ≡ just (mov (mem m) (reg r))
-  → fetch prog (8 + i) ≡ just local-2
-  → find-local-2 prog i ≡ just (8 + i)
-find-local-2-past-lower {prog} {i} f1 f2 f3 f4 f5 f6 f7 f8 f9 =
+  → fetch prog (2 + i) ≡ just (ja-sym nm) → fetch prog (3 + i) ≡ just (mov (reg r) (reg rsp))
+  → fetch prog (4 + i) ≡ just (sub (reg r) (imm n)) → fetch prog (5 + i) ≡ just (mov (mem m) (reg r))
+  → fetch prog (6 + i) ≡ just local-2
+  → find-local-2 prog i ≡ just (6 + i)
+find-local-2-past-lower {prog} {i} f1 f2 f3 f4 f5 f6 f7 =
   trans (fl2-at {prog} {i} f1) (trans (fl2-at {prog} {suc i} f2) (trans (fl2-at {prog} {2 + i} f3)
     (trans (fl2-at {prog} {3 + i} f4) (trans (fl2-at {prog} {4 + i} f5) (trans (fl2-at {prog} {5 + i} f6)
-      (trans (fl2-at {prog} {6 + i} f7) (trans (fl2-at {prog} {7 + i} f8) (fl2-at {prog} {8 + i} f9))))))))
+      (fl2-at {prog} {6 + i} f7))))))
 
 ------------------------------------------------------------------------
 -- Chaining: a `Steps prog k s s'` is k consecutive non-halting steps.

@@ -210,7 +210,7 @@ exec-above (instr-reg-op (r-sigop si as d)) s al b = above-write (rkill _ (regs 
 exec-above (instr-ctrl c)         s al b = above-refl _ (regs s)
 exec-above (instr-free-heap n)    s al b = above-refl _ (regs s)
 exec-above (instr-free-chain n cf cl)   s al b =
-  by-eq (chain-keeps regs (λ _ _ → refl) (λ _ → refl) n (AllocState.next-heap-ref al) (readReg (regs s) cf) (readReg (regs s) cl) s al)
+  by-eq (chain-keeps regs (λ _ _ → refl) (λ _ → refl) n (suc (AllocState.next-heap-ref al)) (readReg (regs s) cf) (readReg (regs s) cl) s al)
 exec-above (instr-room k)         s al b = above-refl _ (regs s)
 exec-above (instr-list (l-take d n))  s al b = above-write (regs s) d _ b
 exec-above (instr-list (l-give r n))  s al b = above-refl _ (regs s)

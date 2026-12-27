@@ -36,7 +36,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Bool.Base using (true; false)
-open import Data.Nat.Base using (ℕ)
+open import Data.Nat.Base using (ℕ; suc)
 open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
 
 -- D527: the record's words (D470/D472) are inside the record, the region's
@@ -313,7 +313,7 @@ module _ {FS : FrameSemantics} where
   -- D633: the chain free marks blocks freed, nothing else of the allocator
   exec-abstract-preserves-next-slot (instr-free-chain _ cf cl)   s alloc _ =
     Relation.Binary.PropositionalEquality.cong next-slot
-      (proj₂ (chain-alloc _ (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s alloc))
+      (proj₂ (chain-alloc _ (suc (AllocState.next-heap-ref alloc)) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s alloc))
 
   -- …and the trace-level statement, by induction. The `halted` split mirrors
   -- `exec-trace`'s own: a halted state is returned untouched, so `next-slot`
@@ -413,7 +413,7 @@ module _ {FS : FrameSemantics} where
   exec-abstract-state-nsi (instr-list o)           s alloc k _ = Relation.Binary.PropositionalEquality.sym (Relation.Binary.PropositionalEquality.cong proj₁ (Once.CCC.Machine.ListOpKeeps.list-slot o s alloc k))
   exec-abstract-state-nsi (instr-free-chain _ cf cl)   s alloc k _ =
     Relation.Binary.PropositionalEquality.sym
-      (chain-state _ (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s
+      (chain-state _ (suc (AllocState.next-heap-ref alloc)) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s
                    alloc (ns-keeps k))
 
   -- The alloc half: re-threading with a different `next-slot` gives back the
@@ -436,7 +436,7 @@ module _ {FS : FrameSemantics} where
   exec-abstract-alloc-nsi (instr-ctrl _)           s alloc k _ = refl
   exec-abstract-alloc-nsi (instr-list o)           s alloc k _ = Relation.Binary.PropositionalEquality.cong proj₂ (Once.CCC.Machine.ListOpKeeps.list-slot o s alloc k)
   exec-abstract-alloc-nsi (instr-free-chain _ cf cl)   s alloc k _ =
-    chain-alloc-upd _ (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s
+    chain-alloc-upd _ (suc (AllocState.next-heap-ref alloc)) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s
                     alloc (ns-keeps k)
 
   ------------------------------------------------------------------------

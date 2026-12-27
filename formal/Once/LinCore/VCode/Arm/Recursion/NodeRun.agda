@@ -184,17 +184,18 @@ module NR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
     -- ★ THE CALL: `g`'s function `Fn` (one parameter, the node's word at `x`) entered, its body run to its `ret` (`BodyAt`),
     -- the frame left
-    module Call (Fn : VFun ℕ) (fF : findFn Pv (e-fn g) ≡ just Fn) (x rn : ℕ) (eP : VFun.params Fn ≡ x ∷ []) where
+    module Call (Fn : VFun ℕ) (fF : findFn Pv (e-fn g) ≡ just Fn) (x : ℕ) (eP : VFun.params Fn ≡ x ∷ []) where
       open FFM.Frame Fn
 
-      -- the body at one node: from `g`'s entry, in its frame, to its `ret` of the answer's word, the node's cells freed
+      -- the body at one node: from `g`'s entry, in its frame, to a `ret` of the answer's word in its name `rn` (a pick: the
+      -- taken side's), the node's cells freed
       BodyAt : Id → MV (LF∙ G (μt (Kone ⊕f G))) → Set
       BodyAt i p = ∀ (eF : Env) mE stF xw (θ : Id → ℕ) (e : MV E) n
                  → eF x ≡ just xw
                  → VV (θ , LocState.heapMem (Mem.loc mE) , Mem.alloc mE) (mmu {F = Kone ⊕f G} i (minr p)) (xw ∷ [])
                  → CellsO mE θ (mmu i (minr p))
                  → LocState.halted (Mem.loc mE) ≡ false
-                 → Σ ℕ λ N → Σ Env λ e′ → Σ Mem λ m′
+                 → Σ ℕ λ N → Σ Env λ e′ → Σ Mem λ m′ → Σ ℕ λ rn
                      → stepsS Pv N (vstate (fr Fn) (VFun.blocks Fn) (VFun.entry Fn) eF mE stF) ≡ vstate (fr Fn) (VFun.blocks Fn) (ret (rn ∷ [])) e′ m′ stF
                      × e′ rn ≡ just (ansW e (mmu i (minr p)) n)
                      × Freed mE m′ (frees θ (mmu i (minr p)))
@@ -204,7 +205,7 @@ module NR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       step : (∀ i p → Worded p → KidsIH fG p → BodyAt i p) → ∀ i p → Worded p → KidsIH fG p → ∀ t → GAtS t i p
       step body i p w ih t frm₀ bl₀ cK st₀ e₀ m₀ a c xw θ e n ea vv C hm =
         case body i p w ih eF mE stF xw θ e n ex (vv-enter {θ} {m₀} vv) (FFM.if-map own (cells-enter {n = fr Fn}) C) hm of λ where
-          (N₂ , e′ , m′ , RUN , er′ , FD , T , S) →
+          (N₂ , e′ , m′ , rn , RUN , er′ , FD , T , S) →
             let RS = ret-step (fr Fn) (VFun.blocks Fn) rn e′ m′ frm₀ bl₀ e₀ cK (c ∷ []) st₀ er′ (Freed.f-hlt FD)
             in suc (N₂ + 1) , mem (Mem.loc m′) (FlatMachine.leave-frame {FS} (Mem.alloc m′))
                , step+ (N₂ + 1) σ₀ σ₁ CS
