@@ -22,9 +22,8 @@ import Data.Empty
 open import Data.Bool.Base using (Bool; true; false; _∧_)
 open import Data.Bool.ListAction using (all)
 open import Data.List using (List; []; _∷_; _++_; length; map)
-open import Data.List.Relation.Binary.Permutation.Propositional using (↭-reflexive)
 import Once.LinCore.VCode.Arm.TreeWrite.ChildK
-open import Once.LinCore.VCode.Arm.TreeWrite.Walked using (wks; wks-self)
+open import Once.LinCore.VCode.Arm.TreeWrite.Walked using (wks)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -63,7 +62,8 @@ open import Once.LinCore.VCode.Arm.TreeWrite.CoverB fmt ans bw using (module CNB
 open import Once.LinCore.VCode.Arm.TreeWrite.CoverRead fmt ans bw using (module CR)
 open import Once.LinCore.VCode.Arm.TreeWrite.MapStatic fmt ans bw using (module MS)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyCore fmt ans bw using (MapCore; module CA)
-open import Once.LinCore.VCode.Arm.TreeWrite.Relab fmt ans bw using (module RL)
+import Once.LinCore.VCode.Arm.TreeWrite.Moved
+import Once.LinCore.VCode.Arm.TreeWrite.MapRen
 open import Once.LinCore.VCode.Arm.TreeWrite.CopySetup fmt ans bw using (module CSU)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyStatic fmt ans bw using (kids-in; kids-uniq; module CS)
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (nth; module SlotsOf)
@@ -100,7 +100,7 @@ module CM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (CB : CNB.CovNB U ncty ds′ G alg x) {E′} {e : MV E′} (Mc : MapCore (CNB.CovNB.fG CB) e (CNB.CovNB.c CB))
           (nA : NotFn (μt (Kone ⊕f G))) where
   open CA U ncty (CR.ofNB U ncty CB) Mc nA using (T; wC; nE; LS; ansOf; module CoreAt; off-in)
-  open CNB.CovNB CB using (fG; fs; p; qs; kE; ok; is; cpE; fsE; inPl)
+  open CNB.CovNB CB using (fG; fs; p; qs; kE; ok; is; cpE; fsE)
   open Lowering U ncty using (module TreeWrite; module TreeNames; cellOff)
   open TreeWrite x wC p qs fs using (words)
   open MS U ncty x wC p qs fs G kE using (module Placed)
@@ -113,8 +113,8 @@ module CM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   off-lt : ∀ {j w} → j < w → cellOff w j < w
   off-lt {j} {w} lt = subst (cellOff w j <_) (Data.Nat.Properties.m≤n⇒m⊔n≡n (Data.Nat.Properties.≤-trans (s≤s z≤n) lt)) (off-in lt)
 
-  -- (the lent map moves no child: each slot's child its own)
-  module CKm = Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK fmt bw U ncty x wC p qs fs
+  module MDc = Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty (CR.ofNB U ncty CB)
+  module MRP = Once.LinCore.VCode.Arm.TreeWrite.MapRen.MR.P.Perm fmt ans bw {FS} U ncty wordOf ldConst fr P fG MDc.src MDc.mvs MDc.permK
 
   -- ★ the copy's loop code, from the lent cover
   copyCode : LitOK → OpC → (popL takeL endL : ℕ) → CCode
@@ -124,15 +124,10 @@ module CM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     ; ws = words ; is = is ; cc = TreeNames.flds x + wC ; c″ = CNB.CovNB.fr CB ; cpE = cpE
     ; flc = subst (λ w → TreeNames.flds x + w ≤ TreeNames.flds x + wC) (sym nE) Data.Nat.Properties.≤-refl
     ; kU = subst Unique (sym kE) (kids-uniq G 0)
-    ; perm = ↭-reflexive (CKm.map-src (p ∷ qs) (λ m → all-∈ (λ j → TreeWrite.src x wC p qs fs j ≡ᵇ j) {p ∷ qs} inPl m))
+    ; perm = MDc.perm
     ; kB = λ {q} qm → off-lt (subst (q <_) nE (proj₂ (kids-in G 0 (subst (q ∈_) kE qm))))
     ; wB = λ m → off-lt (subst (_ <_) (trans (sym (Once.LinCore.VCode.Arm.TreeWrite.MapFields.fields-len fmt ans bw fG 0 _ fsE)) nE)
                                        (proj₂ (proj₂ (mem-words m)))) }
-
-  wk-self : ∀ {X : Set} (ks : List X) → length (p ∷ qs) ≡ length ks
-          → wks (p ∷ qs) (map (TreeWrite.src x wC p qs fs) (p ∷ qs)) ks ≡ ks
-  wk-self ks l = trans (cong (λ ys → wks (p ∷ qs) ys ks) (CKm.map-src (p ∷ qs) (λ m → all-∈ (λ j → TreeWrite.src x wC p qs fs j ≡ᵇ j) {p ∷ qs} inPl m)))
-                       (wks-self (p ∷ qs) ks (subst Unique (sym kE) (kids-uniq G 0)) l)
 
   module At (lok : LitOK) (oV : OpC) (popL takeL endL : ℕ)
             (plWB : all (λ w → plainE (proj₂ w)) words ≡ true)
@@ -174,7 +169,7 @@ module CM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                     → h (Rel.cellLoc {FS} U wordOf (place φ i) k)
                       ≡ NodeAt.CO.wrC vvp at nv (place φ i) H₀ (NodeAt.CO.cwrs vvp at nv (place φ i) (OkAt.cwok vvp at nv (place φ i) words (λ m → m)))
                           (Rel.cellLoc {FS} U wordOf (place φ i) k))
-             → KidsAt h (place φ i) φ wC (p ∷ qs) (SM.LayerSem.kidsN LS pv nv)
+             → KidsAt h (place φ i) φ wC (p ∷ qs) (wks (p ∷ qs) (map src (p ∷ qs)) (SM.LayerSem.kidsN LS pv nv))
              → All (λ kv → VV (φ , h , alF) (ansOf kv) (treeW φ (proj₁ kv) ∷ [])) (SM.LayerSem.kidsN LS pv nv)
              → LiveB alF (φ i) wC
              → VV (φ , h , alF) (ansOf (mmu i (minr pv) , nv)) (treeW φ (mmu i (minr pv)) ∷ [])
@@ -184,15 +179,12 @@ module CM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       meaning mnode = record
         { mc-ok    = λ vvp at nv c → OkAt.cwok vvp at nv c words (λ m → m)
         ; mc-nil   = λ { j nv h (vnil q) → vnil (φ0 j q) }
-        ; mc-node  = λ {i} {pv} vvp at nv h H₀ tv he KA as live →
-                       mnode vvp at nv h H₀ tv he
-                         (subst (KidsAt h (place φ i) φ wC (p ∷ qs))
-                                (wk-self (SM.LayerSem.kidsN LS pv nv) (trans (cong length kE) (SM.LayerSem.kids-len LS pv nv))) KA) as live
+        ; mc-node  = λ vvp at nv h H₀ tv he KA as live → mnode vvp at nv h H₀ tv he KA as live
         ; mc-kids  = λ { i pv nv (vcons vvp at lb) → proj₂ (NodeAt.ND.kids-at vvp at nv (place θ i) p qs kE (SM.LayerSem.kids-len LS pv nv))
                        ; i pv nv (vmuC () _ _ _) }
         ; mc-cells = λ { (v , n′) tv j c1 t1 →
                          Data.List.Membership.Propositional.Properties.∈-map⁺ φ
                            (subst (j ∈_) (sym (Once.LinCore.VCode.Arm.TreeWalk.ChainFree.CF.cs-tids fmt ans bw {FS} U ncty wordOf ldConst fr P fG v))
                              (Once.LinCore.VCode.Arm.Recursion.KidCells.KC.cnt-tids fmt ans bw {FS} U ncty wordOf ldConst fr P fG tv j
-                               (subst (1 ≤_) (RL.cnt-relab fG v _ j) c1) (φ1 j t1))) }
+                               (subst (1 ≤_) (MRP.cnt-relabP v _ j) c1) (φ1 j t1))) }
         }

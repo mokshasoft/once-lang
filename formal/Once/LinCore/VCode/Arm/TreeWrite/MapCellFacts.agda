@@ -118,7 +118,7 @@ module MN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open CR.CovR C using (fG; kids; nilS; nodeT; fs; p; qs; kE; kidV)
   open Lowering U ncty using (module TreeWrite; module TreeNames; cellOff; fieldAt)
   open TreeWrite x wC p qs fs using (changed; goW; kid)
-  open MS U ncty x wC p qs fs G kE using (mem-changed; word-split; uniq-ch; kid-var; kid-has; ch-var)
+  open MS U ncty x wC p qs fs G kE using (mem-changed; word-split; uniq-ch; kid-has; ch-var)
   open MRF ds′ pa alg nA fG kids nilS nodeT e using (cntM; yOf; slot-y; word-y)
   open MapRun ds′ pa alg nA fG kids nilS nodeT e using (map-run)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (LitOK; wh-hit)

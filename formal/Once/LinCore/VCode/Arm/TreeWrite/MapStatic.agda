@@ -4,9 +4,9 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Arm.TreeWrite.MapStatic — plan 0.159, the other tree walks, map B14g: ★ WHAT THE WRITTEN NODE'S
 -- CODE KNOWS OF ITS FIELDS. Where the reader placed the fields (`Recognise.Tree.Node.placed`: a child's field a
--- child, a word's an own expression) and the map moves no child (`Cover.CN.CovN.inPl`): each changed word
+-- child, a word's an own expression), each child's field the variable of the child moved there (`kid-src`): each changed word
 -- (`Lowering.TreeWrite.changed`) is no child's, its expression own (`mem-changed`, `own-word`), their fields distinct
--- (`uniq-ch`); a child's field is its own child's variable (`kid-var`); a word not changed is its own field's
+-- (`uniq-ch`); a word not changed is its own field's
 -- (`word-split`); the fields the writes read are own (`rown-ch`), each changed word's among them (`reads-sub`).
 ------------------------------------------------------------------------
 
@@ -259,30 +259,6 @@ module MS (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     own-word {j} lt nk =
       subst (λ z → (if z then isKid ks (fieldAt fs j) else own ks n (fieldAt fs j)) ≡ true) (trans (sym (kid-has j)) nk) (placed-at 0 fs plc j lt)
 
-  -- ★ a child's field is its own child's variable (the cover's `kidV`)
-  kid-var : ∀ {j} → all (λ i → isVar i (fieldAt fs i)) (p ∷ qs) ≡ true → j ∈ (p ∷ qs) → fieldAt fs j ≡ sv-var j
-  kid-var {j} kv m = by (fieldAt fs j) refl (all-∈ kv m)
-    where
-      all-∈ : ∀ {xs} → all (λ i → isVar i (fieldAt fs i)) xs ≡ true → j ∈ xs → isVar j (fieldAt fs j) ≡ true
-      all-∈ a (here refl) = ∧-l a
-      all-∈ {y ∷ _} a (there m′) = all-∈ (∧-r {isVar y (fieldAt fs y)} a) m′
-      by : ∀ v → fieldAt fs j ≡ v → isVar j v ≡ true → fieldAt fs j ≡ sv-var j
-      by (sv-var k) e h = trans e (cong sv-var (sym (Data.Nat.Properties.≡ᵇ⇒≡ j k (Tt h))))
-      by sv-unit e ()
-      by (sv-pair _ _) e ()
-      by (sv-inl _) e ()
-      by (sv-inr _) e ()
-      by sv-hidden e ()
-      by (sv-lit _) e ()
-      by (sv-op _ _) e ()
-      by (sv-lam1 _ _ _) e ()
-      by (sv-lamω _ _ _) e ()
-      by (sv-lamωᶜ _ _ _) e ()
-      by (sv-ct _) e ()
-      by (sv-in _) e ()
-      by (sv-cond _ _ _) e ()
-      by (sv-app _ _) e ()
-
   -- ★ the fields the writes read are the node's own
   rown-ch : Node.placed G n 0 fs ≡ true → ∀ {k} → k ∈ reads changed → (k <ᵇ n) ∧ not (has ks k) ≡ true
   rown-ch plc {k} m = gen changed [] (λ mm → let (nk , ee , lt) = mem-changed mm in subst (λ z → own ks n z ≡ true) (sym ee) (Placed.own-word plc lt nk))
@@ -322,11 +298,6 @@ module MS (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       by (sv-inr _) e ()
       by sv-hidden e ()
 
-  -- (no child moved: a child's field its own child's variable, the walked child at `src` of it)
-  kid-src : ∀ {j} → all (λ i → isVar i (fieldAt fs i)) (p ∷ qs) ≡ true → all (λ i → src i ≡ᵇ i) (p ∷ qs) ≡ true → j ∈ (p ∷ qs)
-          → fieldAt fs j ≡ sv-var (src j)
-  kid-src {j} kv ipl m = trans (kid-var kv m) (cong sv-var (sym (Data.Nat.Properties.≡ᵇ⇒≡ (src j) j (Tt (all-s ipl m)))))
-    where
-      all-s : ∀ {xs} → all (λ i → src i ≡ᵇ i) xs ≡ true → j ∈ xs → (src j ≡ᵇ j) ≡ true
-      all-s a (here refl) = ∧-l a
-      all-s {y ∷ _} a (there m′) = all-s (∧-r {src y ≡ᵇ y} a) m′
+  -- ★ a child's field: the variable of the walked child it moves there, `src j` (the cover's `kidV`)
+  kid-src : ∀ {j} → all (λ i → isVar (src i) (fieldAt fs i)) (p ∷ qs) ≡ true → j ∈ (p ∷ qs) → fieldAt fs j ≡ sv-var (src j)
+  kid-src = kid-varG src

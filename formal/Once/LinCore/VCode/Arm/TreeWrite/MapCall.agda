@@ -128,7 +128,7 @@ module MCl {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
            {Γ′} (ds′ : Defs Γ′) {E G} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G)))
            (C : CN.CovN U ncty ds′ G alg (wsz E)) (nA : NotFn (μt (Kone ⊕f G))) (e : MV E) where
   open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg (wsz E) (CR.ofN U ncty C) nA e using (T; wC; mapCode; ansOf; module At)
-  open CN.CovN C using (fG; kids; nilS; nodeT; fs; p; qs; kE; inPl)
+  open CN.CovN C using (fG; kids; nilS; nodeT; fs; p; qs; kE)
   open Lowering U ncty using (module TreeWrite; module TreeNames; seqI)
   open TreeNames (wsz E) using (flds; t; acc)
   open TreeWrite (wsz E) wC p qs fs using (changed; goW; kid; inPlace; mapFun; module MapD)

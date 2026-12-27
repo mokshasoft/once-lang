@@ -18,15 +18,18 @@ open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; _⊔_; z≤n; s≤s
 import Data.Nat
 import Data.Nat.Properties
 import Data.Empty
-open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
+open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_; not)
 import Data.Bool.Base
 open import Data.Bool.ListAction using (all)
-open import Data.List using (List; []; _∷_; _++_; length; map)
+open import Data.List using (List; []; _∷_; _++_; length; map; filterᵇ)
 import Data.List.Properties
 open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; ↭-reflexive)
 import Data.List.Relation.Binary.Permutation.Propositional.Properties
 import Once.LinCore.VCode.Arm.TreeWrite.RelabP
 import Once.LinCore.VCode.Arm.TreeWrite.MapRen
+import Once.LinCore.VCode.Arm.TreeWrite.Moved
+import Once.LinCore.VCode.Arm.TreeWrite.CopyStatic
+import Relation.Nullary.Decidable.Core
 import Once.LinCore.VCode.Arm.TreeWrite.ChildK
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
@@ -119,10 +122,10 @@ module MM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (P : List (VFun ℕ))
           {Γ′} (ds′ : Defs Γ′) {E G} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))) (x : ℕ)
           (C : CR.CovR U ncty ds′ G alg x) (nA : NotFn (μt (Kone ⊕f G))) (e : MV E) where
-  open CR.CovR C using (fG; kids; nilS; nodeT; fs; p; qs; kE; wE; inPl; kidV; ok; nz; cE; fsE)
+  open CR.CovR C using (fG; kids; nilS; nodeT; fs; p; qs; kE; wE; kidV; ok; nz; cE; fsE)
   open Lowering U ncty using (module TreeWrite; module TreeNames; cellOff)
   open TreeWrite x (wCT G) p qs fs using (changed; reads; goW; kid)
-  open MS U ncty x (wCT G) p qs fs G kE using (rown-ch; mem-changed; word-split; uniq-ch; reads-sub; kid-var; kid-has; module Placed)
+  open MS U ncty x (wCT G) p qs fs G kE using (rown-ch; mem-changed; word-split; uniq-ch; reads-sub; kid-has; module Placed)
   open Lowering U ncty using (fieldAt)
   open SlotsOf {G} using (sb; sk; slots)
   open Once.LinCore.VCode.Arm.TreeWrite.MapFields.MF fmt ans bw {G} using (FMts; mt-fields; fmts-nth; fmts-len; own-tr; sk-kid)
@@ -194,12 +197,7 @@ module MM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   nE : proj₂ (layIn G 0) ≡ wC
   nE = Data.Nat.Properties.≡ᵇ⇒≡ (proj₂ (layIn G 0)) wC (subst Data.Bool.Base.T (sym wE) tt)
 
-  -- the walked child each child slot reads (the map's: its own)
-  src : ℕ → ℕ
-  src = TreeWrite.src x wC p qs fs
-
-  module CKm = Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK fmt bw U ncty x wC p qs fs
-  module RPm = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG src
+  open Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty C using (src; module RPm; module CKm; perm; permK; mvs; srcIn)
 
   -- ★ the map's loop code, from the cover
   mapCode : LitOK → OpC → (popL waitL : ℕ) (nodeC : VCode ℕ) (wcode : List (VIns ℕ)) (c″ : ℕ)
@@ -209,27 +207,20 @@ module MM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     ; kE = kE ; nE = nE ; wlen = trans (sym (wsz-layIn {G} fG 0)) nE ; popL = popL ; waitL = waitL ; nodeC = nodeC
     ; R = reads changed ; ws = changed ; wcode = wcode ; c₀ = TreeNames.flds x + wC ; c″ = c″ ; goE = goE
     ; flc = subst (λ w → TreeNames.flds x + w ≤ TreeNames.flds x + wC) (sym nE) Data.Nat.Properties.≤-refl
-    ; perm = ↭-reflexive (CKm.map-src (p ∷ qs) (λ m → Once.LinCore.VCode.Arm.TreeWrite.ChildK.all-∈ fmt bw (λ j → src j ≡ᵇ j) {p ∷ qs} inPl m))
-    ; mvlt = λ km → none (subst (_ ∈_) (cong (map src) (CKm.mv-none (p ∷ qs) inPl)) km)
-    ; mvB  = λ jm → none (subst (_ ∈_) (CKm.mv-none (p ∷ qs) inPl) jm)
+    ; perm = perm
+    ; mvlt = λ {k} km → let (j , jm , ke) = Data.List.Membership.Propositional.Properties.∈-map⁻ src km
+                         in subst (_< proj₂ (layIn G 0)) (sym ke) (proj₂ (Once.LinCore.VCode.Arm.TreeWrite.CopyStatic.kids-in fmt ans bw G 0 (subst (src j ∈_) kE (srcIn (mv-kid jm)))))
+    ; mvB  = λ {j} jm → subst (λ w → cellOff wC j < 1 ⊔ w) (sym (trans (sym (wsz-layIn {G} fG 0)) nE))
+                          (off-in (subst (j <_) nE (proj₂ (Once.LinCore.VCode.Arm.TreeWrite.CopyStatic.kids-in fmt ans bw G 0 (subst (j ∈_) kE (mv-kid jm)))))) 
     ; rown = rown-ch (∧-l ok) }
     where
-      none : ∀ {A : Set} {k : ℕ} → k ∈ [] → A
-      none ()
+      -- (a moved field: a child's)
+      mv-kid : ∀ {j} → j ∈ filterᵇ (λ j′ → not (src j′ ≡ᵇ j′)) (p ∷ qs) → j ∈ p ∷ qs
+      mv-kid {j} jm = proj₁ (Data.List.Membership.Propositional.Properties.∈-filter⁻ (λ j′ → Relation.Nullary.Decidable.Core.T? (not (src j′ ≡ᵇ j′))) {xs = p ∷ qs} jm)
 
   -- ★ the answer at a subtree: the run's, at the walked tree's names, each child slot `q` at the walked child `src q`
   ansOf : MV T × ℕ → MV T
   ansOf (v , n) = RPm.relabP v (er (RecOutW.w (map-run v n)))
-
-  -- (`src` permutes the kid fields, moving a child onto a child in every layer)
-  permK : map src (kidsOf G 0) ↭ kidsOf G 0
-  permK = subst (λ ks → map src ks ↭ ks) kE
-            (↭-reflexive (CKm.map-src (p ∷ qs) (λ m → Once.LinCore.VCode.Arm.TreeWrite.ChildK.all-∈ fmt bw (λ j → src j ≡ᵇ j) {p ∷ qs} inPl m)))
-
-  mvs : ∀ p′ → RPm.Moves (slots fG p′)
-  mvs = RPm.moves-of (λ m → Data.List.Relation.Binary.Permutation.Propositional.Properties.∈-resp-↭ permK
-                              (Data.List.Membership.Propositional.Properties.∈-map⁺ src m))
-                     (λ p′ {n′} e′ → has-∈ (kidsOf G 0) n′ (sk-kid fG 0 p′ e′))
 
   module MRP = Once.LinCore.VCode.Arm.TreeWrite.MapRen.MR.P.Perm fmt ans bw {FS} U ncty wordOf ldConst fr P fG src mvs permK
 

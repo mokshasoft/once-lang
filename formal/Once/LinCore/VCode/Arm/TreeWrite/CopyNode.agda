@@ -4,9 +4,9 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Arm.TreeWrite.CopyNode — plan 0.159, the other tree walks, map B41: ★★ THE LENT COPY'S CELL IS
 -- THE ANSWER'S NODE (`CopyMeaning.CM.At.Mean.MNodeC`), as `MapNode` for the owned map. Each of the answer's slots read
--- off the copy's cell: a child's, the word its children's write left there (`KidsAt`, at the child's position in the
--- layer, `ka-at`), its answer's (`MapRunFacts.slot-y`, `MapFields.kid-entry`); a word's, the copy's store of it (every
--- own word written, `CopyStatic.CS.word-in`; the stores' fields distinct, so the last store to it is its own:
+-- off the copy's cell: a child slot `j`'s, the word the children's writes left there, the walked child's at field
+-- `src j` (`KidsAt` over the walked children, `Walked.pw-zip` with the layer's children, `SumSem.kids-pw`), its answer's
+-- (`MapRunFacts.slot-y`, `MapFields.kid-entry`); a word's, the copy's store of it (every own word written, `CopyStatic.CS.word-in`; the stores' fields distinct, so the last store to it is its own:
 -- `CopyStores.WL.wr-hit`); the cell live where the answer is allocated.
 ------------------------------------------------------------------------
 
@@ -60,12 +60,15 @@ open import Once.LinCore.VCode.Arm.TreeWrite.CoverRead fmt ans bw using (module 
 open import Once.LinCore.VCode.Arm.TreeWrite.CellWords fmt ans bw using (module CW)
 open import Once.LinCore.VCode.Arm.TreeWrite.MapStatic fmt ans bw using (module MS)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyCore fmt ans bw using (MapCore; module CA)
-open import Once.LinCore.VCode.Arm.TreeWrite.Relab fmt ans bw using (module RL)
+import Once.LinCore.VCode.Arm.TreeWrite.RelabP
+import Once.LinCore.VCode.Arm.TreeWrite.Moved
+open import Once.LinCore.VCode.Arm.TreeWrite.Walked using (PW; wks; wks-pw; pw-zip; pw-∈)
+import Data.List.Membership.Propositional.Properties
 open import Once.LinCore.VCode.Arm.TreeWrite.CopySetup fmt ans bw using (module CSU)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyStatic fmt ans bw using (module CS)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyMeaning fmt ans bw using (module CM)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyHoles fmt ans bw using (off-inj)
-open import Once.LinCore.VCode.Arm.TreeWrite.CopyStores fmt ans bw using (module WL; module KA)
+open import Once.LinCore.VCode.Arm.TreeWrite.CopyStores fmt ans bw using (module WL)
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (nth; nth-len; module SlotsOf; module View)
 open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt)
 import Once.LinCore.VCode.Machine.LoadCell
@@ -121,7 +124,7 @@ module CN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open CR.CovR C using (fG; fs; p; qs; kE; kidV)
   open Lowering U ncty using (module TreeWrite; cellOff; fieldAt)
   open TreeWrite x wC p qs fs using (words; kid)
-  open MS U ncty x wC p qs fs G kE using (kid-var; kid-has)
+  open MS U ncty x wC p qs fs G kE using (kid-has)
   open CS U ncty x wC p qs fs using (word-in; uniq-words)
   open SlotsOf {G} using (sb; sk; slots)
   open Once.LinCore.VCode.Arm.TreeWrite.MapFields.MF fmt ans bw {G} using (fmts-nth; fmts-len; sk-kid; kid-entry)
@@ -135,8 +138,8 @@ module CN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open CW.Layer {FS} U ncty wordOf fG using (slots-vv)
   open Rel {FS} U wordOf using (W; cellLoc)
   open Cells {FS} wordOf using (build)
-  open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW; KidsAt)
-  open KA {FS} U ncty wordOf ldConst fr P {G} using (ka-at)
+  open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW; KidsAt; ka-pw)
+  open Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty C using (src; srcIn)
 
   module At′ (lok : LitOK) (oV : OpC) (popL takeL endL : ℕ)
              (plWB : all (λ w → plainE (proj₂ w)) words ≡ true)
@@ -182,14 +185,21 @@ module CN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
       module Cell (tv : VV (θ , hp₀ , al₀) (mmu i (minr pv)) (treeW θ (mmu i (minr pv)) ∷ []))
                   (hW : ∀ k → (∀ {q} → q ∈ p ∷ qs → ¬ k ≡ cellOff wC q) → h (cellLoc c k) ≡ CO.wrC H₀ WR (cellLoc c k))
-                  (KA : KidsAt h c φ wC (p ∷ qs) (SM.LayerSem.kidsN LS pv nv))
+                  (KA : KidsAt h c φ wC (p ∷ qs) (wks (p ∷ qs) (map src (p ∷ qs)) (SM.LayerSem.kidsN LS pv nv)))
                   (kidsV : All (λ kv → VV R (ansOf kv) (treeW φ (proj₁ kv) ∷ [])) (SM.LayerSem.kidsN LS pv nv))
                   (lv : LiveB alF (φ i) wC) where
         kidCase : ∀ j r → nth (slots fG pv′) j ≡ just (sk r) → Σ W λ w → SW R (sk r) w × (h (cellLoc c (cellOff wC j)) ≡ just w)
         kidCase j r q = treeW φ (KidAt.v K)
                       , subst (λ r′ → VV R r′ (treeW φ (KidAt.v K) ∷ [])) (sym (KidAt.rE K)) (Data.List.Relation.Unary.All.lookup kidsV (KidAt.km K))
-                      , ka-at {c = KidAt.cn K} KA (KidAt.ncn K) (KidAt.nk K)
-          where K = kidAt j r q
+                      , subst (λ u → h (cellLoc c (cellOff wC j)) ≡ just (treeW φ u)) (sym vk) (proj₁ (proj₂ Z))
+          where
+            K = kidAt j r q
+            -- the cell's slot `j`: the walked child at field `src j`, the child the layer holds there
+            SL = subst (λ ks → PW (λ q′ kv → nth (slots fG pv) q′ ≡ just (sk (proj₁ kv))) ks (SM.LayerSem.kidsN LS pv nv)) (sym kE) (SM.kids-pw fG LS pv nv)
+            WK = wks-pw (map src (p ∷ qs)) SL (λ m → let (k , km , ke) = Data.List.Membership.Propositional.Properties.∈-map⁻ src m in subst (_∈ p ∷ qs) (sym ke) (srcIn km))
+            Z = pw-∈ (pw-zip (ka-pw KA) WK) (KidAt.jm K)
+            vk : KidAt.v K ≡ proj₁ (proj₁ Z)
+            vk = sk-inj (trans (sym (KidAt.at K)) (proj₂ (proj₂ Z)))
 
         wordCase : ∀ j {b} (d : ⟦ b ⟧b) → nth (slots fG pv′) j ≡ just (sb {b} d) → Σ W λ w → SW R (sb d) w × (h (cellLoc c (cellOff wC j)) ≡ just w)
         wordCase j {b} d q = wordOf d , refl , trans (hW (cellOff wC j) notK) (WS.wr-hit H₀ WR uqW mm′)
@@ -216,7 +226,7 @@ module CN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                  lv
 
         res : VV R (ansOf (mmu i (minr pv) , nv)) (treeW φ (mmu i (minr pv)) ∷ [])
-        res = subst (λ w → VV R (RL.relab fG (mmu i (minr pv)) (er w)) (treeW φ (mmu i (minr pv)) ∷ [])) (sym wEq) cell
+        res = subst (λ w → VV R (Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP.relabP fmt ans bw fG src (mmu i (minr pv)) (er w)) (treeW φ (mmu i (minr pv)) ∷ [])) (sym wEq) cell
 
     -- ★★ the copy's cell: the answer's node
     mnode : MNodeC

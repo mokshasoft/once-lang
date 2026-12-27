@@ -21,7 +21,8 @@ import Data.List.Relation.Binary.Permutation.Propositional.Properties
 import Data.List.Properties
 open import Data.Product.Base using (Σ; _×_; _,_; proj₂)
 open import Data.Maybe.Base using (Maybe; just; nothing)
-open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+import Data.Sum.Base
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 import Data.List.Membership.Propositional.Properties
@@ -297,6 +298,35 @@ module RP {G : LF} (fG : Flat G) (src : ℕ → ℕ) where
   er-fillL f-one ss k mone d apl-one = refl
   er-fillL f-b ss k (mbase h) d apl-b = refl
   er-fillL (f-pair fa fb) ss k (mpair a b) (d₁ , d₂) (apl-pair x y) = cong₂ _,_ (er-fillL fa ss k a d₁ x) (er-fillL fb ss (k + wd fa) b d₂ y)
+
+  -- (a field of a row: in its first part, or at the first part's length on in its second)
+  nth-++⁻ : ∀ {X : Set} (A B : List X) j {z} → nth (A ++ B) j ≡ just z → (nth A j ≡ just z) ⊎ (Σ ℕ λ j′ → (j ≡ length A + j′) × (nth B j′ ≡ just z))
+  nth-++⁻ []      B j       e = inj₂ (j , refl , e)
+  nth-++⁻ (a ∷ A) B zero    e = inj₁ e
+  nth-++⁻ (a ∷ A) B (suc j) e = Data.Sum.Base.map (λ e′ → e′) (λ { (j′ , q , e′) → j′ , cong suc q , e′ }) (nth-++⁻ A B j e)
+
+  -- ★ and back: an agreeing layer's child slot `j` agrees with the walked child at `src j`, a child (`Moves`)
+  agPL-at : ∀ {H} (fH : Flat H) ss k x (y : MV (LF∙ H T)) → Sits ss k (slots fH x) → Moves ss → AgPL fH ss k x (coh H T (er y))
+          → ∀ j q → nth (slots fH y) j ≡ just (sk q) → Σ (MV T) λ w′ → (nth ss (src (k + j)) ≡ just (sk w′)) × AgP w′ (er q)
+  agPL-at f-id ss k x y st mv (apl-id ag) zero .y refl = by (mv k (at-k st))
+    where
+      by : (Σ (MV T) λ w′ → nth ss (src k) ≡ just (sk w′)) → Σ (MV T) λ w′ → (nth ss (src (k + 0)) ≡ just (sk w′)) × AgP w′ (er y)
+      by (w′ , e) = w′ , trans (cong (λ n → nth ss (src n)) (Data.Nat.Properties.+-identityʳ k)) e
+                       , subst (λ z → AgP z (er y)) (cong (slotKid x) e) ag
+  agPL-at f-id ss k x y st mv al (suc j) q ()
+  agPL-at f-one ss k x y st mv al j q ()
+  agPL-at f-b ss k x (mbase d) st mv al zero q ()
+  agPL-at f-b ss k x (mbase d) st mv al (suc j) q ()
+  agPL-at (f-pair fa fb) ss k (mpair a b) (mpair ya yb) st mv (apl-pair al₁ al₂) j q e =
+    Data.Sum.Base.[ (λ e₁ → agPL-at fa ss k a ya (sits-l fa fb a b st) mv al₁ j q e₁)
+                  , (λ { (j′ , jq , e₂) → by j′ jq (agPL-at fb ss (k + wd fa) b yb (sits-r fa fb a b st) mv al₂ j′ q e₂) }) ]′
+      (nth-++⁻ (slots fa ya) (slots fb yb) j e)
+    where
+      by : ∀ j′ → j ≡ length (slots fa ya) + j′ → (Σ (MV T) λ w′ → (nth ss (src (k + wd fa + j′)) ≡ just (sk w′)) × AgP w′ (er q))
+         → Σ (MV T) λ w′ → (nth ss (src (k + j)) ≡ just (sk w′)) × AgP w′ (er q)
+      by j′ jq (w′ , e′ , ag) =
+        w′ , trans (cong (λ n → nth ss (src (k + n))) (trans jq (cong (_+ j′) (slots-wd fa ya))))
+                   (trans (cong (λ n → nth ss (src n)) (sym (Data.Nat.Properties.+-assoc k (wd fa) j′))) e′) , ag
 
   -- ★ one shape, slot by slot: each child slot `j` of the answer's layer `y` agrees with the walked child at `src j`
   agPL-of : ∀ {H} (fH : Flat H) ss k x (y : MV (LF∙ H T))

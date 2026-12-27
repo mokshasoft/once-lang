@@ -49,7 +49,7 @@ module CF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x : ℕ}
           (CB : CNB.CovNB U ncty ds′ G alg x) {E′} {e : MV E′} (Mc : MapCore (CNB.CovNB.fG CB) e (CNB.CovNB.c CB))
           (nA : NotFn (μt (Kone ⊕f G))) where
-  open CNB.CovNB CB using (p; qs; fs; is; inPl)
+  open CNB.CovNB CB using (p; qs; fs; is)
   open Lowering U ncty using (module TreeWrite; seqI)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (LitOK)

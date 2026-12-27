@@ -121,6 +121,7 @@ import Once.LinCore.VCode.Sim.FreeKeepsWords
 import Once.LinCore.VCode.Sim.AllocKeepsWords
 import Data.List.Relation.Unary.All.Properties
 import Once.LinCore.VCode.Arm.TreeWrite.MapMeaning
+import Once.LinCore.VCode.Arm.TreeWrite.Moved
 import Once.LinCore.VCode.Arm.TreeWalk.Visited
 import Data.List.Relation.Binary.Permutation.Propositional.Properties
 open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; ↭-sym)
@@ -179,7 +180,8 @@ module FRM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} using (treeW)
         open Once.LinCore.VCode.Arm.Recursion.Cells.TC fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG using (tids; tids-cnt)
         open Once.LinCore.VCode.Arm.TreeWrite.MapRen.MR fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG using (nids; cnt-tree; ag-len; vv-ren)
-        open Once.LinCore.VCode.Arm.TreeWrite.MapMeaning.MM fmt ans bw {FS} U ncty wordOf ldConst fr Pv ds′ pa alg (wsz E) (CR.ofN U ncty C) nA e using (src; module RPm; module MRP)
+        open Once.LinCore.VCode.Arm.TreeWrite.MapMeaning.MM fmt ans bw {FS} U ncty wordOf ldConst fr Pv ds′ pa alg (wsz E) (CR.ofN U ncty C) nA e using (module MRP)
+        open Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty (CR.ofN U ncty C) using (src; module RPm)
         open Once.LinCore.VCode.Arm.TreeWrite.MapRen.MR.P fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG src using (ag-relabP; relab-relabP)
         open TCs fG using (cs)
 

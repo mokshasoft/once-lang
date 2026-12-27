@@ -18,7 +18,7 @@ open import Data.List using (List; []; _∷_; length; map; foldr)
 open import Data.Maybe.Base using (just)
 import Data.Bool.Base
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_)
 import Data.List.Relation.Binary.Permutation.Propositional
 import Data.Nat.Properties
@@ -37,6 +37,7 @@ open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; f-i
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (nth; module SlotsOf)
 open import Once.LinCore.VCode.Arm.TreeWalk.Value fmt ans bw using (sumW; Vals)
 open import Once.Spec.Word using (module Width)
+open import Once.LinCore.VCode.Arm.TreeWrite.Walked using (PW; pw[]; pw∷)
 open Width (TargetNum.int-bits fmt) using (Word; _⊕_; norm)
 
 module SM {G : LF} (fG : Flat G) where
@@ -98,3 +99,14 @@ module SM {G : LF} (fG : Flat G) where
   layerOf : ∀ {es} → SumSem es → LayerSem
   layerOf SS = record { kidsN = SumSem.kidsN SS ; syms = SumSem.syms SS ; sym-field = SumSem.sym-field SS
                       ; kid-slot = SumSem.kid-slot SS ; kids-len = SumSem.kids-len SS ; sz-kids = SumSem.sz-kids SS }
+
+  -- (a fact at each position of two lists of one length: pointwise)
+  pw-nth : ∀ {Y : Set} {P : ℕ → Y → Set} (js : List ℕ) (ks : List Y) → length js ≡ length ks
+         → (∀ c {j k} → nth js c ≡ just j → nth ks c ≡ just k → P j k) → PW P js ks
+  pw-nth []       []       _ _ = pw[]
+  pw-nth (j ∷ js) (k ∷ ks) l f = pw∷ (f 0 refl refl) (pw-nth js ks (Data.Nat.Properties.suc-injective l) (λ c → f (suc c)))
+
+  -- ★ a layer's children: each at its child field
+  kids-pw : ∀ (LS : LayerSem) pv nv → PW (λ q kv → nth (slots fG pv) q ≡ just (sk (proj₁ kv))) (kidsOf G 0) (LayerSem.kidsN LS pv nv)
+  kids-pw LS pv nv = pw-nth (kidsOf G 0) (LayerSem.kidsN LS pv nv) (LayerSem.kids-len LS pv nv)
+    (λ c {j} {k} e e′ → let (j₁ , jq , ns) = LayerSem.kid-slot LS pv nv e e′ in subst (λ z → nth (slots fG pv) z ≡ just (sk (proj₁ k))) (sym jq) ns)
