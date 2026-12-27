@@ -235,7 +235,7 @@ straight-shape (x-plain p)                  = plain-shape p
 straight-shape (x-tag _ _)                  = triv tt tt tt tt tt
 straight-shape (x-code _ _)                 = triv tt tt tt tt tt
 straight-shape (x-alloc _ _ a)              = triv tt tt tt a tt
-straight-shape (x-free _)                   = triv tt tt tt tt tt
+straight-shape (x-free _ _ _)                   = triv tt tt tt tt tt
 straight-shape (x-chain _ _ _)                  = triv tt tt tt tt tt
 straight-shape (x-sig _)                    = triv tt tt tt tt tt
 straight-shape (x-fn _)                     = triv tt tt tt tt tt
@@ -357,7 +357,7 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     meant-s (x-tag w _)                    = mnt tt (Known.tag w) (λ _ ()) tt
     meant-s (x-code {ℓ = ℓ} w _)           = mnt tt tt (λ _ ()) (found mainF VP (e-thunk ℓ) (proj₂ (Known.code w)))
     meant-s (x-alloc w _ _)                = mnt (Known.size w) tt (λ _ ()) tt
-    meant-s (x-free w)                     = mnt (Known.size w) tt (λ _ ()) tt
+    meant-s (x-free w _ _)                     = mnt (Known.size w) tt (λ _ ()) tt
     meant-s (x-chain w _ _)                = mnt (Known.size w) tt (λ _ ()) tt
     meant-s (x-sig _)                      = mnt tt tt (λ _ ()) tt
     meant-s (x-fn {f} {as} {rs} w)         = mnt tt tt (λ { _ fc-fn → callee f as rs (Known.call w) }) tt

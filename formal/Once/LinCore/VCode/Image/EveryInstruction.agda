@@ -167,7 +167,7 @@ data SForm (ro : RegOps) (P : VIns ℕ → Set) : AbstractInstr → Set where
   x-code  : ∀ {d ℓ} → P (vcode d ℓ) → ∀ r → SForm ro P (instr-load (s-code ℓ) r)
   -- (its register: any where the target's allocator writes any, else Output)
   x-alloc : ∀ {d j} → P (valloc d j) → ∀ r → (RegOps.alloc-any ro ≡ false → r ≡ Output) → SForm ro P (instr-alloc-heap r j)
-  x-free  : ∀ {p j} → P (vfree p j) → SForm ro P (instr-free-heap j)
+  x-free  : ∀ {p j} → P (vfree p j) → ∀ cf cl → SForm ro P (instr-free-chain j cf cl)
   x-chain : ∀ {f l j} → P (vfreec f l j) → ∀ cf cl → SForm ro P (instr-free-chain j cf cl)
   x-sig   : ∀ {s as rs} → P (vop s as rs) → SForm ro P (instr-sigop (Sig.info s))
   x-fn    : ∀ {f as rs} → P (vcall f as rs) → SForm ro P (instr-ctrl (c-call-fn f))
@@ -436,7 +436,7 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) 
                                         (λ r → ite (inReg s) (p-sat _ _ _ ∷ []) (p-lslot _ _ ∷ p-sat _ _ _ ∷ [])))
       insF (vaddr d q j)      p = pl (baseG (λ x → x) q (λ r → into d (s-addr-at r j)) (λ r → intoF d _ (p-lada _ _)))
       insF (valloc d j)       p = allocF d j p (RegOps.alloc-any ro) (inReg d) refl
-      insF (vfree q j)        p = x-plain (getF Input1 q) ∷ x-free p ∷ []
+      insF (vfree q j)        p = ++⁺ (ite _ [] (x-plain (getF Input1 q) ∷ [])) (x-free p _ _ ∷ [])
       insF (vfreec f l j)     p = ++⁺ (ite (inReg f) [] (x-plain (getF Output f) ∷ [])) (++⁺ (ite (inReg l) [] (x-plain (getF Input1 l) ∷ [])) (x-chain p _ _ ∷ []))
       insF (vpush s)          p = inF s (λ r → x-stack p (so-push s r))
       insF (vpop d)           p = outF d (λ r → x-stack p (so-pop d r))

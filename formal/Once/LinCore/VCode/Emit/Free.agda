@@ -48,7 +48,7 @@ open import Once.LinCore.VCode.Emit.Store fmt {FS} using (module StoreStep)
 open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at; straight-go; block-base?)
 open FlatState using (floc; falloc; fpc)
 open MemOps {FS} using (readLoc; clearBlock-aux)
-open AbstractExec {FS} using (reg-guard; reg-rd; freeBlock; freeMem; freeMark; freeAtMem; heapRefOf; freeMem-just; chainFree; chainStep; baseOk; linkOf; sameBlock; chain-heap; reg-in; chain-keeps; chain-alloc)
+open AbstractExec {FS} using (reg-guard; reg-rd; freeBlock; freeMem; freeMark; freeAtMem; heapRefOf; freeMem-just; chainFree; chainStep; baseOk; linkOf; sameBlock; chain-heap; reg-in; chain-keeps; chain-alloc; chain-one)
 open ExecFinal {FS} using (exec-load-with-value)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (module Stopped; HeapNS; module Words)
 
@@ -144,104 +144,14 @@ module FreeStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
       alm = Mem.alloc m
       s′  = record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Input1 x }
 
-  -- ★★ from a state whose `Input1` holds the word: the free
-  fr-core : ∀ j m fsB → MemRel B m fsB → LocState.halted (floc fsB) ≡ false
-          → Registers.in1-ok (LocState.regs (floc fsB)) ≡ true
-          → Res (vfrM (readReg (LocState.regs (floc fsB)) Input1) j m) fsB (runS (instr-free-heap j ∷ []) fsB)
-  fr-core j m fsB R h io =
-    subst (λ b′ → Res (vfrM x j m) fsB (if b′ then fsB else flat-step-straight i fsB)) (sym h) (go (block-base? j x alm) refl)
-    where
-      sB  = floc fsB
-      al  = falloc fsB
-      x   = readReg (LocState.regs sB) Input1
-      i   = instr-free-heap j
-      lm  = Mem.loc m
-      alm = Mem.alloc m
-      s′  = record lm { regs = writeReg (LocState.regs lm) Input1 x }
-      V₁ : Mem
-      V₁ = mem (proj₁ (freeBlock x s′ alm)) (proj₂ (freeBlock x s′ alm))
-      fin : ∀ b → Res (if b then V₁ else faultM (mem s′ alm)) fsB (straight-at b i fsB)
-      fin true  = inj₁ (record
-        { al-eq = cong (λ a → record a { freed = freeMark x (AllocState.freed a) }) (MemRel.al-eq R)
-        ; hlt-eq = MemRel.hlt-eq R ; flt-eq = MemRel.flt-eq R ; lft-eq = MemRel.lft-eq R ; log-eq = MemRel.log-eq R
-        ; pub = free-agree x s′ sB (λ l pl → trans (rd-regs lm _ l) (MemRel.pub R l pl)) }
-        , (λ c → refl) , h)
-      fin false = inj₂ (record
-        { v-halted = refl ; f-halted = refl
-        ; end-eq = cong (λ b → b , true) (MemRel.lft-eq R) ; log-eq = MemRel.log-eq R })
-      -- D769: the gate is the block's base and `Input1`'s bit (set by the VCode write, `io` on the flat side)
-      go : ∀ b → block-base? j x alm ≡ b → Res (vfrM x j m) fsB (straight-at (block-base? j x al ∧ Registers.in1-ok (LocState.regs sB)) i fsB)
-      go b eb =
-        subst (λ b′ → Res (if b′ then V₁ else faultM (mem s′ alm)) fsB (straight-at (block-base? j x al ∧ Registers.in1-ok (LocState.regs sB)) i fsB)) (sym eb′)
-          (subst (λ b′ → Res (if b then V₁ else faultM (mem s′ alm)) fsB (straight-at b′ i fsB))
-                 (sym (trans (cong₂ _∧_ (cong (block-base? j x) (sym (MemRel.al-eq R))) io) eb′))
-                 (fin b))
-        where
-          eb′ : (block-base? j x alm ∧ true) ≡ b
-          eb′ = trans (Data.Bool.Properties.∧-identityʳ _) eb
-
-  -- ★★ `vfree p j`'s code, from a related running state with `p`'s colour holding `x`
-  vfree-core : ∀ p j x m fs → MemRel B m fs → LocState.halted (floc fs) ≡ false → FitsC (col p) fs
-             → rdC fs (col p) ≡ just x → Res (vfrM x j m) fs (runS (insC (vfree p j)) fs)
-  vfree-core p j x m fs R h Fp rp = go (col p <ᵇ k) refl
-    where
-      s₀ = floc fs
-      rg = LocState.regs s₀
-      al = falloc fs
-      cp = col p
-      jp = slot k B cp
-      F : AbstractTrace
-      F = instr-free-heap j ∷ []
-      rd : ∀ b → (cp <ᵇ k) ≡ b → (if b then (if Registers.gp-ok rg cp then just (Registers.gp rg cp) else nothing)
-                                    else readLoc s₀ (AtStack (cur al) jp)) ≡ just x
-      rd b ep = subst (λ b′ → (if b′ then (if Registers.gp-ok rg cp then just (Registers.gp rg cp) else nothing)
-                                 else readLoc s₀ (AtStack (cur al) jp)) ≡ just x) ep rp
-      -- `Input1` holding `w`: the free, as from `fs`
-      after : ∀ w → w ≡ x → Res (vfrM x j m) fs (runS F (record fs { floc = record s₀ { regs = writeReg rg Input1 w } ; fpc = suc (fpc fs) }))
-      after w e = subst (λ z → Res (vfrM z j m) fs (runS F fsB)) e
-                    (from-fs {fsB = fsB} {fs = fs} (λ c → refl) (fr-core j m fsB (rel-flat R (writeReg rg Input1 w) (suc (fpc fs))) h refl))
-        where
-          fsB : FlatState
-          fsB = record fs { floc = record s₀ { regs = writeReg rg Input1 w } ; fpc = suc (fpc fs) }
-      go : ∀ b → (cp <ᵇ k) ≡ b
-         → Res (vfrM x j m) fs (runS ((if b then instr-load (s-reg (Gp cp)) Input1 else instr-load (s-word (p-slot jp)) Input1) ∷ F) fs)
-      go true ep =
-        let ov = okval (Registers.gp-ok rg cp) (Registers.gp rg cp) x (rd true ep) in
-        subst (λ b′ → Res (vfrM x j m) fs (if b′ then fs else runS F (flat-step-straight (instr-load (s-reg (Gp cp)) Input1) fs))) (sym h)
-          (subst (λ Y → Res (vfrM x j m) fs (runS F (record fs { floc = reg-guard Y s₀ (record s₀ { regs = writeReg rg Input1 (Registers.gp rg cp) }) ; fpc = suc (fpc fs) })))
-                 (sym (∧-t (∧-t (proj₁ Fp ep) (proj₁ ov)) refl))
-                 (after (Registers.gp rg cp) (proj₂ ov)))
-      go false ep =
-        subst (λ b′ → Res (vfrM x j m) fs (if b′ then fs else runS F (flat-step-straight (instr-load (s-word (p-slot jp)) Input1) fs))) (sym h)
-          (subst (λ G → Res (vfrM x j m) fs (runS F (straight-at G (instr-load (s-word (p-slot jp)) Input1) fs))) (sym (proj₂ Fp ep))
-            (subst (λ mv → Res (vfrM x j m) fs (runS F (record fs { floc = exec-load-with-value Input1 mv s₀ ; fpc = suc (fpc fs) })))
-                   (sym (rd false ep))
-                   (after x refl)))
-
   ----------------------------------------------------------------------
-  -- ★★ `vfree p j` with the names: all kept, or both stopped alike
+  -- the names' machinery (the frees' steps below)
   ----------------------------------------------------------------------
 
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (stepI; Env; use)
   open import Once.LinCore.VCode.Emit.Names fmt using (module Def)
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt; keep-step)
   open import Once.LinCore.VCode.Compile.Alloc fmt using (memN)
-
-  vfree-step : ∀ p j (e : Env) m fs {Lin out : List ℕ} {x} → e p ≡ just x → memN p Lin ≡ true
-             → MemRel B m fs → LocState.halted (floc fs) ≡ false → FitsC (col p) fs
-             → NamesAt e fs Lin → (∀ n → memN n out ≡ true → memN n Lin ≡ true)
-             → let r = stepI (vfree p j) e m ; fs′ = runS (insC (vfree p j)) fs in
-               (MemRel B (proj₂ r) fs′ × NamesAt (proj₁ r) fs′ out × LocState.halted (floc fs′) ≡ false) ⊎ Stop (proj₂ r) fs′
-  vfree-step p j e m fs {Lin} {out} {x} ep pL R h Fp nm live =
-    subst (λ o → let r = Data.Maybe.maybe′ (λ x′ → e , vfrM x′ j m) (e , Step.faultM {FS} {ℕ} Data.Nat._≟_ ldConst m) o in
-                 (MemRel B (proj₂ r) fs′ × NamesAt (proj₁ r) fs′ out × LocState.halted (floc fs′) ≡ false) ⊎ Stop (proj₂ r) fs′)
-          (sym ep) (fin (vfree-core p j x m fs R h Fp (nm p pL x ep)))
-    where
-      fs′ = runS (insC (vfree p j)) fs
-      m′ = vfrM x j m
-      fin : Res m′ fs fs′ → (MemRel B m′ fs′ × NamesAt e fs′ out × LocState.halted (floc fs′) ≡ false) ⊎ Stop m′ fs′
-      fin (inj₁ (R′ , kc , h′)) = inj₁ (R′ , keep-step {e} {fs} {fs′} {Lin} {out} nm kc live , h′)
-      fin (inj₂ S) = inj₂ S
 
   ----------------------------------------------------------------------
   -- ★★ D650: `vfreec f l j`, the chain from `f`'s block to `l`'s freed whole
@@ -255,7 +165,7 @@ module FreeStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
   vfreec-hns : ∀ x y j m → HeapNS (Mem.loc m) → HeapNS (Mem.loc (vfcM x y j m))
   vfreec-hns x y j m H =
     run-hns (instr-free-chain j Output Input1) s′ alm H
-      (λ H′ hl w e → H′ hl w (chain-heap j (AllocState.next-heap-ref alm) (readReg (LocState.regs s′) Output) (readReg (LocState.regs s′) Input1) s′ alm hl {w} e))
+      (λ H′ hl w e → H′ hl w (chain-heap j (suc (AllocState.next-heap-ref alm)) (readReg (LocState.regs s′) Output) (readReg (LocState.regs s′) Input1) s′ alm hl {w} e))
     where
       alm = Mem.alloc m
       s₁  = record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Output x }
@@ -323,23 +233,23 @@ module FreeStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
       s₁  = record lm { regs = writeReg (LocState.regs lm) Output x }
       s′  = record s₁ { regs = writeReg (LocState.regs s₁) Input1 y }
       V   = vfcM x y j m
-      C₁  = chainFree j (AllocState.next-heap-ref alm) x y s′ alm
-      C₂  = chainFree j (AllocState.next-heap-ref al) x y sB al
+      C₁  = chainFree j (suc (AllocState.next-heap-ref alm)) x y s′ alm
+      C₂  = chainFree j (suc (AllocState.next-heap-ref al)) x y sB al
       V₁ : Mem
       V₁ = mem (proj₁ C₁) (proj₂ C₁)
       ag₀ : Ag s′ sB
       ag₀ = record { ag-pub = λ l pl → trans (rd-regs lm _ l) (MemRel.pub R l pl) ; ag-hlt = MemRel.hlt-eq R ; ag-flt = MemRel.flt-eq R
                    ; ag-lft = MemRel.lft-eq R ; ag-log = MemRel.log-eq R }
       agC : AgR C₁ C₂
-      agC = subst (λ a → AgR C₁ (chainFree j (AllocState.next-heap-ref a) x y sB a)) (MemRel.al-eq R)
-                  (chain-ag j (AllocState.next-heap-ref alm) x y s′ sB alm ag₀)
+      agC = subst (λ a → AgR C₁ (chainFree j (suc (AllocState.next-heap-ref a)) x y sB a)) (MemRel.al-eq R)
+                  (chain-ag j (suc (AllocState.next-heap-ref alm)) x y s′ sB alm ag₀)
       fs′ = straight-go i fsB
       ag  = proj₁ agC
       -- the walk keeps the registers, the stack and the frames
       kc : ∀ c → rdC fs′ c ≡ rdC fsB c
-      kc = rdC-by fs′ fsB (chain-keeps LocState.regs (λ _ _ → refl) (λ _ → refl) j (AllocState.next-heap-ref al) x y sB al)
-                          (chain-keeps LocState.stackMem (λ _ _ → refl) (λ _ → refl) j (AllocState.next-heap-ref al) x y sB al)
-                          (cong cur (proj₂ (chain-alloc j (AllocState.next-heap-ref al) x y sB al)))
+      kc = rdC-by fs′ fsB (chain-keeps LocState.regs (λ _ _ → refl) (λ _ → refl) j (suc (AllocState.next-heap-ref al)) x y sB al)
+                          (chain-keeps LocState.stackMem (λ _ _ → refl) (λ _ → refl) j (suc (AllocState.next-heap-ref al)) x y sB al)
+                          (cong cur (proj₂ (chain-alloc j (suc (AllocState.next-heap-ref al)) x y sB al)))
       R′ : MemRel B V₁ fs′
       R′ = record { al-eq = proj₂ agC ; hlt-eq = Ag.ag-hlt ag ; flt-eq = Ag.ag-flt ag ; lft-eq = Ag.ag-lft ag ; log-eq = Ag.ag-log ag
                   ; pub = Ag.ag-pub ag }
@@ -445,6 +355,99 @@ module FreeStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
     where
       fs′ = runS (insC (vfreec f l j)) fs
       m′ = vfcM x y j m
+      fin : Res m′ fs fs′ → (MemRel B m′ fs′ × NamesAt e fs′ out × LocState.halted (floc fs′) ≡ false) ⊎ Stop m′ fs′
+      fin (inj₁ (R′ , kc , h′)) = inj₁ (R′ , keep-step {e} {fs} {fs′} {Lin} {out} nm kc live , h′)
+      fin (inj₂ S) = inj₂ S
+
+  ----------------------------------------------------------------------
+  -- ★★ plan 0.159: `vfree p j`, a block freed as a chain of one — its first and its last the same register (the
+  -- hand's FREE2): the chain of one live block is that block's free (`chain-one`), so the VCode machine's free of
+  -- the word is related as the chain's
+  ----------------------------------------------------------------------
+
+  -- ★★ from a state whose register `r` holds the word: the chain of one
+  fr1-core : ∀ j r m fsB → MemRel B m fsB → LocState.halted (floc fsB) ≡ false → regRd (floc fsB) r ≡ true
+           → Res (vfrM (readReg (LocState.regs (floc fsB)) r) j m) fsB (runS (instr-free-chain j r r ∷ []) fsB)
+  fr1-core j r m fsB R h rr =
+    subst (λ b′ → Res (vfrM x j m) fsB (if b′ then fsB else flat-step-straight i fsB)) (sym h) (go (block-base? j x alm) refl)
+    where
+      sB  = floc fsB
+      al  = falloc fsB
+      x   = readReg (LocState.regs sB) r
+      i   = instr-free-chain j r r
+      lm  = Mem.loc m
+      alm = Mem.alloc m
+      s′  = record lm { regs = writeReg (LocState.regs lm) Input1 x }
+      V₁ : Mem
+      V₁ = mem (proj₁ (freeBlock x s′ alm)) (proj₂ (freeBlock x s′ alm))
+      gB = block-base? j x al ∧ (block-base? j x al ∧ (regRd sB r ∧ regRd sB r))
+      -- the free of the block, on the flat side
+      okF : Res V₁ fsB (record fsB { floc = proj₁ (freeBlock x sB al) ; falloc = proj₂ (freeBlock x sB al) ; fpc = suc (fpc fsB) })
+      okF = inj₁ (record
+        { al-eq = cong (λ a → record a { freed = freeMark x (AllocState.freed a) }) (MemRel.al-eq R)
+        ; hlt-eq = MemRel.hlt-eq R ; flt-eq = MemRel.flt-eq R ; lft-eq = MemRel.lft-eq R ; log-eq = MemRel.log-eq R
+        ; pub = free-agree x s′ sB (λ l pl → trans (rd-regs lm _ l) (MemRel.pub R l pl)) }
+        , (λ c → refl) , h)
+      fin : ∀ b → block-base? j x al ≡ b → Res (if b then V₁ else faultM (mem s′ alm)) fsB (straight-at gB i fsB)
+      fin true e =
+        subst (λ g → Res V₁ fsB (straight-at g i fsB)) (sym (cong₂ (λ u v → u ∧ (u ∧ (v ∧ v))) e rr))
+          (subst (λ c → Res V₁ fsB (record fsB { floc = proj₁ c ; falloc = proj₂ c ; fpc = suc (fpc fsB) }))
+                 (sym (chain-one j (AllocState.next-heap-ref al) x sB al e)) okF)
+      fin false e =
+        subst (λ g → Res (faultM (mem s′ alm)) fsB (straight-at g i fsB)) (sym (cong (λ u → u ∧ (u ∧ (regRd sB r ∧ regRd sB r))) e))
+          (inj₂ (record
+            { v-halted = refl ; f-halted = refl
+            ; end-eq = cong (λ b → b , true) (MemRel.lft-eq R) ; log-eq = MemRel.log-eq R }))
+      go : ∀ b → block-base? j x alm ≡ b → Res (vfrM x j m) fsB (straight-at gB i fsB)
+      go b eb =
+        subst (λ b′ → Res (if b′ then V₁ else faultM (mem s′ alm)) fsB (straight-at gB i fsB)) (sym eb′)
+          (fin b (trans (cong (block-base? j x) (sym (MemRel.al-eq R))) eb))
+        where
+          eb′ : (block-base? j x alm ∧ true) ≡ b
+          eb′ = trans (Data.Bool.Properties.∧-identityʳ _) eb
+
+  -- ★★ `vfree p j`'s code: a name in a register is the chain's ends there, one on the stack loaded into `Input1` first
+  vfree-core : (∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
+             → ∀ p j x m fs → MemRel B m fs → LocState.halted (floc fs) ≡ false → FitsC (col p) fs
+             → rdC fs (col p) ≡ just x → Res (vfrM x j m) fs (runS (insC (vfree p j)) fs)
+  vfree-core gpfit p j x m fs R h Fp rp = go (col p <ᵇ k) refl
+    where
+      s₀  = floc fs
+      rg  = LocState.regs s₀
+      V   = vfrM x j m
+      Code : Data.Bool.Bool → List AbstractInstr
+      Code b = Data.List.Base._++_ (if b then [] else get Input1 p ∷ [])
+                 (instr-free-chain j (if b then Gp (col p) else Input1) (if b then Gp (col p) else Input1) ∷ [])
+      fin : ∀ fsB rP → MemRel B m fsB → LocState.halted (floc fsB) ≡ false → (∀ c → rdC fsB c ≡ rdC fs c)
+          → regRd (floc fsB) rP ≡ true → readReg (LocState.regs (floc fsB)) rP ≡ x
+          → Res V fs (runS (instr-free-chain j rP rP ∷ []) fsB)
+      fin fsB rP RB hB kc oP ex =
+        from-fs {fsB = fsB} {fs = fs} kc
+          (subst (λ a → Res (vfrM a j m) fsB (runS (instr-free-chain j rP rP ∷ []) fsB)) ex (fr1-core j rP m fsB RB hB oP))
+      body : ∀ b → (col p <ᵇ k) ≡ b → Res V fs (runS (Code b) fs)
+      body true ep =
+        fin fs (Gp (col p)) R h (λ _ → refl) (cong₂ _∧_ (gpfit p ep) (proj₁ (in-reg p x fs ep rp))) (proj₂ (in-reg p x fs ep rp))
+      body false ep =
+        subst (Res V fs) (sym (get-eq Input1 p x fs (instr-free-chain j Input1 Input1 ∷ []) refl h Fp rp))
+          (fin (record fs { floc = record s₀ { regs = writeReg rg Input1 x } ; fpc = suc (fpc fs) }) Input1
+               (rel-flat R (writeReg rg Input1 x) (suc (fpc fs))) h (λ _ → refl) refl refl)
+      go : ∀ b → (col p <ᵇ k) ≡ b → Res V fs (runS (insC (vfree p j)) fs)
+      go b ep = subst (λ c → Res V fs (runS c fs)) (sym (cong Code ep)) (body b ep)
+
+  -- ★★ `vfree p j` with the names: all kept, or both stopped alike
+  vfree-step : (∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
+             → ∀ p j (e : Env) m fs {Lin out : List ℕ} {x} → e p ≡ just x → memN p Lin ≡ true
+             → MemRel B m fs → LocState.halted (floc fs) ≡ false → FitsC (col p) fs
+             → NamesAt e fs Lin → (∀ n → memN n out ≡ true → memN n Lin ≡ true)
+             → let r = stepI (vfree p j) e m ; fs′ = runS (insC (vfree p j)) fs in
+               (MemRel B (proj₂ r) fs′ × NamesAt (proj₁ r) fs′ out × LocState.halted (floc fs′) ≡ false) ⊎ Stop (proj₂ r) fs′
+  vfree-step gpfit p j e m fs {Lin} {out} {x} ep pL R h Fp nm live =
+    subst (λ o → let r = Data.Maybe.maybe′ (λ x′ → e , vfrM x′ j m) (e , Step.faultM {FS} {ℕ} Data.Nat._≟_ ldConst m) o in
+                 (MemRel B (proj₂ r) fs′ × NamesAt (proj₁ r) fs′ out × LocState.halted (floc fs′) ≡ false) ⊎ Stop (proj₂ r) fs′)
+          (sym ep) (fin (vfree-core gpfit p j x m fs R h Fp (nm p pL x ep)))
+    where
+      fs′ = runS (insC (vfree p j)) fs
+      m′ = vfrM x j m
       fin : Res m′ fs fs′ → (MemRel B m′ fs′ × NamesAt e fs′ out × LocState.halted (floc fs′) ≡ false) ⊎ Stop m′ fs′
       fin (inj₁ (R′ , kc , h′)) = inj₁ (R′ , keep-step {e} {fs} {fs′} {Lin} {out} nm kc live , h′)
       fin (inj₂ S) = inj₂ S

@@ -100,7 +100,7 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
            (q-sl    : ∀ r c → Q (instr-store r (p-slot (slot k B c))))
            (q-alloc : ∀ r j → Q (instr-alloc-heap r j))
            (q-bumpt : ∀ r j → Q (instr-list (l-bumpt r j)))
-           (q-free  : ∀ j → Q (instr-free-heap j))
+           (q-free  : ∀ j cf cl → Q (instr-free-chain j cf cl))
            (q-op    : ∀ o → Q (instr-reg-op o))
            -- (a constant's code is a load into `Output`: straight into the name's register where it has one)
            (q-lit   : ∀ {b} (v : Lit b) → Σ _ λ src → ldConst v ≡ instr-load src Output) where
@@ -164,6 +164,11 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
     bumpt-Q d j true  = q-bumpt (gp d) j ∷ []
     bumpt-Q d j false = q-bumpt Output j ∷ q-sl Output (col d) ∷ []
 
+    -- (plan 0.159) a block's free: its pointer into `Input1` unless it has a register, then the chain of one
+    ld-Q : ∀ n b → All Q (if b then [] else get Input1 n ∷ [])
+    ld-Q n true  = []
+    ld-Q n false = get-Q Input1 n ∷ []
+
     -- ★ every instruction of the forms
     synQ : ∀ {i} → SynI i → All Q (insC i)
     synQ (s-mov d s)     = mov-Q d s
@@ -171,7 +176,7 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
     synQ (s-addr d p j)  = base-r p (λ r → into d (s-addr-at r j)) (λ r → into-Q d _)
     synQ (s-alloc d j)   = alloc-Q d j (RegOps.alloc-any ro ∧ inReg d)
     synQ (s-bumpt d j)   = bumpt-Q d j (inReg d)
-    synQ (s-free p j)    = get-Q Input1 p ∷ q-free j ∷ []
+    synQ (s-free p j)    = ++⁺ (ld-Q p (col p <ᵇ k)) (q-free j _ _ ∷ [])
     synQ (s-lit d v)     = subst (λ I → All Q (litInto d I)) (sym (proj₂ (q-lit v))) (into-Q d (proj₁ (q-lit v)))
     synQ (s-tag d t)     = into-Q d _
     synQ (s-code d ℓ)    = into-Q d _
@@ -184,14 +189,14 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
 
   -- ★ their code keeps the other frames and the slot `B`, whatever the state (a constant's load assumed a load)
   syn-free : (∀ {b} (v : Lit b) → Σ _ λ src → ldConst v ≡ instr-load src Output) → ∀ {i} → SynI i → All Free (insC i)
-  syn-free ql = synQ (λ _ _ _ _ → tt) (λ _ _ _ _ → tt) (λ _ _ _ _ → tt) (λ _ _ _ _ → tt) (λ _ _ _ → tt) (λ _ _ _ → tt) ql
+  syn-free ql = synQ (λ _ _ _ _ → tt) (λ _ _ _ _ → tt) (λ _ _ _ _ → tt) (λ _ _ _ _ → tt) (λ _ _ _ _ _ → tt) (λ _ _ _ → tt) ql
 
   syn-freeB : (∀ {b} (v : Lit b) → Σ _ λ src → ldConst v ≡ instr-load src Output) → ∀ {i} → SynI i → All (FreeB B) (insC i)
-  syn-freeB ql = synQ (λ _ _ _ _ → tt) (λ _ c _ _ → ne-B c) (λ _ _ _ _ → tt) (λ _ _ _ _ → tt) (λ _ _ _ → tt) (λ _ _ _ → tt) ql
+  syn-freeB ql = synQ (λ _ _ _ _ → tt) (λ _ c _ _ → ne-B c) (λ _ _ _ _ → tt) (λ _ _ _ _ → tt) (λ _ _ _ _ _ → tt) (λ _ _ _ → tt) ql
 
   -- (plan 0.159 arm 2) and through no pointer
   syn-nps : (∀ {b} (v : Lit b) → Σ _ λ src → ldConst v ≡ instr-load src Output) → ∀ {i} → SynI i → All NoPtrStore (insC i)
-  syn-nps ql = synQ (λ _ _ → tt) (λ _ _ → tt) (λ _ _ → tt) (λ _ _ → tt) (λ _ → tt) (λ _ → tt) ql
+  syn-nps ql = synQ (λ _ _ → tt) (λ _ _ → tt) (λ _ _ → tt) (λ _ _ → tt) (λ _ _ _ → tt) (λ _ → tt) ql
 
 ----------------------------------------------------------------------
 -- ★★ (D577) THE RELATION: the running function's `Run` and the frames below it
@@ -505,7 +510,7 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       t = CE.insC P i
       K : All Keeps t
       K = CF.synQ P kp-load (λ r c′ → kp-store r _) (λ r j → keeps-of (instr-alloc-heap r j) (λ _ _ → refl) (λ _ _ → refl)) (λ r j → keeps-of (instr-list (l-bumpt r j)) (λ _ _ → refl) (λ _ _ → refl))
-                  (λ j → keeps-of (instr-free-heap j) (λ _ _ → refl) (λ _ _ → refl)) (λ o → keeps-of (instr-reg-op o) (λ _ _ → refl) (λ _ _ → refl)) (lit-src lc) sy
+                  kp-chain (λ o → keeps-of (instr-reg-op o) (λ _ _ → refl) (λ _ _ → refl)) (lit-src lc) sy
       frames′ : Frames (FunP.B P) (keepsA P) (FunP.h P) (VState.stack (stepS VP (vstate frm bl (i ⨾ c) e m st))) (runS t fs)
       frames′ = subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ (runS t fs)) (sym (proj₁ (proj₂ G)))
                   (frames-run t K (bl-own L sq) (free-run t (CF.syn-free P (lit-src lc) sy) fs) (freeB-run (FunP.B P) t (CF.syn-freeB P (lit-src lc) sy) fs) (Live.frames L))
@@ -648,7 +653,7 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       SB = CF.syn-freeB P (lit-src lc) sy
       SK : All Keeps (CE.insC P (vnz d s))
       SK = CF.synQ P kp-load (λ r c′ → kp-store r _) (λ r j → keeps-of (instr-alloc-heap r j) (λ _ _ → refl) (λ _ _ → refl)) (λ r j → keeps-of (instr-list (l-bumpt r j)) (λ _ _ → refl) (λ _ _ → refl))
-                   (λ j → keeps-of (instr-free-heap j) (λ _ _ → refl) (λ _ _ → refl)) (λ o → keeps-of (instr-reg-op o) (λ _ _ → refl) (λ _ _ → refl)) (lit-src lc) sy
+                   kp-chain (λ o → keeps-of (instr-reg-op o) (λ _ _ → refl) (λ _ _ → refl)) (lit-src lc) sy
       g = CE.get P Output s ∷ []
       blI = bl-own L refl
       F₁ = frames-run g (Data.List.Relation.Unary.All.head SK ∷ []) (Data.List.Relation.Unary.All.head blI ∷ []) (free-run g (Data.List.Relation.Unary.All.head SF ∷ []) fs)

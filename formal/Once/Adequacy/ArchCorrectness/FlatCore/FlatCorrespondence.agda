@@ -3731,7 +3731,7 @@ chain-corr {hv} {fs} {s} n {cf} {cl} corr nf = record
   }
   where
     al = falloc fs
-    N = next-heap-ref al
+    N = suc (next-heap-ref al)
     O = readReg (regs (floc fs)) cf
     I = readReg (regs (floc fs)) cl
     r-eq : regs (proj₁ (AbstractExec.chainFree {FS} n N O I (floc fs) al)) ≡ regs (floc fs)
