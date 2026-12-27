@@ -95,3 +95,23 @@ module _ {X : Set} (d : X) where
   pw-walk : ∀ {P js ks} ys → PW P js ks → (∀ {y} → y ∈ ys → y ∈ js) → PW P ys (walk js ks ys)
   pw-walk []       ps sub = pw[]
   pw-walk (y ∷ ys) ps sub = pw∷ (pw-find ps (sub (here refl))) (pw-walk ys ps (λ m → sub (there m)))
+
+-- ★ a node's walked children, its first child the default (a node has one)
+wks : ∀ {X : Set} → List ℕ → List ℕ → List X → List X
+wks js ys []       = []
+wks js ys (k ∷ ks) = walk k js (k ∷ ks) ys
+
+wks-↭ : ∀ {X : Set} j js ys (ks : List X) → Unique (j ∷ js) → length (j ∷ js) ≡ length ks → ys ↭ j ∷ js → wks (j ∷ js) ys ks ↭ ks
+wks-↭ j js ys (k ∷ ks) u l p = walk-↭ k (j ∷ js) (k ∷ ks) ys u l p
+
+wks-pw : ∀ {X : Set} {P : ℕ → X → Set} {js ks} ys → PW P js ks → (∀ {y} → y ∈ ys → y ∈ js) → PW P ys (wks js ys ks)
+wks-pw {ks = []}    []       pw[]      sub = pw[]
+wks-pw {ks = []}    (y ∷ ys) pw[]      sub = Data.Empty.⊥-elim (no∈ (sub (here refl)))
+  where no∈ : ∀ {z : ℕ} → z ∈ [] → Data.Empty.⊥
+        no∈ ()
+wks-pw {ks = k ∷ ks} ys       (pw∷ h r) sub = pw-walk k ys (pw∷ h r) sub
+
+-- (each child walked at its own field: the children)
+wks-self : ∀ {X : Set} js (ks : List X) → Unique js → length js ≡ length ks → wks js js ks ≡ ks
+wks-self js []       u l = refl
+wks-self js (k ∷ ks) u l = find-self k js (k ∷ ks) u l

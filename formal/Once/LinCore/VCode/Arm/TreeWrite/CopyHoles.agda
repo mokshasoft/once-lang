@@ -76,8 +76,8 @@ module CH {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   holes : List Pend → List HeapLocation
   holes = map proj₂
 
-  module H (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (x m t wC : ℕ) (K : VCode ℕ) (c : Id) where
-    open Wait frm bl st x m t wC K using (pushH; wrQ)
+  module H (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (x m t wC : ℕ) (K : VCode ℕ) (sr : ℕ → ℕ) (c : Id) where
+    open Wait frm bl st x m t wC K sr using (pushH; wrQ)
 
     -- the hole holds the tree's word at `θ`
     HC : (Id → ℕ) → Heap → Pend → Set

@@ -2,9 +2,9 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VCode.Arm.TreeWrite.CopyCode — plan 0.159, the other tree walks, map B28: ★ THE LENT COPY'S FUNCTION,
--- READ IN PLACE (`Lowering.TreeWrite.copyFun`), as `MapCode` for the owned map. A map moves no child
--- (`CoverB.CNB.CovNB.inPl`), so each child is loaded from its own field: the waits are `CopyWaits.CW.Wait.wts`
+-- Once.LinCore.VCode.Arm.TreeWrite.CopyCode — plan 0.159, the other tree walks, map B28: ★ THE LENT COPY'S FUNCTION
+-- (`Lowering.TreeWrite.copyFun`), as `MapCode` for the owned map. The walked node is only read, so a copy slot's child is
+-- loaded from its source field (`src`), moved or not: the waits are `CopyWaits.CW.Wait.wts`
 -- (`waits-eq`), the first child's hole and load `stepC`; the blocks: the start (0), a node's copy cell and hole (1),
 -- the node block (2), each waiting child's push block and the next test (from 3, `wb`), the pop block (the hole
 -- filled, the next popped), the take block (the child from its hole), the end (`ret m`), the nil root's (`ret x`).
@@ -51,7 +51,7 @@ module CC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
 
   -- the first child: its hole the copy's field, the child loaded, the branch
   stepC : VCode ℕ
-  stepC = vaddr h m (off p) ⨾ vld x x (off p) ⨾ brt x popL [] 1 []
+  stepC = vaddr h m (off p) ⨾ vld x x (off (src p)) ⨾ brt x popL [] 1 []
 
   headC popC takeC endC : VCode ℕ
   headC = vbumpt m wC ⨾ vst h 0 m ⨾ jmp 2 []
@@ -59,17 +59,8 @@ module CC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   takeC = vld x h 0 ⨾ jmp 1 []
   endC  = vpop m ⨾ vfits ⨾ ret (m ∷ [])
 
-  private
-    ∧-l : ∀ {a b} → a ∧ b ≡ true → a ≡ true
-    ∧-l {true} _ = refl
-    ∧-r : ∀ {a b} → a ∧ b ≡ true → b ≡ true
-    ∧-r {true} e = e
-
-    src-eq : ∀ q → (src q ≡ᵇ q) ≡ true → src q ≡ q
-    src-eq q e = Data.Nat.Properties.≡ᵇ⇒≡ (src q) q (subst Data.Bool.Base.T (sym e) tt)
-
-  step-eq : (src p ≡ᵇ p) ≡ true → W.stepC ≡ stepC
-  step-eq e = cong (λ z → vaddr h m (off p) ⨾ vld x x (off z) ⨾ brt x popL [] 1 []) (src-eq p e)
+  step-eq : W.stepC ≡ stepC
+  step-eq = refl
 
   pop-eq : W.popC ≡ popC
   pop-eq = refl
@@ -96,7 +87,7 @@ module CC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     bl = blsC is
 
     open Once.LinCore.VCode.Arm.TreeWrite.CopyWaits.CW fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (module Wait)
-    open Wait frm bl st x m t wC stepC using (wts; WB; pushO)
+    open Wait frm bl st x m t wC stepC src using (wts; WB; pushO)
 
     blockAt-++ : ∀ (xs ys : List (VBlock ℕ)) k → blockAt (xs ++ ys) (length xs + k) ≡ blockAt ys k
     blockAt-++ []       ys k = refl
@@ -106,14 +97,13 @@ module CC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     push-eq zero    k = refl
     push-eq (suc o) k = refl
 
-    -- ★ the waits, children read in place
-    waits-eq : all (λ j → src j ≡ᵇ j) (p ∷ qs) ≡ true → ∀ n qs′ → all (λ j → src j ≡ᵇ j) qs′ ≡ true
-             → W.Apart.waits t loadW (pushAddr m) n qs′ ≡ wts n qs′
-    waits-eq ipl n []        _ = step-eq (∧-l ipl)
-    waits-eq ipl n (q ∷ qs′) a = cong (λ z → vld t x (off z) ⨾ vst m (off q) t ⨾ brt t (suc n) [] n []) (src-eq q (∧-l a))
+    -- ★ the waits, each child read from its source field
+    waits-eq : ∀ n qs′ → W.Apart.waits t loadW (pushAddr m) n qs′ ≡ wts n qs′
+    waits-eq n []        = step-eq
+    waits-eq n (q ∷ qs′) = refl
 
-    next-eq : all (λ j → src j ≡ᵇ j) (p ∷ qs) ≡ true → W.nextC ≡ wts 3 qs
-    next-eq ipl = waits-eq ipl 3 qs (∧-r ipl)
+    next-eq : W.nextC ≡ wts 3 qs
+    next-eq = waits-eq 3 qs
 
     b0 : blockAt bl 0 ≡ just (vblock [] (copyStart 2))
     b0 = refl
@@ -125,20 +115,18 @@ module CC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     b2 = refl
 
     -- ★ each waiting child's push block and the next test, from block `n`
-    wb : all (λ j → src j ≡ᵇ j) (p ∷ qs) ≡ true → ∀ n qs′ (pre rest : List (VBlock ℕ))
-       → bl ≡ pre ++ map (vblock []) (W.Apart.blocks t loadW (pushAddr m) n qs′) ++ rest → length pre ≡ n
-       → all (λ j → src j ≡ᵇ j) qs′ ≡ true → WB n qs′
-    wb ipl n []        pre rest e l a = tt
-    wb ipl n (q ∷ qs′) pre rest e l a =
+    wb : ∀ n qs′ (pre rest : List (VBlock ℕ))
+       → bl ≡ pre ++ map (vblock []) (W.Apart.blocks t loadW (pushAddr m) n qs′) ++ rest → length pre ≡ n → WB n qs′
+    wb n []        pre rest e l = tt
+    wb n (q ∷ qs′) pre rest e l =
         trans (cong (λ b → blockAt b n) e) (trans (cong (blockAt (pre ++ Bn)) (trans (sym (Data.Nat.Properties.+-identityʳ n)) (cong (_+ 0) (sym l))))
                                                   (trans (blockAt-++ pre Bn 0) (cong (λ c → just (vblock [] c)) (push-eq (off q) (jmp (suc n) [])))))
       , trans (cong (λ b → blockAt b (suc n)) e)
               (trans (cong (blockAt (pre ++ Bn)) (trans (sym (Data.Nat.Properties.+-comm n 1)) (cong (_+ 1) (sym l))))
-                     (trans (blockAt-++ pre Bn 1) (cong (λ c → just (vblock [] c)) (waits-eq ipl (2 + n) qs′ (∧-r a)))))
-      , wb ipl (2 + n) qs′ (pre ++ vblock [] (pushAddr m q (jmp (suc n) [])) ∷ vblock [] (W.Apart.waits t loadW (pushAddr m) (2 + n) qs′) ∷ []) rest
+                     (trans (blockAt-++ pre Bn 1) (cong (λ c → just (vblock [] c)) (waits-eq (2 + n) qs′))))
+      , wb (2 + n) qs′ (pre ++ vblock [] (pushAddr m q (jmp (suc n) [])) ∷ vblock [] (W.Apart.waits t loadW (pushAddr m) (2 + n) qs′) ∷ []) rest
            (trans e (sym (Data.List.Properties.++-assoc pre _ _)))
            (trans (Data.List.Properties.length-++ pre) (trans (cong (_+ 2) l) (Data.Nat.Properties.+-comm n 2)))
-           (∧-r a)
       where
         Bn : List (VBlock ℕ)
         Bn = map (vblock []) (W.Apart.blocks t loadW (pushAddr m) n (q ∷ qs′)) ++ rest
@@ -155,8 +143,8 @@ module CC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
                    (Data.List.Properties.++-assoc (map (vblock []) (W.Apart.blocks t loadW (pushAddr m) 3 qs))
                       (vblock [] popC ∷ vblock [] takeC ∷ vblock [] endC ∷ []) (vblock [] (ret (x ∷ [])) ∷ []))
 
-    wb3 : all (λ j → src j ≡ᵇ j) (p ∷ qs) ≡ true → WB 3 qs
-    wb3 ipl = wb ipl 3 qs (vblock [] (copyStart 2) ∷ vblock [] headC ∷ vblock [] (seqI is W.nextC) ∷ []) tl bl-eq refl (∧-r ipl)
+    wb3 : WB 3 qs
+    wb3 = wb 3 qs (vblock [] (copyStart 2) ∷ vblock [] headC ∷ vblock [] (seqI is W.nextC) ∷ []) tl bl-eq refl
 
     private
       pre-len : length pre ≡ 3 + 2 * length qs

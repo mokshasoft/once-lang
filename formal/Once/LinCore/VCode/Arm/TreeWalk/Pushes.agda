@@ -38,6 +38,7 @@ open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 import Once.LinCore.VCode.Arm.Recursion.Push
 import Once.LinCore.VCode.Arm.TreeWalk.Steps
 import Once.LinCore.VCode.Trace.Residue
+open import Once.LinCore.VCode.Arm.TreeWrite.Walked using (PW; pw[]; pw∷; wks; wks-pw)
 
 module PZ {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -85,6 +86,22 @@ module PZ {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   data KidsAt (hp : HeapLocation → Maybe W) (ci : Id) (θ : Id → ℕ) (wC : ℕ) : List ℕ → List (MV T × ℕ) → Set where
     ka[] : KidsAt hp ci θ wC [] []
     ka∷  : ∀ {q qs v n ks} → hp (cellLoc ci (cellOff wC q)) ≡ just (treeW θ v) → KidsAt hp ci θ wC qs ks → KidsAt hp ci θ wC (q ∷ qs) ((v , n) ∷ ks)
+
+  -- ★ the walked children (`Walked.wks`) at their source fields: a fact pointwise, walked as `Walked` walks
+  private
+    KP : (HeapLocation → Maybe W) → Id → (Id → ℕ) → ℕ → ℕ → MV T × ℕ → Set
+    KP hp ci θ wC q v = hp (cellLoc ci (cellOff wC q)) ≡ just (treeW θ (proj₁ v))
+
+    ka-pw : ∀ {hp ci θ wC qs ks} → KidsAt hp ci θ wC qs ks → PW (KP hp ci θ wC) qs ks
+    ka-pw ka[]      = pw[]
+    ka-pw (ka∷ h K) = pw∷ h (ka-pw K)
+
+    pw-ka : ∀ {hp ci θ wC qs ks} → PW (KP hp ci θ wC) qs ks → KidsAt hp ci θ wC qs ks
+    pw-ka pw[]      = ka[]
+    pw-ka (pw∷ h K) = ka∷ h (pw-ka K)
+
+  ka-walk : ∀ {hp ci θ wC js ks} ys → KidsAt hp ci θ wC js ks → (∀ {y} → y ∈ ys → y ∈ js) → KidsAt hp ci θ wC ys (wks js ys ks)
+  ka-walk ys K sub = pw-ka (wks-pw ys (ka-pw K) sub)
 
   record PzOut (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (xN wC : ℕ) (qs : List ℕ) (k : VCode ℕ) (e : Env) (m : Mem)
                (a₀ : AllocState {FS}) (M : ℕ → Bool) (θ : Id → ℕ) (ks pend : List (MV T × ℕ)) (base : List W) : Set where

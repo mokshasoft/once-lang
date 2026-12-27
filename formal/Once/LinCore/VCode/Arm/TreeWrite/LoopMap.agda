@@ -29,7 +29,7 @@ open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; �
 import Data.List.Relation.Binary.Permutation.Propositional
 import Data.List.Membership.Propositional.Properties
 import Data.Sum
-open import Once.LinCore.VCode.Arm.TreeWrite.Walked using (PW; pw[]; pw∷; find; walk; walk-↭; pw-walk)
+open import Once.LinCore.VCode.Arm.TreeWrite.Walked using (find; walk; walk-↭)
 import Data.List.Relation.Binary.Permutation.Propositional.Properties
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -100,7 +100,7 @@ module LR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open SlotsOf {G} using (T)
     open SM.LayerSem LS using (kidsN; syms; kids-len; sz-kids)
     open TCs fG using (cs; csL; css; css-↭)
-    open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW; isNil; pushK; stkW; KidsAt; ka∷; ka[])
+    open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW; isNil; pushK; stkW; KidsAt; ka∷; ka[]; ka-walk)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG LS using (TV; n; ks)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (tag-tree; steps-∘; pop-runL)
     module NMN = Once.LinCore.VCode.Arm.TreeWrite.NodeMap.NM.Node fmt ans bw {FS} U ncty wordOf ldConst fr P {G} lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀})
@@ -143,18 +143,6 @@ module LR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       ka-at : ∀ {hp hp′ ci qs′ ks′} → (∀ k → hp′ (cellLoc ci k) ≡ hp (cellLoc ci k)) → KidsAt hp ci θ wC qs′ ks′ → KidsAt hp′ ci θ wC qs′ ks′
       ka-at q ka[]      = ka[]
       ka-at q (ka∷ h K) = ka∷ (trans (q _) h) (ka-at q K)
-
-      -- (the children at their fields, a fact pointwise: walked as `Walked` walks)
-      KP : Heap → Id → ℕ → MV T × ℕ → Set
-      KP hp ci q v = hp (cellLoc ci (cellOff wC q)) ≡ just (treeW θ (proj₁ v))
-
-      ka-pw : ∀ {hp ci qs′ ks′} → KidsAt hp ci θ wC qs′ ks′ → PW (KP hp ci) qs′ ks′
-      ka-pw ka[]      = pw[]
-      ka-pw (ka∷ h K) = pw∷ h (ka-pw K)
-
-      pw-ka : ∀ {hp ci qs′ ks′} → PW (KP hp ci) qs′ ks′ → KidsAt hp ci θ wC qs′ ks′
-      pw-ka pw[]      = ka[]
-      pw-ka (pw∷ h K) = ka∷ h (pw-ka K)
 
       tr-∘ : ∀ a b (σ τ : VState) → stepsS P a σ ≡ τ → Tr a σ → Tr b τ → Tr (a + b) σ
       tr-∘ a b σ τ q Ta Tb = tr-+ {a} {b} {σ} Ta (subst (Tr b) (sym q) Tb)
@@ -238,7 +226,7 @@ module LR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           GL : All Good Wk
           GL = PP′.All-resp-↭ (↭-sym WP) (subst (All Good) kN (m-kids i pv nv gd))
           KAw : KidsAt hp₀ ci θ wC (map src′ (p ∷ qs)) Wk
-          KAw = pw-ka (pw-walk kp (map src′ (p ∷ qs)) (ka-pw KA) (λ ym → PP′.∈-resp-↭ perm ym))
+          KAw = ka-walk (map src′ (p ∷ qs)) KA (λ ym → PP′.∈-resp-↭ perm ym)
           KAm : KidsAt (hpOf m) ci θ wC (map src′ (p ∷ qs)) Wk
           KAm = ka-at agI KAw
           bs-eq : ∀ y → AllocState.block-size (Mem.alloc m) y ≡ AllocState.block-size al₀ y

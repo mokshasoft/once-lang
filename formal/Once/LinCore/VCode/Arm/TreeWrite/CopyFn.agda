@@ -71,8 +71,8 @@ module CF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     -- ★ the function's blocks: the copy's
     SC : ∀ st → CSetup Cd (fr F) (VFun.blocks F) st
     SC st = record { bp = B.bp st ; bt = B.bt st ; b1 = B.b1 st
-                   ; b2 = trans (B.b2 st) (cong (λ k → just (vblock [] (seqI is k))) (B.next-eq st inPl))
-                   ; wb = B.wb3 st inPl }
+                   ; b2 = trans (B.b2 st) (cong (λ k → just (vblock [] (seqI is k))) (B.next-eq st))
+                   ; wb = B.wb3 st }
 
     module CL = Once.LinCore.VCode.Arm.TreeWrite.CopyCall.CC.Call fmt ans bw {FS} U ncty wordOf ldConst fr P
                   Cd F (nameOf j) fF K.afterL refl (B.b0 []) (B.ba []) (B.be []) SC
