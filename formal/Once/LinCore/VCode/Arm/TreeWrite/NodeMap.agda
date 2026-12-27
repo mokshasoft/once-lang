@@ -15,6 +15,7 @@
 open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_)
 import Data.Nat
 import Data.Nat.Properties
+import Data.List.Properties
 import Data.Bool.ListAction
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; map)
@@ -135,13 +136,24 @@ module NM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       ; keepE = λ y lt nt nx → trans (set-miss e₃ x w y nx) (trans (WOut.keepE O3 y nt)
                   (trans (W′.WOut.keepE O2 y (Data.Nat.Properties.<-≤-trans lt (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n flds n) flc)))
                          (LD.keep O1 y lt)))
-      ; heap = λ l → trans (Same.s-heap (WOut.same O3) l) (trans (W′.WOut.heap O2 l) (wrH-cong (Kept.k-heap (LOut.kept O1)) (wrs ok) l))
+      ; heap = λ l → trans (Same.s-heap (WOut.same O3) l) (trans (W′.WOut.heap O2 l) (trans (wr0 _ l) (wrH-cong (Kept.k-heap (LOut.kept O1)) (wrs ok) l)))
       ; log = trans (Same.s-log (WOut.same O3)) (trans (W′.WOut.log O2) (Kept.k-log (LOut.kept O1)))
       ; stk = stk-same (WOut.stk O3) refl (λ _ _ → refl) (Stk.hlt (WOut.stk O3))
       ; tr = TR }
       where
         module W′ = Words lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x wC p qs fs n ks ci H R ss sym-ok rown
-        open W′ using (WOk; wrs; wrH; wrH-cong; wrH-miss; kid-off; wrs-kid; writes-run)
+        open W′ using (WOk; wrs; wrH; wrH-cong; wrH-miss; kid-off; wrs-kid; writes-run; mvI; mvW; moves-none)
+        -- (a map: no moves)
+        nm : mvI ≡ []
+        nm = moves-none ipl
+        no-mv : ∀ {A : Set} {j} → j ∈ mvI → A
+        no-mv {A} {j} jm = none (subst (j ∈_) nm jm)
+          where
+            none : j ∈ [] → A
+            none ()
+        -- (the writes then no moves: the writes)
+        wr0 : ∀ hp l → wrH hp (wrs ok ++ mvW mvI) l ≡ wrH hp (wrs ok) l
+        wr0 hp l = trans (cong (λ z → wrH hp (wrs ok ++ mvW z) l) nm) (cong (λ z → wrH hp z l) (Data.List.Properties.++-identityʳ (wrs ok)))
         module LD = Loads frm bl st x flds wC ci H xlt
         open LD using (LOut; module LOut; loads-run)
         O1 : LOut R (seqI wcode (wts waitL qs)) e₀ m
@@ -151,9 +163,10 @@ module NM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         ex₁ : e₁ x ≡ just (cellPtr ci)
         ex₁ = trans (LD.keep O1 x xlt) ex
         al₁ = Kept.k-al (LOut.kept O1)
-        O2 = writes-run ipl ws ok c eqG flc (wts waitL qs) e₁ m₁ ex₁ (λ kR → LOut.got O1 kR)
+        O2 = writes-run no-mv ws ok c eqG flc (wts waitL qs) e₁ m₁ ex₁ (λ kR → LOut.got O1 kR)
                (trans (cong (λ al → AllocState.freed al (serial ci)) al₁) live)
                (λ mem → subst (λ al → cellOff wC _ < AllocState.block-size al (serial ci)) (sym al₁) (bnd mem))
+               no-mv
                (Kept.k-hlt (LOut.kept O1))
         e₂ = W′.WOut.e′ O2
         m₂ = W′.WOut.m′ O2
@@ -161,8 +174,8 @@ module NM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         ex₂ = trans (W′.WOut.keepE O2 x (Data.Nat.Properties.<-≤-trans xlt (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n flds n) flc))) ex₁
         -- the writes miss the children's fields
         hp₂ : ∀ {q} → kid q ≡ true → LocState.heapMem (Mem.loc m₂) (cellLoc ci (cellOff wC q)) ≡ LocState.heapMem (Mem.loc m) (cellLoc ci (cellOff wC q))
-        hp₂ kq = trans (W′.WOut.heap O2 _) (trans (wrH-miss (LocState.heapMem (Mem.loc m₁)) (wrs ok) _ (λ mem → kid-off (wrs-kid ok mem) kq))
-                                               (Kept.k-heap (LOut.kept O1) _))
+        hp₂ kq = trans (W′.WOut.heap O2 _) (trans (wr0 _ _) (trans (wrH-miss (LocState.heapMem (Mem.loc m₁)) (wrs ok) _ (λ mem → kid-off (wrs-kid ok mem) kq))
+                                               (Kept.k-heap (LOut.kept O1) _)))
         ka₂ : ∀ {qs′ ks′} → (∀ {q} → q ∈ qs′ → kid q ≡ true) → KidsAt (LocState.heapMem (Mem.loc m)) ci θ wC qs′ ks′
             → KidsAt (LocState.heapMem (Mem.loc m₂)) ci θ wC qs′ ks′
         ka₂ kq ka[] = ka[]
