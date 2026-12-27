@@ -68,7 +68,8 @@ open import Once.LinCore.CoreOpt.Normalise fmt using (sv-unit; sv-pair; sv-inl; 
 open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-unit; m-pair; m-inl; m-inr; m-var; m-hidden; m-app; m-lit; m-op;
   m-lam1; m-lamω; m-lamωᶜ; m-ct; m-in; m-condˡ; m-condʳ)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd; isMul)
-open import Once.LinCore.Lower fmt bw using (cmpOf)
+open import Once.LinCore.Lower fmt bw using (cmpOf; opSig)
+open import Once.Arith.SigOp.Compare using (CmpAt)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (freshV)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms; σS; σS₀)
 open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (Mts; BH)
@@ -149,7 +150,7 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Lowering U ncty using (seqI; cellOff; readsF; module TreeRecCode; svCE; svCL; svC2; svCat; svOp; svOpC; svVar; opCode)
   open Once.LinCore.VCode.Arm.Recursion.Expr.EX fmt ans bw {FS} U ncty wordOf ldConst fr Pv
     using (plainS; plainE; BelowE; seqI-++; gets-∷; gets-inv; gets-++; gets-1; all-up; all-++; ne-ge; varW; res-w; CLv; cl-sw; cl-no; clv;
-           swapOp; OpC)
+           swapOp; OpC; XOut; module XOut; testS; TestV; module TestV; testV; t≢f; ∨-r)
   module EXR = Once.LinCore.VCode.Arm.Recursion.Expr.EX.Run fmt ans bw {FS} U ncty wordOf ldConst fr Pv
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (ldM; ld-step; outM; LitOK; lit-step)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr; tr-0; tr-1; tr-+; steps-+; res-at; ResL; LoadOK)
@@ -348,7 +349,7 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       -- ★★ the expression's run, its loads pending
       ------------------------------------------------------------------
       module XR (lok : LitOK) (oV : OpC) (ss : Syms) (en : ℕ → Maybe ℕ) (R : ℕ → Set) where
-        open EXR lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) using (op-run)
+        open EXR lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) using (opT; cmpT; cmp-run)
 
         FBelow : ℕ → Set
         FBelow c = ∀ {j} → j ∈ FA → fb + j < c
@@ -501,49 +502,49 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
             wz = wordOf (lit z)
             e₁ = set e₀ c wz
 
-        -- ★ an op after its operands' stretch: the pending fields it reads loaded, then the op
-        opXP : ∀ {frm bl k st e₀ m c ls} (s : Sig) {x : MV ⌜ sdom s ⌝} {isx rsx cx}
-             → Pre e₀ m c ls
-             → (Ox : XP frm bl (seqI (skI (rsI ls isx) (vop s rsx (proj₁ (freshV (wsz ⌜ scod s ⌝) cx)) ∷ [])) k) st e₀ m c x isx rsx cx ls)
-             → ∀ {y₀} → opF s (toF (sdom s) (er x)) ≡ ret y₀ → cmpOf s ≡ nothing → pureW s ≡ true → isW (scod s) ≡ true
-             → ∀ {B} (eB : ⌜ scod s ⌝ ≡ B) {w : MV B} → er w ≡ er (subst MV eB (mvF (scod s) y₀))
-             → XP frm bl k st e₀ m c w (isx ++ vop s rsx (proj₁ (freshV (wsz ⌜ scod s ⌝) cx)) ∷ [])
-                  (proj₁ (freshV (wsz ⌜ scod s ⌝) cx)) (proj₂ (freshV (wsz ⌜ scod s ⌝) cx)) ls
-        opXP {frm} {bl} {k} {st} {e₀} {m} {c} {ls} s {x} {isx} {rsx} {cx} P Ox eo ec pw pws eB ew = record
-          { N = XP.N Ox + (length Wl + 1) ; e′ = sets (LdOut.e′ LR) rr wy ; m′ = LdOut.m′ LR
-          ; run = trans (cong (λ cd → stepsS Pv (XP.N Ox + (length Wl + 1)) (vstate frm bl cd e₀ m st)) CD)
-                    (trans (steps-+ (XP.N Ox) (length Wl + 1) _)
-                      (trans (cong (stepsS Pv (length Wl + 1)) (XP.run Ox))
-                        (trans (cong (λ cd → stepsS Pv (length Wl + 1) (vstate frm bl cd (XP.e′ Ox) (XP.m′ Ox) st)) (seqI-++ (map ldF Wl) (vop s rsx rr ∷ []) k))
-                          (trans (steps-+ (length Wl) 1 _) (trans (cong (stepsS Pv 1) (LdOut.run LR)) (proj₁ (proj₂ O1)))))))
-          ; ws = wy
-          ; pg = gets-pg (gets-sets-fresh (LdOut.e′ LR) K cx wy (vw-len (proj₁ (proj₂ (proj₂ O1)) {rd = λ _ → nothing})))
-                        (Data.List.Relation.Unary.All.map (λ {n} le {j} → nf-ge (Pre.fbb P′) le {j}) (freshV-ge K cx))
-          ; val = res-w (scod s) eB pws ew (proj₁ (proj₂ (proj₂ O1)))
-          ; keep = λ n lt nf → trans (sets-miss (LdOut.e′ LR) rr wy n (ne-ge rr (freshV-ge K cx) (Data.Nat.Properties.<-≤-trans lt (XP.up Ox))))
-                                 (trans (lold n nf) (XP.keep Ox n lt nf))
-          ; ldk = subst (LdOK (sets (LdOut.e′ LR) rr wy)) (sym (rsI-++ ls isx (vop s rsx rr ∷ []))) ldk′
-          ; ro = ro-trans (XP.ro Ox) (LdOut.ro LR)
-          ; tr = subst (λ cd → Tr (XP.N Ox + (length Wl + 1)) (vstate frm bl cd e₀ m st)) (sym CD)
-                   (tr-+ (XP.tr Ox) (subst (Tr (length Wl + 1)) (sym (XP.run Ox))
-                     (subst (λ cd → Tr (length Wl + 1) (vstate frm bl cd (XP.e′ Ox) (XP.m′ Ox) st)) (sym (seqI-++ (map ldF Wl) (vop s rsx rr ∷ []) k))
-                       (tr-+ (LdOut.tr LR) (subst (Tr 1) (sym (LdOut.run LR)) (proj₂ (proj₂ (proj₂ O1))))))))
-          ; rsB = freshV-below K cx
-          ; up = Data.Nat.Properties.≤-trans (XP.up Ox) (subst (cx ≤_) (sym (freshV-end K cx)) (Data.Nat.Properties.m≤n+m cx K)) }
+        -- ★ a block after its operands' stretch: the pending fields its first instruction reads loaded, then the block
+        -- (`T`, a stretch of its own from the loaded state, its machine by registers only); the block's other
+        -- instructions want no load
+        ldThen : ∀ {frm bl k st e₀ m c ls A B} {x : MV A} {w : MV B} {isx rsx cx} (iv : VIns ℕ) (js : List (VIns ℕ)) {rs′ c″}
+               → Pre e₀ m c ls
+               → (Ox : XP frm bl (seqI (skI (rsI ls isx) (iv ∷ js)) k) st e₀ m c x isx rsx cx ls)
+               → (∀ {j} → fb + j ∈ rsx → wj iv j ≡ true)
+               → skI (filterᵇ (λ j → not (wj iv j)) (rsI ls isx)) js ≡ js
+               → rsI (filterᵇ (λ j → not (wj iv j)) (rsI ls isx)) js ≡ filterᵇ (λ j → not (wj iv j)) (rsI ls isx)
+               → All (cx ≤_) rs′
+               → (∀ eL mL → gets eL rsx ≡ just (XP.ws Ox) → LocState.halted (Mem.loc mL) ≡ false
+                  → Σ (XOut frm bl k st eL mL cx w (iv ∷ js) rs′ c″) λ O → RO mL (XOut.m′ O))
+               → XP frm bl k st e₀ m c w (isx ++ iv ∷ js) rs′ c″ ls
+        ldThen {frm} {bl} {k} {st} {e₀} {m} {c} {ls} {isx = isx} {rsx} {cx} iv js P Ox rd skp rsp fr T = record
+          { N = XP.N Ox + (length Wl + XOut.N O) ; e′ = XOut.e′ O ; m′ = XOut.m′ O
+          ; run = trans (cong (λ cd → stepsS Pv (XP.N Ox + (length Wl + XOut.N O)) (vstate frm bl cd e₀ m st)) CD)
+                    (trans (steps-+ (XP.N Ox) (length Wl + XOut.N O) _)
+                      (trans (cong (stepsS Pv (length Wl + XOut.N O)) (XP.run Ox))
+                        (trans (cong (λ cd → stepsS Pv (length Wl + XOut.N O) (vstate frm bl cd (XP.e′ Ox) (XP.m′ Ox) st)) SQ)
+                          (trans (steps-+ (length Wl) (XOut.N O) _) (trans (cong (stepsS Pv (XOut.N O)) (LdOut.run LR)) (XOut.run O))))))
+          ; ws = XOut.ws O
+          ; pg = gets-pg (XOut.get O) (Data.List.Relation.Unary.All.map (λ {n} le {j} → nf-ge (Pre.fbb P′) le {j}) fr)
+          ; val = XOut.val O
+          ; keep = λ n lt nf → trans (XOut.keep O n (Data.Nat.Properties.<-≤-trans lt (XP.up Ox))) (trans (lold n nf) (XP.keep Ox n lt nf))
+          ; ldk = subst (LdOK (XOut.e′ O)) (sym (trans (rsI-++ ls isx (iv ∷ js)) rsp)) ldk′
+          ; ro = ro-trans (XP.ro Ox) (ro-trans (LdOut.ro LR) (proj₂ OT))
+          ; tr = subst (λ cd → Tr (XP.N Ox + (length Wl + XOut.N O)) (vstate frm bl cd e₀ m st)) (sym CD)
+                   (tr-+ (XP.tr Ox) (subst (Tr (length Wl + XOut.N O)) (sym (XP.run Ox))
+                     (subst (λ cd → Tr (length Wl + XOut.N O) (vstate frm bl cd (XP.e′ Ox) (XP.m′ Ox) st)) (sym SQ)
+                       (tr-+ (LdOut.tr LR) (subst (Tr (XOut.N O)) (sym (LdOut.run LR)) (XOut.tr O))))))
+          ; rsB = XOut.rsB O
+          ; up = Data.Nat.Properties.≤-trans (XP.up Ox) (XOut.up O) }
           where
-            K  = wsz ⌜ scod s ⌝
-            rr = proj₁ (freshV K cx)
-            iv = vop s rsx rr
             ls₁ = rsI ls isx
             Wl  = filterᵇ (wj iv) ls₁
             P′ = pre-next P Ox
             WP : All (_∈ P0) Wl
             WP = filter-sub (wj iv) (Pre.lsP P′)
-            LR = ld-run frm bl (iv ⨾ k) st (XP.e′ Ox) (XP.m′ Ox) Wl WP (Pre.ptr P′)
+            LR = ld-run frm bl (seqI (iv ∷ js) k) st (XP.e′ Ox) (XP.m′ Ox) Wl WP (Pre.ptr P′)
                         (λ jm → Pre.xnf P′ (p0fa (Data.List.Relation.Unary.All.lookup WP jm))) (Pre.cw P′) (Pre.hlt P′)
             lold : ∀ n → NF n → LdOut.e′ LR n ≡ XP.e′ Ox n
             lold n nf = LdOut.old LR n (λ jm → nf (p0fa (Data.List.Relation.Unary.All.lookup WP jm)))
-            -- (a field the op reads: loaded now, or before)
+            -- (a field the block reads: loaded now, or before)
             fh : ∀ {j} → j ∈ P0 → fb + j ∈ rsx → LdOut.e′ LR (fb + j) ≡ just (fw j)
             fh {j} jp jr = by (Data.List.Membership.DecPropositional._∈?_ Data.Nat._≟_ j Wl)
               where
@@ -551,14 +552,15 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                 by (Relation.Nullary.yes jw) = LdOut.hit LR jw
                 by (Relation.Nullary.no nw)  =
                   trans (LdOut.old LR (fb + j) (λ jm eq → nw (subst (_∈ Wl) (sym (fb-inj eq)) jm)))
-                        (XP.ldk Ox jp (λ jl → nw (filter-in (wj iv) jl (any-in jr))))
-            O1 = op-run s x eo ec pw frm bl k st (LdOut.e′ LR) (LdOut.m′ LR) rsx rr
-                        (pg-gets (XP.pg Ox) lold fh) (XP.val Ox) (trans (ro-hlt (LdOut.ro LR)) (Pre.hlt P′))
-            wy = proj₁ O1
-            CD : seqI (skI ls (isx ++ iv ∷ [])) k ≡ seqI (skI ls isx) (seqI (skI ls₁ (iv ∷ [])) k)
-            CD = trans (cong (λ is → seqI is k) (skI-++ ls isx (iv ∷ []))) (seqI-++ (skI ls isx) (skI ls₁ (iv ∷ [])) k)
-            ldk′ : LdOK (sets (LdOut.e′ LR) rr wy) (filterᵇ (λ j → not (wj iv j)) ls₁)
-            ldk′ {j} jp nj = trans (sets-miss (LdOut.e′ LR) rr wy (fb + j) (ne-ge rr (freshV-ge K cx) (Pre.fbb P′ (p0fa jp)))) (by (wj iv j) refl)
+                        (XP.ldk Ox jp (λ jl → nw (filter-in (wj iv) jl (rd jr))))
+            OT = T (LdOut.e′ LR) (LdOut.m′ LR) (pg-gets (XP.pg Ox) lold fh) (trans (ro-hlt (LdOut.ro LR)) (Pre.hlt P′))
+            O  = proj₁ OT
+            SQ : seqI (skI ls₁ (iv ∷ js)) k ≡ seqI (map ldF Wl) (seqI (iv ∷ js) k)
+            SQ = trans (cong (λ t → seqI (map ldF Wl ++ iv ∷ t) k) skp) (seqI-++ (map ldF Wl) (iv ∷ js) k)
+            CD : seqI (skI ls (isx ++ iv ∷ js)) k ≡ seqI (skI ls isx) (seqI (skI ls₁ (iv ∷ js)) k)
+            CD = trans (cong (λ is → seqI is k) (skI-++ ls isx (iv ∷ js))) (seqI-++ (skI ls isx) (skI ls₁ (iv ∷ js)) k)
+            ldk′ : LdOK (XOut.e′ O) (filterᵇ (λ j → not (wj iv j)) ls₁)
+            ldk′ {j} jp nj = trans (XOut.keep O (fb + j) (Pre.fbb P′ (p0fa jp))) (by (wj iv j) refl)
               where
                 by : ∀ t → wj iv j ≡ t → LdOut.e′ LR (fb + j) ≡ just (fw j)
                 by t q = byW (Data.List.Membership.DecPropositional._∈?_ Data.Nat._≟_ j Wl)
@@ -572,6 +574,59 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                         byT : ∀ t → wj iv j ≡ t → j ∈ ls₁ → ⊥
                         byT true  q′ jl = nw (filter-in (wj iv) jl q′)
                         byT false q′ jl = nj (filter-in (λ j → not (wj iv j)) jl (cong not q′))
+
+        -- ★ an op after its operands' stretch: the pending fields it reads loaded, then the op
+        opXP : ∀ {frm bl k st e₀ m c ls} (s : Sig) {x : MV ⌜ sdom s ⌝} {isx rsx cx}
+             → Pre e₀ m c ls
+             → (Ox : XP frm bl (seqI (skI (rsI ls isx) (vop s rsx (proj₁ (freshV (wsz ⌜ scod s ⌝) cx)) ∷ [])) k) st e₀ m c x isx rsx cx ls)
+             → ∀ {y₀} → opF s (toF (sdom s) (er x)) ≡ ret y₀ → cmpOf s ≡ nothing → pureW s ≡ true → isW (scod s) ≡ true
+             → ∀ {B} (eB : ⌜ scod s ⌝ ≡ B) {w : MV B} → er w ≡ er (subst MV eB (mvF (scod s) y₀))
+             → XP frm bl k st e₀ m c w (isx ++ vop s rsx (proj₁ (freshV (wsz ⌜ scod s ⌝) cx)) ∷ [])
+                  (proj₁ (freshV (wsz ⌜ scod s ⌝) cx)) (proj₂ (freshV (wsz ⌜ scod s ⌝) cx)) ls
+        opXP {frm} {bl} {k} {st} s {x} {rsx = rsx} {cx} P Ox eo ec pw pws eB ew =
+          ldThen (vop s rsx (proj₁ (freshV (wsz ⌜ scod s ⌝) cx))) [] P Ox any-in refl refl (freshV-ge (wsz ⌜ scod s ⌝) cx)
+            (λ eL mL g h → opT s x eo ec pw pws eB ew frm bl k st eL mL rsx cx g (XP.val Ox) h , ro-refl mL)
+
+        -- (H6) ★ a comparison after its operands' stretch: the pending fields its compare reads loaded, then the compare
+        -- block (its truth reads no field)
+        cmpXP : ∀ {frm bl k st e₀ m c ls} (s : Sig) (o : CmpAt (Sig.sA s)) {x : MV ⌜ sdom s ⌝} {isx rsx cx}
+              → Pre e₀ m c ls
+              → (Ox : XP frm bl (seqI (skI (rsI ls isx) (vop (opSig s (just o)) rsx (cx ∷ []) ∷ vnz (suc cx) cx ∷ [])) k) st e₀ m c x isx rsx cx ls)
+              → ∀ {y₀} → opF s (toF (sdom s) (er x)) ≡ ret y₀ → cmpOf s ≡ just o → pureW (opSig s (just o)) ≡ true
+              → ∀ {B} {w : MV B} → (∀ {rd ws} → VW rd (mvF (scod s) y₀) ws → VW rd w ws)
+              → XP frm bl k st e₀ m c w (isx ++ vop (opSig s (just o)) rsx (cx ∷ []) ∷ vnz (suc cx) cx ∷ []) (suc cx ∷ []) (suc (suc cx)) ls
+        cmpXP {frm} {bl} {k} {st} {ls = ls} s o {x} {isx} {rsx} {cx} P Ox eo ec pw fv =
+          ldThen (vop (opSig s (just o)) rsx (cx ∷ [])) (vnz (suc cx) cx ∷ []) P Ox any-in
+            (cong (λ t → map ldF t ++ vnz (suc cx) cx ∷ []) (filter-none L₂)) (filter-all L₂) (Data.Nat.Properties.n≤1+n cx ∷ [])
+            (λ eL mL g h → let R = cmp-run s o x eo ec pw frm bl k st eL mL rsx cx g (XP.val Ox) h
+                               G = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R)))))))
+                           in cmpT s o x eo ec pw fv frm bl k st eL mL rsx cx g (XP.val Ox) h , ro′ (proj₁ G) (proj₁ (proj₂ G)) (proj₂ (proj₂ G)))
+          where
+            L₂ = filterᵇ (λ j → not (wj (vop (opSig s (just o)) rsx (cx ∷ [])) j)) (rsI ls isx)
+
+        -- (H6) a test: its operands' stretch (by the run handed in), then the compare block
+        RunP : SV → ∀ {A} → MV A → ℕ → ∀ frm bl st → Env → Mem → List ℕ → Set
+        RunP sx x c frm bl st e₀ m ls = ∀ {isx rsx cx} → svCE sx en c ≡ just (isx , rsx , cx) → ∀ k′ → XP frm bl k′ st e₀ m c x isx rsx cx ls
+
+        cmpPP : ∀ s {sx} {x : MV ⌜ sdom s ⌝} → ∀ {y₀} → opF s (toF (sdom s) (er x)) ≡ ret y₀ → testS s ≡ true
+              → ∀ {B} (eB : ⌜ scod s ⌝ ≡ B) {w : MV B} → er w ≡ er (subst MV eB (mvF (scod s) y₀))
+              → ∀ c {is rs c′} → svOp s (svCL s sx en c) ≡ just (is , rs , c′)
+              → ∀ {e₀ m ls} → Pre e₀ m c ls → ∀ frm bl k st → RunP sx x c frm bl st e₀ m ls
+              → XP frm bl k st e₀ m c w is rs c′ ls
+        cmpPP s {sx} {x} eo ts eB ew c q {e₀} {m} {ls} P frm bl k st rx = by (clv s sx) q
+          where
+            T = testV s ts
+            o = TestV.o T
+            by : CLv s sx → svOp s (svCL s sx en c) ≡ just _ → XP frm bl k st e₀ m c _ _ _ _ ls
+            by (cl-sw l b hsw) _ = ⊥-elim (t≢f (trans (sym hsw) (TestV.nsw T)))
+            by (cl-no hc) q′ = byX (svCE sx en c) refl (trans (cong (svOp s) (sym (hc en c))) q′)
+              where
+                byX : ∀ rx′ → svCE sx en c ≡ rx′ → svOp s rx′ ≡ just _ → XP frm bl k st e₀ m c _ _ _ _ ls
+                byX nothing _ ()
+                byX (just (isx , rsx , cx)) eqx q″ =
+                  just-outP (trans (sym (cong (λ mo → svOpC (opCode s rsx cx mo) isx) (TestV.ec T))) q″)
+                    (cmpXP s o P (rx eqx (seqI (skI (rsI ls isx) (vop (opSig s (just o)) rsx (cx ∷ []) ∷ vnz (suc cx) cx ∷ [])) k))
+                           eo (TestV.ec T) (TestV.pw T) (TestV.fv T eB ew))
 
         private
           ec-of : ∀ s → plainS s ≡ true → cmpOf s ≡ nothing
@@ -589,15 +644,19 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           xrunP (m-pair {a = a} ma mb) c q pl (ra , rb) P frm bl k st = pairCP ma mb c _ refl q (∧₁ (plainE a) pl) (∧₂ (plainE a) pl) ra rb P frm bl k st
           xrunP (m-var {k = kv} sv) c q _ rk P frm bl k st = varCP sv rk c (en kv) refl q P frm bl k st
           xrunP (m-lit {z = z}) c refl _ _ P frm bl k st = litP z P
-          xrunP (m-op {s = s} {sx = sx} eB mt eo ew) c q pl rx P frm bl k st = by (clv s sx) q
+          xrunP (m-op {s = s} {sx = sx} eB mt eo ew) c q pl rx {ls = ls} P frm bl k st = byT (plainS s) refl
             where
-              ps = ∧₁ (plainS s) pl
-              px = ∧₂ (plainS s) pl
-              by : CLv s sx → svOp s (svCL s sx en c) ≡ just _ → XP frm bl k st _ _ c _ _ _ _ _
-              by (cl-no hc)      q′ = opPP s mt eo ps px eB ew c (svCE sx en c) refl (trans (cong (svOp s) (sym (hc en c))) q′) rx P frm bl k st
-              by (cl-sw l b hsw) q′ = swCP s l b hsw refl refl mt eo ps px eB ew c
-                                        (trans (cong (λ t → svOp s (if t then svC2 (svCE b en c) (sv-lit l) en else svC2 (svCE (sv-lit l) en c) b en)) (sym hsw)) q′)
-                                        (proj₂ rx) P frm bl k st
+              pt = ∧₁ (plainS s ∨ testS s) pl
+              px = ∧₂ (plainS s ∨ testS s) pl
+              byT : ∀ b → plainS s ≡ b → XP frm bl k st _ _ c _ _ _ _ _
+              byT false eP = cmpPP s {sx} eo (∨-r (plainS s) eP pt) eB ew c q P frm bl k st (λ eqx k′ → xrunP mt c eqx px rx P frm bl k′ st)
+              byT true  ps = by (clv s sx) q
+               where
+                by : CLv s sx → svOp s (svCL s sx en c) ≡ just _ → XP frm bl k st _ _ c _ _ _ _ _
+                by (cl-no hc)      q′ = opPP s mt eo ps px eB ew c (svCE sx en c) refl (trans (cong (svOp s) (sym (hc en c))) q′) rx P frm bl k st
+                by (cl-sw l b hsw) q′ = swCP s l b hsw refl refl mt eo ps px eB ew c
+                                          (trans (cong (λ t → svOp s (if t then svC2 (svCE b en c) (sv-lit l) en else svC2 (svCE (sv-lit l) en c) b en)) (sym hsw)) q′)
+                                          (proj₂ rx) P frm bl k st
           xrunP (m-inl _)   c () _ _ P frm bl k st
           xrunP (m-inr _)   c () _ _ P frm bl k st
           xrunP m-hidden    c () _ _ P frm bl k st

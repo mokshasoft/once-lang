@@ -30,6 +30,7 @@ import Data.Maybe.Properties
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (tt)
 open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Sum.Base using (inj₁; inj₂)
 open import Relation.Nullary using (¬_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum; module TargetNum)
@@ -38,15 +39,15 @@ open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit; int; FTy; fu
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.SigOp.Info using (SigOpSem; SigOpInfo; module SigOpInfo; mk-info')
-open import Once.Spec.Type using (Int; _*_; b-Int; b-*)
+open import Once.SigOp.Info using (SigOpSem; SigOpInfo; module SigOpInfo; mk-info'; primV)
+open import Once.Spec.Type using (Int; _*_; b-Int; b-*; b-+; b-Unit)
 import Once.Spec.Word
 
 module Once.LinCore.VCode.Arm.Recursion.Expr (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
 open import Once.LinCore.Core.Syntax fmt using (Sig; sig; module Sig; sdom; scod; ⌜_⌝; toF; LTy; One; Zero; _⊗t_; _⊕t_; Ct; Fn; Nu; μt; Bt; lit)
 open import Once.LinCore.Core.Meaning fmt ans using (opF)
-open import Once.LinCore.Core.Values fmt bw using (MV; mone; mpair; mbase; mvF; wsz)
+open import Once.LinCore.Core.Values fmt bw using (MV; mone; mpair; mbase; minl; minr; mvF; wsz)
 open import Once.LinCore.Events.Semantics fmt ans bw using (er)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-hidden; sv-lit; sv-op;
   sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct; sv-in; sv-cond; sv-app)
@@ -56,9 +57,13 @@ open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd; isMul; isAddSem; isMu
 open import Once.LinCore.CoreOpt.IsAdd fmt using (IsAdd; add-01; add-10; isAdd-inv)
 open import Once.LinCore.CoreOpt.IsMul fmt using (IsMul; mul-01; mul-10; isMul-inv)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
-open import Once.LinCore.Lower fmt bw using (cmpOf; inMem)
+open import Once.LinCore.Lower fmt bw using (cmpOf; opSig; inMem)
+open import Once.LinCore.VCode.Arm.Recursion.Range fmt ans using (cmpS; cmpView; IsCmp; is-cmp)
+open import Once.Arith.SigOp.Compare using (CmpAt; int-c)
+open import Once.Arith.Prim using (p-cmp)
+open import Once.Type using (fits-int)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; VCode; VIns; _⨾_; vop; vlit; module Machine; module Step)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; VCode; VIns; _⨾_; vop; vnz; vlit; module Machine; module Step)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; freshV)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms; σS; σS₀; atW)
 open import Once.LinCore.Machine.OpStep fmt ans bw using (module Agree)
@@ -126,10 +131,15 @@ module PL {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
   plainS : Sig → Bool
   plainS s = is-nothing (cmpOf s) ∧ (pureW s ∧ isW (scod s))
 
-  -- every op of an expression a word op
+  -- (plan 0.159 height B H6) ★ a test: an integer comparison whose compare block is a register op (`opCode`'s compare
+  -- branch: the block's sigop, then its truth)
+  testS : Sig → Bool
+  testS s = cmpS s ∧ pureW (opSig s (cmpOf s))
+
+  -- every op of an expression a word op, or a test
   plainE : SV → Bool
   plainE (sv-pair a b) = plainE a ∧ plainE b
-  plainE (sv-op s a)   = plainS s ∧ plainE a
+  plainE (sv-op s a)   = (plainS s ∨ testS s) ∧ plainE a
   plainE sv-unit       = true
   plainE (sv-var _)    = true
   plainE (sv-lit _)    = true
@@ -149,14 +159,14 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (Pv : List (VFun ℕ)) where
   open Rel {FS} U wordOf using (W; VW; vone; vpair; vbase; vw-len)
   open Lowering U ncty using (seqI; svCE; svCL; svC2; svCat; svOp; svOpC; svVar; opCode)
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; set; sets; gets; vopRun; wordRun; opRun; pureW; wAns; faultM)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; set; sets; gets; vopRun; wordRun; opRun; pureW; wAns; faultM; outOf)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; Susp)
   open FlatMachine {FS} using (module FlatState)
   open Agree {FS} U wordOf using (OpVal; OpValN)
-  open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (LitOK; lit-step; outM; step-run)
-  open Once.LinCore.VCode.Machine.OpRun.O fmt ans bw {FS} U wordOf ldConst using (op-runW; OpOut; module OpOut)
-  open Once.LinCore.VCode.Trace.OpResidue.OR fmt ans bw {FS} U wordOf ldConst fr Pv using (op-resW)
-  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr; tr-0; tr-1; tr-+; steps-+; res-at)
+  open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (LitOK; lit-step; outM; step-run; op-step; cmp-steps; nz-lit)
+  open Once.LinCore.VCode.Machine.OpRun.O fmt ans bw {FS} U wordOf ldConst using (op-runW; OpOut; module OpOut; cmp-runW; CmpOut; module CmpOut)
+  open Once.LinCore.VCode.Trace.OpResidue.OR fmt ans bw {FS} U wordOf ldConst fr Pv using (op-resW; cmp-resW)
+  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr; tr-0; tr-1; tr-+; steps-+; res-at; tr-step; ResOp; AnsExV; RegInV)
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (Kept; kept-refl; kept-trans)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-hit; set-miss; sets-miss; gets-cong; gets-len;
     freshV-ge; freshV-end; freshV-below; freshV-len; gets-sets-fresh)
@@ -167,6 +177,9 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
   plainE : SV → Bool
   plainE = PL.plainE {FS} ldConst
+
+  testS : Sig → Bool
+  testS = PL.testS {FS} ldConst
 
   -- the environment holds each symbol's word; its names are below `c`
   EnvS : Syms → (ℕ → Maybe ℕ) → Env → Set
@@ -241,6 +254,18 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
   kept-out : ∀ m w → LocState.halted (Mem.loc m) ≡ false → Kept m (outM m w)
   kept-out (mem s al) w h = record { k-heap = λ _ → refl ; k-al = refl ; k-hlt = h ; k-log = refl ; k-flt = refl ; k-lft = refl }
+
+  -- (H6) registers written alone
+  kept-reg : ∀ m r → LocState.halted (Mem.loc m) ≡ false → Kept m (mem (record (Mem.loc m) { regs = r }) (Mem.alloc m))
+  kept-reg (mem s al) r h = record { k-heap = λ _ → refl ; k-al = refl ; k-hlt = h ; k-log = refl ; k-flt = refl ; k-lft = refl }
+
+  -- (H6) a truth's words: its value read off the contract's
+  res-b : ∀ {B} (eB : ⌜ funit f+ funit ⌝ ≡ B) {w : MV B} {y} → er w ≡ er (subst MV eB (mvF (funit f+ funit) y))
+        → ∀ {rd ws} → VW rd (mvF (funit f+ funit) y) ws → VW rd w ws
+  res-b refl {minl mone} {inj₁ _} _ v = v
+  res-b refl {minr mone} {inj₂ _} _ v = v
+  res-b refl {minl _} {inj₂ _} () v
+  res-b refl {minr _} {inj₁ _} () v
 
   hlt-of : ∀ {m m′} → Kept m m′ → LocState.halted (Mem.loc m′) ≡ false
   hlt-of K = Kept.k-hlt K
@@ -349,6 +374,38 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   OpC : Set
   OpC = ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {y₀} → opF s (toF (sdom s) (er x)) ≡ ret y₀ → ∀ fs → OpVal s x (mvF (scod s) y₀) [] fs
 
+  -- (H6)
+  ∨-r : ∀ a {b} → a ≡ false → a ∨ b ≡ true → b ≡ true
+  ∨-r false refl q = q
+
+  cmpIs : ∀ {A B} (e : SigOpSem A B) → Data.Maybe.Base.is-just (cmpView e) ≡ true → IsCmp e
+  cmpIs e q = by (cmpView e) q
+    where
+      by : (mc : Maybe (IsCmp e)) → Data.Maybe.Base.is-just mc ≡ true → IsCmp e
+      by (just ic) _ = ic
+      by nothing ()
+
+  -- (H6) ★ a test seen: its compare, its block pure, its truth's words, not a swap
+  record TestV (s : Sig) : Set where
+    field
+      o   : CmpAt (Sig.sA s)
+      ec  : cmpOf s ≡ just o
+      pw  : pureW (opSig s (just o)) ≡ true
+      nsw : (isAdd s ∨ isMul s) ≡ false
+      fv  : ∀ {y₀ B} (eB : ⌜ scod s ⌝ ≡ B) {w : MV B} → er w ≡ er (subst MV eB (mvF (scod s) y₀))
+          → ∀ {rd ws} → VW rd (mvF (scod s) y₀) ws → VW rd w ws
+
+  testV′ : ∀ n {A B} (e : SigOpSem A B) bA cB → IsCmp e → testS (sig (mk-info' n e bA cB)) ≡ true → TestV (sig (mk-info' n e bA cB))
+  testV′ n _ bA (b-+ b-Unit b-Unit) (is-cmp o) ts = record
+    { o = int-c o ; ec = refl ; pw = ∧₂ (cmpS (sig (mk-info' n (primV (p-cmp o)) bA (b-+ b-Unit b-Unit)))) ts ; nsw = refl
+    ; fv = λ { refl ew → res-b refl ew } }
+
+  testV : ∀ s → testS s ≡ true → TestV s
+  testV (sig (mk-info' n e bA cB)) ts = testV′ n e bA cB (cmpIs e (∧₁ (cmpS (sig (mk-info' n e bA cB))) ts)) ts
+
+  t≢f : true ≡ false → ⊥
+  t≢f ()
+
   module Run (lok : LitOK) (oV : OpC) where
     open Agree {FS} U wordOf using (OpValM)
 
@@ -412,6 +469,90 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       ; rsB = all-++ (all-up (XOut.rsB Oa) (XOut.up Ob)) (XOut.rsB Ob)
       ; up = Data.Nat.Properties.≤-trans (XOut.up Oa) (XOut.up Ob) }
 
+    -- (H6) ★ a compare block's run over plain variables: the block's sigop, then its truth (`opCode`'s compare branch,
+    -- as Sim.Step.Op.cmpB, at the contract `oV`)
+    cmp-run : ∀ (s : Sig) (o : CmpAt (Sig.sA s)) (x : MV ⌜ sdom s ⌝) {y₀} → opF s (toF (sdom s) (er x)) ≡ ret y₀
+            → cmpOf s ≡ just o → pureW (opSig s (just o)) ≡ true
+            → ∀ frm bl k st (e : Env) m as c {ws} → gets e as ≡ just ws → (∀ {rd} → VW rd x ws) → LocState.halted (Mem.loc m) ≡ false
+            → Σ (List W) λ w1 → Σ W λ wn → Σ Mem λ m₂ →
+                (stepsS Pv 2 (vstate frm bl (vop (opSig s (just o)) as (c ∷ []) ⨾ vnz (suc c) c ⨾ k) e m st)
+                   ≡ vstate frm bl k (set (sets e (c ∷ []) w1) (suc c) wn) m₂ st)
+              × (∀ {rd} → VW rd (mvF (scod s) y₀) (wn ∷ [])) × Kept m m₂
+              × (∀ f j → LocState.stackMem (Mem.loc m₂) f j ≡ LocState.stackMem (Mem.loc m) f j)
+              × Tr 2 (vstate frm bl (vop (opSig s (just o)) as (c ∷ []) ⨾ vnz (suc c) c ⨾ k) e m st)
+              × (Σ (Registers FS) λ rg → (Mem.loc m₂ ≡ record (Mem.loc m) { regs = rg }) × (Mem.alloc m₂ ≡ Mem.alloc m))
+    cmp-run s o x {y₀} eo ec pw frm bl k st e m as c {ws} g vx h =
+      proj₁ q , wn , m₂ , EQ , CmpOut.c-val Q , KP , (λ f j → cong (λ M → LocState.stackMem (Mem.loc M) f j) (cong proj₂ vr)) , T2
+      , rg₂ , cong (λ M → record (Mem.loc M) { regs = rg₂ }) (cong proj₂ vr) , cong Mem.alloc (cong proj₂ vr)
+      where
+        s′ = opSig s (just o)
+        C : ∀ fs → LocState.ev-log (FlatState.floc fs) ≡ LocState.ev-log (Mem.loc m) → OpValM s (just o) x (mvF (scod s) y₀) [] fs
+        C fs _ = subst (λ mo → OpValM s mo x (mvF (scod s) y₀) [] fs) ec (oV {s} {x} eo fs)
+        R = cmp-resW s o ws m h vx C
+        Q = cmp-runW s o ws m h vx C pw (proj₂ R pw)
+        vr : vopRun s′ ws 1 m ≡ (wAns s′ ws ∷ [] , m)
+        vr = trans (cong (λ b → if b then wordRun s′ ws m else opRun s′ ws 1 m) pw) (cong (λ b → wAns s′ ws ∷ [] , (if b then m else faultM m)) (proj₂ R pw))
+        q  = vopRun s′ ws 1 m
+        m₁ = proj₂ q
+        w₁ = SV-Lit {FS} fits-int (CmpOut.c-k Q)
+        wn = sv-nz w₁
+        g₁ : sets e (c ∷ []) (proj₁ q) c ≡ just w₁
+        g₁ = trans (cong (λ ws′ → sets e (c ∷ []) ws′ c) (CmpOut.c-wd Q)) (set-hit e c w₁)
+        rg₂ = writeReg (writeReg (LocState.regs (Mem.loc m₁)) Output w₁) Output wn
+        m₂ = mem (record (Mem.loc m₁) { regs = rg₂ }) (Mem.alloc m₁)
+        EQ = trans (cmp-steps frm bl k st s′ as c e m g h g₁ (CmpOut.c-hlt Q))
+                   (cong (λ M → vstate frm bl k (set (sets e (c ∷ []) (proj₁ q)) (suc c) (outOf M)) M st) (nz-lit (CmpOut.c-k Q) m₁ (CmpOut.c-wrd Q)))
+        KP : Kept m m₂
+        KP = subst (λ M → Kept m (mem (record (Mem.loc M) { regs = writeReg (writeReg (LocState.regs (Mem.loc M)) Output w₁) Output wn }) (Mem.alloc M)))
+                   (sym (cong proj₂ vr)) (kept-reg m (writeReg (writeReg (LocState.regs (Mem.loc m)) Output w₁) Output wn) h)
+        σx = vstate frm bl (vop s′ as (c ∷ []) ⨾ vnz (suc c) c ⨾ k) e m st
+        resO : ResOp s′ as e m
+        resO {ws′} g′ = subst (λ z → AnsExV s′ z m × (pureW s′ ≡ true → RegInV s′ z)) (Data.Maybe.Properties.just-injective (trans (sym g) g′)) R
+        cd₁ : VState.code (stepS Pv σx) ≡ vnz (suc c) c ⨾ k
+        cd₁ = cong VState.code (op-step frm bl (vnz (suc c) c ⨾ k) st s′ as (c ∷ []) e m g h)
+        T2 : Tr 2 σx
+        T2 = tr-step {1} {σx} (λ _ → res-at σx {vop s′ as (c ∷ [])} {vnz (suc c) c ⨾ k} refl resO)
+               (tr-step {0} {stepS Pv σx} (λ _ → res-at (stepS Pv σx) cd₁ tt) (tr-0 {stepS Pv (stepS Pv σx)}))
+
+    -- (H6) ★ a stretch, then another whose value and names stand for the whole
+    thenX : ∀ {frm bl k st e₀ m c A B} {va : MV A} {vb : MV B} {isa rsa ca isb rsb cb}
+          → (Oa : XOut frm bl (seqI isb k) st e₀ m c va isa rsa ca)
+          → XOut frm bl k st (XOut.e′ Oa) (XOut.m′ Oa) ca vb isb rsb cb
+          → XOut frm bl k st e₀ m c vb (isa ++ isb) rsb cb
+    thenX {frm} {bl} {k} {st} {e₀} {m} {isa = isa} {isb = isb} Oa Ob = record
+      { N = XOut.N Oa + XOut.N Ob ; e′ = XOut.e′ Ob ; m′ = XOut.m′ Ob
+      ; run = trans (cong (λ cd → stepsS Pv (XOut.N Oa + XOut.N Ob) (vstate frm bl cd e₀ m st)) (seqI-++ isa isb k))
+                (trans (steps-+ (XOut.N Oa) (XOut.N Ob) _) (trans (cong (stepsS Pv (XOut.N Ob)) (XOut.run Oa)) (XOut.run Ob)))
+      ; ws = XOut.ws Ob ; get = XOut.get Ob ; val = XOut.val Ob
+      ; keep = λ x lt → trans (XOut.keep Ob x (Data.Nat.Properties.<-≤-trans lt (XOut.up Oa))) (XOut.keep Oa x lt)
+      ; kept = kept-trans (XOut.kept Oa) (XOut.kept Ob) ; stk = λ f j → trans (XOut.stk Ob f j) (XOut.stk Oa f j)
+      ; tr = subst (λ cd → Tr (XOut.N Oa + XOut.N Ob) (vstate frm bl cd e₀ m st)) (sym (seqI-++ isa isb k))
+               (tr-+ (XOut.tr Oa) (subst (Tr (XOut.N Ob)) (sym (XOut.run Oa)) (XOut.tr Ob)))
+      ; rsB = XOut.rsB Ob
+      ; up = Data.Nat.Properties.≤-trans (XOut.up Oa) (XOut.up Ob) }
+
+    -- ★ an op as a stretch of its own, over plain variables
+    opT : ∀ (s : Sig) (x : MV ⌜ sdom s ⌝) {y₀} → opF s (toF (sdom s) (er x)) ≡ ret y₀ → cmpOf s ≡ nothing → pureW s ≡ true → isW (scod s) ≡ true
+        → ∀ {B} (eB : ⌜ scod s ⌝ ≡ B) {w : MV B} → er w ≡ er (subst MV eB (mvF (scod s) y₀))
+        → ∀ frm bl k st (e : Env) m as c {ws} → gets e as ≡ just ws → (∀ {rd} → VW rd x ws) → LocState.halted (Mem.loc m) ≡ false
+        → XOut frm bl k st e m c w (vop s as (proj₁ (freshV (wsz ⌜ scod s ⌝) c)) ∷ []) (proj₁ (freshV (wsz ⌜ scod s ⌝) c)) (proj₂ (freshV (wsz ⌜ scod s ⌝) c))
+    opT s x eo ec pw pws eB ew frm bl k st e m as c g vx h = record
+      { N = 1 ; e′ = sets e rr wy ; m′ = m
+      ; run = proj₁ (proj₂ O1)
+      ; ws = wy
+      ; get = gets-sets-fresh e K c wy (vw-len (proj₁ (proj₂ (proj₂ O1)) {rd = λ _ → nothing}))
+      ; val = res-w (scod s) eB pws ew (proj₁ (proj₂ (proj₂ O1)))
+      ; keep = λ z lt → sets-miss e rr wy z (ne-ge rr (freshV-ge K c) lt)
+      ; kept = kept-refl m h ; stk = λ _ _ → refl
+      ; tr = proj₂ (proj₂ (proj₂ O1))
+      ; rsB = freshV-below K c
+      ; up = subst (c ≤_) (sym (freshV-end K c)) (Data.Nat.Properties.m≤n+m c K) }
+      where
+        K  = wsz ⌜ scod s ⌝
+        rr = proj₁ (freshV K c)
+        O1 = op-run s x eo ec pw frm bl k st e m as rr g vx h
+        wy = proj₁ O1
+
     -- ★ an op after its operands' stretch
     opX : ∀ {frm bl k st e₀ m c} (s : Sig) {x : MV ⌜ sdom s ⌝} {isx rsx cx}
         → XOut frm bl (vop s rsx (proj₁ (freshV (wsz ⌜ scod s ⌝) cx)) ⨾ k) st e₀ m c x isx rsx cx
@@ -419,24 +560,41 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         → ∀ {B} (eB : ⌜ scod s ⌝ ≡ B) {w : MV B} → er w ≡ er (subst MV eB (mvF (scod s) y₀))
         → XOut frm bl k st e₀ m c w (isx ++ vop s rsx (proj₁ (freshV (wsz ⌜ scod s ⌝) cx)) ∷ [])
                (proj₁ (freshV (wsz ⌜ scod s ⌝) cx)) (proj₂ (freshV (wsz ⌜ scod s ⌝) cx))
-    opX {frm} {bl} {k} {st} {e₀} {m} {c} s {x} {isx} {rsx} {cx} Ox eo ec pw pws eB ew = record
-      { N = XOut.N Ox + 1 ; e′ = sets (XOut.e′ Ox) rr wy ; m′ = XOut.m′ Ox
-      ; run = trans (cong (λ cd → stepsS Pv (XOut.N Ox + 1) (vstate frm bl cd e₀ m st)) (seqI-++ isx (vop s rsx rr ∷ []) k))
-                (trans (steps-+ (XOut.N Ox) 1 _) (trans (cong (stepsS Pv 1) (XOut.run Ox)) (proj₁ (proj₂ O1))))
-      ; ws = wy
-      ; get = gets-sets-fresh (XOut.e′ Ox) K cx wy (vw-len (proj₁ (proj₂ (proj₂ O1)) {rd = λ _ → nothing}))
-      ; val = res-w (scod s) eB pws ew (proj₁ (proj₂ (proj₂ O1)))
-      ; keep = λ x lt → trans (sets-miss (XOut.e′ Ox) rr wy x (ne-ge rr (freshV-ge K cx) (Data.Nat.Properties.<-≤-trans lt (XOut.up Ox)))) (XOut.keep Ox x lt)
-      ; kept = XOut.kept Ox ; stk = XOut.stk Ox
-      ; tr = subst (λ cd → Tr (XOut.N Ox + 1) (vstate frm bl cd e₀ m st)) (sym (seqI-++ isx (vop s rsx rr ∷ []) k))
-               (tr-+ (XOut.tr Ox) (subst (Tr 1) (sym (XOut.run Ox)) (proj₂ (proj₂ (proj₂ O1)))))
-      ; rsB = freshV-below K cx
-      ; up = Data.Nat.Properties.≤-trans (XOut.up Ox) (subst (cx ≤_) (sym (freshV-end K cx)) (Data.Nat.Properties.m≤n+m cx K)) }
+    opX {frm} {bl} {k} {st} s {x} {rsx = rsx} {cx} Ox eo ec pw pws eB ew =
+      thenX Ox (opT s x eo ec pw pws eB ew frm bl k st (XOut.e′ Ox) (XOut.m′ Ox) rsx cx (XOut.get Ox) (XOut.val Ox) (hlt-of (XOut.kept Ox)))
+
+    -- (H6) ★ the compare block as a stretch of its own, over plain variables
+    cmpT : ∀ (s : Sig) (o : CmpAt (Sig.sA s)) (x : MV ⌜ sdom s ⌝) {y₀} → opF s (toF (sdom s) (er x)) ≡ ret y₀
+         → cmpOf s ≡ just o → pureW (opSig s (just o)) ≡ true
+         → ∀ {B} {w : MV B} → (∀ {rd ws} → VW rd (mvF (scod s) y₀) ws → VW rd w ws)
+         → ∀ frm bl k st (e : Env) m as c {ws} → gets e as ≡ just ws → (∀ {rd} → VW rd x ws) → LocState.halted (Mem.loc m) ≡ false
+         → XOut frm bl k st e m c w (vop (opSig s (just o)) as (c ∷ []) ∷ vnz (suc c) c ∷ []) (suc c ∷ []) (suc (suc c))
+    cmpT s o x eo ec pw fv frm bl k st e m as c g vx h = record
+      { N = 2 ; e′ = set e₁ (suc c) wn ; m′ = proj₁ (proj₂ (proj₂ O2))
+      ; run = proj₁ P
+      ; ws = wn ∷ [] ; get = gets-1 (set e₁ (suc c) wn) (suc c) (set-hit e₁ (suc c) wn) ; val = fv (proj₁ (proj₂ P))
+      ; keep = λ z lt → trans (set-miss e₁ (suc c) wn z (λ eq → Data.Nat.Properties.<-irrefl eq (Data.Nat.Properties.<-trans lt (Data.Nat.Properties.n<1+n c))))
+                         (sets-miss e (c ∷ []) w1 z (ne-ge (c ∷ []) (Data.Nat.Properties.≤-refl ∷ []) lt))
+      ; kept = proj₁ (proj₂ (proj₂ P))
+      ; stk = proj₁ (proj₂ (proj₂ (proj₂ P)))
+      ; tr = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ P))))
+      ; rsB = Data.Nat.Properties.n<1+n (suc c) ∷ []
+      ; up = Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n c) (Data.Nat.Properties.n≤1+n (suc c)) }
       where
-        K  = wsz ⌜ scod s ⌝
-        rr = proj₁ (freshV K cx)
-        O1 = op-run s x eo ec pw frm bl k st (XOut.e′ Ox) (XOut.m′ Ox) rsx rr (XOut.get Ox) (XOut.val Ox) (hlt-of (XOut.kept Ox))
-        wy = proj₁ O1
+        O2 = cmp-run s o x eo ec pw frm bl k st e m as c g vx h
+        w1 = proj₁ O2
+        wn = proj₁ (proj₂ O2)
+        P  = proj₂ (proj₂ (proj₂ O2))
+        e₁ = sets e (c ∷ []) w1
+
+    -- (H6) ★ a comparison after its operands' stretch
+    cmpX : ∀ {frm bl k st e₀ m c} (s : Sig) (o : CmpAt (Sig.sA s)) {x : MV ⌜ sdom s ⌝} {isx rsx cx}
+         → XOut frm bl (vop (opSig s (just o)) rsx (cx ∷ []) ⨾ vnz (suc cx) cx ⨾ k) st e₀ m c x isx rsx cx
+         → ∀ {y₀} → opF s (toF (sdom s) (er x)) ≡ ret y₀ → cmpOf s ≡ just o → pureW (opSig s (just o)) ≡ true
+         → ∀ {B} {w : MV B} → (∀ {rd ws} → VW rd (mvF (scod s) y₀) ws → VW rd w ws)
+         → XOut frm bl k st e₀ m c w (isx ++ vop (opSig s (just o)) rsx (cx ∷ []) ∷ vnz (suc cx) cx ∷ []) (suc cx ∷ []) (suc (suc cx))
+    cmpX {frm} {bl} {k} {st} s o {x} {rsx = rsx} {cx} Ox eo ec pw fv =
+      thenX Ox (cmpT s o x eo ec pw fv frm bl k st (XOut.e′ Ox) (XOut.m′ Ox) rsx cx (XOut.get Ox) (XOut.val Ox) (hlt-of (XOut.kept Ox)))
 
     just-out : ∀ {frm bl k st e₀ m c A} {v : MV A} {is rs c′ is′ rs′ c″} → just (is′ , rs′ , c″) ≡ just (is , rs , c′)
              → XOut frm bl k st e₀ m c v is′ rs′ c″ → XOut frm bl k st e₀ m c v is rs c′
@@ -447,6 +605,29 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     reval O f = record
       { N = XOut.N O ; e′ = XOut.e′ O ; m′ = XOut.m′ O ; run = XOut.run O ; ws = XOut.ws O ; get = XOut.get O
       ; val = f (XOut.val O) ; keep = XOut.keep O ; kept = XOut.kept O ; stk = XOut.stk O ; tr = XOut.tr O ; rsB = XOut.rsB O ; up = XOut.up O }
+
+    -- (H6) a test: the comparison's code — its operands' (by the run handed in), then the compare block and its truth
+    RunX : SV → ∀ {A} → MV A → (ℕ → Maybe ℕ) → ℕ → ∀ frm bl st → Env → Mem → Set
+    RunX sx x en c frm bl st e₀ m = ∀ {isx rsx cx} → svCE sx en c ≡ just (isx , rsx , cx) → ∀ k′ → XOut frm bl k′ st e₀ m c x isx rsx cx
+
+    cmpQ : ∀ s {sx} {x : MV ⌜ sdom s ⌝} → ∀ {y₀} → opF s (toF (sdom s) (er x)) ≡ ret y₀ → testS s ≡ true
+         → ∀ {B} (eB : ⌜ scod s ⌝ ≡ B) {w : MV B} → er w ≡ er (subst MV eB (mvF (scod s) y₀))
+         → ∀ en c {is rs c′} → svOp s (svCL s sx en c) ≡ just (is , rs , c′)
+         → ∀ {e₀} frm bl k st m → RunX sx x en c frm bl st e₀ m
+         → XOut frm bl k st e₀ m c w is rs c′
+    cmpQ s {sx} {x} eo ts eB ew en c q frm bl k st m rx = by (clv s sx) q
+      where
+        T = testV s ts
+        o = TestV.o T
+        by : CLv s sx → svOp s (svCL s sx en c) ≡ just _ → XOut frm bl k st _ m c _ _ _ _
+        by (cl-sw l b hsw) _ = ⊥-elim (t≢f (trans (sym hsw) (TestV.nsw T)))
+        by (cl-no hc) q′ = byX (svCE sx en c) refl (trans (cong (svOp s) (sym (hc en c))) q′)
+          where
+            byX : ∀ rx′ → svCE sx en c ≡ rx′ → svOp s rx′ ≡ just _ → XOut frm bl k st _ m c _ _ _ _
+            byX nothing _ ()
+            byX (just (isx , rsx , cx)) eqx q″ =
+              just-out (trans (sym (cong (λ mo → svOpC (opCode s rsx cx mo) isx) (TestV.ec T))) q″)
+                (cmpX s o (rx eqx (vop (opSig s (just o)) rsx (cx ∷ []) ⨾ vnz (suc cx) cx ⨾ k)) eo (TestV.ec T) (TestV.pw T) (TestV.fv T eB ew))
 
     module _ (ss : Syms) where
       -- ★★ THE EXPRESSION'S RUN
@@ -495,15 +676,19 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         pairC ma mb en c _ refl q (∧₁ (plainE a) pl) (∧₂ (plainE a) pl) es be frm bl k st m h
       xrun (m-var {k = kv} sv) en c q _ es be frm bl k st m h = varC sv en c (en kv) refl q es be frm bl k st m h
       xrun (m-lit {z = z}) en c refl _ es be frm bl k st m h = lit-run frm bl k st _ m c z h
-      xrun (m-op {s = s} {sx = sx} eB mt eo ew) en c q pl es be frm bl k st m h = by (clv s sx) q
+      xrun (m-op {s = s} {sx = sx} eB mt eo ew) en c q pl es be frm bl k st m h = byT (plainS s) refl
         where
-          ps = ∧₁ (plainS s) pl
-          px = ∧₂ (plainS s) pl
-          by : CLv s sx → svOp s (svCL s sx en c) ≡ just _ → XOut frm bl k st _ m c _ _ _ _
-          by (cl-no hc)       q′ = opP s mt eo ps px eB ew en c (svCE sx en c) refl (trans (cong (svOp s) (sym (hc en c))) q′) es be frm bl k st m h
-          by (cl-sw l b hsw)  q′ = swC s l b hsw refl refl mt eo ps px eB ew en c
-                                      (trans (cong (λ t → svOp s (if t then svC2 (svCE b en c) (sv-lit l) en else svC2 (svCE (sv-lit l) en c) b en)) (sym hsw)) q′)
-                                      es be frm bl k st m h
+          pt = ∧₁ (plainS s ∨ testS s) pl
+          px = ∧₂ (plainS s ∨ testS s) pl
+          byT : ∀ b → plainS s ≡ b → XOut frm bl k st _ m c _ _ _ _
+          byT false eP = cmpQ s {sx} eo (∨-r (plainS s) eP pt) eB ew en c q frm bl k st m (λ eqx k′ → xrun mt en c eqx px es be frm bl k′ st m h)
+          byT true  ps = by (clv s sx) q
+           where
+            by : CLv s sx → svOp s (svCL s sx en c) ≡ just _ → XOut frm bl k st _ m c _ _ _ _
+            by (cl-no hc)       q′ = opP s mt eo ps px eB ew en c (svCE sx en c) refl (trans (cong (svOp s) (sym (hc en c))) q′) es be frm bl k st m h
+            by (cl-sw l b hsw)  q′ = swC s l b hsw refl refl mt eo ps px eB ew en c
+                                        (trans (cong (λ t → svOp s (if t then svC2 (svCE b en c) (sv-lit l) en else svC2 (svCE (sv-lit l) en c) b en)) (sym hsw)) q′)
+                                        es be frm bl k st m h
       xrun (m-inl _)   en c () _ es be frm bl k st m h
       xrun (m-inr _)   en c () _ es be frm bl k st m h
       xrun m-hidden    en c () _ es be frm bl k st m h

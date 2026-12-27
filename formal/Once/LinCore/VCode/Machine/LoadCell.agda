@@ -17,6 +17,7 @@ open import Data.Nat using (ℕ; zero; suc; _+_)
 import Data.Nat
 import Data.Nat.Properties
 open import Data.Bool using (true; false; if_then_else_)
+open import Once.Type using (fits-int)
 import Data.Bool
 open import Data.List using (List; []; _∷_; length)
 import Data.List
@@ -47,7 +48,7 @@ module Once.LinCore.VCode.Machine.LoadCell
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Values fmt bw using (serial)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; vld; vst; vtag; vlit; valloc; vbumpt; vfits; vfree; vcode; _⨾_; module Step; module Machine)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; vld; vst; vtag; vlit; valloc; vbumpt; vfits; vfree; vcode; vop; vnz; _⨾_; module Step; module Machine)
 import Once.CCC.Codegen.AllocExpandRen
 import Once.CCC.Codegen.ChainFreeOk
 import Once.LinCore.Core.Syntax
@@ -61,7 +62,7 @@ open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ)) where
   open Rel {FS} U wordOf using (W; At; cellLoc; cellPtr)
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; run; withI; withO; named; set; sets; gets; stepI; faultM; outOf)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; run; withI; withO; named; set; sets; gets; stepI; faultM; outOf; vopRun; nzRun)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-miss; gets-∷; gets-len)
   open Once.LinCore.VCode.Emit.Stop fmt {FS} using (ns-heap; gate-ns; ld-res)
@@ -89,6 +90,40 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   step-run : ∀ {σ X : VState} → stepS P σ ≡ (if LocState.halted (Mem.loc (VState.vmem σ)) then σ else X)
            → LocState.halted (Mem.loc (VState.vmem σ)) ≡ false → stepS P σ ≡ X
   step-run {σ} {X} e h = trans e (cong (λ b → if b then σ else X) h)
+
+  -- (lifted from Sim.Step.Op for Arm.Recursion.Expr's comparison, plan 0.159 height B H6) ★ an op's step on the machine
+  op-step : ∀ frm bl c sk s as rs (e : Env) m {ws} → gets e as ≡ just ws → LocState.halted (Mem.loc m) ≡ false
+          → stepS P (vstate frm bl (vop s as rs ⨾ c) e m sk)
+            ≡ vstate frm bl c (sets e rs (proj₁ (vopRun s ws (length rs) m))) (proj₂ (vopRun s ws (length rs) m)) sk
+  op-step frm bl c sk s as rs e m {ws} g h =
+    trans (step-run refl h)
+          (cong (λ z → let q = maybe′ (λ ws′ → let r = vopRun s ws′ (length rs) m in sets e rs (proj₁ r) , proj₂ r) (e , faultM m) z
+                       in vstate frm bl c (proj₁ q) (proj₂ q) sk) g)
+
+  -- a comparison's truth: `Output` its word made a tag, nothing else moved
+  nz-step : ∀ frm bl c sk d a (e : Env) m {w} → e a ≡ just w → LocState.halted (Mem.loc m) ≡ false
+          → stepS P (vstate frm bl (vnz d a ⨾ c) e m sk) ≡ vstate frm bl c (set e d (outOf (nzRun w m))) (nzRun w m) sk
+  nz-step frm bl c sk d a e m {w} g h =
+    trans (step-run refl h)
+          (cong (λ z → let q = maybe′ (λ x → set e d (outOf (nzRun x m)) , nzRun x m) (e , faultM m) z
+                       in vstate frm bl c (proj₁ q) (proj₂ q) sk) g)
+
+  -- (H6) a compare block: its sigop, then its truth, over variables (Arm.Recursion.Expr's cmpX reads it so)
+  cmp-steps : ∀ frm bl k st s as c (e : Env) m {ws w₁} → gets e as ≡ just ws → LocState.halted (Mem.loc m) ≡ false
+            → sets e (c ∷ []) (proj₁ (vopRun s ws 1 m)) c ≡ just w₁ → LocState.halted (Mem.loc (proj₂ (vopRun s ws 1 m))) ≡ false
+            → stepsS P 2 (vstate frm bl (vop s as (c ∷ []) ⨾ vnz (suc c) c ⨾ k) e m st)
+              ≡ vstate frm bl k (set (sets e (c ∷ []) (proj₁ (vopRun s ws 1 m))) (suc c) (outOf (nzRun w₁ (proj₂ (vopRun s ws 1 m)))))
+                                (nzRun w₁ (proj₂ (vopRun s ws 1 m))) st
+  cmp-steps frm bl k st s as c e m g h g₁ h₁ =
+    trans (cong (stepsS P 1) (op-step frm bl (vnz (suc c) c ⨾ k) st s as (c ∷ []) e m g h))
+          (nz-step frm bl k st (suc c) c (sets e (c ∷ []) (proj₁ (vopRun s _ 1 m))) (proj₂ (vopRun s _ 1 m)) g₁ h₁)
+
+  -- (H6) an int word's truth: `Output` written twice, the word then its tag
+  nz-lit : ∀ n m → sv-word {FS} (SV-Lit fits-int n) ≡ true
+         → nzRun (SV-Lit {FS} fits-int n) m
+           ≡ mem (record (Mem.loc m) { regs = writeReg (writeReg (LocState.regs (Mem.loc m)) Output (SV-Lit fits-int n)) Output (sv-nz (SV-Lit {FS} fits-int n)) }) (Mem.alloc m)
+  nz-lit n m wrd = cong (λ b → if b then mem (record (Mem.loc m) { regs = writeReg (writeReg (LocState.regs (Mem.loc m)) Output (SV-Lit fits-int n)) Output (sv-nz (SV-Lit {FS} fits-int n)) }) (Mem.alloc m)
+                               else faultM (mem (record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Output (SV-Lit fits-int n) }) (Mem.alloc m))) wrd
 
   -- steps compose
   steps-+ : ∀ a b σ → stepsS P (a + b) σ ≡ stepsS P b (stepsS P a σ)

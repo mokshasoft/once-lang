@@ -30,7 +30,7 @@ open import Once.Spec.Name using (CanonicalName)
 module Once.LinCore.VCode.Arm.Recursion.Fold0 (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
 open import Once.LinCore.Core.Syntax fmt using (Sig; sig; sdom; scod; ⌜_⌝; toF; LTy; Bt; _⊗t_)
-open import Once.Spec.Type using (b-Int; b-*)
+open import Once.Spec.Type using (b-Int; b-*; b-+; b-Unit)
 open import Once.LinCore.Core.Meaning fmt ans using (opF)
 open import Once.LinCore.Core.Values fmt bw using (MV; mpair; mbase; mvF)
 open import Once.LinCore.Events.Semantics fmt ans bw using (er)
@@ -43,7 +43,7 @@ open import Once.LinCore.CoreOpt.IsMul fmt using (IsMul; mul-01; mul-10; isMul-i
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAddSem; isMulSem)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
-open import Once.LinCore.VCode.Arm.Recursion.Range fmt ans using (InR; zero-inR; module W; IsBin; binView; binS; binW; binW-range; bin-ret)
+open import Once.LinCore.VCode.Arm.Recursion.Range fmt ans using (InR; zero-inR; module W; IsBin; binView; binS; binW; binW-range; bin-ret; IsCmp; is-cmp; cmpView; cmpS; rngS)
 open import Once.LinCore.VCode.Arm.Monoid.WordOp (TargetNum.int-bits fmt) using (fromℤ-normed)
 
 ------------------------------------------------------------------------
@@ -60,20 +60,47 @@ private
   ret-inj : ∀ {X : Set} {a b : X} → ret a ≡ ret b → a ≡ b
   ret-inj refl = refl
 
--- an expression of symbols, literals, pairs and binary word ops
+-- an expression of symbols, literals, pairs and binary word ops, a comparison of such (plan 0.159 height B H6: a
+-- truth, no integer of its own), a test's either side (the side taken: its range)
 rngE : SV → Bool
 rngE (sv-var _)    = true
 rngE (sv-lit _)    = true
 rngE sv-unit       = true
 rngE (sv-pair a b) = rngE a ∧ rngE b
-rngE (sv-op s a)   = binS s ∧ rngE a
+rngE (sv-op s a)   = rngS s ∧ rngE a
+rngE (sv-cond _ a b) = rngE a ∧ rngE b
 {-# CATCHALL #-}
 rngE e             = false
+
+-- (H6) ★ a WORD expression: symbols, literals, pairs and binary word ops alone (what a cut may hold: a word's entry)
+wordE : SV → Bool
+wordE (sv-var _)    = true
+wordE (sv-lit _)    = true
+wordE sv-unit       = true
+wordE (sv-pair a b) = wordE a ∧ wordE b
+wordE (sv-op s a)   = binS s ∧ wordE a
+{-# CATCHALL #-}
+wordE e             = false
 
 ∧₁ : ∀ a {b} → a ∧ b ≡ true → a ≡ true
 ∧₁ true _ = refl
 ∧₂ : ∀ a {b} → a ∧ b ≡ true → b ≡ true
 ∧₂ true q = q
+
+private
+  ∧-in : ∀ {a b} → a ≡ true → b ≡ true → a ∧ b ≡ true
+  ∧-in refl q = q
+
+  ∨-l : ∀ {a} b → a ≡ true → a ∨ b ≡ true
+  ∨-l b refl = refl
+
+-- a word expression's integers are words
+wordE-rng : ∀ e → wordE e ≡ true → rngE e ≡ true
+wordE-rng (sv-var _) _ = refl
+wordE-rng (sv-lit _) _ = refl
+wordE-rng sv-unit _ = refl
+wordE-rng (sv-pair a b) q = ∧-in (wordE-rng a (∧₁ (wordE a) q)) (wordE-rng b (∧₂ (wordE a) q))
+wordE-rng (sv-op s a) q = ∧-in (∨-l (cmpS s) (∧₁ (binS s) q)) (wordE-rng a (∧₂ (binS s) q))
 
 module F0 (σ : Asg) where
 
@@ -150,6 +177,10 @@ module F0 (σ : Asg) where
   op-range n e (b-* b-Int b-Int) {b-Int} ib {x = mpair (mbase a) (mbase b)} {w = mbase u′} (ra , rb) eo refl ew =
     subst InR (sym (trans ew (sym (ret-inj (trans (sym (bin-ret n e ib a b)) eo))))) (binW-range ib a b ra rb)
 
+  -- (H6) a comparison's answer: a truth, no integer of its own
+  cmp-rv : ∀ n {A B} (e : SigOpSem A B) bA {cB} → IsCmp e → ∀ {B′} (w : MV B′) (eB : ⌜ scod (sig (mk-info' n e bA cB)) ⌝ ≡ B′) → RV B′ w
+  cmp-rv n _ bA {b-+ b-Unit b-Unit} (is-cmp o) w refl = tt
+
   -- ★ every integer of such an expression's derivation a word
   rng-of : ∀ {e A v} (d : Mt σ e A v) → RS → rngE e ≡ true → RV A v × RngD d
   rng-of (m-var sv) rs _ = rs sv , tt
@@ -161,10 +192,16 @@ module F0 (σ : Asg) where
   rng-of {A = A} {v} (m-op {s = sig (mk-info' n e bA cB)} {sx = sx} {x = x} eB ma eo ew) rs q = by (binView e) refl
     where
       by : ∀ m → binView e ≡ m → RV A v × (RV ⌜ sdom (sig (mk-info' n e bA cB)) ⌝ x × RngD ma)
-      by (just ib) _ = let (rx , gx) = rng-of ma rs (∧₂ (binS (sig (mk-info' n e bA cB))) q) in op-range n e bA ib rx eo eB ew , (rx , gx)
-      by nothing eq = absurd (trans (sym (cong (λ m → Data.Maybe.Base.is-just m) eq)) (∧₁ (binS (sig (mk-info' n e bA cB))) q))
-        where absurd : false ≡ true → RV A v × (RV ⌜ sdom (sig (mk-info' n e bA cB)) ⌝ x × RngD ma)
-              absurd ()
+      qx = ∧₂ (rngS (sig (mk-info' n e bA cB))) q
+      by (just ib) _ = let (rx , gx) = rng-of ma rs qx in op-range n e bA ib rx eo eB ew , (rx , gx)
+      by nothing eq = byC (cmpView e) refl
+        where
+          byC : ∀ m → cmpView e ≡ m → RV A v × (RV ⌜ sdom (sig (mk-info' n e bA cB)) ⌝ x × RngD ma)
+          byC (just ic) _ = let (rx , gx) = rng-of ma rs qx in cmp-rv n e bA ic v eB , (rx , gx)
+          byC nothing eqc = absurd (trans (sym (Relation.Binary.PropositionalEquality.Core.cong₂ (λ m m′ → Data.Maybe.Base.is-just m ∨ Data.Maybe.Base.is-just m′) eq eqc))
+                                         (∧₁ (rngS (sig (mk-info' n e bA cB))) q))
+            where absurd : false ≡ true → RV A v × (RV ⌜ sdom (sig (mk-info' n e bA cB)) ⌝ x × RngD ma)
+                  absurd ()
   rng-of (m-inl _) rs ()
   rng-of (m-inr _) rs ()
   rng-of m-hidden rs ()
@@ -174,8 +211,8 @@ module F0 (σ : Asg) where
   rng-of (m-lamωᶜ _) rs ()
   rng-of (m-ct _) rs ()
   rng-of (m-in _) rs ()
-  rng-of (m-condˡ _ _) rs ()
-  rng-of (m-condʳ _ _) rs ()
+  rng-of (m-condˡ {a = a} _ da) rs q = proj₁ (rng-of da rs (∧₁ (rngE a) q)) , tt
+  rng-of (m-condʳ {a = a} _ db) rs q = proj₁ (rng-of db rs (∧₂ (rngE a) q)) , tt
 
   ------------------------------------------------------------------------
   -- 3. ★ The fold keeps the value

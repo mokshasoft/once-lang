@@ -59,7 +59,7 @@ open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; RecInv; rinv; layered; nodeIn; w-bt; rec-run; module Induction; Syms; σS; atW; nil-mt)
 open import Once.LinCore.VCode.Arm.Recursion.Cells fmt ans bw using (module TC)
-open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (Mts; Keyed; rngL)
+open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (Mts; Keyed; rngL; splitOK)
 open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOut; module RecOut)
 open import Once.LinCore.VCode.Arm.Recursion.Moves fmt ans bw using (movOK)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Answer)
@@ -195,7 +195,7 @@ module B2Mid {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
       record GatesM : Set where
         field
           rdM  : ∀ {k} → RdM k → (k <ᵇ TR.a₀) ≡ false → (k <ᵇ TR.b₀) ≡ false
-          t0b  : All (λ n′ → TR.sym + TR.b₀ ≤ n′) t0
+          t0b  : All (λ n′ → TR.sym + TR.a₀ ≤ n′) t0
           t0f  : All (_< frn) t0
           frnA : TR.sym + TR.b₀ ≤ frn
           pesM : All (λ e → plainE e ≡ true) (proj₁ cut0)
@@ -205,7 +205,7 @@ module B2Mid {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
       -- ★ (A1) decided
       gma gmb gmc gmd gme gmf gmg : Bool
       gma = rdAll (λ e → readsF e []) (λ k → (k <ᵇ TR.a₀) Data.Bool.Base.∨ Data.Bool.Base.not (k <ᵇ TR.b₀)) (proj₁ cut0)
-      gmb = allB (λ n′ → TR.sym + TR.b₀ Data.Nat.≤ᵇ n′) t0
+      gmb = allB (λ n′ → TR.sym + TR.a₀ Data.Nat.≤ᵇ n′) t0
       gmc = allB (λ n′ → suc n′ Data.Nat.≤ᵇ frn) t0
       gmd = TR.sym + TR.b₀ Data.Nat.≤ᵇ frn
       gme = allB plainE (proj₁ cut0)
@@ -218,7 +218,7 @@ module B2Mid {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
       gatesM-ok : gatesM? ≡ true → GatesM
       gatesM-ok q = record
         { rdM  = λ {k} r f → not-t (∨-r (rd-ok (λ e → readsF e []) (λ k → (k <ᵇ TR.a₀) Data.Bool.Base.∨ Data.Bool.Base.not (k <ᵇ TR.b₀)) (proj₁ cut0) (∧-l gma q) r) f)
-        ; t0b  = all-ok (λ n′ → TR.sym + TR.b₀ Data.Nat.≤ᵇ n′) (λ n′ → le-ok (TR.sym + TR.b₀) n′) t0 (∧-l gmb q₁)
+        ; t0b  = all-ok (λ n′ → TR.sym + TR.a₀ Data.Nat.≤ᵇ n′) (λ n′ → le-ok (TR.sym + TR.a₀) n′) t0 (∧-l gmb q₁)
         ; t0f  = all-ok (λ n′ → suc n′ Data.Nat.≤ᵇ frn) (λ n′ → lt-ok n′ frn) t0 (∧-l gmc q₂)
         ; frnA = le-ok (TR.sym + TR.b₀) frn (∧-l gmd q₃)
         ; pesM = all-true plainE (proj₁ cut0) (∧-l gme q₄)
@@ -245,7 +245,7 @@ module B2Mid {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
         -- ★ child 0's join reached (either path): the rest run, child 1's word loaded, the node's cell freed, the test
         stageM : ∀ (eF : Env) mE stF xw (θ : Id → ℕ) {ι p} (N : NodeV {G} (θ , LocState.heapMem (Mem.loc mE) , Mem.alloc mE) ι p xw) n
           → C.FG.CellsO mE θ (mmu ι (minr p))
-          → {avN : List (Σ LTy MV)} (eN : Mts (nodeSyms p n) nodes avN) (ky : Keyed (nodeSyms p n)) (rN : rngL nodes ≡ true) (nR : ℕ)
+          → {avN : List (Σ LTy MV)} (eN : Mts (nodeSyms p n) nodes avN) (ky : Keyed (nodeSyms p n)) (rN : splitOK TR.const TR.early nodes ≡ true) (nR : ℕ)
             (r0 : rngL (proj₂ TR.split) ≡ true) (r1 : rngL (proj₁ TR.split) ≡ true)
           → ∀ {cw0 σ₀} (A0 : AtJ σ₀ (bodyAt 2) stF xw (ldM mE (cellPtr (place θ ι)) cw0)
                                 (C.FG.frees θ (proj₁ (Two.vn₀ fG FI eE own g i l k2 p n))) t0
@@ -283,7 +283,7 @@ module B2Mid {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
                   nin = held-in t0 (k Data.Nat.∸ TR.b₀) hn
               in byM (∈-++⁻ (nodeSyms p n) mk) qb hn
                  , (λ {jj} mj q → Data.Nat.Properties.<⇒≢
-                      (Data.Nat.Properties.<-≤-trans (Data.Nat.Properties.+-monoʳ-< TR.sym (Data.Nat.Properties.<-≤-trans (fa-lt mj) (Data.Nat.Properties.m≤m+n wC 2)))
+                      (Data.Nat.Properties.<-≤-trans (Data.Nat.Properties.+-monoʳ-< TR.sym (fa-lt mj))
                          (Data.List.Relation.Unary.All.lookup t0b nin)) (sym q))
               where
                 byM : ((k , (b , h)) ∈ nodeSyms p n) Data.Sum.Base.⊎ ((k , (b , h)) ∈ cutSyms (TR.b₀ + 0) V0v) → (k <ᵇ TR.b₀) ≡ false → TR.heldAt t0 (k Data.Nat.∸ TR.b₀) ≡ just n′ → e′ n′ ≡ just (wordOf h)
