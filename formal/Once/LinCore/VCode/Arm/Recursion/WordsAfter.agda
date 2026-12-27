@@ -4,7 +4,7 @@
 {-# OPTIONS --guardedness #-}
 
 -- A words run's precondition after another words run (plan 0.159, the other tree walks, height B, H3): what
--- `Sunk.SL.Ld.Words.wordsRun` asks of the environment and memory (`WPre`) still holds after a run of it (`WOut`): the
+-- `SunkWords.SW.Words.wordsRun` asks of the environment and memory (`WPre`) still holds after a run of it (`WOut`): the
 -- held and joined names below its first fresh name are kept (`keep`), the fields it loaded are its `have` (`ldk`),
 -- and it writes no memory (`ro`). So a pick's side (`Lower.sideW`: the words of one side, then its `ret`) runs after
 -- block 5's words (the test's) over the same symbols, as nil's words after the call path's.
@@ -36,6 +36,7 @@ open import Once.LinCore.VCode.Machine.LoadCell fmt ans bw using (module L)
 open import Once.LinCore.VCode.Arm.Recursion.Expr fmt ans bw using (module EX)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms)
 open import Once.LinCore.VCode.Arm.Recursion.Sunk fmt ans bw using (module SL)
+open import Once.LinCore.VCode.Arm.Recursion.SunkWords fmt ans bw using (module SW)
 
 module WA {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -47,7 +48,7 @@ module WA {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Rel {FS} U wordOf using (cellLoc)
   open Lowering U ncty using (cellOff)
   open SL {FS} U ncty wordOf ldConst fr Pv using (module RO)
-  module Wd = SL.Ld.Words {FS} U ncty wordOf ldConst fr Pv own xT wC w ks g nils nodes fb ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss hs Rd
+  module Wd = SW.Words {FS} U ncty wordOf ldConst fr Pv own xT wC w ks g nils nodes fb ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss hs Rd
   open Wd using (WPre; module WPre; WOut; module WOut)
 
   -- ★ the precondition after a run, at any later first fresh name `fr″`

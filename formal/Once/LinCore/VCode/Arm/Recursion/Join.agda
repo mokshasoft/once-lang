@@ -43,6 +43,7 @@ open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (Mts)
 open import Once.LinCore.VCode.Arm.Recursion.Moves fmt ans bw using (movOK; moved)
 import Once.LinCore.VCode.Arm.Recursion.Moves
 import Once.LinCore.VCode.Arm.Recursion.Sunk
+import Once.LinCore.VCode.Arm.Recursion.SunkWords
 import Once.LinCore.VCode.Arm.Recursion.Expr
 import Once.LinCore.VCode.Trace.Residue
 import Once.LinCore.VCode.Machine.LoadCell
@@ -59,6 +60,7 @@ module JN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr; tr-+; steps-+)
   open Once.LinCore.VCode.Arm.Recursion.Moves.MV fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (movC; moves′-eq; MovesOut; moves-run)
   module SLM = Once.LinCore.VCode.Arm.Recursion.Sunk.SL fmt ans bw {FS} U ncty wordOf ldConst fr Pv
+  module SWM = Once.LinCore.VCode.Arm.Recursion.SunkWords.SW fmt ans bw {FS} U ncty wordOf ldConst fr Pv
   open SLM using (RO; ro-trans; ro-refl; VWs)
 
   W : Set
@@ -129,8 +131,7 @@ module JN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     ------------------------------------------------------------------
 
     module Path (fb : ℕ) (ci : Id) (fw : ℕ → W) (FA : List ℕ) (lok : LitOK) (oV : OpC) (ss : Syms) (hs : List ℕ) (Rd : ℕ → Set) where
-      open SLM.Ld own xT wC w ks g nils nodes fb ci fw using (module Words)
-      open Words FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss hs Rd
+      open SWM.Words own xT wC w ks g nils nodes fb ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss hs Rd
 
       record WMOut (frm : ℕ) bl (k : VCode ℕ) st (e : Env) (m : Mem) (fr₀ : ℕ) (avs : List (Σ LTy MV)) (is : List (VIns ℕ)) (rs t : List ℕ) (fr′ : ℕ) : Set where
         field

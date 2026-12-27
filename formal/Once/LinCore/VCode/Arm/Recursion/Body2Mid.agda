@@ -84,6 +84,7 @@ import Once.LinCore.VCode.Arm.Recursion.Body2Fld
 import Once.LinCore.VCode.Arm.Recursion.Kids
 import Once.LinCore.VCode.Arm.Recursion.KidCells
 import Once.LinCore.VCode.Arm.Recursion.Sunk
+import Once.LinCore.VCode.Arm.Recursion.SunkWords
 import Once.LinCore.VCode.Arm.Recursion.Fold0
 import Once.LinCore.VCode.Arm.Recursion.NodeRange
 import Once.LinCore.VCode.Arm.Recursion.NodeCells
@@ -293,7 +294,7 @@ module B2Mid {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
                   C.held-word e′ t0 (AtJ.ws A0) (TR.b₀ + 0) avs₀ V0v (AtJ.get A0) (AtJ.vals A0) (proj₂ (proj₂ (BVA.VC0 ι p n eN ky rN nR r0 r1))) m₂
                     (subst (λ q → TR.heldAt t0 (k Data.Nat.∸ q) ≡ just n′) (sym (Data.Nat.Properties.+-identityʳ TR.b₀)) hn)
 
-            Pr : Once.LinCore.VCode.Arm.Recursion.Sunk.SL.Ld.Words.WPre fmt ans bw {FS} U ncty wordOf ldConst fr Pv own x wC 1 (i ∷ l ∷ []) g nils nodes
+            Pr : Once.LinCore.VCode.Arm.Recursion.SunkWords.SW.Words.WPre fmt ans bw {FS} U ncty wordOf ldConst fr Pv own x wC 1 (i ∷ l ∷ []) g nils nodes
                    TR.sym ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss t0 RdM e′ m′ frn []
             Pr = record
               { hf = λ ()
