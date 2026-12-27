@@ -40,6 +40,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr)
 open import Once.LinCore.VCode.Syntax fmt using (VFun)
 import Once.LinCore.VCode.Arm.TreeWrite.Waits
+import Once.LinCore.VCode.Arm.TreeWrite.ChildK
 import Once.LinCore.VCode.Arm.TreeWalk.Loads
 import Relation.Nullary.Decidable.Core
 open import Data.List.Relation.Unary.All using (All)
@@ -49,12 +50,13 @@ module MC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   open Lowering U ncty using (cellOff; seqI; module TreeNames; module TreeWrite)
   open TreeNames x using (t)
   open TreeWrite x wC p qs fs using (src; childK; module MapD; mapStart; mapBlocks; off; inPlace; goW; changed; reads; loads; missing; moved)
+  open Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK fmt bw U ncty x wC p qs fs using (ckI; ck-eq)
 
   popL endL afterL : ℕ
   popL = MapD.popL ; endL = MapD.endL ; afterL = MapD.afterL
 
   stepC : VCode ℕ
-  stepC = vld x x (cellOff wC p) ⨾ brt x popL [] 1 []
+  stepC = ckI x p ⨾ brt x popL [] 1 []
 
   private
     ∧-l : ∀ {a b} → a ∧ b ≡ true → a ≡ true
@@ -68,7 +70,7 @@ module MC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
 
   -- ★ the first child's load and branch
   step-eq : (src p ≡ᵇ p) ≡ true → MapD.stepC ≡ stepC
-  step-eq e = child-eq x p (brt x popL [] 1 []) e
+  step-eq _ = ck-eq x p (brt x popL [] 1 [])
 
   apart-len : ∀ n qs′ → length (MapD.Apart.blocks t (childK t) (λ q k → vpush t ⨾ k) n qs′) ≡ 2 * length qs′
   apart-len n []        = refl
@@ -84,7 +86,7 @@ module MC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     bl = mapBlocks is
 
     open Once.LinCore.VCode.Arm.TreeWrite.Waits.AW fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (module Wait)
-    open Wait frm bl st x t wC stepC using (wts; WB)
+    open Wait frm bl st x t wC stepC (ckI t) using (wts; WB)
 
     blockAt-++ : ∀ (xs ys : List (VBlock ℕ)) k → blockAt (xs ++ ys) (length xs + k) ≡ blockAt ys k
     blockAt-++ []       ys k = refl
@@ -94,7 +96,7 @@ module MC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     waits-eq : all (λ j → src j ≡ᵇ j) (p ∷ qs) ≡ true → ∀ n qs′ → all (λ j → src j ≡ᵇ j) qs′ ≡ true
              → MapD.Apart.waits t (childK t) (λ q k → vpush t ⨾ k) n qs′ ≡ wts n qs′
     waits-eq ipl n []        _ = step-eq (∧-l ipl)
-    waits-eq ipl n (q ∷ qs′) a = child-eq t q (brt t (suc n) [] n []) (∧-l a)
+    waits-eq ipl n (q ∷ qs′) a = ck-eq t q (brt t (suc n) [] n [])
 
     next-eq : all (λ j → src j ≡ᵇ j) (p ∷ qs) ≡ true → MapD.nextC ≡ wts 2 qs
     next-eq ipl = waits-eq ipl 2 qs (∧-r ipl)

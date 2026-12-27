@@ -68,6 +68,7 @@ import Once.LinCore.VCode.Arm.TreeWalk.NodeOwn
 import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
 import Once.LinCore.VCode.Arm.TreeWalk.Loads
 import Once.LinCore.VCode.Arm.TreeWalk.TermRun
+import Once.LinCore.VCode.Arm.TreeWrite.ChildK
 import Once.LinCore.VCode.Arm.TreeWrite.Writes
 import Once.LinCore.VCode.Arm.TreeWrite.Waits
 import Once.LinCore.VCode.Arm.TreeWrite.NodeMap
@@ -155,7 +156,7 @@ module LM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open Code C
     field
       nodeE : nodeC ≡ ldsC x (TreeNames.flds x) wC R (seqI wcode (Once.LinCore.VCode.Arm.TreeWrite.Waits.AW.Wait.wts fmt ans bw {FS} U ncty wordOf ldConst fr P {G}
-                        frm bl st x (TreeNames.t x) wC (vld x x (cellOff wC p) ⨾ brt x popL [] 1 []) waitL qs))
+                        frm bl st x (TreeNames.t x) wC (Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK.ckI fmt bw U ncty x wC p qs fs x p ⨾ brt x popL [] 1 []) (Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK.ckI fmt bw U ncty x wC p qs fs (TreeNames.t x)) waitL qs))
 
   module Loop {C : Code} {frm : ℕ} {bl : List (VBlock ℕ)} {st : List Susp} (S : Setup C frm bl st)
               (θ : Id → ℕ) (hp₀ : HeapLocation → Maybe W) (al₀ : AllocState {FS}) where

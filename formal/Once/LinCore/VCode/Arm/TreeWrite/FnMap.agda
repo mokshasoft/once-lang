@@ -52,6 +52,7 @@ import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Arm.TreeWalk.Steps
 import Once.LinCore.VCode.Arm.TreeWalk.NodeLent
 import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
+import Once.LinCore.VCode.Arm.TreeWrite.ChildK
 import Once.LinCore.VCode.Arm.TreeWrite.Waits
 import Once.LinCore.VCode.Arm.TreeWrite.LoopMap
 import Once.LinCore.VCode.Arm.Monoid.Loop
@@ -153,7 +154,7 @@ module FM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
             → (bh : blockAt (VFun.blocks F) 1 ≡ just (vblock [] nodeC))
             → (be : blockAt (VFun.blocks F) endL ≡ just (vblock [] (ret (acc ∷ []))))
             → (wb : Once.LinCore.VCode.Arm.TreeWrite.Waits.AW.Wait.WB fmt ans bw {FS} U ncty wordOf ldConst fr P {G}
-                      (fr F) (VFun.blocks F) stF x t wC (vld x x (cellOff wC p) ⨾ brt x popL [] 1 []) waitL qs)
+                      (fr F) (VFun.blocks F) stF x t wC (Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK.ckI fmt bw U ncty x wC p qs fs x p ⨾ brt x popL [] 1 []) (Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK.ckI fmt bw U ncty x wC p qs fs t) waitL qs)
             → (kidP : Lowering.TreeWrite.kid U ncty x wC p qs fs p ≡ true) (kidQ : ∀ {q} → q ∈ qs → Lowering.TreeWrite.kid U ncty x wC p qs fs q ≡ true)
             → (csK : ∀ pv nv → TCs.csL fG fG pv ≡ TCs.css fG (SM.LayerSem.kidsN LS pv nv))
             → Res frm₀ bl₀ cK st₀ e₀ m₀ g as r₀ (treeW θ (proj₁ vn)) (map θ (cs (proj₁ vn)))

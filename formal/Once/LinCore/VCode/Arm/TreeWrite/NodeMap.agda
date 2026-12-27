@@ -53,6 +53,7 @@ import Once.LinCore.VCode.Arm.TreeWalk.Loads
 import Once.LinCore.VCode.Arm.TreeWalk.TermRun
 import Once.LinCore.VCode.Arm.TreeWrite.Writes
 import Once.LinCore.VCode.Arm.TreeWrite.Waits
+import Once.LinCore.VCode.Arm.TreeWrite.ChildK
 import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Trace.Residue
@@ -87,11 +88,13 @@ module NM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               (x wC p : ℕ) (qs : List ℕ) (fs : List SV) (n : ℕ) (ks : List ℕ) (popL headL waitL : ℕ) where
     open TreeNames x using (t; flds)
     open TreeWrite x wC p qs fs using (kid)
+    open Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK fmt bw U ncty x wC p qs fs using (ckI; ck-ld)
+    open Once.LinCore.VCode.Arm.TreeWrite.ChildK fmt bw using (all-∈)
 
     stepC : VCode ℕ
-    stepC = vld x x (cellOff wC p) ⨾ brt x popL [] headL []
+    stepC = ckI x p ⨾ brt x popL [] headL []
 
-    open Wait frm bl st x t wC stepC using (wts; WB; WOut; module WOut; waits-run)
+    open Wait frm bl st x t wC stepC (ckI t) using (wts; WB; WOut; module WOut; waits-run; ka-ko)
 
     xlt : x < flds
     xlt = Data.Nat.Properties.m<n+m x (Data.Nat.Properties.0<1+n {5})
@@ -183,7 +186,7 @@ module NM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         S₂ : Stk a₀ M (stkW θ pend ++ base) m₂
         S₂ = stk-same S (trans (W′.WOut.al O2) al₁) (λ f j → trans (W′.WOut.stk O2 f j) (LOut.stk O1 f j)) (W′.WOut.hlt O2)
         O3 : WOut waitL qs e₂ m₂ a₀ M θ kidsQ pend base
-        O3 = waits-run waitL qs wb ci θ kidsQ e₂ pend base m₂ x≢t ex₂ (ka₂ kqs KA) S₂
+        O3 = waits-run waitL qs wb ci θ kidsQ e₂ pend base m₂ x≢t ex₂ (ka-ko (λ {q} mq → ck-ld t q (all-∈ (λ j → TreeWrite.src x wC p qs fs j Data.Nat.≡ᵇ j) {p ∷ qs} ipl (there mq))) (ka₂ kqs KA)) S₂
         e₃ = WOut.e′ O3
         m₃ = WOut.m′ O3
         S₃ = WOut.stk O3
@@ -203,14 +206,17 @@ module NM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         σ₄ = vstate frm bl (brt x popL [] headL []) e₄ m₄ st
         σ₅ = vstate frm bl (if isNil vp then popC else nodeC) e₄ m₄ st
         L4 : stepS P σ₃ ≡ σ₄
-        L4 = ld-step frm bl (brt x popL [] headL []) st x x (cellOff wC p) ci e₃ m₃ ex₃ hp₃ (Stk.hlt S₃)
+        ckp : ckI x p ≡ vld x x (cellOff wC p)
+        ckp = ck-ld x p (all-∈ (λ j → TreeWrite.src x wC p qs fs j Data.Nat.≡ᵇ j) {p ∷ qs} ipl (here refl))
+        L4 = subst (λ i → stepS P (vstate frm bl (i ⨾ brt x popL [] headL []) e₃ m₃ st) ≡ σ₄) (sym ckp)
+               (ld-step frm bl (brt x popL [] headL []) st x x (cellOff wC p) ci e₃ m₃ ex₃ hp₃ (Stk.hlt S₃))
         jmp-if : ∀ b → (if b then jumpS σ₄ popL [] else jumpS σ₄ headL []) ≡ vstate frm bl (if b then popC else nodeC) e₄ m₄ st
         jmp-if true  = jump-eq σ₄ popL [] bp refl
         jmp-if false = jump-eq σ₄ headL [] bh refl
         R4 : stepsS P 2 σ₃ ≡ σ₅
         R4 = step+ 1 σ₃ σ₄ L4 (step+ 0 σ₄ σ₅ (trans (brt-step frm bl st x popL [] headL [] e₄ m₄ (set-hit e₃ x w) (tag-tree θ vp) (Stk.hlt S₃)) (jmp-if (isNil vp))) refl)
         T4 : Tr 2 σ₃
-        T4 = tr-step (λ _ → res-at σ₃ refl (resL {e₃} {m₃} {x} {cellOff wC p} (brt x popL [] headL []) (load-ok e₃ m₃ x ci (cellOff wC p) ex₃ hp₃)))
+        T4 = tr-step (λ _ → res-at σ₃ (cong (_⨾ brt x popL [] headL []) ckp) (resL {e₃} {m₃} {x} {cellOff wC p} (brt x popL [] headL []) (load-ok e₃ m₃ x ci (cellOff wC p) ex₃ hp₃)))
                      (subst (Tr 1) (sym L4) (tr-step (λ _ → Data.Unit.Base.tt) (λ _ ())))
         RUN : stepsS P (LOut.N O1 + (W′.WOut.N O2 + (WOut.N O3 + 2))) σ₀ ≡ σ₅
         RUN = steps-∘ (LOut.N O1) (W′.WOut.N O2 + (WOut.N O3 + 2)) σ₀ σ₁ σ₅ (LOut.run O1)
