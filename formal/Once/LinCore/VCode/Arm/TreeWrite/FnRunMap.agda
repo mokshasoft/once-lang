@@ -180,13 +180,13 @@ module FRM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} using (treeW)
         open Once.LinCore.VCode.Arm.Recursion.Cells.TC fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG using (tids; tids-cnt)
         open Once.LinCore.VCode.Arm.TreeWrite.MapRen.MR fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG using (nids; cnt-tree; ag-len; vv-ren)
-        open Once.LinCore.VCode.Arm.TreeWrite.MapMeaning.MM fmt ans bw {FS} U ncty wordOf ldConst fr Pv ds′ pa alg (wsz E) (CR.ofN U ncty C) nA e using (module MRP)
+        open Once.LinCore.VCode.Arm.TreeWrite.MapMeaning.MM fmt ans bw {FS} U ncty wordOf ldConst fr Pv ds′ pa alg (wsz E) (CR.ofN U ncty C) (CN.CovN.nilS C) (CN.CovN.nodeT C) nA e using (module MRP)
         open Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty (CR.ofN U ncty C) using (src; module RPm)
         open Once.LinCore.VCode.Arm.TreeWrite.MapRen.MR.P fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG src using (ag-relabP; relab-relabP)
         open TCs fG using (cs)
 
         w = RecOutW.w (orunT C nA e v n)
-        AG = Once.LinCore.VCode.Arm.TreeWrite.MapAgree.MA.run-agP fmt ans bw {FS} U ncty wordOf ldConst fr Pv ds′ pa alg (wsz E) (CR.ofN U ncty C) nA e v n
+        AG = Once.LinCore.VCode.Arm.TreeWrite.MapAgree.MA.run-agP fmt ans bw {FS} U ncty wordOf ldConst fr Pv ds′ pa alg (wsz E) (CR.ofN U ncty C) (CN.CovN.nilS C) (CN.CovN.nodeT C) nA e v n
 
         -- ★ the walked tree at the answer's names: each child slot at the walked child it holds; its nodes the walked nodes, reordered
         u = RPm.relabP v (er w)

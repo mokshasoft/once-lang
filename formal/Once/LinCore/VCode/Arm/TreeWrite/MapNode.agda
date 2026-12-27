@@ -48,7 +48,7 @@ open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minl; minr; mone; mbase; wsz)
 open import Once.LinCore.Events.Semantics fmt ans bw using (cnt; er)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-var)
+open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-var; normal; envOf; sv-inl; sv-inr; sv-unit)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layIn; kidsOf; own; module Node; has)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; VCode; VIns)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW; ordW)
@@ -104,10 +104,12 @@ module MN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (P : List (VFun ℕ))
           {Γ′} (ds′ : Defs Γ′) {E G} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))) (x : ℕ)
-          (C : CR.CovR U ncty ds′ G alg x) (nA : NotFn (μt (Kone ⊕f G))) (e : MV E) where
-  open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nA e using (T; wC; nE; mapCode; ansOf; module CoreAt; nth-fieldAt; module At)
+          (C : CR.CovR U ncty G x) (nilS : normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just (CR.CovR.z C))
+          (nodeT : normal ds′ alg (envOf E) (sv-inr (proj₁ (layIn G 0))) ≡ just (CR.CovR.c C))
+          (nA : NotFn (μt (Kone ⊕f G))) (e : MV E) where
+  open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nilS nodeT nA e using (T; wC; nE; mapCode; ansOf; module CoreAt; nth-fieldAt; module At)
   open Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty C using (src; module RPm; mvs; srcIn)
-  open CR.CovR C using (fG; kids; nilS; nodeT; fs; p; qs; kE; kidV)
+  open CR.CovR C using (fG; kids; fs; p; qs; kE; kidV)
   open Lowering U ncty using (module TreeWrite; module TreeNames; cellOff; fieldAt)
   open TreeWrite x wC p qs fs using (changed; goW; kid)
   open MS U ncty x wC p qs fs G kE using (mem-changed; word-split; uniq-ch; kid-has; ch-var; kid-src)
@@ -123,7 +125,7 @@ module MN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open CW {FS} U ncty wordOf using (at-ord-of)
   open CW.Layer {FS} U ncty wordOf fG using (slots-vv)
   open Rel {FS} U wordOf using (W; cellLoc)
-  open Once.LinCore.VCode.Arm.TreeWrite.MapCellFacts.MN fmt ans bw {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nA e
+  open Once.LinCore.VCode.Arm.TreeWrite.MapCellFacts.MN fmt ans bw {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nilS nodeT nA e
     using (build; sb-word; sk-inj; lb-of; module NF)
 
   LS = layerSem fG cntM e
@@ -140,7 +142,7 @@ module MN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                  (h : HeapLocation → Maybe W) where
       open CoreAt i pv nv using (σc; p′; wEq; FM; wslot)
       open NF i pv nv using (mtvar; notKid)
-      open Once.LinCore.VCode.Arm.TreeWrite.MapCellFacts.MN.AtN fmt ans bw {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nA e
+      open Once.LinCore.VCode.Arm.TreeWrite.MapCellFacts.MN.AtN fmt ans bw {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nilS nodeT nA e
              lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL waitL nodeC wcode c″ goE plW S θ hp₀ al₀ using (module NodeP)
       open NodeP vvp at nv using (wrs-mem)
       wok = At.OkAt.wok lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL waitL nodeC wcode c″ goE plW S θ hp₀ al₀ vvp at nv

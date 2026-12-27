@@ -182,7 +182,7 @@ module FRMB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         ANS = trans (cong (λ u → VW.MDb.RPm.relabP v° (er (RecOutW.w (MapRunB.map-runB ds′ pa {p} alg nA fG (CNB.CovNB.nilS C) (CNB.CovNB.nodeT C) e u n)))) REN) VW.BACK
 
         -- ★ the function at its call
-        module CFm = Once.LinCore.VCode.Arm.TreeWrite.CopyFn.CF fmt ans bw {FS} U ncty wordOf ldConst fr Pv C RB.core nA
+        module CFm = Once.LinCore.VCode.Arm.TreeWrite.CopyFn.CF fmt ans bw {FS} U ncty wordOf ldConst fr Pv (Once.LinCore.VCode.Arm.TreeWrite.CoverRead.CR.ofNBc fmt ans bw U ncty C) RB.core nA
         module FN = CFm.Fn lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j ps fF
 
         -- ★ the copies' order: φ
@@ -201,9 +201,9 @@ module FRMB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
         -- ★ what the copy's writes mean
         alF = bumpN wC k al₀
-        MN = CN.At′.mnode {FS} U ncty wordOf ldConst fr Pv C RB.core nA lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) CFm.K.popL CFm.K.takeL CFm.K.endL plW
+        MN = CN.At′.mnode {FS} U ncty wordOf ldConst fr Pv (Once.LinCore.VCode.Arm.TreeWrite.CoverRead.CR.ofNBc fmt ans bw U ncty C) RB.core nA lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) CFm.K.popL CFm.K.takeL CFm.K.endL plW
                (FN.SC stF) θ° hp₀ al₀ φ alF φ0 φ1
-        Mn = CM.At.Mean.meaning {FS} U ncty wordOf ldConst fr Pv C RB.core nA lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) CFm.K.popL CFm.K.takeL CFm.K.endL plW
+        Mn = CM.At.Mean.meaning {FS} U ncty wordOf ldConst fr Pv (Once.LinCore.VCode.Arm.TreeWrite.CoverRead.CR.ofNBc fmt ans bw U ncty C) RB.core nA lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) CFm.K.popL CFm.K.takeL CFm.K.endL plW
                (FN.SC stF) θ° hp₀ al₀ φ alF φ0 φ1 MN
 
         -- ★ the call's words: the view's tree's the parameter `xN`'s
