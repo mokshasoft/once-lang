@@ -15,6 +15,8 @@
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; z≤n; s≤s)
 import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; _++_; map; length)
+open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_)
+import Data.List.Relation.Binary.Permutation.Propositional
 import Data.List.Properties
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (inj₁; inj₂)
@@ -39,8 +41,10 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW; ordW)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; f-id; f-one; f-b; f-pair)
 open import Once.LinCore.VCode.Arm.Recursion.Cells fmt ans bw using (module TC)
-open import Once.LinCore.VCode.Arm.Walk.Assign fmt ans bw using (occ)
+open import Once.LinCore.VCode.Arm.Walk.Assign fmt ans bw using (occ; occ-↭)
+open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (kidsOf)
 open import Once.LinCore.VCode.Arm.TreeWrite.Relab fmt ans bw using (module RL)
+import Once.LinCore.VCode.Arm.TreeWrite.RelabP
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (nth; module SlotsOf)
 open import Once.LinCore.VCode.Arm.TreeWalk.Fields fmt ans bw using (nth-++ˡ; nth-++ʳ; module FL)
 open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-inl; m-inr; m-in; m-var; m-hidden; m-op; m-condˡ; m-condʳ; m-app)
@@ -193,3 +197,53 @@ module MR {FSe : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
         SP = ++-split (map θ′ (tidsL fa a′)) (map θ (tidsL fa a))
                (trans (Data.List.Properties.length-map θ′ (tidsL fa a′)) (trans (ag-lenL fa a a′ x) (sym (Data.List.Properties.length-map θ (tidsL fa a)))))
                (trans (sym (Data.List.Properties.map-++ θ′ (tidsL fa a′) (tidsL fb b′))) (trans me (Data.List.Properties.map-++ θ (tidsL fa a) (tidsL fb b))))
+
+  -- ★ the children moved (`RelabP`): the answer at the walked tree's names has the answer's shape and is its own relabelling
+  module P (src : ℕ → ℕ) where
+    open Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG src using (relabP; fillL; AgP; AgPL; agp-nil; agp-node; apl-id; apl-one; apl-b; apl-pair; kidAt; layF; Moves; module Ids)
+
+    ag-relabP : ∀ v d → AgP v d → Ag (relabP v d) d
+    agL-fill  : ∀ {H} (fH : Flat H) ss k x d → AgPL fH ss k x d → AgL fH (fillL fH ss k x d) d
+    ag-relabP (mmu i (minl a)) (inμ (inj₁ d)) agp-nil = ag-nil
+    ag-relabP (mmu i (minr p)) (inμ (inj₂ d)) (agp-node al) = ag-node (agL-fill fG (slots fG p) 0 p d al)
+    agL-fill f-id ss k v d (apl-id ag) = al-id (ag-relabP (kidAt ss (src k) v) d ag)
+    agL-fill f-one ss k v d apl-one = al-one
+    agL-fill f-b ss k (mbase h) d apl-b = al-b
+    agL-fill (f-pair fa fb) ss k (mpair a b) (d₁ , d₂) (apl-pair x y) = al-pair (agL-fill fa ss k a d₁ x) (agL-fill fb ss _ b d₂ y)
+
+    relab-relabP : ∀ v d → AgP v d → RL.relab fG (relabP v d) d ≡ relabP v d
+    relabL-fill  : ∀ {H} (fH : Flat H) ss k x d → AgPL fH ss k x d → RL.relabL fG fH (fillL fH ss k x d) d ≡ fillL fH ss k x d
+    relab-relabP (mmu i (minl a)) (inμ (inj₁ d)) agp-nil = refl
+    relab-relabP (mmu i (minr p)) (inμ (inj₂ d)) (agp-node al) = cong (λ q → mmu i (minr q)) (relabL-fill fG (slots fG p) 0 p d al)
+    relabL-fill f-id ss k v d (apl-id ag) = relab-relabP (kidAt ss (src k) v) d ag
+    relabL-fill f-one ss k v d apl-one = refl
+    relabL-fill f-b ss k (mbase h) d apl-b = refl
+    relabL-fill (f-pair fa fb) ss k (mpair a b) (d₁ , d₂) (apl-pair x y) = cong₂ mpair (relabL-fill fa ss k a d₁ x) (relabL-fill fb ss _ b d₂ y)
+
+    -- (a layer's node ids and nil ids: its children's in field order)
+    tidsL-layF : ∀ {H} (fH : Flat H) x → tidsL fH x ≡ layF tids fH x
+    tidsL-layF f-id x = refl
+    tidsL-layF f-one x = refl
+    tidsL-layF f-b x = refl
+    tidsL-layF (f-pair fa fb) (mpair a b) = cong₂ _++_ (tidsL-layF fa a) (tidsL-layF fb b)
+
+    nidsL-layF : ∀ {H} (fH : Flat H) x → nidsL fH x ≡ layF nids fH x
+    nidsL-layF f-id x = refl
+    nidsL-layF f-one x = refl
+    nidsL-layF f-b x = refl
+    nidsL-layF (f-pair fa fb) (mpair a b) = cong₂ _++_ (nidsL-layF fa a) (nidsL-layF fb b)
+
+    -- ★★ where `src` permutes the kid fields (moving a child onto a child): the answer at the walked names has the walked
+    -- tree's nodes and nils, reordered, so each name as often
+    module Perm (mv : ∀ p → Moves (slots fG p)) (permK : map src (kidsOf G 0) ↭ kidsOf G 0) where
+      module IT = Ids tids (λ i xs → i ∷ xs) (λ i p → cong (i ∷_) (tidsL-layF fG p)) (λ i q → Data.List.Relation.Binary.Permutation.Propositional.prep i q) mv permK
+      module IN = Ids nids (λ i xs → xs) (λ i p → nidsL-layF fG p) (λ i q → q) mv permK
+
+      tids-relabP : ∀ v d → tids (relabP v d) ↭ tids v
+      tids-relabP = IT.F-relabP
+
+      nids-relabP : ∀ v d → nids (relabP v d) ↭ nids v
+      nids-relabP = IN.F-relabP
+
+      cnt-relabP : ∀ v d j → cnt (relabP v d) j ≡ cnt v j
+      cnt-relabP v d j = trans (cnt-tree (relabP v d) j) (trans (cong₂ _+_ (occ-↭ j (tids-relabP v d)) (occ-↭ j (nids-relabP v d))) (sym (cnt-tree v j)))

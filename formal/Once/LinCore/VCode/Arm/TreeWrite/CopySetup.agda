@@ -21,7 +21,8 @@ import Data.List.Properties
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Membership.Propositional.Properties
-open import Data.List.Relation.Binary.Permutation.Propositional using (↭-sym; ↭-trans; ↭-reflexive)
+open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; ↭-sym; ↭-trans; ↭-reflexive)
+open import Once.LinCore.VCode.Arm.TreeWrite.Walked using (wks; wks-↭)
 import Data.List.Relation.Binary.Permutation.Propositional.Properties
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -100,12 +101,13 @@ module CSU {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
       cpE   : TreeWrite.intoCopy x wC p qs fs [] ws cc ≡ just (is , c″)
       flc   : TreeNames.flds x + proj₂ (layIn G 0) ≤ cc
       kU    : Unique (p ∷ qs)
+      perm  : map (TreeWrite.src x wC p qs fs) (p ∷ qs) ↭ p ∷ qs
       kB    : ∀ {q} → q ∈ p ∷ qs → cellOff wC q < wC
       wB    : ∀ {j e} → (j , e) ∈ ws → cellOff wC j < wC
 
   -- the node block's last part: the first child's hole and word, the branch on it
   stepOf : CCode → VCode ℕ
-  stepOf C = vaddr (TreeNames.d x) (TreeNames.acc x) (cellOff wC p) ⨾ vld x x (cellOff wC p) ⨾ brt x popL [] 1 []
+  stepOf C = vaddr (TreeNames.d x) (TreeNames.acc x) (cellOff wC p) ⨾ vld x x (cellOff wC (TreeWrite.src x wC p qs fs p)) ⨾ brt x popL [] 1 []
     where open CCode C
 
   -- ★ at a call: the function's blocks at its frame and stack
@@ -117,17 +119,27 @@ module CSU {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
       bt : blockAt bl takeL ≡ just (vblock [] (vld x d 0 ⨾ jmp 1 []))
       b1 : blockAt bl 1 ≡ just (vblock [] (vbumpt acc wC ⨾ vst d 0 acc ⨾ jmp 2 []))
       b2 : blockAt bl 2 ≡ just (vblock [] (seqI is (Once.LinCore.VCode.Arm.TreeWrite.CopyWaits.CW.Wait.wts fmt ans bw {FS} U ncty wordOf ldConst fr P {G}
-                                                    frm bl st x acc t wC (stepOf C) 3 qs)))
-      wb : Once.LinCore.VCode.Arm.TreeWrite.CopyWaits.CW.Wait.WB fmt ans bw {FS} U ncty wordOf ldConst fr P {G} frm bl st x acc t wC (stepOf C) 3 qs
+                                                    frm bl st x acc t wC (stepOf C) (TreeWrite.src x wC p qs fs) 3 qs)))
+      wb : Once.LinCore.VCode.Arm.TreeWrite.CopyWaits.CW.Wait.WB fmt ans bw {FS} U ncty wordOf ldConst fr P {G} frm bl st x acc t wC (stepOf C) (TreeWrite.src x wC p qs fs) 3 qs
 
   module Loop {C : CCode} {frm : ℕ} {bl : List (VBlock ℕ)} {st : List Susp} (S : CSetup C frm bl st)
               (θ : Id → ℕ) (hp₀ : HeapLocation → Maybe W) (al₀ : AllocState {FS}) where
     open CCode C
     open CSetup S
-    open SM fG using (sz; szL; szs)
+    open SM fG using (sz; szL; szs; szs-↭)
     open SlotsOf {G} using (T)
     open SM.LayerSem LS using (kidsN; syms; kids-len; sz-kids)
-    open TCs fG using (cs; csL; css)
+    open TCs fG using (cs; csL; css; css-↭)
+
+    -- ★ the walked children: copy slot q's child the walked node's at field `src q`
+    src : ℕ → ℕ
+    src = TreeWrite.src x wC p qs fs
+
+    wk : List (MV T × ℕ) → List (MV T × ℕ)
+    wk = wks (p ∷ qs) (map src (p ∷ qs))
+
+    wk-↭ : ∀ pv nv → wk (kidsN pv nv) ↭ kidsN pv nv
+    wk-↭ pv nv = wks-↭ p qs (map src (p ∷ qs)) (kidsN pv nv) kU (trans (cong length kE) (kids-len pv nv)) perm
     open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW; isNil; pushK; KidsAt)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG LS using (TV; n; ks)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF.At fmt ans bw {FS} U ncty wordOf ldConst fr P fG LS θ hp₀ al₀ wC nE using (module Node)
@@ -145,7 +157,7 @@ module CSU {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
 
     data AOT φ where
       ao-nil  : ∀ {N j nv} → AOT φ N (mmu j (minl mone) , nv)
-      ao-node : ∀ {N i pv nv kp kq} → φ i ≡ N → kidsN pv nv ≡ kp ∷ kq → AOT φ (suc N) kp → AOL φ (suc N + sz (proj₁ kp)) (pushK kq [])
+      ao-node : ∀ {N i pv nv kp kq} → φ i ≡ N → wk (kidsN pv nv) ≡ kp ∷ kq → AOT φ (suc N) kp → AOL φ (suc N + sz (proj₁ kp)) (pushK kq [])
               → AOT φ N (mmu i (minr pv) , nv)
 
     data AOL φ where
@@ -162,9 +174,9 @@ module CSU {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
       ao-rng {N} {mmu i (minr pv) , nv} {j} (ao-node {kp = kp} {kq} e kN A AL) (there m) = by (Data.List.Membership.Propositional.Properties.∈-++⁻ (cs (proj₁ kp)) m′)
         where
           SZ : szL fG pv ≡ sz (proj₁ kp) + szs kq
-          SZ = trans (sz-kids pv nv) (cong szs kN)
+          SZ = trans (sz-kids pv nv) (trans (szs-↭ (↭-sym (wk-↭ pv nv))) (cong szs kN))
           m′ : j ∈ cs (proj₁ kp) ++ css kq
-          m′ = subst (j ∈_) (trans (csK pv nv) (cong css kN)) m
+          m′ = PP′.∈-resp-↭ (↭-trans (↭-reflexive (csK pv nv)) (↭-trans (css-↭ (↭-sym (wk-↭ pv nv))) (↭-reflexive (cong css kN)))) m
           by : (j ∈ cs (proj₁ kp)) ⊎ (j ∈ css kq) → φ j ∈ rng N (suc (szL fG pv))
           by (inj₁ a) = rng-sub (Data.Nat.Properties.n≤1+n N)
                           (subst (_≤ N + suc (szL fG pv)) refl
@@ -196,7 +208,7 @@ module CSU {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
                  → Good (mmu i (minr pv) , nv)
                  → (∀ k → (∀ {q} → q ∈ p ∷ qs → ¬ k ≡ cellOff wC q)
                         → h (cellLoc (place φ i) k) ≡ NodeAt.CO.wrC vvp at nv (place φ i) H₀ (NodeAt.CO.cwrs vvp at nv (place φ i) (mc-ok vvp at nv (place φ i))) (cellLoc (place φ i) k))
-                 → KidsAt h (place φ i) φ wC (p ∷ qs) (kidsN pv nv)
+                 → KidsAt h (place φ i) φ wC (p ∷ qs) (wk (kidsN pv nv))
                  → All (λ kv → VV (φ , h , alF) (ansOf kv) (treeW φ (proj₁ kv) ∷ [])) (kidsN pv nv)
                  → LiveB alF (φ i) wC
                  → VV (φ , h , alF) (ansOf (mmu i (minr pv) , nv)) (treeW φ (mmu i (minr pv)) ∷ [])

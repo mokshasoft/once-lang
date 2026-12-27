@@ -24,6 +24,8 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 import Data.List.Relation.Unary.All.Properties
 import Data.List.Relation.Unary.AllPairs
+import Data.List.Relation.Binary.Permutation.Propositional.Properties
+open import Data.List.Relation.Binary.Permutation.Propositional using (↭-sym)
 import Data.List.Membership.Propositional.Properties
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (Maybe; just)
@@ -87,17 +89,17 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open Loop S θ hp₀ al₀
     open CO.Run {FS} U ncty wordOf ldConst fr P S θ hp₀ al₀
     open BK using (headC; popT; Hole)
-    open SM fG using (sz; szL; szs)
+    open SM fG using (sz; szL; szs; szs-↭)
     open SlotsOf {G} using (T)
     open SM.LayerSem LS using (kidsN; syms; kids-len; sz-kids)
     open TCs fG using (cs; csL; css)
-    open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW; isNil; pushK; KidsAt; ka∷; ka[])
+    open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW; isNil; pushK; KidsAt; ka∷; ka[]; ka-walk)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG LS using (TV; n; ks; ka-eq)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (steps-∘)
     open Once.LinCore.VCode.Arm.TreeWrite.PushFacts.PF fmt ans bw {FS} U ncty wordOf ldConst fr P fG using (szs-pushK; pushK-all; pushK-nd; pushK-back)
     open Once.LinCore.VCode.Arm.TreeWrite.CopyWaits.CW fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (Heap; hpOf; stkH; Pend; module Wait)
     open TreeNames x using (t; acc; d; flds)
-    open Wait frm bl st x acc t wC (stepOf C) using (pushH; wrQ)
+    open Wait frm bl st x acc t wC (stepOf C) src using (pushH; wrQ)
     module NN = Once.LinCore.VCode.Arm.TreeWrite.NodeCopy.NC.Node fmt ans bw {FS} U ncty wordOf ldConst fr P {G}
                   lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x wC p qs fs n ks popL 1 3
 
@@ -161,7 +163,7 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           kp  : MV T × ℕ
           kq  : List (MV T × ℕ)
           φi  : φ i ≡ AllocState.next-heap-ref a
-          kN  : kidsN pv nv ≡ kp ∷ kq
+          kN  : wk (kidsN pv nv) ≡ kp ∷ kq
           A   : AOT φ (suc (AllocState.next-heap-ref a)) kp
           AL  : AOL φ (suc (AllocState.next-heap-ref a) + sz (proj₁ kp)) (pushK kq [])
           n0  : N₀ ≤ AllocState.next-heap-ref a
@@ -188,7 +190,7 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         c = place φ i
         ci = place θ i
         module NA = NodeAt vvp at nv c
-        module HH = CH.H {FS} U ncty wordOf ldConst fr P {G} frm bl st x acc t wC (stepOf C) c
+        module HH = CH.H {FS} U ncty wordOf ldConst fr P {G} frm bl st x acc t wC (stepOf C) src c
         ok = mc-ok vvp at nv c
         cw = NA.CO.cwrs ok
         n0c : N₀ ≤ φ i
@@ -203,27 +205,28 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         live : M (φ i) ≡ false
         live = frz (φ i) n0c
         KAll = NA.ND.kids-at p qs kE (kids-len pv nv)
-        KA : KidsAt hp₀ ci θ wC (p ∷ qs) (kp ∷ kq)
-        KA = subst (KidsAt hp₀ ci θ wC (p ∷ qs)) kN (proj₁ KAll)
+        WK = wk-↭ pv nv
+        KA : KidsAt hp₀ ci θ wC (map src (p ∷ qs)) (kp ∷ kq)
+        KA = subst (KidsAt hp₀ ci θ wC (map src (p ∷ qs))) kN (ka-walk (map src (p ∷ qs)) (proj₁ KAll) (Data.List.Relation.Binary.Permutation.Propositional.Properties.∈-resp-↭ perm))
         TVs : All (TV θ hp₀ al₀) (kp ∷ kq)
-        TVs = subst (All (TV θ hp₀ al₀)) kN (proj₂ KAll)
+        TVs = subst (All (TV θ hp₀ al₀)) kN (Data.List.Relation.Binary.Permutation.Propositional.Properties.All-resp-↭ (↭-sym WK) (proj₂ KAll))
         GL : All Good (kp ∷ kq)
-        GL = subst (All Good) kN (mc-kids i pv nv gd)
+        GL = subst (All Good) kN (Data.List.Relation.Binary.Permutation.Propositional.Properties.All-resp-↭ (↭-sym WK) (mc-kids i pv nv gd))
         agI : ∀ k → hpOf m (cellLoc ci k) ≡ hp₀ (cellLoc ci k)
         agI k = ag _ θlt
-        KAm : KidsAt (hpOf m) ci θ wC (p ∷ qs) (kp ∷ kq)
+        KAm : KidsAt (hpOf m) ci θ wC (map src (p ∷ qs)) (kp ∷ kq)
         KAm = ka-at agI KA
         L = pushH c qs kq []
         n0<N : ∀ {b} → b < N₀ → ¬ b ≡ N
         n0<N lt e = Data.Nat.Properties.<-irrefl refl (Data.Nat.Properties.<-≤-trans lt (subst (N₀ ≤_) (sym e) n0))
         lenQ : length qs ≡ length kq
-        lenQ = Data.Nat.Properties.suc-injective (trans (cong length kE) (trans (kids-len pv nv) (cong length kN)))
+        lenQ = Data.Nat.Properties.suc-injective (trans (cong length kE) (trans (kids-len pv nv) (trans (sym (Data.List.Relation.Binary.Permutation.Propositional.Properties.↭-length WK)) (cong length kN))))
         UQ : Unique qs
         UQ = utl kU
         FST : map proj₁ L ≡ pushK kq []
         FST = HH.fst-pushH qs kq [] lenQ
         SZ : szL fG pv ≡ sz (proj₁ kp) + szs kq
-        SZ = trans (sz-kids pv nv) (cong szs kN)
+        SZ = trans (sz-kids pv nv) (trans (szs-↭ (↭-sym WK)) (cong szs kN))
         SZL : szs (map proj₁ L) ≡ szs kq
         SZL = trans (cong szs FST) (trans (szs-pushK kq []) (Data.Nat.Properties.+-identityʳ (szs kq)))
         holeP : Hole a₁ M c (cellOff wC p)
@@ -366,7 +369,7 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                             (subst (All (AnsV h₃)) FST (Data.List.Relation.Unary.All.Properties.map⁺ (proj₂ (got₂)))))
               ANS : AnsV h₃ (mmu i (minr pv) , nv)
               ANS = mc-node vvp at nv h₃ (hpOf m) gd WORDS (subst (KidsAt h₃ c φ wC (p ∷ qs)) (sym kN) KIDS)
-                      (subst (All (AnsV h₃)) (sym kN) (a1 ∷ aq))
+                      (Data.List.Relation.Binary.Permutation.Propositional.Properties.All-resp-↭ WK (subst (All (AnsV h₃)) (sym kN) (a1 ∷ aq)))
                       (aF (φ i) n0c (subst (_< NF) (sym φi) (Data.Nat.Properties.<-≤-trans (Data.Nat.Properties.m<m+n N (Data.Nat.Properties.0<1+n {szL fG pv})) nf)))
               σ₀ σ₁ σ₂ σ₃ : VState
               σ₀ = vstate frm bl nodeB e₀ m st

@@ -86,18 +86,19 @@ module CW {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   stkH : List Pend → List W
   stkH = map (λ pd → holeW (proj₂ pd))
 
-  -- `x` the walked node, `m` the copy, `t` the child's name, `wC` the cell's width, `K` the code after the last child
-  module Wait (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (x m t wC : ℕ) (K : VCode ℕ) where
+  -- `x` the walked node, `m` the copy, `t` the child's name, `wC` the cell's width, `K` the code after the last child,
+  -- `sr` the field each copy slot's child is read from (the walked node is only read: no order among the moves)
+  module Wait (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (x m t wC : ℕ) (K : VCode ℕ) (sr : ℕ → ℕ) where
 
     -- the address of the copy's word at offset `o`, pushed
     pushO : ℕ → VCode ℕ → VCode ℕ
     pushO zero    k = vpush m ⨾ k
     pushO (suc o) k = vaddr t m (suc o) ⨾ vpush t ⨾ k
 
-    -- the waits' code from push block `n`, children read in place
+    -- the waits' code from push block `n`: slot q's child read from field `sr q`
     wts : ℕ → List ℕ → VCode ℕ
     wts n []       = K
-    wts n (q ∷ qs) = vld t x (cellOff wC q) ⨾ vst m (cellOff wC q) t ⨾ brt t (suc n) [] n []
+    wts n (q ∷ qs) = vld t x (cellOff wC (sr q)) ⨾ vst m (cellOff wC q) t ⨾ brt t (suc n) [] n []
 
     WB : ℕ → List ℕ → Set
     WB n []       = ⊤
@@ -197,7 +198,7 @@ module CW {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     waits-run : ∀ (n : ℕ) qs → WB n qs → ∀ (ci c : Id) θ ks (e : Env) {a₀ M} pend base m₀ → ¬ x ≡ t → ¬ m ≡ t
               → e x ≡ just (cellPtr ci) → e m ≡ just (cellPtr c) → ¬ serial c ≡ serial ci
               → M (serial c) ≡ false → (∀ {q} → q ∈ qs → cellOff wC q < AllocState.block-size a₀ (serial c))
-              → KidsAt (hpOf m₀) ci θ wC qs ks → Stk a₀ M (stkH pend ++ base) m₀
+              → KidsAt (hpOf m₀) ci θ wC (map sr qs) ks → Stk a₀ M (stkH pend ++ base) m₀
               → WOut n qs e m₀ a₀ M θ c ks pend base
     waits-run n [] _ ci c θ [] e pend base m₀ xt mt ex em nc live bnd ka[] S = record
       { N = 0 ; e′ = e ; m′ = m₀ ; run = refl ; keepE = λ _ _ → refl ; stk = S ; heap = λ _ → refl ; log = refl ; tr = λ _ () }
@@ -227,7 +228,7 @@ module CW {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         σ₁ = vstate frm bl (vst m o t ⨾ brt t (suc n) [] n []) e₁ m₁ st
         σ₂ = vstate frm bl (brt t (suc n) [] n []) e₁ m₂ st
         L1 : stepS P σ₀ ≡ σ₁
-        L1 = ld-step frm bl (vst m o t ⨾ brt t (suc n) [] n []) st t x o ci e m₀ ex hq (Stk.hlt S)
+        L1 = ld-step frm bl (vst m o t ⨾ brt t (suc n) [] n []) st t x (cellOff wC (sr q)) ci e m₀ ex hq (Stk.hlt S)
         L2 : stepS P σ₁ ≡ σ₂
         L2 = st-step frm bl (brt t (suc n) [] n []) st m o t c e₁ m₁ em₁ (set-hit e t w)
                (inb (Mem.alloc m₁) c o (trans (fr-of S₁ (serial c)) live) (subst (o <_) (sym (bs-of S₁ (serial c))) lt)) (Stk.hlt S)
@@ -235,7 +236,7 @@ module CW {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         B1 = brt-step frm bl st t (suc n) [] n [] e₁ m₂ (set-hit e t w) (tag-tree θ v) (Stk.hlt S)
         keep₁ : ∀ y → ¬ y ≡ t → e₁ y ≡ e y
         keep₁ y ne = set-miss e t w y ne
-        KA₂ : KidsAt (hpOf m₂) ci θ wC qs ks
+        KA₂ : KidsAt (hpOf m₂) ci θ wC (map sr qs) ks
         KA₂ = ka-wr c o w nc KA
         bnd′ : ∀ {q′} → q′ ∈ qs → cellOff wC q′ < AllocState.block-size a₀ (serial c)
         bnd′ m′ = bnd (Data.List.Relation.Unary.Any.there m′)

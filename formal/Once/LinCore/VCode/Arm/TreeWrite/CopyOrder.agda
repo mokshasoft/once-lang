@@ -44,7 +44,7 @@ open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minl; minr; mone
 open import Once.LinCore.Events.Semantics fmt ans bw using (δ)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; module Machine)
-open import Once.LinCore.VCode.Arm.Walk.Assign fmt ans bw using (occ; assign; assign-map; assign-off; assign-in; assign-inj)
+open import Once.LinCore.VCode.Arm.Walk.Assign fmt ans bw using (occ; occ-↭; assign; assign-map; assign-off; assign-in; assign-inj)
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (module SlotsOf)
 open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs)
@@ -83,15 +83,6 @@ rng-uniq N (suc k) =
   Data.List.Relation.Unary.All.tabulate (λ m e → Data.Nat.Properties.<-irrefl refl (subst (suc N ≤_) (sym e) (proj₁ (rng-in (suc N) k m))))
   ∷ rng-uniq (suc N) k
 
--- ★ an id's count: the same in a list reordered
-occ-↭ : ∀ i {xs ys} → xs ↭ ys → occ i xs ≡ occ i ys
-occ-↭ i Data.List.Relation.Binary.Permutation.Propositional.refl          = refl
-occ-↭ i (Data.List.Relation.Binary.Permutation.Propositional.prep x p)    = cong (δ x i +_) (occ-↭ i p)
-occ-↭ i (Data.List.Relation.Binary.Permutation.Propositional.swap {xs} {ys} x y p) =
-  trans (cong (λ k → δ x i + (δ y i + k)) (occ-↭ i p))
-    (trans (sym (Data.Nat.Properties.+-assoc (δ x i) (δ y i) (occ i ys)))
-      (trans (cong (_+ occ i ys) (Data.Nat.Properties.+-comm (δ x i) (δ y i))) (Data.Nat.Properties.+-assoc (δ y i) (δ x i) (occ i ys))))
-occ-↭ i (Data.List.Relation.Binary.Permutation.Propositional.trans p q)   = trans (occ-↭ i p) (occ-↭ i q)
 
 module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -99,11 +90,11 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           {st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr)} (S : CSU.CSetup {FS} U ncty wordOf ldConst fr P C frm bl st)
           (θ : Id → ℕ) (hp₀ : HeapLocation → Maybe (Rel.W {FS} U wordOf)) (al₀ : AllocState {FS}) where
   open CSU.CCode C using (G; fG; LS)
-  open CSU.Loop {FS} U ncty wordOf ldConst fr P S θ hp₀ al₀ using (AOT; AOL; ao-nil; ao-node; ao[]; ao∷)
-  open SM fG using (sz; szL; szs)
+  open CSU.Loop {FS} U ncty wordOf ldConst fr P S θ hp₀ al₀ using (AOT; AOL; ao-nil; ao-node; ao[]; ao∷; wk; wk-↭)
+  open SM fG using (sz; szL; szs; szs-↭)
   open SlotsOf {G} using (T)
   open SM.LayerSem LS using (kidsN; sz-kids)
-  open TCs fG using (cs; csL; css)
+  open TCs fG using (cs; csL; css; css-↭)
   open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (pushK)
   open Once.LinCore.VCode.Arm.TreeWrite.PushFacts.PF fmt ans bw {FS} U ncty wordOf ldConst fr P fG using (css-pushK; szs-pushK; pushK-all)
 
@@ -112,7 +103,7 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     ordF : ℕ → MV T × ℕ → List Id
     ordF zero    _                     = []
     ordF (suc f) (mmu j (minl _) , nv) = []
-    ordF (suc f) (mmu i (minr pv) , nv) = i ∷ ordK f (kidsN pv nv)
+    ordF (suc f) (mmu i (minr pv) , nv) = i ∷ ordK f (wk (kidsN pv nv))
 
     ordK : ℕ → List (MV T × ℕ) → List Id
     ordK f []        = []
@@ -131,8 +122,16 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     Data.Nat.Properties.≤-<-trans (Data.Nat.Properties.m≤m+n (sz (proj₁ vn)) (szs L)) lt
     ∷ fuelL f L (Data.Nat.Properties.≤-<-trans (Data.Nat.Properties.m≤n+m (szs L) (sz (proj₁ vn))) lt)
 
-  fuelK : ∀ f pv nv → suc (szL fG pv) < suc f → All (Fu f) (kidsN pv nv)
-  fuelK f pv nv lt = fuelL f (kidsN pv nv) (subst (_< f) (sz-kids pv nv) (Data.Nat.Properties.≤-pred lt))
+  -- (the walked children's sizes the node's children's)
+  szW : ∀ pv nv → szL fG pv ≡ szs (wk (kidsN pv nv))
+  szW pv nv = trans (sz-kids pv nv) (szs-↭ (↭-sym (wk-↭ pv nv)))
+
+  fuelK : ∀ f pv nv → suc (szL fG pv) < suc f → All (Fu f) (wk (kidsN pv nv))
+  fuelK f pv nv lt = fuelL f (wk (kidsN pv nv)) (subst (_< f) (szW pv nv) (Data.Nat.Properties.≤-pred lt))
+
+  -- (no walked children: no children)
+  wk-nil : ∀ ks → wk ks ≡ [] → ks ≡ []
+  wk-nil [] _ = refl
 
   pushS : ∀ kq → szs (pushK kq []) ≡ szs kq
   pushS kq = trans (szs-pushK kq []) (Data.Nat.Properties.+-identityʳ (szs kq))
@@ -142,7 +141,7 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     lenF : ∀ f vn → Fu f vn → length (ordF f vn) ≡ sz (proj₁ vn)
     lenF zero    vn                       ()
     lenF (suc f) (mmu j (minl _) , nv)    _  = refl
-    lenF (suc f) (mmu i (minr pv) , nv)   lt = cong suc (trans (lenK f (kidsN pv nv) (fuelK f pv nv lt)) (sym (sz-kids pv nv)))
+    lenF (suc f) (mmu i (minr pv) , nv)   lt = cong suc (trans (lenK f (wk (kidsN pv nv)) (fuelK f pv nv lt)) (sym (szW pv nv)))
 
     lenK : ∀ f ks → All (Fu f) ks → length (ordK f ks) ≡ szs ks
     lenK f []        _        = refl
@@ -162,7 +161,7 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       permF (suc f) (mmu j (minl _) , nv)    _  = ↭-refl
       permF (suc f) (mmu i (minr pv) , nv)   lt =
         Data.List.Relation.Binary.Permutation.Propositional.prep i
-          (↭-trans (permK f (kidsN pv nv) (fuelK f pv nv lt)) (↭-reflexive (sym (csK pv nv))))
+          (↭-trans (permK f (wk (kidsN pv nv)) (fuelK f pv nv lt)) (↭-trans (css-↭ (wk-↭ pv nv)) (↭-reflexive (sym (csK pv nv)))))
 
       permK : ∀ f ks → All (Fu f) ks → ordK f ks ↭ css ks
       permK f []        _        = ↭-refl
@@ -181,11 +180,11 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       aotF φ zero    N vn                         () e
       aotF φ (suc f) N (mmu j (minl mone) , nv)   _  e = ao-nil
       aotF φ (suc f) N (mmu i (minr pv) , nv)     lt e =
-        aotN φ f N i pv nv (kidsN pv nv) refl (fuelK f pv nv lt) (trans e (cong (λ k → N ∷ rng (suc N) k) (sz-kids pv nv)))
+        aotN φ f N i pv nv (wk (kidsN pv nv)) refl (fuelK f pv nv lt) (trans e (cong (λ k → N ∷ rng (suc N) k) (szW pv nv)))
 
-      aotN : ∀ φ f N i pv nv ks → kidsN pv nv ≡ ks → All (Fu f) ks → map φ (i ∷ ordK f ks) ≡ N ∷ rng (suc N) (szs ks)
+      aotN : ∀ φ f N i pv nv ks → wk (kidsN pv nv) ≡ ks → All (Fu f) ks → map φ (i ∷ ordK f ks) ≡ N ∷ rng (suc N) (szs ks)
            → AOT φ N (mmu i (minr pv) , nv)
-      aotN φ f N i pv nv []        kN _        e = ⊥-elim (kc pv nv kN)
+      aotN φ f N i pv nv []        kN _        e = ⊥-elim (kc pv nv (wk-nil (kidsN pv nv) kN))
       aotN φ f N i pv nv (kp ∷ kq) kN (a ∷ as) e =
         ao-node (Data.List.Properties.∷-injectiveˡ e) kN (aotF φ f (suc N) kp a (proj₁ SP))
                 (aotL φ f (suc N + sz (proj₁ kp)) (pushK kq []) (pushK-all kq [] as []) (proj₂ SP))

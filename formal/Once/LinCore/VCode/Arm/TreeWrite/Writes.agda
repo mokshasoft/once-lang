@@ -26,6 +26,7 @@ import Data.List.Relation.Unary.AllPairs
 import Data.List.Relation.Unary.All
 import Data.List.Membership.Propositional.Properties
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
+import Data.List.Relation.Unary.Unique.Propositional.Properties
 import Data.Empty
 import Data.Sum.Base
 open import Relation.Nullary using (¬_)
@@ -283,6 +284,32 @@ module WR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               (inb (Mem.alloc m) i (off j) live (bnd (here refl))) hm
         IH : WOut rest K e₀ m₁ c w[] (mvW js)
         IH = moves-run js c K e₀ m₁ ex (λ jm → mve (there jm)) live (λ jm → bnd (there jm)) hm
+
+    -- (the writes then the moves: the moves on the written heap)
+    wrH-++ : ∀ (hp : Heap) A B l → wrH hp (A ++ B) l ≡ wrH (wrH hp A) B l
+    wrH-++ hp []             B l = refl
+    wrH-++ hp ((j , w) ∷ A) B l = wrH-++ (writeHeapMem hp (cellLoc i (off j)) w) A B l
+
+    -- (the moves miss a word's field)
+    mv-word-miss : (∀ {q} → q ∈ p ∷ qs → kid q ≡ true) → ∀ {j} → kid j ≡ false → ∀ {k w} → (k , w) ∈ mvW mvI → ¬ cellLoc i (off k) ≡ cellLoc i (off j)
+    mv-word-miss kidP {j} nk {k} m eqL =
+      let (k′ , km , ke) = Data.List.Membership.Propositional.Properties.∈-map⁻ (λ j′ → j′ , H (src j′)) m
+          kj : k′ ≡ j
+          kj = trans (sym (cong proj₁ ke)) (off-inj k j (loc-inj eqL))
+      in t≢f′ (trans (sym (kidP (proj₁ (Data.List.Membership.Propositional.Properties.∈-filter⁻ (λ j′ → Relation.Nullary.Decidable.Core.T? (not (src j′ ≡ᵇ j′))) {xs = p ∷ qs} (subst (_∈ mvI) kj km))))) nk)
+
+    -- ★ a child's field after the writes and the moves: the walked word at its source field
+    kid-src-at : ∀ {ws} (ok : WOk ws) (hp : Heap) → Unique (p ∷ qs) → (∀ {k} → k ∈ p ∷ qs → hp (cellLoc i (off (src k))) ≡ just (H (src k)))
+               → ∀ {q} → q ∈ p ∷ qs → kid q ≡ true → wrH hp (wrs ok ++ mvW mvI) (cellLoc i (off q)) ≡ hp (cellLoc i (off (src q)))
+    kid-src-at ok hp u hs {q} qm kq = by (src q ≡ᵇ q) refl
+      where
+        UM : Unique (map proj₁ (mvW mvI))
+        UM = subst Unique (sym (trans (sym (Data.List.Properties.map-∘ mvI)) (Data.List.Properties.map-id mvI)))
+               (Data.List.Relation.Unary.Unique.Propositional.Properties.filter⁺ (λ j′ → Relation.Nullary.Decidable.Core.T? (not (src j′ ≡ᵇ j′))) u)
+        by : ∀ b → (src q ≡ᵇ q) ≡ b → wrH hp (wrs ok ++ mvW mvI) (cellLoc i (off q)) ≡ hp (cellLoc i (off (src q)))
+        by true  e = trans (wrH-miss hp _ _ (wm-miss ok kq e)) (cong (λ k → hp (cellLoc i (off k))) (sym (Data.Nat.Properties.≡ᵇ⇒≡ (src q) q (subst Data.Bool.Base.T (sym e) Data.Unit.Base.tt))))
+        by false e = trans (wrH-++ hp (wrs ok) (mvW mvI) _)
+                       (trans (wrH-hit (wrH hp (wrs ok)) (mvW mvI) UM (Data.List.Membership.Propositional.Properties.∈-map⁺ (λ j′ → j′ , H (src j′)) (mvI-in qm e))) (sym (hs qm)))
 
     -- (a map moves no child: no moves)
     moves-none : all (λ j → src j ≡ᵇ j) (p ∷ qs) ≡ true → mvI ≡ []

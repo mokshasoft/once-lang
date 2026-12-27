@@ -81,12 +81,12 @@ module NC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   module Node (lok : LitOK) (oV : OpC) (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp)
               (x wC p : ℕ) (qs : List ℕ) (fs : List SV) (n : ℕ) (ks : List ℕ) (popL headL waitL : ℕ) where
     open TreeNames x using (t; flds; acc; d)
-    open TreeWrite x wC p qs fs using (intoCopy; off)
+    open TreeWrite x wC p qs fs using (intoCopy; off; src)
 
     stepC : VCode ℕ
-    stepC = vaddr d acc (cellOff wC p) ⨾ vld x x (cellOff wC p) ⨾ brt x popL [] headL []
+    stepC = vaddr d acc (cellOff wC p) ⨾ vld x x (cellOff wC (src p)) ⨾ brt x popL [] headL []
 
-    open Wait frm bl st x acc t wC stepC using (wts; WB; WOut; module WOut; waits-run; pushH; wrQ; ka-wr; ka-eq)
+    open Wait frm bl st x acc t wC stepC src using (wts; WB; WOut; module WOut; waits-run; pushH; wrQ; ka-wr; ka-eq)
 
     -- (the walk's names apart)
     x≢t : ¬ x ≡ t
@@ -148,7 +148,7 @@ module NC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               → M (serial c) ≡ false
               → (∀ {j e} → (j , e) ∈ ws → off j < AllocState.block-size a₀ (serial c))
               → (∀ {q} → q ∈ qs → off q < AllocState.block-size a₀ (serial c)) → off p < AllocState.block-size a₀ (serial c)
-              → KidsAt (hpOf m) ci θ wC qs kidsQ → hpOf m (cellLoc ci (off p)) ≡ just (treeW θ vp)
+              → KidsAt (hpOf m) ci θ wC (map src qs) kidsQ → hpOf m (cellLoc ci (off (src p))) ≡ just (treeW θ vp)
               → Stk a₀ M base m
               → NOut (seqI is (wts waitL qs)) e₀ m popC headC vp θ c a₀ M (stkH (pushH c qs kidsQ []) ++ base)
                      (wrQ c θ qs kidsQ (CW.wrC (hpOf m) (CW.cwrs ok)))
@@ -156,7 +156,7 @@ module NC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       { N = CO.COut.N O1 + (WOut.N O2 + 3) ; e′ = e₄ ; m′ = m₄
       ; run = RUN ; xE = set-hit e₃ x w
       ; hE = trans (set-miss e₃ x w d d≢x) (set-hit e₂ d (addrPtr c (off p)))
-      ; heap = λ l → trans (WOut.heap O2 l) (Wait.wrQ-cong frm bl st x acc t wC stepC c θ qs kidsQ (CO.COut.heap O1) l)
+      ; heap = λ l → trans (WOut.heap O2 l) (Wait.wrQ-cong frm bl st x acc t wC stepC src c θ qs kidsQ (CO.COut.heap O1) l)
       ; log = trans (WOut.log O2) (CO.COut.log O1)
       ; stk = stk-same (WOut.stk O2) refl (λ _ _ → refl) (Stk.hlt (WOut.stk O2))
       ; tr = TR }
@@ -194,8 +194,8 @@ module NC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         a = addrPtr c (off p)
         e₃ = set e₂ d a
         m₃ = ldM m₂ (cellPtr c) a
-        hp₂ : hpOf m₂ (cellLoc ci (off p)) ≡ just w
-        hp₂ = trans (WOut.heap O2 _) (trans (wrQ-miss c θ qs kidsQ (hpOf m₁) {ci} {off p} nc) (trans (hci _) hp))
+        hp₂ : hpOf m₂ (cellLoc ci (off (src p))) ≡ just w
+        hp₂ = trans (WOut.heap O2 _) (trans (wrQ-miss c θ qs kidsQ (hpOf m₁) {ci} {off (src p)} nc) (trans (hci _) hp))
         ex₃ : e₃ x ≡ just (cellPtr ci)
         ex₃ = trans (set-miss e₂ d a x (λ q → d≢x (sym q))) ex₂
         e₄ = set e₃ x w
@@ -204,14 +204,14 @@ module NC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         σ₀ = vstate frm bl (seqI is (wts waitL qs)) e₀ m st
         σ₂ = vstate frm bl (wts waitL qs) e₁ m₁ st
         σ₃ = vstate frm bl stepC e₂ m₂ st
-        σ₄ = vstate frm bl (vld x x (cellOff wC p) ⨾ brt x popL [] headL []) e₃ m₃ st
+        σ₄ = vstate frm bl (vld x x (cellOff wC (src p)) ⨾ brt x popL [] headL []) e₃ m₃ st
         σ₅ = vstate frm bl (brt x popL [] headL []) e₄ m₄ st
         σ₆ = vstate frm bl (if isNil vp then popC else headC) e₄ m₄ st
         L3 : stepS P σ₃ ≡ σ₄
-        L3 = vaddr-step frm bl (vld x x (cellOff wC p) ⨾ brt x popL [] headL []) st d acc c (off p) e₂ m₂ em₂
+        L3 = vaddr-step frm bl (vld x x (cellOff wC (src p)) ⨾ brt x popL [] headL []) st d acc c (off p) e₂ m₂ em₂
                (ltb (off p) _ (subst (off p <_) (sym (bs-of S₂ (serial c))) bndP)) (Stk.hlt S₂)
         L4 : stepS P σ₄ ≡ σ₅
-        L4 = ld-step frm bl (brt x popL [] headL []) st x x (cellOff wC p) ci e₃ m₃ ex₃ hp₂ (Stk.hlt S₂)
+        L4 = ld-step frm bl (brt x popL [] headL []) st x x (cellOff wC (src p)) ci e₃ m₃ ex₃ hp₂ (Stk.hlt S₂)
         jmp-if : ∀ b → (if b then jumpS σ₅ popL [] else jumpS σ₅ headL []) ≡ vstate frm bl (if b then popC else headC) e₄ m₄ st
         jmp-if true  = jump-eq σ₅ popL [] bp refl
         jmp-if false = jump-eq σ₅ headL [] bh refl

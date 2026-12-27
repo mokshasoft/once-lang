@@ -306,3 +306,27 @@ module MS (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
               sp : _ → _
               sp (inj₁ hh) = hr k″ hh
               sp (inj₂ o)  = o
+
+  -- ★ a child's field is the variable of a walked child, its number `g` of the field (the map's: its own; a mirror's: `src`)
+  kid-varG : ∀ (g : ℕ → ℕ) {j} → all (λ i → isVar (g i) (fieldAt fs i)) (p ∷ qs) ≡ true → j ∈ (p ∷ qs) → fieldAt fs j ≡ sv-var (g j)
+  kid-varG g {j} kv m = by (fieldAt fs j) refl (all-∈ kv m)
+    where
+      all-∈ : ∀ {xs} → all (λ i → isVar (g i) (fieldAt fs i)) xs ≡ true → j ∈ xs → isVar (g j) (fieldAt fs j) ≡ true
+      all-∈ a (here refl) = ∧-l a
+      all-∈ {y ∷ _} a (there m′) = all-∈ (∧-r {isVar (g y) (fieldAt fs y)} a) m′
+      by : ∀ v → fieldAt fs j ≡ v → isVar (g j) v ≡ true → fieldAt fs j ≡ sv-var (g j)
+      by (sv-var k) e h = trans e (cong sv-var (sym (Data.Nat.Properties.≡ᵇ⇒≡ (g j) k (Tt h))))
+      by sv-unit e ()
+      by (sv-pair _ _) e ()
+      by (sv-inl _) e ()
+      by (sv-inr _) e ()
+      by sv-hidden e ()
+
+  -- (no child moved: a child's field its own child's variable, the walked child at `src` of it)
+  kid-src : ∀ {j} → all (λ i → isVar i (fieldAt fs i)) (p ∷ qs) ≡ true → all (λ i → src i ≡ᵇ i) (p ∷ qs) ≡ true → j ∈ (p ∷ qs)
+          → fieldAt fs j ≡ sv-var (src j)
+  kid-src {j} kv ipl m = trans (kid-var kv m) (cong sv-var (sym (Data.Nat.Properties.≡ᵇ⇒≡ (src j) j (Tt (all-s ipl m)))))
+    where
+      all-s : ∀ {xs} → all (λ i → src i ≡ᵇ i) xs ≡ true → j ∈ xs → (src j ≡ᵇ j) ≡ true
+      all-s a (here refl) = ∧-l a
+      all-s {y ∷ _} a (there m′) = all-s (∧-r {src y ≡ᵇ y} a) m′

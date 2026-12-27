@@ -15,13 +15,16 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; _⊔_; z≤n; s≤s)
+open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; _⊔_; z≤n; s≤s; _≡ᵇ_)
 import Data.Nat
 import Data.Nat.Properties
 import Data.Empty
 open import Data.Bool.Base using (Bool; true; false; _∧_)
 open import Data.Bool.ListAction using (all)
 open import Data.List using (List; []; _∷_; _++_; length; map)
+open import Data.List.Relation.Binary.Permutation.Propositional using (↭-reflexive)
+import Once.LinCore.VCode.Arm.TreeWrite.ChildK
+open import Once.LinCore.VCode.Arm.TreeWrite.Walked using (wks; wks-self)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -97,7 +100,7 @@ module CM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (CB : CNB.CovNB U ncty ds′ G alg x) {E′} {e : MV E′} (Mc : MapCore (CNB.CovNB.fG CB) e (CNB.CovNB.c CB))
           (nA : NotFn (μt (Kone ⊕f G))) where
   open CA U ncty (CR.ofNB U ncty CB) Mc nA using (T; wC; nE; LS; ansOf; module CoreAt; off-in)
-  open CNB.CovNB CB using (fG; fs; p; qs; kE; ok; is; cpE; fsE)
+  open CNB.CovNB CB using (fG; fs; p; qs; kE; ok; is; cpE; fsE; inPl)
   open Lowering U ncty using (module TreeWrite; module TreeNames; cellOff)
   open TreeWrite x wC p qs fs using (words)
   open MS U ncty x wC p qs fs G kE using (module Placed)
@@ -110,6 +113,9 @@ module CM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   off-lt : ∀ {j w} → j < w → cellOff w j < w
   off-lt {j} {w} lt = subst (cellOff w j <_) (Data.Nat.Properties.m≤n⇒m⊔n≡n (Data.Nat.Properties.≤-trans (s≤s z≤n) lt)) (off-in lt)
 
+  -- (the lent map moves no child: each slot's child its own)
+  module CKm = Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK fmt bw U ncty x wC p qs fs
+
   -- ★ the copy's loop code, from the lent cover
   copyCode : LitOK → OpC → (popL takeL endL : ℕ) → CCode
   copyCode lok oV popL takeL endL = record
@@ -118,9 +124,15 @@ module CM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     ; ws = words ; is = is ; cc = TreeNames.flds x + wC ; c″ = CNB.CovNB.fr CB ; cpE = cpE
     ; flc = subst (λ w → TreeNames.flds x + w ≤ TreeNames.flds x + wC) (sym nE) Data.Nat.Properties.≤-refl
     ; kU = subst Unique (sym kE) (kids-uniq G 0)
+    ; perm = ↭-reflexive (CKm.map-src (p ∷ qs) (λ m → all-∈ (λ j → TreeWrite.src x wC p qs fs j ≡ᵇ j) {p ∷ qs} inPl m))
     ; kB = λ {q} qm → off-lt (subst (q <_) nE (proj₂ (kids-in G 0 (subst (q ∈_) kE qm))))
     ; wB = λ m → off-lt (subst (_ <_) (trans (sym (Once.LinCore.VCode.Arm.TreeWrite.MapFields.fields-len fmt ans bw fG 0 _ fsE)) nE)
                                        (proj₂ (proj₂ (mem-words m)))) }
+
+  wk-self : ∀ {X : Set} (ks : List X) → length (p ∷ qs) ≡ length ks
+          → wks (p ∷ qs) (map (TreeWrite.src x wC p qs fs) (p ∷ qs)) ks ≡ ks
+  wk-self ks l = trans (cong (λ ys → wks (p ∷ qs) ys ks) (CKm.map-src (p ∷ qs) (λ m → all-∈ (λ j → TreeWrite.src x wC p qs fs j ≡ᵇ j) {p ∷ qs} inPl m)))
+                       (wks-self (p ∷ qs) ks (subst Unique (sym kE) (kids-uniq G 0)) l)
 
   module At (lok : LitOK) (oV : OpC) (popL takeL endL : ℕ)
             (plWB : all (λ w → plainE (proj₂ w)) words ≡ true)
@@ -172,7 +184,10 @@ module CM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       meaning mnode = record
         { mc-ok    = λ vvp at nv c → OkAt.cwok vvp at nv c words (λ m → m)
         ; mc-nil   = λ { j nv h (vnil q) → vnil (φ0 j q) }
-        ; mc-node  = mnode
+        ; mc-node  = λ {i} {pv} vvp at nv h H₀ tv he KA as live →
+                       mnode vvp at nv h H₀ tv he
+                         (subst (KidsAt h (place φ i) φ wC (p ∷ qs))
+                                (wk-self (SM.LayerSem.kidsN LS pv nv) (trans (cong length kE) (SM.LayerSem.kids-len LS pv nv))) KA) as live
         ; mc-kids  = λ { i pv nv (vcons vvp at lb) → proj₂ (NodeAt.ND.kids-at vvp at nv (place θ i) p qs kE (SM.LayerSem.kids-len LS pv nv))
                        ; i pv nv (vmuC () _ _ _) }
         ; mc-cells = λ { (v , n′) tv j c1 t1 →
