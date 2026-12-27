@@ -55,7 +55,7 @@ open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; RecInv; rinv; layered; nodeIn; w-bt; rec-run; module Induction)
 open import Once.LinCore.VCode.Arm.Recursion.Cells fmt ans bw using (module TC)
-open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (Mts; Keyed; rngL)
+open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (Mts; Keyed; rngL; splitOK)
 open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOut; module RecOut)
 open import Once.LinCore.VCode.Arm.Recursion.Moves fmt ans bw using (movOK)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Answer)
@@ -196,7 +196,7 @@ module B2S0C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
         open Once.LinCore.VCode.Arm.Recursion.NodeVal.NVG fmt ans bw fG (FoldI.ansF FI) (FoldI.cntF FI) eE using (nodeSyms; kidsN)
 
         -- child 0's join's cuts' values
-        VC0 : ∀ ι p n {avN : List (Σ LTy MV)} (eN : Mts (nodeSyms p n) nodes avN) (ky : Keyed (nodeSyms p n)) (rN : rngL nodes ≡ true) (nR : ℕ)
+        VC0 : ∀ ι p n {avN : List (Σ LTy MV)} (eN : Mts (nodeSyms p n) nodes avN) (ky : Keyed (nodeSyms p n)) (rN : splitOK TR.const TR.early nodes ≡ true) (nR : ℕ)
               (r0 : rngL (proj₂ TR.split) ≡ true) (r1 : rngL (proj₁ TR.split) ≡ true)
             → Σ (List (Σ LTy MV)) λ avs → Mts (nodeSyms p n) (proj₂ cut0) avs × Once.LinCore.VCode.Arm.Recursion.Body2Val.AVs fmt ans bw avs
                 (Once.LinCore.VCode.Arm.Recursion.Body2Val.B2V.At.V0 fmt ans bw U ncty fG FI eE own x wC i l g nils nodes ι p n eN ky rN nR r0 r1)
@@ -207,7 +207,7 @@ module B2S0C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
           → eF x ≡ just xw
           → C.FG.CellsO mE θ (mmu ι (minr p)) → LocState.halted (Mem.loc mE) ≡ false
           → C.NRG.KidsIH fG p
-          → {avN : List (Σ LTy MV)} (eN : Mts (nodeSyms p n) nodes avN) (ky : Keyed (nodeSyms p n)) (rN : rngL nodes ≡ true) (nR : ℕ)
+          → {avN : List (Σ LTy MV)} (eN : Mts (nodeSyms p n) nodes avN) (ky : Keyed (nodeSyms p n)) (rN : splitOK TR.const TR.early nodes ≡ true) (nR : ℕ)
             (r0 : rngL (proj₂ TR.split) ≡ true) (r1 : rngL (proj₁ TR.split) ≡ true)
           → let module T2 = Two fG FI eE own g i l k2 p n in
             ∀ {cw j q} → proj₁ T2.vn₀ ≡ mmu j (minr q)

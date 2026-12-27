@@ -56,7 +56,7 @@ open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; RecInv; rinv; layered; nodeIn; w-bt; rec-run; module Induction; σS; Syms)
 open import Once.LinCore.VCode.Arm.Recursion.Cells fmt ans bw using (module TC)
-open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (Mts; Keyed; rngL)
+open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (Mts; Keyed; rngL; splitOK)
 open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOut; module RecOut)
 open import Once.LinCore.VCode.Arm.Recursion.Moves fmt ans bw using (movOK)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Answer)
@@ -153,7 +153,7 @@ module B2N {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
           gn1 : Once.LinCore.VCode.Arm.Recursion.Body2S1N.B2S1N.GatesN1 fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG FI own g x i l nils nodes tl lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2 j₀ j₁ t cut1 e₁ R1P
           gr  : Once.LinCore.VCode.Arm.Recursion.Body2Ret.B2Ret.GatesR fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG FI own g x i l nils nodes tl lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2 j₀ j₁ t cut1 e₁ R1P
           aEq : proj₂ (layIn G 0) ≡ TR.a₀
-          rN  : rngL nodes ≡ true
+          rN  : splitOK TR.const TR.early nodes ≡ true
           r0  : rngL (proj₂ TR.split) ≡ true
           r1  : rngL (proj₁ TR.split) ≡ true
 
@@ -166,7 +166,7 @@ module B2N {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
       d4 = Once.LinCore.VCode.Arm.Recursion.Body2S1N.B2S1N.gatesN1? fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG FI own g x i l nils nodes tl lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2 j₀ j₁ t cut1 e₁ R1P
       d5 = Once.LinCore.VCode.Arm.Recursion.Body2Ret.B2Ret.gatesR? fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG FI own g x i l nils nodes tl lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2 j₀ j₁ t cut1 e₁ R1P
       d6 = proj₂ (layIn G 0) Data.Nat.≡ᵇ TR.a₀
-      d7 = rngL nodes
+      d7 = splitOK TR.const TR.early nodes
       d8 = rngL (proj₂ TR.split)
       d9 = rngL (proj₁ TR.split)
 

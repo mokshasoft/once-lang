@@ -82,7 +82,7 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Agree {FS} U wordOf using (OpVal; OpValM)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (Below; gets-len; set-hit; gets-sets-fresh; freshV-below; freshV-ge; freshV-len; freshV-end)
   open Once.LinCore.VCode.Sim.Names.V fmt ans bw {FS} U wordOf ldConst using (ValN; CfgN; BelowN; envN-sets; stkN-sets; belowA-up)
-  open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (step-run)
+  open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (step-run; op-step; nz-step)
   open Once.LinCore.VCode.Machine.FrameCoversCode.F fmt bw {FS} ldConst fr using (FitS; module FitS; needS; needOpS)
   open FitS using (f-code)
   open Once.LinCore.VCode.Machine.OpRun.O fmt ans bw {FS} U wordOf ldConst using (op-runV; op-runW; OpOut; module OpOut; cmp-runV; cmp-runW; CmpOut; module CmpOut)
@@ -115,22 +115,6 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   ----------------------------------------------------------------------
   -- ★ the op's step on the machine
   ----------------------------------------------------------------------
-
-  op-step : ∀ frm bl c sk s as rs (e : Env) m {ws} → gets e as ≡ just ws → LocState.halted (Mem.loc m) ≡ false
-          → stepS P (vstate frm bl (vop s as rs ⨾ c) e m sk)
-            ≡ vstate frm bl c (sets e rs (proj₁ (vopRun s ws (length rs) m))) (proj₂ (vopRun s ws (length rs) m)) sk
-  op-step frm bl c sk s as rs e m {ws} g h =
-    trans (step-run refl h)
-          (cong (λ z → let q = maybe′ (λ ws′ → let r = vopRun s ws′ (length rs) m in sets e rs (proj₁ r) , proj₂ r) (e , faultM m) z
-                       in vstate frm bl c (proj₁ q) (proj₂ q) sk) g)
-
-  -- a comparison's truth: `Output` its word made a tag, nothing else moved
-  nz-step : ∀ frm bl c sk d a (e : Env) m {w} → e a ≡ just w → LocState.halted (Mem.loc m) ≡ false
-          → stepS P (vstate frm bl (vnz d a ⨾ c) e m sk) ≡ vstate frm bl c (set e d (outOf (nzRun w m))) (nzRun w m) sk
-  nz-step frm bl c sk d a e m {w} g h =
-    trans (step-run refl h)
-          (cong (λ z → let q = maybe′ (λ x → set e d (outOf (nzRun x m)) , nzRun x m) (e , faultM m) z
-                       in vstate frm bl c (proj₁ q) (proj₂ q) sk) g)
 
   -- the int word's truth (definitional: `out-nz` is ungated, a register write)
 

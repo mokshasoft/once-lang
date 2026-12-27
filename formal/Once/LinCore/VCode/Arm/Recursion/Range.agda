@@ -13,13 +13,14 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat.Base using (ℕ; _≡ᵇ_)
-open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
+open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_; _∨_)
 open import Data.Maybe.Base using (Maybe; just; nothing; is-just)
 open import Data.Product.Base using (_,_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers; ret)
-open import Once.SigOp.Info using (SigOpSem; SigOpInfo; module SigOpInfo; mk-info'; blockV)
+open import Once.SigOp.Info using (SigOpSem; SigOpInfo; module SigOpInfo; mk-info'; blockV; primV)
+open import Once.Arith.Prim using (p-cmp)
 open import Once.Spec.Type using (Int; _*_; b-Int; b-*)
 open import Once.Arith.Machine.IR using (MArithIR; ainput; aadd; asub; amul; amod; shape-as-type; numtype-as-type)
 open import Once.Arith.Machine.Shape using (shape-int; shape-pair; here-int; go-fst; go-snd)
@@ -83,6 +84,23 @@ binView _ = nothing
 -- a sigop that is one
 binS : Sig → Bool
 binS s = is-just (binView (SigOpInfo.sem (Sig.info s)))
+
+-- (plan 0.159 height B H6) ★ an integer comparison: its operands integers, its answer a truth (a sum: no integer of
+-- its own, so no range fact), computed by the compare block (`Lower.cmpOf`, `opCode`'s compare branch)
+data IsCmp : ∀ {A B} → SigOpSem A B → Set where
+  is-cmp : ∀ o → IsCmp (primV (p-cmp o))
+
+cmpView : ∀ {A B} (e : SigOpSem A B) → Maybe (IsCmp e)
+cmpView (primV (p-cmp o)) = just (is-cmp o)
+{-# CATCHALL #-}
+cmpView _ = nothing
+
+cmpS : Sig → Bool
+cmpS s = is-just (cmpView (SigOpInfo.sem (Sig.info s)))
+
+-- a sigop whose operands' integers are words: a binary word op's, a comparison's
+rngS : Sig → Bool
+rngS s = binS s ∨ cmpS s
 
 -- the op's word at its operands, in their order
 binW : ∀ {A B} {e : SigOpSem A B} → IsBin e → ℕ → ℕ → ℕ

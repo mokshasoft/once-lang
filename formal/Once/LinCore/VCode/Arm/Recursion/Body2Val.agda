@@ -37,7 +37,7 @@ open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOut; module RecOut)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; Syms; σS; w-bt; nodeIn; module Induction)
 open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt)
-open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (BH; Mts; CV; cv[]; cv∷; toBH; rngL; Keyed; module XS; module CK; module SP)
+open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (BH; Mts; CV; cv[]; cv∷; toBH; rngL; splitOK; Keyed; module XS; module CK; module SP)
 import Once.LinCore.VCode.Arm.Recursion.NodeVal
 open import Once.LinCore.VCode.Arm.Recursion.NodeVal fmt ans bw using (FoldI; module FoldI)
 
@@ -74,7 +74,7 @@ module B2V (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
   -- ★ the node's values, at one node `(i₀ , p)` with R3's counter `n`, its expressions' values `avN` (`rets`: `mtsR`;
   -- a pick: a, b and c's)
   module At (i₀ : Id) (p : MV (LF∙ G (μt (Kone ⊕f G)))) (n : ℕ)
-            {avN : List (Σ LTy MV)} (eN : Mts (NVm.nodeSyms p n) nodes avN) (ky : Keyed (NVm.nodeSyms p n)) (rN : rngL nodes ≡ true)
+            {avN : List (Σ LTy MV)} (eN : Mts (NVm.nodeSyms p n) nodes avN) (ky : Keyed (NVm.nodeSyms p n)) (rN : splitOK TR.const TR.early nodes ≡ true)
             (nR : ℕ) (r0 : rngL (proj₂ TR.split) ≡ true) (r1 : rngL (proj₁ TR.split) ≡ true) where
     ss : Syms
     ss = NVm.nodeSyms p n
@@ -157,7 +157,7 @@ module B2V (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
   -- ★ the last cuts' values at every node: what a node function's stages are given (`rets`: R1r)
   R1F : List SV × List SV → ℕ → Set
   R1F cut1 nR = ∀ (i₀ : Id) (p : MV (LF∙ G (μt (Kone ⊕f G)))) (n : ℕ) {avN : List (Σ LTy MV)} (eN : Mts (NVm.nodeSyms p n) nodes avN) (ky : Keyed (NVm.nodeSyms p n))
-                  (rN : rngL nodes ≡ true) (r0 : rngL (proj₂ TR.split) ≡ true) (r1 : rngL (proj₁ TR.split) ≡ true)
+                  (rN : splitOK TR.const TR.early nodes ≡ true) (r0 : rngL (proj₂ TR.split) ≡ true) (r1 : rngL (proj₁ TR.split) ≡ true)
               → Σ (List (Σ LTy MV)) λ avL → At.X1.CutsR i₀ p n eN ky rN nR r0 r1 [] [] cut1 avL
 
   R1r : ∀ nR → R1F (TR.cutsK true 1 (TR.b₀ + nR) (proj₁ TR.split) []) nR

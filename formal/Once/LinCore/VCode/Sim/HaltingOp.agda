@@ -54,6 +54,7 @@ import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Machine.FrameCoversCode
 import Once.LinCore.VCode.Machine.OpRun
 import Once.LinCore.VCode.Sim.Step.Op
+import Once.LinCore.VCode.Machine.LoadCell
 
 module HO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -72,7 +73,8 @@ module HO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Machine.FrameCoversCode.F fmt bw {FS} ldConst fr using (FitS; module FitS; needS; needOpS; needOpS-nw)
   open FitS using (f-code)
   open Once.LinCore.VCode.Machine.OpRun.O fmt ans bw {FS} U wordOf ldConst using (halt-runV; halt-notW; HaltOut; module HaltOut)
-  open Once.LinCore.VCode.Sim.Step.Op.SO fmt ans bw {FS} ds f ldConst fr wordOf P using (op-step; vv-vw; logOf)
+  open Once.LinCore.VCode.Sim.Step.Op.SO fmt ans bw {FS} ds f ldConst fr wordOf P using (vv-vw; logOf)
+  open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (op-step)
 
   -- the op's code, either kind: its sigop first
   private
