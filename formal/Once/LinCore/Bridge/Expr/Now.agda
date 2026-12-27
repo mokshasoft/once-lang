@@ -107,7 +107,7 @@ LayerNu H (G₁ S⊕ G₂) (inj₁ x) = LayerNu H G₁ x
 LayerNu H (G₁ S⊕ G₂) (inj₂ y) = LayerNu H G₂ y
 LayerNu H (G₁ S⊗ G₂) (x , y)  = LayerNu H G₁ x × LayerNu H G₂ y
 
-open NowNu public
+open NowNu
 
 -- a stream by its grade
 NowStream : G.Finite → (F : I.IRFunctor) → ⟦ I.ν-type F ⟧ᴰᴵ → Set
@@ -164,7 +164,7 @@ module _ (ρ : CallEnv) where
   record NowT {X Y : IRTy} (gx : Gr X) (gy : Gr Y) (t : M.IR X Y) : Set where
     constructor nowT
     field at : ∀ x → Now X gx x → NowR Y gy (evalᴰ fmt ρ t x)
-  open NowT public
+  open NowT
 
   now-id : ∀ {A} {g : Gr A} → NowT g g (M.id {A})
   now-id = nowT λ x n → x , ≈-refl , n

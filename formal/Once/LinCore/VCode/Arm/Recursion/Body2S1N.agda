@@ -65,6 +65,7 @@ open import Once.LinCore.VCode.Arm.Recursion.NodeCode fmt bw using (module NC)
 open import Once.LinCore.VCode.Machine.LoadCell fmt ans bw using (module L)
 open import Once.LinCore.VCode.Arm.Recursion.Expr fmt ans bw using (module EX)
 import Once.LinCore.VCode.Arm.Monoid.Loop
+import Once.LinCore.VCode.Arm.Recursion.SunkWords
 import Once.LinCore.VCode.Arm.Recursion.NodeRun
 import Once.LinCore.VCode.Arm.Recursion.NodeVal
 import Once.LinCore.VCode.Arm.Recursion.Slots
@@ -325,7 +326,7 @@ module B2S1N {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
             mts-nil (d Mts.∷ ds) (r Data.List.Relation.Unary.All.∷ rs) =
               Once.LinCore.VCode.Arm.Recursion.Fold0.F0.Fold.nilOf-mt fmt ans bw (σS ss) U ncty own x wC 1 (i ∷ l ∷ []) g nils nodes 1 d hN RS r Mts.∷ mts-nil ds rs
 
-            Pr : Once.LinCore.VCode.Arm.Recursion.Sunk.SL.Ld.Words.WPre fmt ans bw {FS} U ncty wordOf ldConst fr Pv own x wC 1 (i ∷ l ∷ []) g nils nodes
+            Pr : Once.LinCore.VCode.Arm.Recursion.SunkWords.SW.Words.WPre fmt ans bw {FS} U ncty wordOf ldConst fr Pv own x wC 1 (i ∷ l ∷ []) g nils nodes
                    frc ci (NF.fw fG FI own g x i l nils nodes tl lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) eE aEq N n xw) []
                    lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss rn₀ Rd1 e m (frc + wC) []
             Pr = record

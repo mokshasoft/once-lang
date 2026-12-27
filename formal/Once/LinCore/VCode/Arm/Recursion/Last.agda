@@ -39,7 +39,7 @@ open import Once.LinCore.CoreOpt.IsMul fmt using (IsMul; mul-01; mul-10; isMul-i
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAddSem; isMulSem)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
-open import Once.LinCore.VCode.Arm.Recursion.Expr fmt ans bw using (add-comm; mul-comm)
+open import Once.LinCore.VCode.Arm.Recursion.OpView fmt ans bw using (add-comm; mul-comm)
 open import Once.LinCore.VCode.Arm.Recursion.Fold0 fmt ans bw using (∧₁)
 
 module FL (σ : Asg) (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)

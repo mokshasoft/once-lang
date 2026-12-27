@@ -387,7 +387,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
         ref-s (x-plain (p-op _))        = tt
         ref-s (x-plain p-sv)            = tt
         ref-s (x-tag _ _)               = tt
-        ref-s (x-code {ℓ = ℓ} (w , _) _)      = found′ (e-thunk ℓ) (proj₂ (Known.code w))
+        ref-s (x-code {ℓ = ℓ} (w , _) _)      = found′ (e-thunk ℓ) (proj₂ (Made.code (Known.is w)))
         ref-s (x-alloc _ _ _)           = tt
         ref-s (x-free _ _ _)                = tt
         ref-s (x-chain _ _ _)               = tt

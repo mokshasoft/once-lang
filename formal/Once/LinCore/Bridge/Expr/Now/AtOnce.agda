@@ -228,7 +228,7 @@ module AtOnce (ρ : CallEnv) (am : M.AllocMode) {Ps : CanonicalName → Type →
 
   pf-ref : ∀ {m} {A B : Ty m} → Total A → {t : M.IR I.Unit ⌊ A ⇒[ G.mk-kind G.Many G.pure ] B ⌋}
          → Nw.NowT ρ tt (Nw.gr (A ⇒[ G.mk-kind G.Many G.pure ] B)) t → PF t
-  pf-ref {A = A} {B} ta n = pf-of {A = A} {B = B} ta (Nw.at n tt tt)
+  pf-ref {A = A} {B} ta n = pf-of {A = A} {B = B} ta (Nw.NowT.at n tt tt)
 
 
   im-I : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} → Im e → Refs Ps Pc Pc e → PI (elaborate am e)

@@ -55,6 +55,7 @@ import Once.LinCore.VCode.Arm.Recursion.NodeRun
 import Once.LinCore.VCode.Arm.Recursion.BodyBase
 import Once.LinCore.VCode.Arm.Recursion.Slots
 import Once.LinCore.VCode.Arm.Recursion.Sunk
+import Once.LinCore.VCode.Arm.Recursion.SunkWords
 import Once.LinCore.VCode.Arm.Recursion.Join
 import Once.LinCore.VCode.Arm.Recursion.Expr
 import Once.LinCore.VCode.Arm.Recursion.ChildCall
@@ -82,6 +83,7 @@ module B2J1 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (ld-step; ldM; LitOK)
   open Once.LinCore.VCode.Arm.Recursion.Expr.EX fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (OpC; plainE; BelowE)
   module SLM = Once.LinCore.VCode.Arm.Recursion.Sunk.SL fmt ans bw {FS} U ncty wordOf ldConst fr Pv
+  module SWM = Once.LinCore.VCode.Arm.Recursion.SunkWords.SW fmt ans bw {FS} U ncty wordOf ldConst fr Pv
   module JNM = Once.LinCore.VCode.Arm.Recursion.Join.JN fmt ans bw {FS} U ncty wordOf ldConst fr Pv
   open SLM using (RO; VWs; ro-kept; ro-hlt; ro-trans; ro-ld)
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (Freed; module Freed; Cells; serials; brt-step; jump-eq; jmp-step; mov-step; step+; freed-nil)
@@ -122,7 +124,7 @@ module B2J1 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
         ----------------------------------------------------------------
         module NilP1 (ci : Id) (fw : ℕ → W) (FA : List ℕ) (ss : Syms) (Rd : ℕ → Set) where
           module P = JNM.Path own x wC 1 (i ∷ l ∷ []) g nils nodes frc ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss rn₀ Rd
-          module Wd = SLM.Ld.Words own x wC 1 (i ∷ l ∷ []) g nils nodes frc ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss rn₀ Rd
+          module Wd = SWM.Words own x wC 1 (i ∷ l ∷ []) g nils nodes frc ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss rn₀ Rd
 
           nilRun1 : ∀ stF xw avs (e : Env) m → Wd.WPre e m (frc + wC) [] → e x ≡ just xw
                   → Mts ss (map (TR.nilOf 1) (proj₂ cut1)) avs → All (λ e → plainE e ≡ true) (map (TR.nilOf 1) (proj₂ cut1))
@@ -193,7 +195,7 @@ module B2J1 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
         ----------------------------------------------------------------
         module AfterP1 (ci : Id) (fw : ℕ → W) (FA : List ℕ) (ss : Syms) (Rd : ℕ → Set) where
           module P = JNM.Path own x wC 1 (i ∷ l ∷ []) g nils nodes TR.sym ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss fs₁ Rd
-          module Wd = SLM.Ld.Words own x wC 1 (i ∷ l ∷ []) g nils nodes TR.sym ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss fs₁ Rd
+          module Wd = SWM.Words own x wC 1 (i ∷ l ∷ []) g nils nodes TR.sym ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss fs₁ Rd
 
           K1 : VCode ℕ
           K1 = jmp (TR.joinL 1 (proj₁ (proj₂ j₁))) []
@@ -244,7 +246,7 @@ module B2J1 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
         -- ★ BLOCK 5: the rest's words over the held names and the join's (`rn₀ ++ t1`), to the `ret` of their names
         ----------------------------------------------------------------
         module RetP (ci : Id) (fw : ℕ → W) (FA : List ℕ) (ss : Syms) (Rd : ℕ → Set) where
-          module Wd = SLM.Ld.Words own x wC 1 (i ∷ l ∷ []) g nils nodes TR.sym ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss (rn₀ ++ t1) Rd
+          module Wd = SWM.Words own x wC 1 (i ∷ l ∷ []) g nils nodes TR.sym ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss (rn₀ ++ t1) Rd
 
           rn₁ : List ℕ
           rn₁ = proj₁ (proj₂ (proj₂ (proj₂ j₁)))

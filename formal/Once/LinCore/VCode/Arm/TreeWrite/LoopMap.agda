@@ -6,7 +6,8 @@
 -- fuel, as the owned sum's (`TreeWalk.LoopOwn.LO.Loop`), over a meaning of the node's writes (`LoopSetup.Meaning`):
 -- a tree's run from its block to the pop block leaves the heap as it was off the tree's blocks and the tree's answer
 -- related there (`run-tree`); the pending trees' runs each theirs (`run-list`). A node's run is its block's
--- (`NodeMap.NM.Node.node-map`: the node's own words written, its children pushed), its first child's, its pushed
+-- (`NodeMap.NM.Node.node-mapG`: the node's own words written and its moved children's, its children pushed, each slot's
+-- child the one at its source field: the walked children `Walked.walk`, a permutation of the node's), its first child's, its pushed
 -- children's; the blocks apart (`Unique`), so a run's writes miss the node's cell and the trees met before
 -- (`FreeKeepsWords.vv-frame`).
 ------------------------------------------------------------------------
@@ -25,6 +26,10 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 import Data.List.Relation.Unary.AllPairs
 open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; ↭-sym; ↭-trans; ↭-reflexive)
+import Data.List.Relation.Binary.Permutation.Propositional
+import Data.List.Membership.Propositional.Properties
+import Data.Sum
+open import Once.LinCore.VCode.Arm.TreeWrite.Walked using (PW; pw[]; pw∷; find; walk; walk-↭; pw-walk)
 import Data.List.Relation.Binary.Permutation.Propositional.Properties
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -50,6 +55,8 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; VCode; vl
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW; ordW)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; lay-null)
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
+open import Once.LinCore.VCode.Arm.TreeWrite.CopyStatic fmt ans bw using (kids-uniq)
+open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (module SlotsOf)
 open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs; uniq-↭; uniq-l; uniq-hd)
 open import Once.LinCore.VCode.Arm.TreeWrite.LoopSetup fmt ans bw using (module LM; sep; uniqR; mp; inL; inR)
 import Once.LinCore.VCode.Arm.Recursion.Push
@@ -57,6 +64,7 @@ import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Arm.TreeWalk.NodeLent
 import Once.LinCore.VCode.Arm.TreeWalk.NodeOwn
 import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
+import Once.LinCore.VCode.Arm.TreeWrite.ChildK
 import Once.LinCore.VCode.Arm.TreeWrite.Waits
 import Once.LinCore.VCode.Arm.TreeWrite.Writes
 import Once.LinCore.VCode.Arm.TreeWrite.NodeMap
@@ -88,22 +96,23 @@ module LR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open Code C
     open Setup S
     open Loop S θ hp₀ al₀
-    open SM fG using (T; sz; szL; szs)
+    open SM fG using (sz; szL; szs; szs-↭)
+    open SlotsOf {G} using (T)
     open SM.LayerSem LS using (kidsN; syms; kids-len; sz-kids)
-    open TCs fG using (cs; csL; css)
+    open TCs fG using (cs; csL; css; css-↭)
     open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW; isNil; pushK; stkW; KidsAt; ka∷; ka[])
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG LS using (TV; n; ks)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (tag-tree; steps-∘; pop-runL)
     module NMN = Once.LinCore.VCode.Arm.TreeWrite.NodeMap.NM.Node fmt ans bw {FS} U ncty wordOf ldConst fr P {G} lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀})
                    frm bl st x wC p qs fs n ks popL 1 waitL
-    open NMN using (NOut; module NOut; node-map)
+    open NMN using (NOut; module NOut; node-mapG)
 
     module At {B : LTy} (θ′ : Id → ℕ) (ansOf : MV T × ℕ → MV B) (Good : MV T × ℕ → Set) (Mn : Meaning θ′ ansOf Good)
               (endL : ℕ) (endC : VCode ℕ)
               (bp : blockAt bl popL ≡ just (vblock [] (vpop x ⨾ brt x endL [] 1 []))) (bh : blockAt bl 1 ≡ just (vblock [] nodeC))
               (be : blockAt bl endL ≡ just (vblock [] endC))
               (wb : Once.LinCore.VCode.Arm.TreeWrite.Waits.AW.Wait.WB fmt ans bw {FS} U ncty wordOf ldConst fr P {G}
-                      frm bl st x (TreeNames.t x) wC (vld x x (cellOff wC p) ⨾ brt x popL [] 1 []) waitL qs)
+                      frm bl st x (TreeNames.t x) wC (Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK.ckI fmt bw U ncty x wC p qs fs x p ⨾ brt x popL [] 1 []) (Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK.ckI fmt bw U ncty x wC p qs fs) waitL qs)
               (kidP : TreeWrite.kid x wC p qs fs p ≡ true) (kidQ : ∀ {q} → q ∈ qs → TreeWrite.kid x wC p qs fs q ≡ true)
               (a₀ : AllocState {FS}) (M₀ : ℕ → Bool)
               (live : ∀ y → AllocState.freed al₀ y ≡ false → M₀ y ≡ false)
@@ -134,6 +143,18 @@ module LR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       ka-at : ∀ {hp hp′ ci qs′ ks′} → (∀ k → hp′ (cellLoc ci k) ≡ hp (cellLoc ci k)) → KidsAt hp ci θ wC qs′ ks′ → KidsAt hp′ ci θ wC qs′ ks′
       ka-at q ka[]      = ka[]
       ka-at q (ka∷ h K) = ka∷ (trans (q _) h) (ka-at q K)
+
+      -- (the children at their fields, a fact pointwise: walked as `Walked` walks)
+      KP : Heap → Id → ℕ → MV T × ℕ → Set
+      KP hp ci q v = hp (cellLoc ci (cellOff wC q)) ≡ just (treeW θ (proj₁ v))
+
+      ka-pw : ∀ {hp ci qs′ ks′} → KidsAt hp ci θ wC qs′ ks′ → PW (KP hp ci) qs′ ks′
+      ka-pw ka[]      = pw[]
+      ka-pw (ka∷ h K) = pw∷ h (ka-pw K)
+
+      pw-ka : ∀ {hp ci qs′ ks′} → PW (KP hp ci) qs′ ks′ → KidsAt hp ci θ wC qs′ ks′
+      pw-ka pw[]      = ka[]
+      pw-ka (pw∷ h K) = ka∷ h (pw-ka K)
 
       tr-∘ : ∀ a b (σ τ : VState) → stepsS P a σ ≡ τ → Tr a σ → Tr b τ → Tr (a + b) σ
       tr-∘ a b σ τ q Ta Tb = tr-+ {a} {b} {σ} Ta (subst (Tr b) (sym q) Tb)
@@ -178,15 +199,30 @@ module LR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           ci = place θ i
           ok = m-ok vvp at nv
           wr = NA.WS.wrs ok
+          src′ : ℕ → ℕ
+          src′ = TreeWrite.src x wC p qs fs
+          -- ★ the walked children: slot q walks the child at field src q (a map: its own)
+          Wk : List (MV T × ℕ)
+          Wk = walk kp (p ∷ qs) (kp ∷ kq) (map src′ (p ∷ qs))
+          kw : MV T × ℕ
+          kw = find kp (p ∷ qs) (kp ∷ kq) (src′ p)
+          kws : List (MV T × ℕ)
+          kws = walk kp (p ∷ qs) (kp ∷ kq) (map src′ qs)
+          lenK : length (p ∷ qs) ≡ length (kp ∷ kq)
+          lenK = trans (cong length kE) (trans (kids-len pv nv) (cong length kN))
+          WP : Wk ↭ kp ∷ kq
+          WP = walk-↭ kp (p ∷ qs) (kp ∷ kq) (map src′ (p ∷ qs)) (subst Unique (sym kE) (kids-uniq G 0)) lenK perm
           A Bq : List Id
-          A = cs (proj₁ kp)
-          Bq = css kq
-          CK : csL fG pv ≡ A ++ Bq
-          CK = trans (csK pv nv) (cong css kN)
+          A = cs (proj₁ kw)
+          Bq = css kws
+          CK : csL fG pv ↭ A ++ Bq
+          CK = ↭-trans (↭-reflexive (trans (csK pv nv) (cong css kN))) (css-↭ (↭-sym WP))
+          CKi : i ∷ csL fG pv ↭ i ∷ (A ++ Bq)
+          CKi = Data.List.Relation.Binary.Permutation.Propositional.prep i CK
           U0′ : Unique (θ i ∷ map θ (A ++ Bq))
-          U0′ = subst (λ c → Unique (map θ (i ∷ c))) CK U0
+          U0′ = uniq-↭ U0 (PP′.map⁺ θ CKi)
           ag′ : Agr (i ∷ (A ++ Bq)) m
-          ag′ = subst (λ c → Agr (i ∷ c) m) CK ag
+          ag′ hl hm = ag hl (PP′.∈-resp-↭ (PP′.map⁺ θ (↭-sym CKi)) hm)
           NI : All (λ b → ¬ θ i ≡ b) (map θ (A ++ Bq))
           NI = uniq-hd U0′
           UAB : Unique (map θ A ++ map θ Bq)
@@ -197,43 +233,51 @@ module LR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           KAll = NA.ND.kids-at p qs kE (kids-len pv nv)
           KA : KidsAt hp₀ ci θ wC (p ∷ qs) (kp ∷ kq)
           KA = subst (KidsAt hp₀ ci θ wC (p ∷ qs)) kN (proj₁ KAll)
-          AL : All (TV θ hp₀ al₀) (kp ∷ kq)
-          AL = subst (All (TV θ hp₀ al₀)) kN (proj₂ KAll)
-          GL : All Good (kp ∷ kq)
-          GL = subst (All Good) kN (m-kids i pv nv gd)
-          KAm : KidsAt (hpOf m) ci θ wC (p ∷ qs) (kp ∷ kq)
-          KAm = ka-at agI KA
+          AL : All (TV θ hp₀ al₀) Wk
+          AL = PP′.All-resp-↭ (↭-sym WP) (subst (All (TV θ hp₀ al₀)) kN (proj₂ KAll))
+          GL : All Good Wk
+          GL = PP′.All-resp-↭ (↭-sym WP) (subst (All Good) kN (m-kids i pv nv gd))
+          KAw : KidsAt hp₀ ci θ wC (map src′ (p ∷ qs)) Wk
+          KAw = pw-ka (pw-walk kp (map src′ (p ∷ qs)) (ka-pw KA) (λ ym → PP′.∈-resp-↭ perm ym))
+          KAm : KidsAt (hpOf m) ci θ wC (map src′ (p ∷ qs)) Wk
+          KAm = ka-at agI KAw
           bs-eq : ∀ y → AllocState.block-size (Mem.alloc m) y ≡ AllocState.block-size al₀ y
           bs-eq y = trans (cong (λ a → AllocState.block-size a y) (Stk.al St)) (trans (size-enterN {G} (length rs) a₀ y) (size y))
           L : List (MV T × ℕ)
-          L = pushK kq []
-          O : NOut nodeC e₀ m popC nodeC (proj₁ kp) θ a₀ M₀ (stkW θ L ++ rs) wr NA.WS.wrH
-          O = subst (λ c → NOut c e₀ m popC nodeC (proj₁ kp) θ a₀ M₀ (stkW θ L ++ rs) wr NA.WS.wrH) (sym nodeE)
-                (node-map ci NA.ND.H R (syms pv nv) NA.ND.sym-ok rown ipl ws ok c₀ goE flc wb popC nodeC bp bh kidP kidQ
-                   e₀ m θ [] rs kq (proj₁ kp) ex (λ jm → trans (agI _) (NA.ND.hO (rown jm)))
+          L = pushK kws []
+          wrm : List (ℕ × W)
+          wrm = wr ++ NA.WS.mvW NA.WS.mvI
+          O : NOut nodeC e₀ m popC nodeC (proj₁ kw) θ a₀ M₀ (stkW θ L ++ rs) wrm NA.WS.wrH
+          O = subst (λ c → NOut c e₀ m popC nodeC (proj₁ kw) θ a₀ M₀ (stkW θ L ++ rs) wrm NA.WS.wrH) (sym nodeE)
+                (node-mapG ci NA.ND.H R (TreeWrite.moved x wC p qs fs) (syms pv nv) NA.ND.sym-ok rown
+                   (λ jm → Data.List.Membership.Propositional.Properties.∈-map⁺ src′ jm) mvlt ws ok c₀ goE flc wb popC nodeC bp bh kidP kidQ
+                   e₀ m θ [] rs kws (proj₁ kw) ex
+                   (λ jm → trans (agI _) (Data.Sum.[ (λ m′ → NA.ND.hO (rown m′)) , (λ m′ → NA.ND.hW (mvlt m′)) ]′
+                                                    (Data.List.Membership.Propositional.Properties.∈-++⁻ R jm)))
                    (trans (cong (λ a → AllocState.freed a (θ i)) (Stk.al St)) (live (θ i) (proj₁ lb)))
                    (λ mem → subst (cellOff wC _ <_) (sym (trans (bs-eq (θ i)) (proj₁ (proj₂ lb)))) (m-bnd mem))
+                   (λ mem → subst (cellOff wC _ <_) (sym (trans (bs-eq (θ i)) (proj₁ (proj₂ lb)))) (mvB mem))
                    (ka-tl KAm) (ka-hd KAm) St)
           m₁ : Mem
           m₁ = NOut.m′ O
           -- the node's writes miss every other block
           wmiss : ∀ hl → ¬ ref-of {FS} hl ≡ θ i → hpOf m₁ hl ≡ hpOf m hl
-          wmiss hl ne = trans (NOut.heap O hl) (NA.WS.wrH-miss (hpOf m) wr hl (λ _ eq → ne (sym (cong (ref-of {FS}) eq))))
-          LE : sz (proj₁ kp) + szs kq ≤ f
-          LE = subst (_≤ f) (trans (sz-kids pv nv) (cong szs kN)) le
-          IH1 : Out (if isNil (proj₁ kp) then popC else nodeC) (NOut.e′ O) m₁ (stkW θ L ++ rs) A (λ h → AnsV h kp)
-          IH1 = rt kp (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (sz (proj₁ kp)) (szs kq)) LE)
+          wmiss hl ne = trans (NOut.heap O hl) (NA.WS.wrH-miss (hpOf m) wrm hl (λ _ eq → ne (sym (cong (ref-of {FS}) eq))))
+          LE : sz (proj₁ kw) + szs kws ≤ f
+          LE = subst (_≤ f) (trans (sz-kids pv nv) (trans (cong szs kN) (szs-↭ (↭-sym WP)))) le
+          IH1 : Out (if isNil (proj₁ kw) then popC else nodeC) (NOut.e′ O) m₁ (stkW θ L ++ rs) A (λ h → AnsV h kw)
+          IH1 = rt kw (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (sz (proj₁ kw)) (szs kws)) LE)
                   (Data.List.Relation.Unary.All.head AL) (Data.List.Relation.Unary.All.head GL) (NOut.e′ O) m₁ (stkW θ L ++ rs) (uniq-l (map θ A) (map θ Bq) UAB)
                   (NOut.xE O) (λ hl hm → trans (wmiss hl (λ eq → Data.List.Relation.Unary.All.lookup NI (inL θ A Bq hm) (sym eq))) (ag′ hl (there (inL θ A Bq hm)))) (NOut.stk O)
           PK : css L ↭ Bq
-          PK = ↭-trans (css-pushK kq []) (↭-reflexive (Data.List.Properties.++-identityʳ Bq))
+          PK = ↭-trans (css-pushK kws []) (↭-reflexive (Data.List.Properties.++-identityʳ Bq))
           m₂ : Mem
           m₂ = Out.m′ IH1
           IH2 : Out popC (Out.e′ IH1) m₂ rs (css L) (λ h → All (AnsV h) L)
           IH2 = rl L rs
-                  (subst (_≤ f) (sym (trans (szs-pushK kq []) (Data.Nat.Properties.+-identityʳ (szs kq))))
-                         (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n+m (szs kq) (sz (proj₁ kp))) LE))
-                  (pushK-all kq [] (Data.List.Relation.Unary.All.tail AL) []) (pushK-all kq [] (Data.List.Relation.Unary.All.tail GL) []) (pushK-nd kq [] [])
+                  (subst (_≤ f) (sym (trans (szs-pushK kws []) (Data.Nat.Properties.+-identityʳ (szs kws))))
+                         (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n+m (szs kws) (sz (proj₁ kw))) LE))
+                  (pushK-all kws [] (Data.List.Relation.Unary.All.tail AL) []) (pushK-all kws [] (Data.List.Relation.Unary.All.tail GL) []) (pushK-nd kws [] [])
                   (Out.e′ IH1) m₂ (uniq-↭ (uniqR (map θ A) UAB) (PP′.map⁺ θ (↭-sym PK)))
                   (λ hl hm → let hb = PP′.∈-resp-↭ (PP′.map⁺ θ PK) hm in
                      trans (Out.off IH1 hl (λ ha → sep (map θ A) UAB ha hb refl)) (trans (wmiss hl (λ eq → Data.List.Relation.Unary.All.lookup NI (inR θ A Bq hb) (sym eq))) (ag′ hl (there (inR θ A Bq hb)))))
@@ -241,24 +285,24 @@ module LR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           h₃ : Heap
           h₃ = hpOf (Out.m′ IH2)
           -- the answers: the first child's kept through the others' writes, nil's, the pushed ones'
-          a1 : AnsV h₃ kp
-          a1 = vv-frame {θ′} (frm-of (map θ (css L)) (Out.off IH2)) (off-ans kp (Data.List.Relation.Unary.All.head GL) (map θ (css L)) (λ ba bl′ → sep (map θ A) UAB ba (PP′.∈-resp-↭ (PP′.map⁺ θ PK) bl′) refl)) (Out.got IH1)
-          aq : All (AnsV h₃) kq
-          aq = proj₁ (pushK-back (λ j nv′ g → m-nil j nv′ h₃ g) kq [] (Data.List.Relation.Unary.All.tail GL) (Out.got IH2))
-          cellE : ∀ k → h₃ (cellLoc ci k) ≡ NA.WS.wrH hp₀ wr (cellLoc ci k)
+          a1 : AnsV h₃ kw
+          a1 = vv-frame {θ′} (frm-of (map θ (css L)) (Out.off IH2)) (off-ans kw (Data.List.Relation.Unary.All.head GL) (map θ (css L)) (λ ba bl′ → sep (map θ A) UAB ba (PP′.∈-resp-↭ (PP′.map⁺ θ PK) bl′) refl)) (Out.got IH1)
+          aq : All (AnsV h₃) kws
+          aq = proj₁ (pushK-back (λ j nv′ g → m-nil j nv′ h₃ g) kws [] (Data.List.Relation.Unary.All.tail GL) (Out.got IH2))
+          cellE : ∀ k → h₃ (cellLoc ci k) ≡ NA.WS.wrH hp₀ wrm (cellLoc ci k)
           cellE k = trans (Out.off IH2 _ (λ bm → Data.List.Relation.Unary.All.lookup NI (inR θ A Bq (PP′.∈-resp-↭ (PP′.map⁺ θ PK) bm)) refl))
-                     (trans (Out.off IH1 _ (λ bm → Data.List.Relation.Unary.All.lookup NI (inL θ A Bq bm) refl)) (trans (NOut.heap O _) (NA.WS.wrH-pt wr _ (agI k))))
+                     (trans (Out.off IH1 _ (λ bm → Data.List.Relation.Unary.All.lookup NI (inL θ A Bq bm) refl)) (trans (NOut.heap O _) (NA.WS.wrH-pt wrm _ (agI k))))
           ANS : AnsV h₃ (mmu i (minr pv) , nv)
-          ANS = m-node vvp at nv h₃ gd cellE (subst (All (AnsV h₃)) (sym kN) (a1 ∷ aq))
+          ANS = m-node vvp at nv h₃ gd cellE (subst (All (AnsV h₃)) (sym kN) (PP′.All-resp-↭ WP (a1 ∷ aq)))
           OFF : ∀ hl → ¬ ref-of {FS} hl ∈ map θ (cs (mmu i (minr pv))) → h₃ hl ≡ hpOf m hl
           OFF hl nm = trans (Out.off IH2 hl (λ bm → n′ (there (inR θ A Bq (PP′.∈-resp-↭ (PP′.map⁺ θ PK) bm)))))
                         (trans (Out.off IH1 hl (λ bm → n′ (there (inL θ A Bq bm)))) (wmiss hl (λ eq → n′ (here eq))))
             where
               n′ : ¬ ref-of {FS} hl ∈ map θ (i ∷ (A ++ Bq))
-              n′ mm = nm (subst (λ c → ref-of {FS} hl ∈ map θ (i ∷ c)) (sym CK) mm)
+              n′ mm = nm (PP′.∈-resp-↭ (PP′.map⁺ θ (↭-sym CKi)) mm)
           σ₀ σ₁ σ₂ σ₃ : VState
           σ₀ = vstate frm bl nodeC e₀ m st
-          σ₁ = vstate frm bl (if isNil (proj₁ kp) then popC else nodeC) (NOut.e′ O) m₁ st
+          σ₁ = vstate frm bl (if isNil (proj₁ kw) then popC else nodeC) (NOut.e′ O) m₁ st
           σ₂ = vstate frm bl popC (Out.e′ IH1) m₂ st
           σ₃ = vstate frm bl popC (Out.e′ IH2) (Out.m′ IH2) st
           NN : ℕ

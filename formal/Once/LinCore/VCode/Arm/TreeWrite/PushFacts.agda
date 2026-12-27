@@ -37,6 +37,7 @@ open import Once.LinCore.Core.Values fmt bw using (MV; mmu; minl; minr; mone)
 open import Once.LinCore.VCode.Syntax fmt using (VFun)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat)
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
+open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (module SlotsOf)
 open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs)
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 
@@ -50,7 +51,8 @@ private
 module PF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (P : List (VFun ℕ)) {G : LF} (fG : Flat G) where
-  open SM fG using (T; sz; szs)
+  open SM fG using (sz; szs)
+  open SlotsOf {G} using (T)
   open TCs fG using (cs; css)
   open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (isNil; pushK)
 

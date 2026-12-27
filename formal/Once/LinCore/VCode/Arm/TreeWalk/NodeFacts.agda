@@ -77,7 +77,7 @@ module NF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open VRelW {FS} U wordOf using (VV; place)
   open CellAt {FS} U ncty wordOf using (at-ord)
   open View {FS} U wordOf {G} fG using (SWs; vv-slots; sws-nth)
-  open SM fG using (T; slots)
+  open SlotsOf {G} using (T; slots)
   open SM.LayerSem LS using (kidsN; syms; sym-field; kid-slot)
   open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW; kid-word; KidsAt; ka[]; ka∷)
   open Once.LinCore.VCode.Arm.TreeWalk.TermRun.TM fmt ans bw {FS} U ncty wordOf ldConst fr P using (OwnF)
@@ -126,6 +126,10 @@ module NF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       -- ★ a word field's word at its offset
       hO : ∀ {j} → OwnF ks n j → hp₀ (cellLoc ci (cellOff wC j)) ≡ just (H j)
       hO {j} ow = let (w , q) = nth-some wp j (own-lt ow) in trans (at-wp q) (cong just (sym (H-at q)))
+
+      -- ★ any field's word at its offset (a child moved by a mirror is loaded too)
+      hW : ∀ {j} → j < n → hp₀ (cellLoc ci (cellOff wC j)) ≡ just (H j)
+      hW {j} lt = let (w , q) = nth-some wp j (subst (j <_) (trans nE (sym wl)) lt) in trans (at-wp q) (cong just (sym (H-at q)))
 
       -- ★ a word field's symbol stands for the word there
       sym-ok : ∀ {k b h} → (k , (b , h)) ∈ syms pv nv → OwnF ks n k → H k ≡ wordOf {b} h

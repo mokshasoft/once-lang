@@ -6,8 +6,9 @@
 -- IN PLACE. The owned map's node block, after its fields are loaded (`TreeWalk.Loads`): each own word it changes
 -- (`Lowering.TreeWrite.changed`), its expression's code (`svCE` at the fields' names) run by
 -- `Arm.Recursion.Expr.EX.Run.xrun` at the loaded fields' symbols (`TreeWalk.Own.keepS`, as `TreeWalk.TermRun`), its word
--- stored at the field's offset (`TreeWrite.put`); a map moves no child, so `goW`'s code is these alone
--- (`writes-run`): the cell's changed words written (`wrH`), every name below the first fresh one kept.
+-- stored at the field's offset (`TreeWrite.put`); then each moved child's field stored from its source field's name
+-- (`goW []`, `moves-run`: a map moves none, a mirror swaps two) (`writes-run`): the cell's changed words written, then
+-- the moves (`wrH`), every name below the first fresh one kept.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -26,8 +27,11 @@ import Data.List.Relation.Unary.All
 import Data.List.Membership.Propositional.Properties
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 import Data.Empty
+import Data.Sum.Base
 open import Relation.Nullary using (¬_)
 import Relation.Nullary.Decidable.Core
+import Data.Unit.Base
+import Data.Bool.Base
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
@@ -72,7 +76,7 @@ module WR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Arm.Recursion.Expr.EX fmt ans bw {FS} U ncty wordOf ldConst fr P
     using (plainE; BelowE; EnvS; XOut; module XOut; seqI-++; gets-inv; OpC; module Run)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (LitOK; st-step; inb; stM; wh-miss; wh-hit)
-  open Once.LinCore.VCode.Arm.TreeWalk.TermRun.TM fmt ans bw {FS} U ncty wordOf ldConst fr P using (OwnF; hd-eq; vw-base)
+  open Once.LinCore.VCode.Arm.TreeWalk.TermRun.TM fmt ans bw {FS} U ncty wordOf ldConst fr P using (OwnF; own-lt; hd-eq; vw-base)
   open Lowering U ncty using (svCE; envF; seqI; module TreeWrite; module TreeNames)
   open EC U ncty using (svCE-own)
 
@@ -82,9 +86,6 @@ module WR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   private
     ∧-l : ∀ {a b} → a ∧ b ≡ true → a ≡ true
     ∧-l {true} _ = refl
-
-    own-lt : ∀ {ks n k} → OwnF ks n k → k < n
-    own-lt {ks} {n} {k} o = Data.Nat.Properties.<ᵇ⇒< k n (subst Data.Bool.Base.T (sym (∧-l o)) _)
 
   -- `x` the node, `i` its cell, `H` its words, `R` the fields loaded, `ss` the node's own symbols
   module Words (lok : LitOK) (oV : OpC) (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp)
@@ -181,14 +182,14 @@ module WR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       wrH-hit (writeHeapMem hp (cellLoc i (off j′)) w′) ws us m
 
     -- ★ what the writes' run gives
-    record WOut (code : List (VIns ℕ)) (K : VCode ℕ) (e₀ : Env) (m₀ : Mem) (c : ℕ) {ws} (ok : WOk ws) : Set where
+    record WOut (code : List (VIns ℕ)) (K : VCode ℕ) (e₀ : Env) (m₀ : Mem) (c : ℕ) {ws} (ok : WOk ws) (mv : List (ℕ × W)) : Set where
       field
         N     : ℕ
         e′    : Env
         m′    : Mem
         run   : stepsS P N (vstate frm bl (seqI code K) e₀ m₀ st) ≡ vstate frm bl K e′ m′ st
         keepE : ∀ y → y < c → e′ y ≡ e₀ y
-        heap  : ∀ l → LocState.heapMem (Mem.loc m′) l ≡ wrH (LocState.heapMem (Mem.loc m₀)) (wrs ok) l
+        heap  : ∀ l → LocState.heapMem (Mem.loc m′) l ≡ wrH (LocState.heapMem (Mem.loc m₀)) (wrs ok ++ mv) l
         al    : Mem.alloc m′ ≡ Mem.alloc m₀
         hlt   : LocState.halted (Mem.loc m′) ≡ false
         log   : LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc m₀)
@@ -212,8 +213,79 @@ module WR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     put-inv j (just (is , v ∷ w ∷ ws , c′)) k ()
     put-inv j nothing k ()
 
-    -- a map moves no child: the moves' code is empty
-    moves-none : all (λ j → src j ≡ᵇ j) (p ∷ qs) ≡ true → filterᵇ (λ j → not (src j ≡ᵇ j)) (p ∷ qs) ≡ []
+    -- ★ the moves: each moved child's field (`mvI`), stored from its source field's name, its word the source's
+    mvI : List ℕ
+    mvI = filterᵇ (λ j → not (src j ≡ᵇ j)) (p ∷ qs)
+
+    mvW : List ℕ → List (ℕ × W)
+    mvW = map (λ j → j , H (src j))
+
+    private
+      F : List ℕ → List ℕ
+      F = filterᵇ (λ j → not (src j ≡ᵇ j))
+
+      t≢f′ : true ≡ false → Data.Empty.⊥
+      t≢f′ ()
+
+      not-T : ∀ b → Data.Bool.Base.T (not b) → b ≡ false
+      not-T false _ = refl
+
+    -- (a moved field is moved; a moved child is among the moves)
+    fb-src : ∀ js {j} → j ∈ F js → (src j ≡ᵇ j) ≡ false
+    fb-src js {j} m = not-T (src j ≡ᵇ j) (proj₂ (Data.List.Membership.Propositional.Properties.∈-filter⁻ (λ j′ → Relation.Nullary.Decidable.Core.T? (not (src j′ ≡ᵇ j′))) {xs = js} m))
+
+    fb-in : ∀ js {q} → q ∈ js → (src q ≡ᵇ q) ≡ false → q ∈ F js
+    fb-in js {q} m e = Data.List.Membership.Propositional.Properties.∈-filter⁺ (λ j′ → Relation.Nullary.Decidable.Core.T? (not (src j′ ≡ᵇ j′))) m
+                         (subst (λ b → Data.Bool.Base.T (not b)) (sym e) Data.Unit.Base.tt)
+
+    mvI-in : ∀ {q} → q ∈ p ∷ qs → (src q ≡ᵇ q) ≡ false → q ∈ mvI
+    mvI-in m e = fb-in (p ∷ qs) m e
+
+    -- (a field not moved is not among the moves' fields; nor among the writes' where it is a child)
+    mv-miss : ∀ {q j w} → (src q ≡ᵇ q) ≡ true → (j , w) ∈ mvW mvI → ¬ cellLoc i (off j) ≡ cellLoc i (off q)
+    mv-miss {q} {j} {w} e m eqL = t≢f′ (trans (sym e) (subst (λ z → (src z ≡ᵇ z) ≡ false) jq (fb-src (p ∷ qs) (proj₁ (proj₂ X)))))
+      where
+        X = Data.List.Membership.Propositional.Properties.∈-map⁻ (λ j′ → j′ , H (src j′)) m
+        jq : proj₁ X ≡ q
+        jq = trans (sym (cong proj₁ (proj₂ (proj₂ X)))) (off-inj j q (loc-inj eqL))
+
+    wm-miss : ∀ {ws} (ok : WOk ws) {q} → kid q ≡ true → (src q ≡ᵇ q) ≡ true → ∀ {j w} → (j , w) ∈ wrs ok ++ mvW mvI → ¬ cellLoc i (off j) ≡ cellLoc i (off q)
+    wm-miss ok kq e m = Data.Sum.Base.[ (λ m₁ → kid-off (wrs-kid ok m₁) kq) , (λ m₂ → mv-miss e m₂) ]′
+                          (Data.List.Membership.Propositional.Properties.∈-++⁻ (wrs ok) m)
+
+    moves-run : ∀ js c K (e₀ : Env) m → e₀ x ≡ just (cellPtr i) → (∀ {j} → j ∈ js → e₀ (flds + src j) ≡ just (H (src j)))
+              → AllocState.freed (Mem.alloc m) (serial i) ≡ false
+              → (∀ {j} → j ∈ js → off j < AllocState.block-size (Mem.alloc m) (serial i))
+              → LocState.halted (Mem.loc m) ≡ false
+              → WOut (map (λ j → vst x (off j) (flds + src j)) js) K e₀ m c w[] (mvW js)
+    moves-run [] c K e₀ m ex mve live bnd hm =
+      record { N = 0 ; e′ = e₀ ; m′ = m ; run = refl ; keepE = λ _ _ → refl ; heap = λ _ → refl ; al = refl ; hlt = hm
+             ; log = refl ; stk = λ _ _ → refl ; tr = λ _ () }
+    moves-run (j ∷ js) c K e₀ m ex mve live bnd hm =
+      record
+        { N = suc (WOut.N IH) ; e′ = WOut.e′ IH ; m′ = WOut.m′ IH
+        ; run = step+ (WOut.N IH) σ₀ σ₁ S (WOut.run IH)
+        ; keepE = WOut.keepE IH
+        ; heap = WOut.heap IH
+        ; al = WOut.al IH
+        ; hlt = WOut.hlt IH
+        ; log = WOut.log IH
+        ; stk = WOut.stk IH
+        ; tr = tr-step (λ _ → _) (subst (Tr (WOut.N IH)) (sym S) (WOut.tr IH))
+        }
+      where
+        rest = map (λ j′ → vst x (off j′) (flds + src j′)) js
+        σ₀ = vstate frm bl (vst x (off j) (flds + src j) ⨾ seqI rest K) e₀ m st
+        m₁ = stM m (cellPtr i) (H (src j)) (cellLoc i (off j))
+        σ₁ = vstate frm bl (seqI rest K) e₀ m₁ st
+        S : stepS P σ₀ ≡ σ₁
+        S = st-step frm bl (seqI rest K) st x (off j) (flds + src j) i e₀ m ex (mve (here refl))
+              (inb (Mem.alloc m) i (off j) live (bnd (here refl))) hm
+        IH : WOut rest K e₀ m₁ c w[] (mvW js)
+        IH = moves-run js c K e₀ m₁ ex (λ jm → mve (there jm)) live (λ jm → bnd (there jm)) hm
+
+    -- (a map moves no child: no moves)
+    moves-none : all (λ j → src j ≡ᵇ j) (p ∷ qs) ≡ true → mvI ≡ []
     moves-none = go (p ∷ qs)
       where
         go : ∀ js → all (λ j → src j ≡ᵇ j) js ≡ true → filterᵇ (λ j → not (src j ≡ᵇ j)) js ≡ []
@@ -226,31 +298,27 @@ module WR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
             by false q ()
 
     -- ★★ THE WRITES' RUN
-    writes-run : all (λ j → src j ≡ᵇ j) (p ∷ qs) ≡ true
+    writes-run : (∀ {j} → j ∈ mvI → src j < n)
                → ∀ ws (ok : WOk ws) c {code c″} → goW ws c ≡ just (code , c″) → flds + n ≤ c
-               → ∀ K (e₀ : Env) m → e₀ x ≡ just (cellPtr i) → FA e₀
+               → ∀ K (e₀ : Env) m → e₀ x ≡ just (cellPtr i) → FA e₀ → (∀ {j} → j ∈ mvI → e₀ (flds + src j) ≡ just (H (src j)))
                → AllocState.freed (Mem.alloc m) (serial i) ≡ false
                → (∀ {j e} → (j , e) ∈ ws → off j < AllocState.block-size (Mem.alloc m) (serial i))
+               → (∀ {j} → j ∈ mvI → off j < AllocState.block-size (Mem.alloc m) (serial i))
                → LocState.halted (Mem.loc m) ≡ false
-               → WOut code K e₀ m c ok
-    writes-run ipl [] w[] c {code} q flc K e₀ m ex fa live bnd hm =
-      subst (λ cd → WOut cd K e₀ m c w[]) CD
-        (record { N = 0 ; e′ = e₀ ; m′ = m ; run = refl ; keepE = λ _ _ → refl ; heap = λ _ → refl ; al = refl ; hlt = hm
-                ; log = refl ; stk = λ _ _ → refl ; tr = λ _ () })
+               → WOut code K e₀ m c ok (mvW mvI)
+    writes-run mvlt [] w[] c {code} q flc K e₀ m ex fa mve live bnd bndK hm =
+      subst (λ cd → WOut cd K e₀ m c w[] (mvW mvI)) (cong proj₁ (just-inj q)) (moves-run mvI c K e₀ m ex mve live bndK hm)
       where
-        CD : [] ≡ code
-        CD = trans (cong (map (λ j → vst x (off j) (flds + src j))) (sym (moves-none ipl))) (cong proj₁ (just-inj q))
-          where
-            just-inj : ∀ {A : Set} {a b : A} → just a ≡ just b → a ≡ b
-            just-inj refl = refl
-    writes-run ipl ((j , e) ∷ ws) (w∷ b y mt ow pl rd kj ok) c {code} {c″} q flc K e₀ m ex fa live bnd hm =
-      subst (λ cd → WOut cd K e₀ m c (w∷ b y mt ow pl rd kj ok)) (sym CE)
+        just-inj : ∀ {A : Set} {a b : A} → just a ≡ just b → a ≡ b
+        just-inj refl = refl
+    writes-run mvlt ((j , e) ∷ ws) (w∷ b y mt ow pl rd kj ok) c {code} {c″} q flc K e₀ m ex fa mve live bnd bndK hm =
+      subst (λ cd → WOut cd K e₀ m c (w∷ b y mt ow pl rd kj ok) (mvW mvI)) (sym CE)
         (record
           { N = XOut.N X + suc (WOut.N IH) ; e′ = WOut.e′ IH ; m′ = WOut.m′ IH
           ; run = trans (steps-+ (XOut.N X) (suc (WOut.N IH)) σ₀)
                     (trans (cong (stepsS P (suc (WOut.N IH))) RX) (step+ (WOut.N IH) σ₂ σ₃ S (WOut.run IH)))
           ; keepE = λ y lt → trans (WOut.keepE IH y (Data.Nat.Properties.<-≤-trans lt (XOut.up X))) (XOut.keep X y lt)
-          ; heap = λ l → trans (WOut.heap IH l) (wrH-cong (wh-cong (Kept.k-heap (XOut.kept X)) (cellLoc i (off j)) (wordOf y)) (wrs ok) l)
+          ; heap = λ l → trans (WOut.heap IH l) (wrH-cong (wh-cong (Kept.k-heap (XOut.kept X)) (cellLoc i (off j)) (wordOf y)) (wrs ok ++ mvW mvI) l)
           ; al = trans (WOut.al IH) (Kept.k-al (XOut.kept X))
           ; hlt = WOut.hlt IH
           ; log = trans (WOut.log IH) (Kept.k-log (XOut.kept X))
@@ -314,9 +382,11 @@ module WR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               (inb (Mem.alloc m₂) i (off j) (trans (cong (λ al → AllocState.freed al (serial i)) al₂) live)
                    (subst (λ al → off j < AllocState.block-size al (serial i)) (sym al₂) (bnd (here refl))))
               (Kept.k-hlt (XOut.kept X))
-        IH : WOut code′ K e₂ m₃ c′ ok
-        IH = writes-run ipl ws ok c′ eqR (Data.Nat.Properties.≤-trans flc (XOut.up X)) K e₂ m₃ x₂
+        IH : WOut code′ K e₂ m₃ c′ ok (mvW mvI)
+        IH = writes-run mvlt ws ok c′ eqR (Data.Nat.Properties.≤-trans flc (XOut.up X)) K e₂ m₃ x₂
                (λ kR → trans (XOut.keep X _ (fk-lt kR)) (fa kR))
+               (λ jm → trans (XOut.keep X _ (lt-c (Data.Nat.Properties.+-monoʳ-< flds (mvlt jm)))) (mve jm))
                (trans (cong (λ al → AllocState.freed al (serial i)) al₂) live)
                (λ mem → subst (λ al → off _ < AllocState.block-size al (serial i)) (sym al₂) (bnd (there mem)))
+               (λ mem → subst (λ al → off _ < AllocState.block-size al (serial i)) (sym al₂) (bndK mem))
                (Kept.k-hlt (XOut.kept X))

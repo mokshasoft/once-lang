@@ -151,7 +151,6 @@ record Known (VP : List (VFun ℕ)) (i : VIns ℕ) : Set where
   field
     is   : Made VP i
     call : callI VP i ≡ true
-  open Made is public
 
 knownF : ∀ VP f → AllF (Made VP) f → callsF VP f ≡ true → AllF (Known VP) f
 knownF VP f m c = allF-map (λ i (m , c) → known m c) f (allF-zip f m (callsAllF VP f c))
@@ -354,11 +353,11 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
     meant-s : ∀ {i} → SForm ro (Known VP) i → Meant img i
     meant-s (x-plain p)                    = plain-meant p
-    meant-s (x-tag w _)                    = mnt tt (Known.tag w) (λ _ ()) tt
-    meant-s (x-code {ℓ = ℓ} w _)           = mnt tt tt (λ _ ()) (found mainF VP (e-thunk ℓ) (proj₂ (Known.code w)))
-    meant-s (x-alloc w _ _)                = mnt (Known.size w) tt (λ _ ()) tt
-    meant-s (x-free w _ _)                     = mnt (Known.size w) tt (λ _ ()) tt
-    meant-s (x-chain w _ _)                = mnt (Known.size w) tt (λ _ ()) tt
+    meant-s (x-tag w _)                    = mnt tt (Made.tag (Known.is w)) (λ _ ()) tt
+    meant-s (x-code {ℓ = ℓ} w _)           = mnt tt tt (λ _ ()) (found mainF VP (e-thunk ℓ) (proj₂ (Made.code (Known.is w))))
+    meant-s (x-alloc w _ _)                = mnt (Made.size (Known.is w)) tt (λ _ ()) tt
+    meant-s (x-free w _ _)                     = mnt (Made.size (Known.is w)) tt (λ _ ()) tt
+    meant-s (x-chain w _ _)                = mnt (Made.size (Known.is w)) tt (λ _ ()) tt
     meant-s (x-sig _)                      = mnt tt tt (λ _ ()) tt
     meant-s (x-fn {f} {as} {rs} w)         = mnt tt tt (λ { _ fc-fn → callee f as rs (Known.call w) }) tt
     meant-s (x-top {f} {as} {rs} w)        = mnt tt tt (λ { _ fc-top → callee f as rs (Known.call w) }) tt
@@ -367,10 +366,10 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     meant-s (x-stack _ (so-pushz _ _ _))   = mnt tt tt (λ _ ()) tt
     meant-s (x-stack _ (so-keep _ _))      = mnt tt tt (λ _ ()) tt
     meant-s (x-stack _ (so-pop _ _))       = mnt tt tt (λ _ ()) tt
-    meant-s (x-list w (lo-take _ _ _))     = mnt (Known.size w) tt (λ _ ()) tt
-    meant-s (x-list w (lo-give _ _ _))     = mnt (Known.size w) tt (λ _ ()) tt
-    meant-s (x-list w (lo-bump _ _ _))     = mnt (Known.size w) tt (λ _ ()) tt
-    meant-s (x-list w (lo-bumpt _ _ _))    = mnt (Known.size w) tt (λ _ ()) tt
+    meant-s (x-list w (lo-take _ _ _))     = mnt (Made.size (Known.is w)) tt (λ _ ()) tt
+    meant-s (x-list w (lo-give _ _ _))     = mnt (Made.size (Known.is w)) tt (λ _ ()) tt
+    meant-s (x-list w (lo-bump _ _ _))     = mnt (Made.size (Known.is w)) tt (λ _ ()) tt
+    meant-s (x-list w (lo-bumpt _ _ _))    = mnt (Made.size (Known.is w)) tt (λ _ ()) tt
     meant-s (x-list w lo-fits)             = mnt tt tt (λ _ ()) tt
     meant-s (x-list w (lo-room _))         = mnt tt tt (λ _ ()) tt
 

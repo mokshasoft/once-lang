@@ -51,7 +51,8 @@ open import Once.Adequacy.ElaborateLinked using (DeclIn)
 open import Once.Denotation.SurfaceRefs using (Refs)
 open import Once.Compile.Source using (CompiledSrc; mkCompiledSrc; Src; src; srcIR)
 open import Once.LinCore.Bridge.Expr.Now fmt ans
-  using (Gr; gr; NowR; NowT; nowT; at; PureOnly; now-id; now-∘; now-snd; now-terminal; now-app; now-curryᵖ; now-dom)
+  using (Gr; gr; NowR; NowT; nowT; PureOnly; now-id; now-∘; now-snd; now-terminal; now-app; now-curryᵖ; now-dom)
+open NowT using (at)
 import Once.LinCore.Bridge.Expr.Now.Expr
 open import Once.LinCore.Bridge.Expr.Now.SigOp fmt ans using (SigNow; now-sigOp)
 open import Once.LinCore.Bridge.Program.Build fmt using (TypeIn; NamesOK; TypedBodies; apart-ref; dcDom; dcCod; dcIR; irE; tblOf)

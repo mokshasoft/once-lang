@@ -76,3 +76,18 @@ None of these ends a turn or asks a question:
   PID`, not a hand-written loop.
 - Unattended steps that follow one another are started as one chained background command, so the
   next starts when the previous ends.
+
+## 5. The reminder
+
+A session can stall without anything having gone wrong: a turn ends, a notification goes unanswered. So when the user
+turns keep-going mode on, the agent starts a recurring reminder for itself in the session:
+
+- `CronCreate`, recurring, every 30 minutes, off the round hour (`7,37 * * * *`);
+- a generic prompt, never one naming the current task (that goes stale within hours), e.g.:
+  > KEEP GOING MODE reminder: keep-going mode is on until the user turns it off (KEEP-GOING.md §5; do not delete
+  > this job). If idle or stopped: resume the current plan's next step at once, from HANDOFF.md's RESUME block and
+  > the plan file. If work is already running, just continue.
+- When it fires, the agent continues the work in progress, or resumes from `HANDOFF.md` if it had stopped. It does not
+  report or ask.
+- The job stays until the user says keep-going mode is off. Only then does the agent delete it (`CronDelete`).
+- The job lives only as long as the session (`CronList` shows it). A new session in keep-going mode starts a new one.

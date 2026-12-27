@@ -22,7 +22,8 @@ import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 import Data.List.Relation.Unary.AllPairs
 import Data.List.Relation.Unary.All.Properties
-open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; ↭-sym; ↭⇒↭ₛ)
+open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; ↭-sym; ↭⇒↭ₛ; ↭-refl; ↭-trans; ↭-reflexive)
+import Data.List.Relation.Binary.Permutation.Propositional
 import Data.List.Relation.Binary.Permutation.Propositional.Properties
 import Data.List.Relation.Binary.Permutation.Setoid.Properties
 open import Data.Maybe.Base using (Maybe; just)
@@ -69,6 +70,17 @@ module TCs {G : LF} (fG : Flat G) where
   css-++ : ∀ as bs → css (as ++ bs) ≡ css as ++ css bs
   css-++ []       bs = refl
   css-++ (a ∷ as) bs = trans (cong (cs (proj₁ a) ++_) (css-++ as bs)) (sym (Data.List.Properties.++-assoc (cs (proj₁ a)) (css as) (css bs)))
+
+  -- (the children permuted: their cells permuted)
+  css-↭ : ∀ {as bs} → as ↭ bs → css as ↭ css bs
+  css-↭ Data.List.Relation.Binary.Permutation.Propositional.refl = ↭-refl
+  css-↭ (Data.List.Relation.Binary.Permutation.Propositional.prep a p) = Data.List.Relation.Binary.Permutation.Propositional.Properties.++⁺ˡ (cs (proj₁ a)) (css-↭ p)
+  css-↭ (Data.List.Relation.Binary.Permutation.Propositional.swap {as} {bs} a b p) =
+    ↭-trans (Data.List.Relation.Binary.Permutation.Propositional.Properties.++⁺ˡ (cs (proj₁ a)) (Data.List.Relation.Binary.Permutation.Propositional.Properties.++⁺ˡ (cs (proj₁ b)) (css-↭ p)))
+            (↭-trans (↭-reflexive (sym (Data.List.Properties.++-assoc (cs (proj₁ a)) (cs (proj₁ b)) (css bs))))
+                     (↭-trans (Data.List.Relation.Binary.Permutation.Propositional.Properties.++⁺ʳ (css bs) (Data.List.Relation.Binary.Permutation.Propositional.Properties.++-comm (cs (proj₁ a)) (cs (proj₁ b))))
+                              (↭-reflexive (Data.List.Properties.++-assoc (cs (proj₁ b)) (cs (proj₁ a)) (css bs)))))
+  css-↭ (Data.List.Relation.Binary.Permutation.Propositional.trans p q) = ↭-trans (css-↭ p) (css-↭ q)
 
 -- ★ a node's cells: its children's (`NodeVal.NVG.kidsN`, at any answers and counters)
 module KC {G : LF} {E : LTy} (fG : Flat G) (ansF : MV E → MV (μt (Kone ⊕f G)) → ℕ → MV (Bt int))

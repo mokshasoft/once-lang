@@ -101,6 +101,13 @@ module TM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   OwnF : List ℕ → ℕ → ℕ → Set
   OwnF ks n k = (k <ᵇ n) ∧ not (has ks k) ≡ true
 
+  -- (an own field is below the word count)
+  own-lt : ∀ {ks n k} → OwnF ks n k → k < n
+  own-lt {ks} {n} {k} o = Data.Nat.Properties.<ᵇ⇒< k n (own-T (k <ᵇ n) o)
+    where
+      own-T : ∀ b → b ∧ not (has ks k) ≡ true → Data.Bool.Base.T b
+      own-T true _ = _
+
   -- `xN` the node, `i` its cell, `fl` the fields' names, `n` the node's fields, `ks` its children, `acc` the sum, `H`
   -- the cell's words
   module Term (lok : LitOK) (oV : OpC)
