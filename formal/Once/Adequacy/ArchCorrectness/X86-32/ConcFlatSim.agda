@@ -482,7 +482,7 @@ ext-pre-x86-32 : ∀ {A B} → SigOpInfo A B → X.State → X.State
 ext-pre-x86-32 si = ext-pre-at (block-answer (SigOpInfo.conB si))
 
 ext-moves-at : ∀ d prog s → X.State.halted s ≡ false
-             → EI.Moves FS Reg RTx.matchCall (X.execInstr prog) X.State.halted X.State.pc (ext-move d) s (ext-pre-at d s)
+             → EI.Moves FS Reg RTx.matchCallS (X.execInstr prog) X.State.halted X.State.pc (ext-move d) s (ext-pre-at d s)
 ext-moves-at true  prog s h = EI.moves-one refl refl h (+-comm (X.State.pc s) 1) EI.moves-none
 ext-moves-at false prog s h = EI.moves-none
 
@@ -491,7 +491,7 @@ x86-32-traceloop : EI.TraceLoop FS Reg x86-32-emitter x86-32-machine
 -- arches (D394: the dispatch enters the block's frame, so it needs its size).
 x86-32-traceloop = record
   { Payload = List XInstr × ℕ
-  ; matchCall = RTx.matchCall
+  ; matchCall = RTx.matchCallS
   -- plan 0.105: an external call returns with the world's answer in `eax`, the
   -- world being the frame semantics' interpretation.
   ; ret-call = RTx.ret-call-by callees
@@ -504,7 +504,7 @@ x86-32-traceloop = record
   ; ext-pre = ext-pre-x86-32
   ; sigop-lowering-ext = λ si ext → sigop-code-ext ext (block-answer (SigOpInfo.conB si)) (once-symbol-path (SigOpInfo.name si))
   ; ext-moves = λ si prog s h → ext-moves-at (block-answer (SigOpInfo.conB si)) prog s h
-  ; sigop-matchCall = λ _ → refl
+  ; sigop-matchCall = λ _ _ → refl
   ; leave-lowering = refl
   ; nonhalt-noncall = nonhalt-noncall
   }

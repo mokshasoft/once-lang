@@ -43,6 +43,11 @@ matchCall (call-sym lbl) = just lbl
 {-# CATCHALL #-}
 matchCall _              = nothing
 
+-- the core's form, from a state: a call here is one whatever the state (plan 0.159: x86-64's conditional jump to a
+-- symbol reads it)
+matchCallS : State → Instr → Maybe String
+matchCallS _ = matchCall
+
 -- Return past a `call` (the SigOp/subroutine returns to the next instruction).
 ret-past : State → State
 ret-past s = record s { pc = suc (pc s) }
@@ -56,9 +61,9 @@ ret-call-by = call-by (λ s → record (ret-past s) { halted = true })
 
 module _ (val : XInstr → State → Reg → Word) (call : List SigOpEvent → String → State → Maybe State) where
   module RunTrace = Core.RunTrace State Program Instr (List XInstr × ℕ)
-    halted pc fetch execInstr matchCall call (uncurry (dispatch-arith val))
+    halted pc fetch execInstr matchCallS call (uncurry (dispatch-arith val))
     using (ArithEnv; EvExtractor; run-events; run-events-halted; run-events-noncall)
   -- D320: the same machine as a machine whose trace is read off by corecursion.
   module Run = RTM.RunMachine binary32 State Program Instr (List XInstr × ℕ)
-    halted pc fetch execInstr matchCall call (uncurry (dispatch-arith val))
+    halted pc fetch execInstr matchCallS call (uncurry (dispatch-arith val))
     using (outObs; runN-events; δ)
