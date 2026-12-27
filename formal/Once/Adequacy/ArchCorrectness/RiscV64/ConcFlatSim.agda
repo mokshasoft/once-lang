@@ -428,7 +428,7 @@ ext-pre-riscv64 : ∀ {A B} → SigOpInfo A B → R.State → R.State
 ext-pre-riscv64 si = ext-pre-at (block-answer (SigOpInfo.conB si))
 
 ext-moves-at : ∀ d prog s → R.State.halted s ≡ Data.Bool.false
-             → EI.Moves FS Reg RTr.matchCall (R.execInstr prog) R.State.halted R.State.pc (ext-move d) s (ext-pre-at d s)
+             → EI.Moves FS Reg RTr.matchCallS (R.execInstr prog) R.State.halted R.State.pc (ext-move d) s (ext-pre-at d s)
 ext-moves-at Data.Bool.true  prog s h =
   EI.moves-one refl refl h (+-comm (R.State.pc s) 1) (EI.moves-one refl refl h (+-comm (R.State.pc s + 1) 1) EI.moves-none)
 ext-moves-at Data.Bool.false prog s h = EI.moves-one refl refl h (+-comm (R.State.pc s) 1) EI.moves-none
@@ -436,7 +436,7 @@ ext-moves-at Data.Bool.false prog s h = EI.moves-one refl refl h (+-comm (R.Stat
 riscv64-traceloop : EI.TraceLoop FS Reg riscv64-emitter riscv64-machine
 riscv64-traceloop = record
   { Payload = List XInstr × ℕ
-  ; matchCall = RTr.matchCall
+  ; matchCall = RTr.matchCallS
   -- plan 0.105: an external call returns with the world's answer in `a0`, the
   -- world being the frame semantics' interpretation.
   ; ret-call = RTr.ret-call-by callees
@@ -448,7 +448,7 @@ riscv64-traceloop = record
   ; ext-pre = ext-pre-riscv64
   ; sigop-lowering-ext = λ si ext → sigop-code-ext ext (block-answer (SigOpInfo.conB si)) (once-symbol-path (SigOpInfo.name si))
   ; ext-moves = λ si prog s h → ext-moves-at (block-answer (SigOpInfo.conB si)) prog s h
-  ; sigop-matchCall = λ _ → refl
+  ; sigop-matchCall = λ _ _ → refl
   ; leave-lowering = refl
   ; nonhalt-noncall = r-nonhalt-noncall
   }

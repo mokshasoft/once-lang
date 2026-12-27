@@ -15,7 +15,7 @@
 module Once.Arith.Backend.X86-64.RunTrace where
 
 open import Data.Maybe.Base using (Maybe; just; nothing)
-open import Data.Bool.Base using (true)
+open import Data.Bool.Base using (Bool; true; false)
 open import Data.String.Base using (String)
 open import Data.Nat.Base using (ℕ; suc)
 open import Data.List.Base using (List)
@@ -24,8 +24,8 @@ open import Data.Product.Base using (_×_; uncurry)
 
 open import Once.Arith.Backend.XInstr.Syntax using (XInstr)
 open import Once.Target.X86-64.PhysReg using (Reg; rax)
-open import Once.CCC.Target.X86-64.Syntax using (Program; Instr; call-sym)
-open import Once.CCC.Target.X86-64.Semantics using (State; fetch; execInstr; Word; writeReg)
+open import Once.CCC.Target.X86-64.Syntax using (Program; Instr; call-sym; ja-sym; jae-sym)
+open import Once.CCC.Target.X86-64.Semantics using (State; fetch; execInstr; Word; writeReg; ja-fires; jae-fires)
 open import Once.IR.Semantics.Event using (SigOpEvent)
 open State using (halted; pc; regs)
 open import Once.Arith.Backend.X86-64.Dispatch using (dispatch-arith)
@@ -35,12 +35,20 @@ open import Once.Spec.Float.Dyadic using (binary64)
 open import Once.Adequacy.CPU.X86-64.ABIMachine using (Callees)
 open import Once.Adequacy.CPU.Callees using (call-by)
 
--- Classify a `call-sym` (the generic core's `matchCall`): reduces on the
+-- Classify a call (the generic core's `matchCall`): reduces on the
 -- `call-sym` constructor, so the trace loop still reduces definitionally.
-matchCall : Instr → Maybe String
-matchCall (call-sym lbl) = just lbl
+-- (plan 0.159) A conditional jump to a symbol is its call where it jumps (the room check's failure,
+-- `ja once_exhausted`: the Host ends the run, so no return is read), and no call where it falls through.
+fires : Bool → String → Maybe String
+fires true  lbl = just lbl
+fires false lbl = nothing
+
+matchCall : State → Instr → Maybe String
+matchCall s (call-sym lbl) = just lbl
+matchCall s (ja-sym lbl)   = fires (ja-fires s) lbl
+matchCall s (jae-sym lbl)  = fires (jae-fires s) lbl
 {-# CATCHALL #-}
-matchCall _              = nothing
+matchCall s _              = nothing
 
 -- Return past a `call` (the SigOp/subroutine returns to the next instruction).
 ret-past : State → State

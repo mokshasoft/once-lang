@@ -255,8 +255,13 @@ private
   t≢f : true ≡ false → ⊥
   t≢f ()
 
+-- (plan 0.159) a conditional jump to a symbol that leaves the machine running fell through: no call
+nh-fires : ∀ s b lbl {s₁} → X.jump-fwd s b nothing ≡ just s₁ → X.State.halted s₁ ≡ false → RTx.fires b lbl ≡ nothing
+nh-fires s true  lbl eq hnh = ⊥-elim (t≢f (trans (cong X.State.halted (just-injective eq)) hnh))
+nh-fires s false lbl eq hnh = refl
+
 nonhalt-noncall : ∀ prog s j {s₁} → X.execInstr prog s j ≡ just s₁
-                → X.State.halted s₁ ≡ false → RTx.matchCall j ≡ nothing
+                → X.State.halted s₁ ≡ false → RTx.matchCall s j ≡ nothing
 nonhalt-noncall prog s (call-sym lbl) eq hnh = ⊥-elim (t≢f (trans (cong X.State.halted (just-injective eq)) hnh))
 nonhalt-noncall prog s (mov _ _)  eq hnh = refl
 nonhalt-noncall prog s (lea _ _)  eq hnh = refl
@@ -273,8 +278,8 @@ nonhalt-noncall prog s (clr _) eq hnh = refl
 nonhalt-noncall prog s jb-fwd2 eq hnh = refl
 nonhalt-noncall prog s je-fwd3 eq hnh = refl
 nonhalt-noncall prog s local-3 eq hnh = refl
-nonhalt-noncall prog s (ja-sym _) eq hnh = refl
-nonhalt-noncall prog s (jae-sym _) eq hnh = refl
+nonhalt-noncall prog s (ja-sym l) eq hnh = nh-fires s (X.ja-fires s) l eq hnh
+nonhalt-noncall prog s (jae-sym l) eq hnh = nh-fires s (X.jae-fires s) l eq hnh
 nonhalt-noncall prog s (cmp _ _)  eq hnh = refl
 nonhalt-noncall prog s (test _ _) eq hnh = refl
 nonhalt-noncall prog s (jmp _)    eq hnh = refl
@@ -514,7 +519,7 @@ x86-64-traceloop = record
   ; ext-pre = ext-pre-x86-64
   ; sigop-lowering-ext = λ si ext → sigop-code-ext ext (block-answer (SigOpInfo.conB si)) (once-symbol-path (SigOpInfo.name si))
   ; ext-moves = λ si prog s h → ext-moves-at (block-answer (SigOpInfo.conB si)) prog s h
-  ; sigop-matchCall = λ _ → refl
+  ; sigop-matchCall = λ _ _ → refl
   ; leave-lowering = refl
   ; nonhalt-noncall = nonhalt-noncall
   }
@@ -619,7 +624,7 @@ open FlatEventTrace {FS} using (event-of)
 -- trace takes one step and then emits nothing.
 private
   -- what a step leads to, when it makes no call…
-  steps-to : ∀ ev env cprog s i s' → X.State.halted s ≡ false → X.fetch cprog (X.State.pc s) ≡ just i → RTx.matchCall i ≡ nothing
+  steps-to : ∀ ev env cprog s i s' → X.State.halted s ≡ false → X.fetch cprog (X.State.pc s) ≡ just i → RTx.matchCall s i ≡ nothing
            → X.execInstr cprog s i ≡ just s' → EE.StuckAt ev env cprog s' → EE.StuckAt ev env cprog s
   steps-to ev env cprog s i s' hs ft mc ex stuck lg =
     let (n , e) = stuck lg in suc n , trans (RTx.RunTrace.run-events-noncall val-x86-64 (RTx.ret-call-by callees) ev env lg n cprog s i hs ft mc ex) e

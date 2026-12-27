@@ -406,7 +406,7 @@ sigop-run-arith ev env lg n prog fs s si pl int cc h ftq env-eq =
     (once-symbol-path (SigOpInfo.name si)) pl
     (trans (CFC.FlatCorr.halt-eq (dataCorr cc)) h)
     (sigop-concrete-fetch prog fs s si int cc ftq)
-    (sigop-matchCall (once-symbol-path (SigOpInfo.name si)))
+    (sigop-matchCall s (once-symbol-path (SigOpInfo.name si)))
     (λ q → leave≢osp (SigOpInfo.name si) (sym q))
     (λ q → exhausted≢osp (SigOpInfo.name si) (sym q))
     env-eq
@@ -480,7 +480,7 @@ sigop-run-external ev env lg n prog fs s si ext cc h ftq env-eq =
     (trans (ext-concrete-fetch prog fs s si ext cc ftq (length (ext-setup si)))
     (trans (cong (λ z → mfetch z zero) (drop-len-++ (ext-setup si) rest))
            (mfetch-zero (sigop-call (once-symbol-path (SigOpInfo.name si))) (compile-trace (drop (suc (fpc fs)) prog))))))
-    (sigop-matchCall (once-symbol-path (SigOpInfo.name si)))
+    (sigop-matchCall (ext-pre si s) (once-symbol-path (SigOpInfo.name si)))
     (λ q → leave≢osp (SigOpInfo.name si) (sym q))
     (λ q → exhausted≢osp (SigOpInfo.name si) (sym q))
     env-eq)
@@ -593,6 +593,16 @@ stuck-result ev env lg (suc n) prog fs s i hpost lpost ev-eq st =
 -- fields makes them what they always were.
 ------------------------------------------------------------------------
 
+-- plan 0.159: THE HOST'S `once_exhausted` REACHED: the state's instruction calls its symbol from there — a call of it
+-- (`sigop-call`), or (x86-64) a conditional jump to it whose condition holds (`matchCall` reads the state). The
+-- trace ends `exhausted` at it (`RunTraceCore.run-events-exhausted`).
+Exhausts : List Instr → State → Set
+Exhausts p s = Σ Instr (λ i → (mfetch p (xpc s) ≡ just i) × (matchCall s i ≡ just host-exhausted-symbol))
+
+-- …a call of the symbol is one
+exh-call : ∀ {p s} → mfetch p (xpc s) ≡ just (sigop-call host-exhausted-symbol) → Exhausts p s
+exh-call {p} {s} ft = sigop-call host-exhausted-symbol , ft , sigop-matchCall s host-exhausted-symbol
+
 -- Plan 0.123 A.4: THE ROOM CHECK's two outcomes. Its lowering branches, so
 -- unlike a `BlockStep` its step count is the arch's to say: either the room
 -- is there, and some run of the check lands in the correspondence past it (the
@@ -619,7 +629,7 @@ RoomStep hv prog fs s k =
                 × (CFC.HeapView.hlim hv′ + slots (Room.room-s k) ≤ rreg s sp-reg))))
   ⊎ Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
                 × xhalted s' ≡ false
-                × mfetch (compile-trace prog) (xpc s') ≡ just (sigop-call host-exhausted-symbol)))
+                × Exhausts (compile-trace prog) s'))
 
 -- (plan 0.159 C3) a push region's check (`l-room n`): past it at the same view, the frontier plus its words below the
 -- stack pointer; or the call of the host's `once_exhausted`
@@ -630,7 +640,7 @@ LRoomStep hv prog fs s n =
           × (CFC.HeapView.hfront hv + slots n ≤ rreg s sp-reg)))
   ⊎ Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
                 × xhalted s' ≡ false
-                × mfetch (compile-trace prog) (xpc s') ≡ just (sigop-call host-exhausted-symbol)))
+                × Exhausts (compile-trace prog) s'))
 
 -- (the other tree walks W2) A CHECKED PUSH (`push-room` then the push): `c-push`, and `c-push-at` (a null word skipped)
 data CheckedPush : AbstractInstr → Set where
@@ -670,7 +680,7 @@ CPushStep hv prog fs s i Room =
                 × CompiledCorr hv′ prog (flat-exec-instr i prog fs) s')))
   ⊎ Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
                 × xhalted s' ≡ false
-                × mfetch (compile-trace prog) (xpc s') ≡ just (sigop-call host-exhausted-symbol)))
+                × Exhausts (compile-trace prog) s'))
 
 -- (the other tree walks W2) THE ARCH'S CHECKED PUSH: its check, then the push (the stack pointer at a whole word:
 -- `FrameBounds.run-frames`; no call pending in a walk)
@@ -714,7 +724,7 @@ BumptStepField = ∀ {hv : HeapView} prog fs s r n → (cc : CompiledCorr hv pro
                        prog (flat-exec-instr (instr-list (l-bumpt r n)) prog fs) s')))
     ⊎ Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
                 × xhalted s' ≡ false
-                × mfetch (compile-trace prog) (xpc s') ≡ just (sigop-call host-exhausted-symbol)))
+                × Exhausts (compile-trace prog) s'))
 
 -- ★ (D833 option a) …AND ITS LIMIT'S READ (`l-fits`, where a bumping function is left): the frontier against the
 -- record's limit, the same view past it with the frontier below the limit; or the call of `once_exhausted`
@@ -728,7 +738,7 @@ FitsStepField = ∀ {hv : HeapView} prog fs s → CompiledCorr hv prog fs s
         × CFC.HeapView.hfront hv ≤ CFC.HeapView.hlim hv))
     ⊎ Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
                 × xhalted s' ≡ false
-                × mfetch (compile-trace prog) (xpc s') ≡ just (sigop-call host-exhausted-symbol)))
+                × Exhausts (compile-trace prog) s'))
 
 -- …the room branch at the SAME view (a check that never moves the limit)
 RoomStep₀ : HeapView → AbstractTrace → FlatState → State → Room → Set
@@ -739,7 +749,7 @@ RoomStep₀ hv prog fs s k =
                 × (CFC.HeapView.hlim hv + slots (Room.room-s k) ≤ rreg s sp-reg)))
   ⊎ Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
                 × xhalted s' ≡ false
-                × mfetch (compile-trace prog) (xpc s') ≡ just (sigop-call host-exhausted-symbol)))
+                × Exhausts (compile-trace prog) s'))
 
 room-same : ∀ {hv prog fs s k} → RoomStep₀ hv prog fs s k → RoomStep hv prog fs s k
 room-same {hv} (inj₁ r) = inj₁ (hv , refl , refl , ≤-refl , r)
@@ -761,7 +771,7 @@ StartStep prog fs s b rsv =
                     × CompiledCorr hv′ prog (flat-exec-instr (instr-ctrl (c-start b rsv)) prog fs) s')))
   ⊎ Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
                 × xhalted s' ≡ false
-                × mfetch (compile-trace prog) (xpc s') ≡ just (sigop-call host-exhausted-symbol)))
+                × Exhausts (compile-trace prog) s'))
 
 record Supply : Set₁ where
   field
