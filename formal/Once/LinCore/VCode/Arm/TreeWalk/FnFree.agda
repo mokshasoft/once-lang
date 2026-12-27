@@ -15,7 +15,8 @@ open import Data.Nat using (ℕ; _+_; suc; _<ᵇ_)
 import Data.Nat
 open import Data.List using (List; []; _∷_; _++_; length; map)
 import Data.List.Properties
-open import Data.Maybe.Base using (Maybe; just)
+open import Relation.Nullary.Decidable.Core using (Dec; yes; no)
+open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Bool.Base using (true; false; T)
 open import Data.Unit.Base using (⊤; tt)
@@ -35,13 +36,14 @@ import Data.Nat.Properties
 module Once.LinCore.VCode.Arm.TreeWalk.FnFree (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
 open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; LF; LF∙; μt; Kone; _⊕f_)
-open import Once.LinCore.Image.Universe fmt bw using (univ; module ProgramW)
+open import Once.LinCore.Image.Universe fmt bw using (univ; module ProgramW; module In)
+open import Once.LinCore.Image.Machine fmt bw using (blockᴵ; kfree)
 open import Once.LinCore.Core.Values fmt bw using (MV; Id; wsz; mone)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; vcall; _⨾_; module Step; module Machine)
 open import Once.LinCore.Lower fmt bw using (nameOf)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; treeOf; cellW; muLay; st)
-open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layIn; kidsOf)
-open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat)
+open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layIn; kidsOf; flatL)
+open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; flat-of)
 open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum fmt ans bw using (wCT)
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
 open import Once.LinCore.VCode.Arm.TreeWalk.Value fmt ans bw using (sumW; v[])
@@ -100,7 +102,8 @@ module FF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Arm.TreeWalk.Call.TWC fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (callNone)
   open Once.LinCore.VCode.Arm.TreeWalk.FnWalk.FW fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (EntryRun; module Walk)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr; tr-0)
-  open Lowering U ncty using (module TreeRead; module TreeNames; noLeaf; asIs; cellOff; mkFun)
+  open Lowering U ncty using (module TreeRead; module TreeNames; noLeaf; asIs; cellOff; mkFun; blockFun; lowBlock; treeFreeOr)
+  open In U using (CIn)
 
   -- ★ the free's function at block `j` (`Lowering.treeFreeOr` at a tree's fields)
   freeF : ℕ → LF → ℕ → List ℕ → VFun ℕ
@@ -118,6 +121,24 @@ module FF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       tO     : treeOf (Kone ⊕f G) ≡ just (p , qs)
       kE     : p ∷ qs ≡ kidsOf G 0
       wE     : (proj₂ (layIn G 0) Data.Nat.≡ᵇ wCT G) ≡ true
+
+  -- ★ the free's code facts decided, at a tree's fields (the key's `treeOf`)
+  covF? : ∀ G p qs → treeOf (Kone ⊕f G) ≡ just (p , qs) → Maybe (CovF G)
+  covF? G p qs tO =
+    go (flatL G) refl (1 <ᵇ length (kidsOf G 0)) refl (Data.List.Properties.≡-dec Data.Nat._≟_ (p ∷ qs) (kidsOf G 0))
+       (proj₂ (layIn G 0) Data.Nat.≡ᵇ wCT G) refl
+    where
+      go : ∀ a → flatL G ≡ a → ∀ b → (1 <ᵇ length (kidsOf G 0)) ≡ b → Dec (p ∷ qs ≡ kidsOf G 0)
+         → ∀ c → (proj₂ (layIn G 0) Data.Nat.≡ᵇ wCT G) ≡ c → Maybe (CovF G)
+      go true ef true ek (yes kE) true ew =
+        just (record { fG = flat-of G ef ; kids = ek ; p = p ; qs = qs ; tO = tO ; kE = kE ; wE = ew })
+      {-# CATCHALL #-}
+      go a ef b ek d c ew = nothing
+
+  -- ★ a covered free's block is the free's function (`Lowering.blockFun` at `treeFreeOr`)
+  block-free : ∀ j {G} (ev : CIn (blockᴵ (kfree (μt (Kone ⊕f G))))) (Cv : CovF G)
+             → blockFun j (kfree (μt (Kone ⊕f G))) ev ≡ freeF j (Kone ⊕f G) (CovF.p Cv) (CovF.qs Cv)
+  block-free j {G} ev Cv = cong (λ m → treeFreeOr j (Kone ⊕f G) m (lowBlock j (kfree (μt (Kone ⊕f G))) ev)) (CovF.tO Cv)
 
   -- ★★ THE FREE'S RUN at the name `g`: called with the tree's word, it returns nothing, the tree's cells freed, every
   -- other word (the caller's names among them) as the call found it

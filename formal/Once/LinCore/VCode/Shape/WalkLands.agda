@@ -68,6 +68,7 @@ import Once.LinCore.VCode.Arm.TreeWalk.FnRunOwn
 import Once.LinCore.VCode.Arm.TreeWalk.BlockWalk
 import Once.LinCore.VCode.Shape.TreeMapLands
 import Once.LinCore.VCode.Shape.TreeMapLandsB
+import Once.LinCore.VCode.Shape.ArmOwed
 import Once.LinCore.VCode.Compile.Lower
 import Data.Nat
 open import Once.LinCore.VCode.Syntax (fs-numerics Mach) using (module Machine)
@@ -108,14 +109,8 @@ module WL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
               → InvI (es ∥ v ∷ˢ os) r n h → Worded v
     worded-of inv = proj₁ (proj₂ (proj₁ (InvI.i-wd inv)))
 
-  -- what lands a walk the recursion's reader does not read: the caller's
-  Owed : Set
-  Owed = ∀ {σ′ : BSig} {Es S U′} {κ : Key σ′} {kc : Codeᴵ (top σ′ ⊳ Es ∣ cod σ′ ∷ S) U′} {r : Ret U′ VR.T₀}
-           {es : Slots (top σ′ ⊳ Es)} {a : MV (dom σ′)} {os : Stk S} {n σ h k₀}
-         → (ak : ArmKey κ) → NonRec ak → InvI (es ∥ a ∷ˢ os) r n h → In.CIn U (call κ ⨾ kc) → BR.BaseR (call κ ⨾ kc) r (es ∥ a ∷ˢ os) n σ k₀
-         → BR.L.Land (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (StepI.i-call {κ = κ} {k = kc} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
-
-  module Lands (arm-lands-owed : Owed) where
+  -- what lands a walk the recursion's reader does not read: the caller's (`Shape.ArmOwed`)
+  module Lands (arm-lands-owed : Once.LinCore.VCode.Shape.ArmOwed.AO.Owed Mach bw ds f k ro entry-frame entry-regs image) where
     -- ★★ (W6) the walk function's run at its name, at the walk's core run (`Call.FnRunAt`, `CallB.FnRunBAt` at
     -- `TreeWalk.CoreRun.walk-run`, `walk-runB`): owed until the walk's loop is proved
     postulate
