@@ -54,7 +54,7 @@ open import Once.LinCore.Image.PlainRuns (fs-numerics Mach) (fs-ffi Mach) bw usi
 open import Once.LinCore.VCode.Syntax (fs-numerics Mach) using (VFun; module Machine; module Step)
 open import Once.LinCore.VCode.Compile.Lower (fs-numerics Mach) bw using (recOn; recGate; genOf; verdictOf; listOn; walkOn; module Lowering)
 open import Once.LinCore.CoreOpt.Recognise.Verdict (fs-numerics Mach) using (store-map)
-open import Once.LinCore.VCode.Sim.Base.WhichCall (fs-numerics Mach) (fs-ffi Mach) bw using (ArmKey; store-key; tree-key; rec-key; list-key; walk-key; NonRec; nonrec-rec)
+open import Once.LinCore.VCode.Sim.Base.WhichCall (fs-numerics Mach) (fs-ffi Mach) bw using (ArmKey; store-key; tree-key; copy-key; rec-key; list-key; walk-key; NonRec; nonrec-rec)
 open import Once.LinCore.VCode.Arm.Recursion.Step (fs-numerics Mach) (fs-ffi Mach) bw using (RecOut; module RecOut; RecOutW; module RecOutW)
 open import Once.LinCore.VCode.Arm.Recursion.Words (fs-numerics Mach) (fs-ffi Mach) bw using (rec-words; rec-of; rec-wordsB; rec-ofB)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun (fs-numerics Mach) (fs-ffi Mach) bw using (rec-run; runB-at; rec-runB; nil-mtB; σS; rec-inv; RecInv; module RecInv; rinv; layered; w-bt; Flat)
@@ -917,6 +917,7 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
     by-key (rec-key e)     inv C b = rec-lands e inv C b
     by-key (store-key q)   inv C b = arm-lands-owed (store-key q) tt inv C b
     by-key (tree-key q)    inv C b = arm-lands-owed (tree-key q) tt inv C b
+    by-key (copy-key q)    inv C b = arm-lands-owed (copy-key q) tt inv C b
     by-key (list-key l)    inv C b = list-lands l inv C b
     -- (the other tree walks B0) a walk's: what its key owes (the walk's B narrows it)
     by-key (walk-key w)    inv C b = Once.LinCore.VCode.Shape.WalkLands.WL.Lands.walk-lands Mach bw ds f k ro entry-frame entry-regs image (λ {s} {x} {y₀} → oV {s} {x} {y₀}) arm-lands-owed w inv C b
@@ -931,6 +932,7 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
     by-keyR ra (rec-key e)     inv C b = rec-lands e inv C b
     by-keyR ra (store-key q)   inv C b = ⊥-elim (refute (store-key q) tt (Data.List.Relation.Unary.All.lookup ra (proj₁ C)))
     by-keyR ra (tree-key q)    inv C b = ⊥-elim (refute (tree-key q) tt (Data.List.Relation.Unary.All.lookup ra (proj₁ C)))
+    by-keyR ra (copy-key q)    inv C b = ⊥-elim (refute (copy-key q) tt (Data.List.Relation.Unary.All.lookup ra (proj₁ C)))
     by-keyR ra (list-key l)    inv C b = ⊥-elim (refute (list-key l) tt (Data.List.Relation.Unary.All.lookup ra (proj₁ C)))
     by-keyR ra (walk-key w)    inv C b = ⊥-elim (refute (walk-key w) tt (Data.List.Relation.Unary.All.lookup ra (proj₁ C)))
 
@@ -1003,6 +1005,11 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
         by : Once.LinCore.VCode.Shape.NoArm.ListArm (fs-numerics Mach) (fs-ffi Mach) bw _ → _
         by (inj₁ ra) = ⊥-elim (refute (tree-key q) tt ra)
         by (inj₂ ())
+    by-keyL la (copy-key q)  inv C b = by (Data.List.Relation.Unary.All.lookup la (proj₁ C))
+      where
+        by : Once.LinCore.VCode.Shape.NoArm.ListArm (fs-numerics Mach) (fs-ffi Mach) bw _ → _
+        by (inj₁ ra) = ⊥-elim (refute (copy-key q) tt ra)
+        by (inj₂ ())
 
     -- (the other tree walks W7) …or a tree walk's: its call lands by `Shape.WalkLands`
     by-keyW : Once.LinCore.VCode.Shape.NoArm.WalkArms (fs-numerics Mach) (fs-ffi Mach) bw (Program.U ds f) → Once.LinCore.VCode.Sim.Base.Assembly.BB.ArmLands (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf ι (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′}) (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.m₀ Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fP Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fL Mach bw ds f k ro entry-frame entry-regs image)
@@ -1019,6 +1026,12 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
       where
         by : Once.LinCore.VCode.Shape.NoArm.WalkArm (fs-numerics Mach) (fs-ffi Mach) bw _ → _
         by (inj₁ (inj₁ ra)) = ⊥-elim (refute (tree-key q) tt ra)
+        by (inj₁ (inj₂ ()))
+        by (inj₂ ())
+    by-keyW wa (copy-key q)  inv C b = by (Data.List.Relation.Unary.All.lookup wa (proj₁ C))
+      where
+        by : Once.LinCore.VCode.Shape.NoArm.WalkArm (fs-numerics Mach) (fs-ffi Mach) bw _ → _
+        by (inj₁ (inj₁ ra)) = ⊥-elim (refute (copy-key q) tt ra)
         by (inj₁ (inj₂ ()))
         by (inj₂ ())
 

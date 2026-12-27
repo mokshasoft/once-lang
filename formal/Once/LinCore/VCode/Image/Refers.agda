@@ -99,7 +99,7 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
          (kin : ∀ {κ} → κ ∈ allK U → In.BIn U κ) where   -- every block inside (`Image.Universe.ProgramW.blocks-in`)
   open Lowering U ncty
   open In U using (BIn; CIn; IIn; PrimIn; inCc; inFc; inO)
-  open Once.LinCore.VCode.Lowering.BlockChoice.Choice fmt ans bw U ncty using (block-sum; block-lent; fold-rest; lent-rest; free-rest)
+  open Once.LinCore.VCode.Lowering.BlockChoice.Choice fmt ans bw U ncty using (block-sum; block-lent; fold-rest; lent-rest; free-rest; copy-rest)
   open Once.LinCore.VCode.Arm.Monoid.AddInUniverse.S fmt bw U kin using (sum-op; nat-op; lent-sum-op; lent-nat-op)
 
   ----------------------------------------------------------------------
@@ -828,7 +828,11 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
     blockFun-ok j κ@(kbody1 _ _ _) ev arm = lowBlock-ok j κ ev
     blockFun-ok j κ@(kbodyω _ _ _) ev arm = lowBlock-ok j κ ev
     blockFun-ok j κ@(kobs _ _ _) ev arm = lowBlock-ok j κ ev
-    blockFun-ok j κ@(kcopy _) ev arm = lowBlock-ok j κ ev
+    blockFun-ok j κ@(kcopy T) ev arm = go (arm? κ)
+      where
+        go : ArmKey κ ⊎ NotArm κ → AllF RI (blockFun j κ ev)
+        go (inj₁ a)  = arm a
+        go (inj₂ na) = at-fun (copy-rest j T ev na) (lowBlock-ok j κ ev)
     blockFun-ok j κ@(ktr1 _ _ _) ev arm = lowBlock-ok j κ ev
     blockFun-ok j κ@(ktrω _ _ _) ev arm = lowBlock-ok j κ ev
     blockFun-ok j κ@(ktro _ _ _) ev arm = lowBlock-ok j κ ev

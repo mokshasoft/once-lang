@@ -74,7 +74,7 @@ private
 
 module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
   open Lowering U ncty using (blockFun; lowBlock; monoidFoldFun; lentFoldFun)
-  open Once.LinCore.VCode.Lowering.BlockChoice.Choice fmt ans bw U ncty using (block-sum; block-lent; fold-rest; lent-rest; free-rest)
+  open Once.LinCore.VCode.Lowering.BlockChoice.Choice fmt ans bw U ncty using (block-sum; block-lent; fold-rest; lent-rest; free-rest; copy-rest)
   open In U using (BIn)
   module SS = Once.LinCore.VCode.Arm.Monoid.Shape.Sum fmt {FS} bw U ncty
   module SC = Once.LinCore.VCode.Arm.Monoid.ShapeCase.Case fmt {FS} bw U ncty
@@ -133,7 +133,11 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
   bf j (kbody1 _ _ _)   e = bf-low refl
   bf j (kbodyω _ _ _)   e = bf-low refl
   bf j (kobs _ _ _)     e = bf-low refl
-  bf j (kcopy _)        e = bf-low refl
+  bf j κ@(kcopy T) e = go (arm? κ)
+    where
+      go : ArmKey κ ⊎ NotArm κ → BF j κ e
+      go (inj₁ a)  = bf-arm a
+      go (inj₂ na) = bf-low (copy-rest j T e na)
   bf j (ktr1 _ _ _)     e = bf-low refl
   bf j (ktrω _ _ _)     e = bf-low refl
   bf j (ktro _ _ _)     e = bf-low refl

@@ -2898,7 +2898,6 @@ module Lowering (U : Univ)
 
   -- block `j`'s loop form, where its shape has one: the function in its place, and those it calls
   loopFun₀ : ∀ {σ} (j : ℕ) (κ : Key σ) → AIn (σ , κ) → List (VFun ℕ)
-  loopFun₀ j (kcopy (μt F)) ev = formOf (one? (treeCopy? j F (treeOf F)))
   loopFun₀ j κ@(kfold ds F {E} {A} alg) ev = taken (recFns j κ)
     where
       or : List (VFun ℕ) → List (VFun ℕ)
@@ -2948,6 +2947,12 @@ module Lowering (U : Univ)
       noAcc (just _) fs = []
       noAcc nothing  fs = fs
 
+  -- ★ (the other tree walks, drop D1) a tree's copy: the lent tree map's copy at the identity fields (`treeCopy?`), the
+  -- block's own function (as a tree's free, `treeFreeOr`), no pass; under the block's name (`named j`: the same
+  -- function, `copyFun` names it so already)
+  treeCopyOr : ℕ → LF → Maybe (ℕ × List ℕ) → VFun ℕ → VFun ℕ
+  treeCopyOr j F m dflt = listOr j (Data.Maybe.map (named j) (treeCopy? j F m)) dflt
+
   treeFreeOr : ℕ → LF → Maybe (ℕ × List ℕ) → VFun ℕ → VFun ℕ
   treeFreeOr j F (just (p , qs)) dflt =
     let wC = cellW (muLay F) (wsz (LF∙ F (μt F)))
@@ -2961,6 +2966,7 @@ module Lowering (U : Univ)
   blockFun j κ@(kfold ds F alg) ev = armOr ds j F alg ev (verdictOf κ)
   blockFun j κ@(kbfold ds F p alg) ev = lentArmOr ds j F p alg ev (verdictOf κ)
   blockFun j κ@(kfree (μt F)) ev = treeFreeOr j F (treeOf F) (lowBlock j κ ev)
+  blockFun j κ@(kcopy (μt F)) ev = treeCopyOr j F (treeOf F) (lowBlock j κ ev)
   {-# CATCHALL #-}
   blockFun j κ ev = lowBlock j κ ev
 

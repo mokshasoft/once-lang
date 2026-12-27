@@ -37,7 +37,7 @@ open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (MonoidInv;
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead; lentBack; lent?; forward-monoid; storeOr; monoidVerdict)
 open import Once.LinCore.CoreOpt.Recognise.Store fmt using (StoreMap; storeFold?)
 open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (LentInv; lent-case; lent-op; lent-nat; lentRead-inv)
-open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (SumKey; NotSum; NotArm; store-key; tree-key; rec-key; list-key; walk-key; sk; ck; sn; lk; lo; ln)
+open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (SumKey; NotSum; NotArm; store-key; tree-key; copy-key; rec-key; list-key; walk-key; sk; ck; sn; lk; lo; ln)
 
 private
   -- the monoid arm is read before a store arm
@@ -60,7 +60,7 @@ private
   lentKey ds′ F p alg q (lent-nat _ _)  = ln q
 
 module Choice (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
-  open Lowering U ncty using (blockFun; armOr; lentArmOr; treeFreeOr; lowBlock; monoidFoldFun; lentFoldFun; recWrap; recForm; recForm-off; listOr; listArm?; listArm-off; lentListArm-off; walkArm?; lentWalkArm?; walkArm-off; lentWalkArm-off)
+  open Lowering U ncty using (blockFun; armOr; lentArmOr; treeFreeOr; treeCopyOr; lowBlock; monoidFoldFun; lentFoldFun; recWrap; recForm; recForm-off; listOr; listArm?; listArm-off; lentListArm-off; walkArm?; lentWalkArm?; walkArm-off; lentWalkArm-off)
   open In U using (CIn)
 
   -- ★ a recognised fold's block function is the arm's
@@ -155,6 +155,22 @@ module Choice (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F
   free-rest j (Nu F)       e na = refl
   free-rest j (Bt b)       e na = refl
 
+  -- ★ (drop D1) a type's copy that is no tree's loop
+  copy-rest : ∀ j T e → NotArm (kcopy T) → blockFun j (kcopy T) e ≡ lowBlock j (kcopy T) e
+  copy-rest j (μt F) e na = go (treeOf F) refl
+    where
+      go : ∀ m → treeOf F ≡ m → treeCopyOr j F m (lowBlock j (kcopy (μt F)) e) ≡ lowBlock j (kcopy (μt F)) e
+      go nothing   q = refl
+      go (just pq) q = ⊥-elim (na (copy-key q))
+  copy-rest j One          e na = refl
+  copy-rest j Zero         e na = refl
+  copy-rest j (A ⊗t B)     e na = refl
+  copy-rest j (A ⊕t B)     e na = refl
+  copy-rest j (Ct l X)     e na = refl
+  copy-rest j (Fn m g A B) e na = refl
+  copy-rest j (Nu F)       e na = refl
+  copy-rest j (Bt b)       e na = refl
+
   -- ★★ a key no sum fold's nor another arm's: its block function is its block's own lowering
   block-low : ∀ j {σ} (κ : Key σ) (e : CIn (blockᴵ κ)) → NotSum κ → NotArm κ → blockFun j κ e ≡ lowBlock j κ e
   block-low j κ@(kfold ds′ F alg) e ns na = go (monoidFold? ds′ F alg) refl
@@ -171,7 +187,7 @@ module Choice (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F
   block-low j (kbody1 _ _ _) e ns na = refl
   block-low j (kbodyω _ _ _) e ns na = refl
   block-low j (kobs _ _ _)   e ns na = refl
-  block-low j (kcopy _)      e ns na = refl
+  block-low j (kcopy T)      e ns na = copy-rest j T e na
   block-low j (ktr1 _ _ _)   e ns na = refl
   block-low j (ktrω _ _ _)   e ns na = refl
   block-low j (ktro _ _ _)   e ns na = refl
