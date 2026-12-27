@@ -23,6 +23,8 @@ import Data.Bool.Base
 open import Data.Bool.ListAction using (all)
 open import Data.List using (List; []; _∷_; _++_; length; map)
 import Data.List.Properties
+open import Data.List.Relation.Binary.Permutation.Propositional using (↭-reflexive)
+import Once.LinCore.VCode.Arm.TreeWrite.ChildK
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -196,7 +198,16 @@ module MM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     ; kE = kE ; nE = nE ; wlen = trans (sym (wsz-layIn {G} fG 0)) nE ; popL = popL ; waitL = waitL ; nodeC = nodeC
     ; R = reads changed ; ws = changed ; wcode = wcode ; c₀ = TreeNames.flds x + wC ; c″ = c″ ; goE = goE
     ; flc = subst (λ w → TreeNames.flds x + w ≤ TreeNames.flds x + wC) (sym nE) Data.Nat.Properties.≤-refl
-    ; ipl = inPl ; rown = rown-ch (∧-l ok) }
+    ; perm = ↭-reflexive (CKm.map-src (p ∷ qs) (λ m → Once.LinCore.VCode.Arm.TreeWrite.ChildK.all-∈ fmt bw (λ j → src j ≡ᵇ j) {p ∷ qs} inPl m))
+    ; mvlt = λ km → none (subst (_ ∈_) (cong (map src) (CKm.mv-none (p ∷ qs) inPl)) km)
+    ; mvB  = λ jm → none (subst (_ ∈_) (CKm.mv-none (p ∷ qs) inPl) jm)
+    ; rown = rown-ch (∧-l ok) }
+    where
+      module CKm = Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK fmt bw U ncty x wC p qs fs
+      src : ℕ → ℕ
+      src = TreeWrite.src x wC p qs fs
+      none : ∀ {A : Set} {k : ℕ} → k ∈ [] → A
+      none ()
 
   -- ★ the answer at a subtree: the run's, at the walked tree's names
   ansOf : MV T × ℕ → MV T
@@ -245,7 +256,12 @@ module MM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                           in subst (λ w → cellOff wC _ < 1 ⊔ w) (sym (trans (sym (wsz-layIn {G} fG 0)) nE))
                                (off-in (subst (_ <_) (trans (sym (Once.LinCore.VCode.Arm.TreeWrite.MapFields.fields-len fmt ans bw fG 0 _ fsE)) nE) lt))
       ; m-nil   = λ { j nv h (vnil q) → vnil q }
-      ; m-node  = mnode
+      ; m-node  = λ {i} {pv} {wp} vvp at nv h tv he as → mnode vvp at nv h tv
+                    (λ k → let l = Rel.cellLoc {FS} U wordOf (VRelW.place {FS} U wordOf θ i) k
+                               ws₁ = NodeAt.WS.wrs vvp at nv (OkAt.wok vvp at nv changed (λ m → m)) in
+                      trans (he k)
+                        (trans (cong (λ z → NodeAt.WS.wrH vvp at nv hp₀ (ws₁ ++ NodeAt.WS.mvW vvp at nv z) l) (NodeAt.WS.moves-none vvp at nv inPl))
+                               (cong (λ z → NodeAt.WS.wrH vvp at nv hp₀ z l) (Data.List.Properties.++-identityʳ ws₁)))) as
       ; m-kids  = λ { i pv nv (vcons vvp at lb) → proj₂ (NodeAt.ND.kids-at vvp at nv p qs kE (SM.LayerSem.kids-len (layerSem fG cntM e) pv nv))
                     ; i pv nv (vmuC () _ _ _) }
       ; m-cells = λ { (v , n′) tv j c1 t1 →

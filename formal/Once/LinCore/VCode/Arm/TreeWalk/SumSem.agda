@@ -18,7 +18,10 @@ open import Data.List using (List; []; _∷_; length; map; foldr)
 open import Data.Maybe.Base using (just)
 import Data.Bool.Base
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong)
+open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_)
+import Data.List.Relation.Binary.Permutation.Propositional
+import Data.Nat.Properties
 open import Once.Spec.Numerics using (TargetNum; module TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; int)
@@ -51,6 +54,16 @@ module SM {G : LF} (fG : Flat G) where
 
   szs : List (MV T × ℕ) → ℕ
   szs = foldr (λ vn k → sz (proj₁ vn) + k) 0
+
+  -- (the children permuted: their nodes as many)
+  szs-↭ : ∀ {as bs} → as ↭ bs → szs as ≡ szs bs
+  szs-↭ Data.List.Relation.Binary.Permutation.Propositional.refl = refl
+  szs-↭ (Data.List.Relation.Binary.Permutation.Propositional.prep a p) = cong (sz (proj₁ a) +_) (szs-↭ p)
+  szs-↭ (Data.List.Relation.Binary.Permutation.Propositional.swap {as} {bs} a b p) =
+    trans (cong (λ z → sz (proj₁ a) + (sz (proj₁ b) + z)) (szs-↭ p))
+          (trans (sym (Data.Nat.Properties.+-assoc (sz (proj₁ a)) (sz (proj₁ b)) (szs bs)))
+                 (trans (cong (_+ szs bs) (Data.Nat.Properties.+-comm (sz (proj₁ a)) (sz (proj₁ b)))) (Data.Nat.Properties.+-assoc (sz (proj₁ b)) (sz (proj₁ a)) (szs bs))))
+  szs-↭ (Data.List.Relation.Binary.Permutation.Propositional.trans p q) = trans (szs-↭ p) (szs-↭ q)
 
   -- ★ a walk's meaning, as the tree sum's loop reads it (the sum's terms `es`)
   record SumSem (es : List SV) : Set where

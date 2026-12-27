@@ -19,6 +19,7 @@ import Data.Nat
 import Data.Nat.Properties
 import Data.Empty
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
+import Data.Bool.Base
 import Data.Bool.ListAction
 open import Data.List using (List; []; _∷_; _++_; length; map; foldr)
 import Data.List.Properties
@@ -149,14 +150,19 @@ module LM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       c₀ c″ : ℕ
       goE   : TreeWrite.goW x wC p qs fs ws c₀ ≡ just (wcode , c″)
       flc   : TreeNames.flds x + proj₂ (layIn G 0) ≤ c₀
-      ipl   : Data.Bool.ListAction.all (λ j → TreeWrite.src x wC p qs fs j Data.Nat.≡ᵇ j) (p ∷ qs) ≡ true
+      -- the children permuted by their sources (a map: each its own field; a mirror: swapped); a moved child's source
+      -- below the word count, its field in the block
+      perm  : map (TreeWrite.src x wC p qs fs) (p ∷ qs) ↭ p ∷ qs
+      mvlt  : ∀ {k} → k ∈ TreeWrite.moved x wC p qs fs → k < proj₂ (layIn G 0)
+      mvB   : ∀ {j} → j ∈ Data.List.filterᵇ (λ j → Data.Bool.Base.not (TreeWrite.src x wC p qs fs j Data.Nat.≡ᵇ j)) (p ∷ qs)
+            → cellOff wC j < cellW lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))))
       rown  : ∀ {k} → k ∈ R → OwnF (kidsOf G 0) (proj₂ (layIn G 0)) k
 
   -- ★ at a call: the node block's code at the function's frame and stack
   record Setup (C : Code) (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) : Set where
     open Code C
     field
-      nodeE : nodeC ≡ ldsC x (TreeNames.flds x) wC R (seqI wcode (Once.LinCore.VCode.Arm.TreeWrite.Waits.AW.Wait.wts fmt ans bw {FS} U ncty wordOf ldConst fr P {G}
+      nodeE : nodeC ≡ ldsC x (TreeNames.flds x) wC (R ++ TreeWrite.moved x wC p qs fs) (seqI wcode (Once.LinCore.VCode.Arm.TreeWrite.Waits.AW.Wait.wts fmt ans bw {FS} U ncty wordOf ldConst fr P {G}
                         frm bl st x (TreeNames.t x) wC (Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK.ckI fmt bw U ncty x wC p qs fs x p ⨾ brt x popL [] 1 []) (Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK.ckI fmt bw U ncty x wC p qs fs) waitL qs))
 
   module Loop {C : Code} {frm : ℕ} {bl : List (VBlock ℕ)} {st : List Susp} (S : Setup C frm bl st)
@@ -185,7 +191,7 @@ module LM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         m-bnd   : ∀ {j e} → (j , e) ∈ ws → cellOff wC j < cellW lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))))
         m-nil   : ∀ j nv h → Good (mmu j (minl mone) , nv) → VV (θ′ , h , al₀) (ansOf (mmu j (minl mone) , nv)) (treeW θ (mmu j (minl mone)) ∷ [])
         m-node  : ∀ {i pv wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp)) nv (h : Heap) → Good (mmu i (minr pv) , nv)
-                → (∀ k → h (cellLoc (place θ i) k) ≡ NodeAt.WS.wrH vvp at nv hp₀ (NodeAt.WS.wrs vvp at nv (m-ok vvp at nv)) (cellLoc (place θ i) k))
+                → (∀ k → h (cellLoc (place θ i) k) ≡ NodeAt.WS.wrH vvp at nv hp₀ (NodeAt.WS.wrs vvp at nv (m-ok vvp at nv) ++ NodeAt.WS.mvW vvp at nv (NodeAt.WS.mvI vvp at nv)) (cellLoc (place θ i) k))
                 → All (λ kv → VV (θ′ , h , al₀) (ansOf kv) (treeW θ (proj₁ kv) ∷ [])) (kidsN pv nv)
                 → VV (θ′ , h , al₀) (ansOf (mmu i (minr pv) , nv)) (treeW θ (mmu i (minr pv)) ∷ [])
         m-kids  : ∀ i pv nv → Good (mmu i (minr pv) , nv) → All Good (kidsN pv nv)

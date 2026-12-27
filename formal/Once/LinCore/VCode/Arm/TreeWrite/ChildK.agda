@@ -10,10 +10,13 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; _+_; _≡ᵇ_)
-open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
+open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_; not)
+import Data.List
+import Data.List.Properties
+import Relation.Nullary.Decidable.Core
 open import Data.Bool.ListAction using (all)
 open import Data.List using (List; []; _∷_; map)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 import Data.Nat.Properties
 import Data.Bool.Base
 open import Data.Unit.Base using (tt)
@@ -74,3 +77,9 @@ module CK (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   map-src : ∀ qs′ → (∀ {q} → q ∈ qs′ → (src q ≡ᵇ q) ≡ true) → map src qs′ ≡ qs′
   map-src []        _ = refl
   map-src (q ∷ qs′) a = cong₂ _∷_ (src-id q (a (here refl))) (map-src qs′ (λ m → a (there m)))
+
+  -- (no child moved: no moves)
+  mv-none : ∀ js → all (λ j → src j ≡ᵇ j) js ≡ true → Data.List.filterᵇ (λ j → not (src j ≡ᵇ j)) js ≡ []
+  mv-none []       _ = refl
+  mv-none (j ∷ js) a = trans (Data.List.Properties.filter-reject (λ j′ → Relation.Nullary.Decidable.Core.T? (not (src j′ ≡ᵇ j′)))
+                                (λ t′ → subst (λ z → Data.Bool.Base.T (not z)) (∧-l a) t′)) (mv-none js (∧-r a))

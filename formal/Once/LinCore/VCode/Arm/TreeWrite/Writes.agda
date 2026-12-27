@@ -253,15 +253,15 @@ module WR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     wm-miss ok kq e m = Data.Sum.Base.[ (λ m₁ → kid-off (wrs-kid ok m₁) kq) , (λ m₂ → mv-miss e m₂) ]′
                           (Data.List.Membership.Propositional.Properties.∈-++⁻ (wrs ok) m)
 
-    moves-run : ∀ js c K (e₀ : Env) m → e₀ x ≡ just (cellPtr i) → FA e₀ → (∀ {j} → j ∈ js → src j ∈ R)
+    moves-run : ∀ js c K (e₀ : Env) m → e₀ x ≡ just (cellPtr i) → (∀ {j} → j ∈ js → e₀ (flds + src j) ≡ just (H (src j)))
               → AllocState.freed (Mem.alloc m) (serial i) ≡ false
               → (∀ {j} → j ∈ js → off j < AllocState.block-size (Mem.alloc m) (serial i))
               → LocState.halted (Mem.loc m) ≡ false
               → WOut (map (λ j → vst x (off j) (flds + src j)) js) K e₀ m c w[] (mvW js)
-    moves-run [] c K e₀ m ex fa mr live bnd hm =
+    moves-run [] c K e₀ m ex mve live bnd hm =
       record { N = 0 ; e′ = e₀ ; m′ = m ; run = refl ; keepE = λ _ _ → refl ; heap = λ _ → refl ; al = refl ; hlt = hm
              ; log = refl ; stk = λ _ _ → refl ; tr = λ _ () }
-    moves-run (j ∷ js) c K e₀ m ex fa mr live bnd hm =
+    moves-run (j ∷ js) c K e₀ m ex mve live bnd hm =
       record
         { N = suc (WOut.N IH) ; e′ = WOut.e′ IH ; m′ = WOut.m′ IH
         ; run = step+ (WOut.N IH) σ₀ σ₁ S (WOut.run IH)
@@ -279,10 +279,10 @@ module WR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         m₁ = stM m (cellPtr i) (H (src j)) (cellLoc i (off j))
         σ₁ = vstate frm bl (seqI rest K) e₀ m₁ st
         S : stepS P σ₀ ≡ σ₁
-        S = st-step frm bl (seqI rest K) st x (off j) (flds + src j) i e₀ m ex (fa (mr (here refl)))
+        S = st-step frm bl (seqI rest K) st x (off j) (flds + src j) i e₀ m ex (mve (here refl))
               (inb (Mem.alloc m) i (off j) live (bnd (here refl))) hm
         IH : WOut rest K e₀ m₁ c w[] (mvW js)
-        IH = moves-run js c K e₀ m₁ ex fa (λ jm → mr (there jm)) live (λ jm → bnd (there jm)) hm
+        IH = moves-run js c K e₀ m₁ ex (λ jm → mve (there jm)) live (λ jm → bnd (there jm)) hm
 
     -- (a map moves no child: no moves)
     moves-none : all (λ j → src j ≡ᵇ j) (p ∷ qs) ≡ true → mvI ≡ []
@@ -298,20 +298,20 @@ module WR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
             by false q ()
 
     -- ★★ THE WRITES' RUN
-    writes-run : (∀ {j} → j ∈ mvI → src j ∈ R)
+    writes-run : (∀ {j} → j ∈ mvI → src j < n)
                → ∀ ws (ok : WOk ws) c {code c″} → goW ws c ≡ just (code , c″) → flds + n ≤ c
-               → ∀ K (e₀ : Env) m → e₀ x ≡ just (cellPtr i) → FA e₀
+               → ∀ K (e₀ : Env) m → e₀ x ≡ just (cellPtr i) → FA e₀ → (∀ {j} → j ∈ mvI → e₀ (flds + src j) ≡ just (H (src j)))
                → AllocState.freed (Mem.alloc m) (serial i) ≡ false
                → (∀ {j e} → (j , e) ∈ ws → off j < AllocState.block-size (Mem.alloc m) (serial i))
                → (∀ {j} → j ∈ mvI → off j < AllocState.block-size (Mem.alloc m) (serial i))
                → LocState.halted (Mem.loc m) ≡ false
                → WOut code K e₀ m c ok (mvW mvI)
-    writes-run mr [] w[] c {code} q flc K e₀ m ex fa live bnd bndK hm =
-      subst (λ cd → WOut cd K e₀ m c w[] (mvW mvI)) (cong proj₁ (just-inj q)) (moves-run mvI c K e₀ m ex fa mr live bndK hm)
+    writes-run mvlt [] w[] c {code} q flc K e₀ m ex fa mve live bnd bndK hm =
+      subst (λ cd → WOut cd K e₀ m c w[] (mvW mvI)) (cong proj₁ (just-inj q)) (moves-run mvI c K e₀ m ex mve live bndK hm)
       where
         just-inj : ∀ {A : Set} {a b : A} → just a ≡ just b → a ≡ b
         just-inj refl = refl
-    writes-run mr ((j , e) ∷ ws) (w∷ b y mt ow pl rd kj ok) c {code} {c″} q flc K e₀ m ex fa live bnd bndK hm =
+    writes-run mvlt ((j , e) ∷ ws) (w∷ b y mt ow pl rd kj ok) c {code} {c″} q flc K e₀ m ex fa mve live bnd bndK hm =
       subst (λ cd → WOut cd K e₀ m c (w∷ b y mt ow pl rd kj ok) (mvW mvI)) (sym CE)
         (record
           { N = XOut.N X + suc (WOut.N IH) ; e′ = WOut.e′ IH ; m′ = WOut.m′ IH
@@ -383,8 +383,9 @@ module WR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                    (subst (λ al → off j < AllocState.block-size al (serial i)) (sym al₂) (bnd (here refl))))
               (Kept.k-hlt (XOut.kept X))
         IH : WOut code′ K e₂ m₃ c′ ok (mvW mvI)
-        IH = writes-run mr ws ok c′ eqR (Data.Nat.Properties.≤-trans flc (XOut.up X)) K e₂ m₃ x₂
+        IH = writes-run mvlt ws ok c′ eqR (Data.Nat.Properties.≤-trans flc (XOut.up X)) K e₂ m₃ x₂
                (λ kR → trans (XOut.keep X _ (fk-lt kR)) (fa kR))
+               (λ jm → trans (XOut.keep X _ (lt-c (Data.Nat.Properties.+-monoʳ-< flds (mvlt jm)))) (mve jm))
                (trans (cong (λ al → AllocState.freed al (serial i)) al₂) live)
                (λ mem → subst (λ al → off _ < AllocState.block-size al (serial i)) (sym al₂) (bnd (there mem)))
                (λ mem → subst (λ al → off _ < AllocState.block-size al (serial i)) (sym al₂) (bndK mem))

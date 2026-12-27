@@ -127,6 +127,10 @@ module NF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       hO : ∀ {j} → OwnF ks n j → hp₀ (cellLoc ci (cellOff wC j)) ≡ just (H j)
       hO {j} ow = let (w , q) = nth-some wp j (own-lt ow) in trans (at-wp q) (cong just (sym (H-at q)))
 
+      -- ★ any field's word at its offset (a child moved by a mirror is loaded too)
+      hW : ∀ {j} → j < n → hp₀ (cellLoc ci (cellOff wC j)) ≡ just (H j)
+      hW {j} lt = let (w , q) = nth-some wp j (subst (j <_) (trans nE (sym wl)) lt) in trans (at-wp q) (cong just (sym (H-at q)))
+
       -- ★ a word field's symbol stands for the word there
       sym-ok : ∀ {k b h} → (k , (b , h)) ∈ syms pv nv → OwnF ks n k → H k ≡ wordOf {b} h
       sym-ok {k} m ow =

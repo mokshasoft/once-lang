@@ -22,6 +22,8 @@ open import Data.List using (List; []; _∷_; _++_; map)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+import Data.Sum.Base
+import Data.List.Membership.Propositional.Properties
 import Data.Unit.Base
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (¬_)
@@ -88,8 +90,7 @@ module NM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               (x wC p : ℕ) (qs : List ℕ) (fs : List SV) (n : ℕ) (ks : List ℕ) (popL headL waitL : ℕ) where
     open TreeNames x using (t; flds)
     open TreeWrite x wC p qs fs using (kid; src)
-    open Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK fmt bw U ncty x wC p qs fs using (ckI; ck-ld; ck-mv; src-id; map-src)
-    open Once.LinCore.VCode.Arm.TreeWrite.ChildK fmt bw using (all-∈)
+    open Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK fmt bw U ncty x wC p qs fs using (ckI; ck-ld; ck-mv; src-id)
 
     stepC : VCode ℕ
     stepC = ckI x p ⨾ brt x popL [] headL []
@@ -121,23 +122,23 @@ module NM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         tr    : Tr N (vstate frm bl cd e₀ m₀ st)
 
     -- ★★ THE NODE BLOCK'S RUN, its children moved or not: child slot `q` walks the word at field `src q`
-    node-mapG : ∀ (ci : Id) (H : ℕ → W) (R : List ℕ) (ss : Syms)
+    node-mapG : ∀ (ci : Id) (H : ℕ → W) (R Rm : List ℕ) (ss : Syms)
                  (sym-ok : ∀ {k b h} → (k , (b , h)) ∈ ss → OwnF ks n k → H k ≡ wordOf {b} h) (rown : ∀ {k} → k ∈ R → OwnF ks n k)
               → let open Words lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x wC p qs fs n ks ci H R ss sym-ok rown using (WOk; wrs; wrH; mvI; mvW) in
-                (∀ {j} → j ∈ mvI → src j ∈ R)
+                (∀ {j} → j ∈ mvI → src j ∈ Rm) → (∀ {k} → k ∈ Rm → k < n)
               → ∀ ws (ok : WOk ws) c {wcode c″} → TreeWrite.goW x wC p qs fs ws c ≡ just (wcode , c″) → flds + n ≤ c
               → WB waitL qs → ∀ (popC nodeC : VCode ℕ) → blockAt bl popL ≡ just (vblock [] popC) → blockAt bl headL ≡ just (vblock [] nodeC)
               → kid p ≡ true → (∀ {q} → q ∈ qs → kid q ≡ true)
               → ∀ (e₀ : Env) m θ {a₀ M} pend base kidsQ vp → e₀ x ≡ just (cellPtr ci)
-              → (∀ {j} → j ∈ R → LocState.heapMem (Mem.loc m) (cellLoc ci (cellOff wC j)) ≡ just (H j))
+              → (∀ {j} → j ∈ R ++ Rm → LocState.heapMem (Mem.loc m) (cellLoc ci (cellOff wC j)) ≡ just (H j))
               → AllocState.freed (Mem.alloc m) (serial ci) ≡ false
               → (∀ {j e} → (j , e) ∈ ws → cellOff wC j < AllocState.block-size (Mem.alloc m) (serial ci))
               → (∀ {j} → j ∈ mvI → cellOff wC j < AllocState.block-size (Mem.alloc m) (serial ci))
               → KidsAt (LocState.heapMem (Mem.loc m)) ci θ wC (map src qs) kidsQ
               → LocState.heapMem (Mem.loc m) (cellLoc ci (cellOff wC (src p))) ≡ just (treeW θ vp)
               → Stk a₀ M (stkW θ pend ++ base) m
-              → NOut (ldsC x flds wC R (seqI wcode (wts waitL qs))) e₀ m popC nodeC vp θ a₀ M (stkW θ (pushK kidsQ pend) ++ base) (wrs ok ++ mvW mvI) wrH
-    node-mapG ci H R ss sym-ok rown mr ws ok c {wcode} {c″} eqG flc wb popC nodeC bp bh kp kqs e₀ m θ {a₀} {M} pend base kidsQ vp ex hR live bnd bndK KA hp S = record
+              → NOut (ldsC x flds wC (R ++ Rm) (seqI wcode (wts waitL qs))) e₀ m popC nodeC vp θ a₀ M (stkW θ (pushK kidsQ pend) ++ base) (wrs ok ++ mvW mvI) wrH
+    node-mapG ci H R Rm ss sym-ok rown mr rmlt ws ok c {wcode} {c″} eqG flc wb popC nodeC bp bh kp kqs e₀ m θ {a₀} {M} pend base kidsQ vp ex hR live bnd bndK KA hp S = record
       { N = LOut.N O1 + (W′.WOut.N O2 + (WOut.N O3 + 2)) ; e′ = e₄ ; m′ = m₄
       ; run = RUN ; xE = set-hit e₃ x w
       ; keepE = λ y lt nt nx → trans (set-miss e₃ x w y nx) (trans (WOut.keepE O3 y nt)
@@ -155,14 +156,18 @@ module NM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         open LD using (LOut; module LOut; loads-run)
         hp₀ : Heap
         hp₀ = LocState.heapMem (Mem.loc m)
-        O1 : LOut R (seqI wcode (wts waitL qs)) e₀ m
-        O1 = loads-run R (seqI wcode (wts waitL qs)) e₀ m ex hR (Stk.hlt S)
+        O1 : LOut (R ++ Rm) (seqI wcode (wts waitL qs)) e₀ m
+        O1 = loads-run (R ++ Rm) (seqI wcode (wts waitL qs)) e₀ m ex hR (Stk.hlt S)
+        inR : ∀ {j} → j ∈ R → j ∈ R ++ Rm
+        inR jR = Data.List.Membership.Propositional.Properties.∈-++⁺ˡ jR
+        inRm : ∀ {j} → j ∈ Rm → j ∈ R ++ Rm
+        inRm jR = Data.List.Membership.Propositional.Properties.∈-++⁺ʳ R jR
         e₁ = LOut.e′ O1
         m₁ = LOut.m′ O1
         ex₁ : e₁ x ≡ just (cellPtr ci)
         ex₁ = trans (LD.keep O1 x xlt) ex
         al₁ = Kept.k-al (LOut.kept O1)
-        O2 = writes-run mr ws ok c eqG flc (wts waitL qs) e₁ m₁ ex₁ (λ kR → LOut.got O1 kR)
+        O2 = writes-run (λ jm → rmlt (mr jm)) ws ok c eqG flc (wts waitL qs) e₁ m₁ ex₁ (λ kR → LOut.got O1 (inR kR)) (λ jm → LOut.got O1 (inRm (mr jm)))
                (trans (cong (λ al → AllocState.freed al (serial ci)) al₁) live)
                (λ mem → subst (λ al → cellOff wC _ < AllocState.block-size al (serial ci)) (sym al₁) (bnd mem))
                (λ mem → subst (λ al → cellOff wC _ < AllocState.block-size al (serial ci)) (sym al₁) (bndK mem))
@@ -176,25 +181,27 @@ module NM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         hp₂ kq e = trans (W′.WOut.heap O2 _) (trans (wrH-miss (LocState.heapMem (Mem.loc m₁)) (wrs ok ++ mvW mvI) _ (λ mem → wm-miss ok kq e mem))
                                                (Kept.k-heap (LOut.kept O1) _))
         -- a loaded field's name: below `c` (kept by the writes), not `t`, not `x`
-        fl-lt : ∀ {j} → j ∈ R → flds + j < c
-        fl-lt jR = Data.Nat.Properties.<-≤-trans (Data.Nat.Properties.+-monoʳ-< flds (own-lt {ks} (rown jR))) flc
+        j-lt : ∀ {j} → j ∈ R ++ Rm → j < n
+        j-lt jR = Data.Sum.Base.[ (λ m′ → own-lt {ks} (rown m′)) , rmlt ]′ (Data.List.Membership.Propositional.Properties.∈-++⁻ R jR)
+        fl-lt : ∀ {j} → j ∈ R ++ Rm → flds + j < c
+        fl-lt jR = Data.Nat.Properties.<-≤-trans (Data.Nat.Properties.+-monoʳ-< flds (j-lt jR)) flc
         fl-t : ∀ j → ¬ flds + j ≡ t
         fl-t j eq = Data.Nat.Properties.<-irrefl (sym eq) (Data.Nat.Properties.<-≤-trans tlt (Data.Nat.Properties.m≤m+n flds j))
         fl-x : ∀ j → ¬ flds + j ≡ x
         fl-x j eq = Data.Nat.Properties.<-irrefl (sym eq) (Data.Nat.Properties.<-≤-trans xlt (Data.Nat.Properties.m≤m+n flds j))
-        e₂-fl : ∀ {j} → j ∈ R → e₂ (flds + j) ≡ just (H j)
+        e₂-fl : ∀ {j} → j ∈ R ++ Rm → e₂ (flds + j) ≡ just (H j)
         e₂-fl {j} jR = trans (W′.WOut.keepE O2 (flds + j) (fl-lt jR)) (LOut.got O1 jR)
         -- ★ a child's word into `y`, at a state after the writes: at its field where it has not moved, in its source's name
         -- where it has
         kidOK : ∀ y (e′ : Env) (hp′ : Heap) {q} v nv → q ∈ p ∷ qs → ¬ flds + src q ≡ y
               → ((src q ≡ᵇ q) ≡ true → hp′ (cellLoc ci (cellOff wC q)) ≡ hp₀ (cellLoc ci (cellOff wC q)))
-              → (src q ∈ R → e′ (flds + src q) ≡ e₂ (flds + src q))
+              → (src q ∈ Rm → e′ (flds + src q) ≡ e₂ (flds + src q))
               → hp₀ (cellLoc ci (cellOff wC (src q))) ≡ just (treeW θ v)
               → ∀ b → (src q ≡ᵇ q) ≡ b → KidOK y e′ hp′ ci θ q (v , nv)
         kidOK y e′ hp′ {q} v nv mq ny hq eq h true  b =
           inj₁ (ck-ld y q b , trans (hq b) (subst (λ z → hp₀ (cellLoc ci (cellOff wC z)) ≡ just (treeW θ v)) (src-id q b) h))
         kidOK y e′ hp′ {q} v nv mq ny hq eq h false b =
-          inj₂ (flds + src q , ck-mv y q b , ny , trans (eq (mr (mvI-in mq b))) (trans (e₂-fl (mr (mvI-in mq b))) (trans (sym (hR (mr (mvI-in mq b)))) h)))
+          inj₂ (flds + src q , ck-mv y q b , ny , trans (eq (mr (mvI-in mq b))) (trans (e₂-fl (inRm (mr (mvI-in mq b)))) (trans (sym (hR (inRm (mr (mvI-in mq b))))) h)))
         -- the waiting children's words
         kos : ∀ qs′ {ks′} → (∀ {q} → q ∈ qs′ → q ∈ qs) → KidsAt hp₀ ci θ wC (map src qs′) ks′ → KOs e₂ (LocState.heapMem (Mem.loc m₂)) ci θ qs′ ks′
         kos [] sub ka[] = ko[]
@@ -225,7 +232,7 @@ module NM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         SM₄ = proj₁ (proj₂ (proj₂ KP))
         S₄ = proj₁ (proj₂ (proj₂ (proj₂ KP)))
         σ₀ σ₁ σ₂ σ₃ σ₄ σ₅ : VState
-        σ₀ = vstate frm bl (ldsC x flds wC R (seqI wcode (wts waitL qs))) e₀ m st
+        σ₀ = vstate frm bl (ldsC x flds wC (R ++ Rm) (seqI wcode (wts waitL qs))) e₀ m st
         σ₁ = vstate frm bl (seqI wcode (wts waitL qs)) e₁ m₁ st
         σ₂ = vstate frm bl (wts waitL qs) e₂ m₂ st
         σ₃ = vstate frm bl stepC e₃ m₃ st
@@ -246,41 +253,3 @@ module NM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         TR : Tr (LOut.N O1 + (W′.WOut.N O2 + (WOut.N O3 + 2))) σ₀
         TR = tr-+ (LOut.tr O1) (subst (Tr (W′.WOut.N O2 + (WOut.N O3 + 2))) (sym (LOut.run O1))
                (tr-+ (W′.WOut.tr O2) (subst (Tr (WOut.N O3 + 2)) (sym (W′.WOut.run O2)) (tr-+ (WOut.tr O3) (subst (Tr 2) (sym (WOut.run O3)) T4)))))
-
-    -- ★★ THE NODE BLOCK'S RUN, no child moved (a map): `node-mapG`'s instance
-    node-map : ∀ (ci : Id) (H : ℕ → W) (R : List ℕ) (ss : Syms)
-                 (sym-ok : ∀ {k b h} → (k , (b , h)) ∈ ss → OwnF ks n k → H k ≡ wordOf {b} h) (rown : ∀ {k} → k ∈ R → OwnF ks n k)
-             → let open Words lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x wC p qs fs n ks ci H R ss sym-ok rown using (WOk; wrs; wrH) in
-               Data.Bool.ListAction.all (λ j → src j Data.Nat.≡ᵇ j) (p ∷ qs) ≡ true
-             → ∀ ws (ok : WOk ws) c {wcode c″} → TreeWrite.goW x wC p qs fs ws c ≡ just (wcode , c″) → flds + n ≤ c
-             → WB waitL qs → ∀ (popC nodeC : VCode ℕ) → blockAt bl popL ≡ just (vblock [] popC) → blockAt bl headL ≡ just (vblock [] nodeC)
-             → kid p ≡ true → (∀ {q} → q ∈ qs → kid q ≡ true)
-             → ∀ (e₀ : Env) m θ {a₀ M} pend base kidsQ vp → e₀ x ≡ just (cellPtr ci)
-             → (∀ {j} → j ∈ R → LocState.heapMem (Mem.loc m) (cellLoc ci (cellOff wC j)) ≡ just (H j))
-             → AllocState.freed (Mem.alloc m) (serial ci) ≡ false
-             → (∀ {j e} → (j , e) ∈ ws → cellOff wC j < AllocState.block-size (Mem.alloc m) (serial ci))
-             → KidsAt (LocState.heapMem (Mem.loc m)) ci θ wC qs kidsQ
-             → LocState.heapMem (Mem.loc m) (cellLoc ci (cellOff wC p)) ≡ just (treeW θ vp)
-             → Stk a₀ M (stkW θ pend ++ base) m
-             → NOut (ldsC x flds wC R (seqI wcode (wts waitL qs))) e₀ m popC nodeC vp θ a₀ M (stkW θ (pushK kidsQ pend) ++ base) (wrs ok) wrH
-    node-map ci H R ss sym-ok rown ipl ws ok c eqG flc wb popC nodeC bp bh kp kqs e₀ m θ pend base kidsQ vp ex hR live bnd KA hp S = record
-      { N = NOut.N GR ; e′ = NOut.e′ GR ; m′ = NOut.m′ GR ; run = NOut.run GR ; xE = NOut.xE GR ; keepE = NOut.keepE GR
-      ; heap = λ l → trans (NOut.heap GR l) (wr0 (LocState.heapMem (Mem.loc m)) l) ; log = NOut.log GR ; stk = NOut.stk GR ; tr = NOut.tr GR }
-      where
-        module W′ = Words lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x wC p qs fs n ks ci H R ss sym-ok rown
-        open W′ using (wrs; wrH; mvI; mvW; moves-none)
-        nm : mvI ≡ []
-        nm = moves-none ipl
-        no-mv : ∀ {A : Set} {j} → j ∈ mvI → A
-        no-mv {A} {j} jm = none (subst (j ∈_) nm jm)
-          where
-            none : j ∈ [] → A
-            none ()
-        wr0 : ∀ hp l → wrH hp (wrs ok ++ mvW mvI) l ≡ wrH hp (wrs ok) l
-        wr0 hp l = trans (cong (λ z → wrH hp (wrs ok ++ mvW z) l) nm) (cong (λ z → wrH hp z l) (Data.List.Properties.++-identityʳ (wrs ok)))
-        ipq : ∀ {q} → q ∈ p ∷ qs → (src q Data.Nat.≡ᵇ q) ≡ true
-        ipq mq = all-∈ (λ j → src j Data.Nat.≡ᵇ j) {p ∷ qs} ipl mq
-        GR = node-mapG ci H R ss sym-ok rown no-mv ws ok c eqG flc wb popC nodeC bp bh kp kqs e₀ m θ pend base kidsQ vp ex hR live bnd no-mv
-              (subst (λ z → KidsAt (LocState.heapMem (Mem.loc m)) ci θ wC z kidsQ) (sym (map-src qs (λ mq → ipq (there mq)))) KA)
-              (subst (λ z → LocState.heapMem (Mem.loc m) (cellLoc ci (cellOff wC z)) ≡ just (treeW θ vp)) (sym (src-id p (ipq (here refl)))) hp)
-              S

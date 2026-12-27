@@ -161,7 +161,7 @@ module MCl {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
 
     module B (st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr)) = MC.MB U ncty x wC p qs fs {FS} wordOf ldConst fr P {G} (fr F) st is
 
-    IE = B.is-eq [] inPl (flds + wC) inP
+    IE = B.is-eq [] (flds + wC) inP
 
     wcode : List (VIns ℕ)
     wcode = proj₁ IE
@@ -175,7 +175,7 @@ module MCl {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     Cd = mapCode lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL 2 nodeC wcode c′ goE
 
     setup : ∀ st → Setup Cd (fr F) (VFun.blocks F) st
-    setup st = record { nodeE = trans (cong (seqI is) (B.next-eq st inPl)) (proj₂ (proj₂ IE)) }
+    setup st = record { nodeE = trans (cong (seqI is) (B.next-eq st)) (proj₂ (proj₂ IE)) }
 
     module CL = Call Cd F (nameOf j) fF afterL endL refl (B.b0 []) (B.ba []) setup
 
@@ -194,7 +194,7 @@ module MCl {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
         (At.meaning lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL 2 nodeC wcode c′ goE plW (setup stF) θ hp₀ al₀
           (Once.LinCore.VCode.Arm.TreeWrite.MapNode.MN.AtN.mnode fmt ans bw {FS} U ncty wordOf ldConst fr P ds′ pa alg x (CR.ofN U ncty C) nA e
              lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL 2 nodeC wcode c′ goE plW (setup stF) θ hp₀ al₀))
-        TVv (B.bp []) refl (B.be []) (B.wb2 stF inPl)
+        TVv (B.bp []) refl (B.be []) (B.wb2 stF)
         (cong (Data.Bool.Base._∨ Data.Bool.ListAction.any (p ≡ᵇ_) qs) (≡ᵇ-refl p))
         (λ {q} m → any-∈ (p ∷ qs) (there m))
         (λ pv nv → KC.csL-kids fG (Once.LinCore.VCode.Arm.TreeWrite.MapSem.noAns fmt ans bw) cntM e fG pv nv)
