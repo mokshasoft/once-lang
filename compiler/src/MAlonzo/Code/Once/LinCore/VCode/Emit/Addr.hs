@@ -367,7 +367,7 @@ du_load'45'src_268 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1098
 du_load'45'src_268 v0
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.d_load'45'src_6860 (coe v0)
+      MAlonzo.Code.Once.CCC.Machine.SMCore.d_load'45'src_6932 (coe v0)
 -- Once.LinCore.VCode.Emit.Addr._.reg-rd
 d_reg'45'rd_270 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -381,7 +381,7 @@ du_reg'45'rd_270 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractReg_54 -> Bool
 du_reg'45'rd_270 v0
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.d_reg'45'rd_6756 (coe v0)
+      MAlonzo.Code.Once.CCC.Machine.SMCore.d_reg'45'rd_6828 (coe v0)
 -- Once.LinCore.VCode.Emit.Addr._.exec-addr-at-resolved
 d_exec'45'addr'45'at'45'resolved_274 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->

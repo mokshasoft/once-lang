@@ -135,7 +135,7 @@ du_exec'45'abstract_140 ::
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
 du_exec'45'abstract_140 v0
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_7004
+      MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_7076
       (coe v0)
 -- Once.LinCore.VCode.Emit.Stop._.readLoc
 d_readLoc_144 ::

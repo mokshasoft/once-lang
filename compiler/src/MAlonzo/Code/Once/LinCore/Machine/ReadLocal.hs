@@ -3108,7 +3108,7 @@ du_t'8321'_2924 v0 v1 v2 v3 v4 v5
   = coe
       MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28
       (coe
-         MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_7004
+         MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_7076
          (coe v0)
          (coe
             MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'sigop_3770 (coe v1)
@@ -3149,7 +3149,7 @@ du_t'8322'_2926 v0 v1 v2 v3 v4 v5
   = coe
       MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28
       (coe
-         MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_7004
+         MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_7076
          (coe v0)
          (coe
             MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'sigop_3770 (coe v1)

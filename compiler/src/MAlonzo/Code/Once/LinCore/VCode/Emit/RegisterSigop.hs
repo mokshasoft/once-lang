@@ -504,7 +504,7 @@ du_reg'45'guard_388 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1098 ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1098
 du_reg'45'guard_388
-  = coe MAlonzo.Code.Once.CCC.Machine.SMCore.du_reg'45'guard_6850
+  = coe MAlonzo.Code.Once.CCC.Machine.SMCore.du_reg'45'guard_6922
 -- Once.LinCore.VCode.Emit.RegisterSigop._.reg-in
 d_reg'45'in_390 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -516,7 +516,7 @@ du_reg'45'in_390 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractReg_54 -> Bool
 du_reg'45'in_390 v0
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.d_reg'45'in_6752 (coe v0)
+      MAlonzo.Code.Once.CCC.Machine.SMCore.d_reg'45'in_6824 (coe v0)
 -- Once.LinCore.VCode.Emit.RegisterSigop.RegAns._.Mem
 d_Mem_400 a0 a1 a2 = ()
 -- Once.LinCore.VCode.Emit.RegisterSigop.RegAns._.opRun
@@ -21347,4 +21347,4 @@ du_facts_5240 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14 v15
               (coe v15)))
       (\ v16 v17 -> v17)
 -- Once.LinCore.VCode.Emit.RegisterSigop._.VCode
-d_VCode_579613 a0 a1 a2 = ()
+d_VCode_579615 a0 a1 a2 = ()
