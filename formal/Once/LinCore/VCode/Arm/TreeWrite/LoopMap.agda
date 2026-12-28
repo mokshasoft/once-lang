@@ -95,7 +95,7 @@ module LR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
              (θ : Id → ℕ) (hp₀ : HeapLocation → Maybe W) (al₀ : AllocState {FS}) where
     open Code C
     open Setup S
-    open Loop S θ hp₀ al₀
+    open Loop C frm bl st θ hp₀ al₀
     open SM fG using (sz; szL; szs; szs-↭)
     open SlotsOf {G} using (T)
     open SM.LayerSem LS using (kidsN; syms; kids-len; sz-kids)

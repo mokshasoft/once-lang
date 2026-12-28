@@ -165,10 +165,9 @@ module LM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       nodeE : nodeC ≡ ldsC x (TreeNames.flds x) wC (R ++ TreeWrite.moved x wC p qs fs) (seqI wcode (Once.LinCore.VCode.Arm.TreeWrite.Waits.AW.Wait.wts fmt ans bw {FS} U ncty wordOf ldConst fr P {G}
                         frm bl st x (TreeNames.t x) wC (Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK.ckI fmt bw U ncty x wC p qs fs x p ⨾ brt x popL [] 1 []) (Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK.ckI fmt bw U ncty x wC p qs fs) waitL qs))
 
-  module Loop {C : Code} {frm : ℕ} {bl : List (VBlock ℕ)} {st : List Susp} (S : Setup C frm bl st)
+  module Loop (C : Code) (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp)
               (θ : Id → ℕ) (hp₀ : HeapLocation → Maybe W) (al₀ : AllocState {FS}) where
     open Code C
-    open Setup S
     open SM fG using (sz; szL; szs)
     open SlotsOf {G} using (T)
     open SM.LayerSem LS using (kidsN; syms; kids-len; sz-kids)
