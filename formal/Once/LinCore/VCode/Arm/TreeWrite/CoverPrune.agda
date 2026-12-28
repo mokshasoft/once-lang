@@ -13,7 +13,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; _+_; _≡ᵇ_; _<ᵇ_)
-open import Data.List using (List; []; _∷_; length; filterᵇ)
+open import Data.List using (List; []; _∷_; _++_; length; filterᵇ; upTo)
 open import Once.LinCore.VCode.Arm.TreeWrite.Walked using (isPerm)
 open import Data.Bool.ListAction using (all)
 open import Data.Maybe.Base using (Maybe; just; nothing; _>>=_; map)
@@ -27,12 +27,16 @@ open import Once.LinCore.Core.FlatTypes using (Base)
 
 module Once.LinCore.VCode.Arm.TreeWrite.CoverPrune (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF; μt; Kone; _⊕f_)
+open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF; LF∙; μt; Kone; _⊕f_)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (TreeFold; tnode; treeFold?; layIn; kidsOf; sameL; module Node; isNil; isVar; fieldsOf; own)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; normal; envOf; sv-unit; sv-inl; sv-inr; sv-in; sv-cond)
-open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; cty)
+open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; cty; module In)
+open import Once.LinCore.Image.Machine fmt bw using (kfold; blockᴵ)
+open import Once.LinCore.Core.Values fmt bw using (wsz)
+open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.VCode.Syntax fmt using (VIns)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; treeOf)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; treeOf; walkOn)
+open import Once.LinCore.VCode.Arm.TreeWrite.BlockMap fmt ans bw using (module BM)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat)
 open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum fmt ans bw using (wCT)
 open import Once.LinCore.VCode.Arm.TreeWrite.Cover fmt ans bw using (tf-node; node-at)
@@ -85,7 +89,8 @@ condP (sv-cond t a b) = onL a b
 condP c = nothing
 
 module CP (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
-  open Lowering U ncty using (module TreeWrite; module TreeNames; treeFoldLoop; svCE; envF; readsF; code1)
+  open Lowering U ncty using (module TreeWrite; module TreeNames; treeFoldLoop; svCE; envF; readsF; code1; blockFun)
+  open In U using (CIn)
 
   -- ★ the owned prune's facts: the map's at the kept node, the test `t` on the side `inr`, the test's code at the root
   -- (`rs`, its answer `rg`) and in the loop (`ts`, `g`), the fields' code `is` (the test's reads had), first free `fr`
@@ -132,6 +137,14 @@ module CP (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     ; p = p ; qs = qs ; tO = tO ; kE = kE ; wE = wE ; isP = isP ; kidV = kidV }
     where open CovP C
 
+  -- ★ the reader reads the key's node as the prune's
+  tf-prune : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x} (C : CovP ds′ G alg x)
+           → treeFold? ds′ (Kone ⊕f G) alg ≡ just (tnode (just (CovP.t C , CovP.inr C)) (CovP.fs C))
+  tf-prune {ds′ = ds′} {E} {X} {G} {alg} C =
+    tf-node {E = E} {X} {G} {ds′} {alg} fG kids nilS nodeT sl
+            (trans (cong (Node.nodeOf G (proj₂ (layIn G 0)) z) cE) (node-atP G (proj₂ (layIn G 0)) inr nz tOwn oN fsE ok))
+    where open CovP C
+
   -- ★★ the key's owned walk is the prune's function, at the block's index
   loop-prune : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x} (C : CovP ds′ G alg x) j ps
              → treeFoldLoop true j x ps (Kone ⊕f G) (treeFold? ds′ (Kone ⊕f G) alg)
@@ -139,7 +152,7 @@ module CP (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
                          (CovP.rs C) (CovP.rg C) (CovP.ts C) (CovP.g C) (CovP.is C , CovP.fr C))
   loop-prune {ds′ = ds′} {E} {X} {G} {alg} {x} C j ps =
     trans (cong (λ m → Lowering.treeWalk U ncty true j x ps (wCT G) (treeOf (Kone ⊕f G)) (Lowering.wordsEach U ncty (Kone ⊕f G) m))
-                (tf-node {E = E} {X} {G} {ds′} {alg} fG kids nilS nodeT sl NE))
+                (tf-prune C))
      (trans (cong (λ b → Lowering.treeWalk U ncty true j x ps (wCT G) (treeOf (Kone ⊕f G)) (if b then just (tnode (just (t , inr)) fs) else nothing)) wE)
       (trans (cong (λ q → Lowering.treeWalk U ncty true j x ps (wCT G) q (just (tnode (just (t , inr)) fs))) tO)
        (trans (cong (λ m → code1 m λ rs′ rg′ f₁ → code1 (svCE t (envF FL) f₁) λ ts′ g′ f₂ →
@@ -150,8 +163,15 @@ module CP (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     where
       open CovP C
       FL = TreeNames.flds x
-      NE : Node.nodeOf G (proj₂ (layIn G 0)) z c ≡ just (tnode (just (t , inr)) fs)
-      NE = trans (cong (Node.nodeOf G (proj₂ (layIn G 0)) z) cE) (node-atP G (proj₂ (layIn G 0)) inr nz tOwn oN fsE ok)
+
+  -- ★★ a covered owned prune's block is the prune's function
+  block-prune : ∀ j {Γ′} {ds′ : Defs Γ′} {E G} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))}
+                  (ev : CIn (blockᴵ (kfold {at = pa} ds′ (Kone ⊕f G) alg))) (C : CovP ds′ G alg (wsz E))
+              → walkOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true
+              → blockFun j (kfold {at = pa} ds′ (Kone ⊕f G) alg) ev
+                ≡ TreeWrite.Prune.pruneFun (wsz E) (wCT G) (CovP.p C) (CovP.qs C) (CovP.fs C) (CovP.t C) (CovP.inr C) j (upTo (wsz E) ++ wsz E ∷ [])
+                    (CovP.rs C) (CovP.rg C) (CovP.ts C) (CovP.g C) (CovP.is C , CovP.fr C)
+  block-prune j ev C w = BM.block-walk U ncty j ev (tf-prune C) (loop-prune C j _) w
 
   private
     -- an expression's code of one answer, with its equation
