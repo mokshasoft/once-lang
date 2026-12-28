@@ -47,6 +47,7 @@ open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Arm.TreeWrite.CopyWaits
+import Once.LinCore.VCode.Arm.TreeWrite.HoleWaits
 import Data.Empty
 
 -- (a cell's offsets apart)
@@ -70,7 +71,8 @@ module CH {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (Susp)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (wh-hit; wh-miss)
   open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (T; treeW; pushK; KidsAt; ka[]; ka∷)
-  open Once.LinCore.VCode.Arm.TreeWrite.CopyWaits.CW fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (Heap; Pend; module Wait)
+  open Once.LinCore.VCode.Arm.TreeWrite.HoleWaits.HW fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (Heap; Pend)
+  open Once.LinCore.VCode.Arm.TreeWrite.CopyWaits.CW fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (module Wait)
   open Lowering U ncty using (cellOff)
 
   holes : List Pend → List HeapLocation
