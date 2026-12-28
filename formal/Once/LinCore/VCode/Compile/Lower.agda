@@ -1639,32 +1639,37 @@ module Lowering (U : Univ)
     -- is nulled there. A cut tree is freed by the walk again (`F`), in line, over a null of its own. The root has no link:
     -- it is tested before the loop. The waiting child is tested in a name of its own (the function's first free), used
     -- there alone: the emitter tests the word where it lies (the hand's `cmpq $0, R(%rdi)`)
+    -- (its blocks, named, so that a proof inverts them: the other tree walks, prune B)
+    module Prune (c : SV) (inr : Bool) where
+      module D (u : ℕ) = TreeDown x 0 1 (apart u (childK u) (pushAddr x)) (λ k → vaddr h x (off p) ⨾ childK x p k) asIs
+                                  h (just (λ k → vld x h 0 ⨾ k)) qs noLeaf
+      nullL′ rcutL cutL freeL : ℕ
+      nullL′ = D.afterL 0 ; rcutL = suc nullL′ ; cutL = suc rcutL ; freeL = suc cutL
+      module F = TreeDown x freeL 0 (inLine wC) (λ k → vst x cellLink l ⨾ vmov l x ⨾ vld x x (off p) ⨾ k) asIs x nothing qs noLeaf
+
+      -- the tests' loads, then the test's code
+      tests : List (VIns ℕ) → List (VIns ℕ)
+      tests ts = loads (readsF c []) ++ ts
+
+      -- (the root's test `rs`, the loop's again under names of its own: an op takes a literal in line where the
+      -- literal's name is used once)
+      pruneFun : ℕ → Nm → List (VIns ℕ) → ℕ → List (VIns ℕ) → ℕ → List (VIns ℕ) × ℕ → VFun ℕ
+      pruneFun j ps rs rg ts g (is , fr) = fun j ps (brt x nullL′ [] 0 []) (suc fr)
+        (Du.blocks (λ n → vmov m x ⨾ vtag t nullTag ⨾ vpush t ⨾ seqI (tests rs) (way inr rg n rcutL))
+                  (seqI (tests ts) (way inr g Du.nodeL cutL) ∷ [])
+                  (seqI is Du.nextC) (ret (m ∷ []))
+         ++ bs ( ret (x ∷ [])
+               ∷ (vtag m nullTag ⨾ jmp freeL [])
+               ∷ (vtag t nullTag ⨾ vst h 0 t ⨾ jmp freeL []) ∷ [])
+         ++ F.blocks (λ n → vmov r x ⨾ vtag l nullTag ⨾ vpush l ⨾ jmp n []) [] F.nextC (vfreec l r wC ⨾ jmp Du.popL []))
+        where
+          module Du = D fr
+
     pruneOwned : ℕ → Nm → SV → Bool → Maybe (VFun ℕ)
     pruneOwned j ps c inr =
       code1 (svCE c (envF flds) (flds + wC)) λ rs rg fr →
       code1 (svCE c (envF flds) fr) λ ts g fr′ →
-      Data.Maybe.map (mk rs rg ts g) (inPlace (readsF c []) fr′)
-      where
-        module D (u : ℕ) = TreeDown x 0 1 (apart u (childK u) (pushAddr x)) (λ k → vaddr h x (off p) ⨾ childK x p k) asIs
-                                    h (just (λ k → vld x h 0 ⨾ k)) qs noLeaf
-        nullL′ rcutL cutL freeL : ℕ
-        nullL′ = D.afterL 0 ; rcutL = suc nullL′ ; cutL = suc rcutL ; freeL = suc cutL
-        module F = TreeDown x freeL 0 (inLine wC) (λ k → vst x cellLink l ⨾ vmov l x ⨾ vld x x (off p) ⨾ k) asIs x nothing qs noLeaf
-        -- (the root's test `rs`, the loop's again under names of its own: an op takes a literal in line where the
-        -- literal's name is used once)
-        mk : List (VIns ℕ) → ℕ → List (VIns ℕ) → ℕ → List (VIns ℕ) × ℕ → VFun ℕ
-        mk rs rg ts g (is , fr) = fun j ps (brt x nullL′ [] 0 []) (suc fr)
-          (Du.blocks (λ n → vmov m x ⨾ vtag t nullTag ⨾ vpush t ⨾ seqI (tests rs) (way inr rg n rcutL))
-                    (seqI (tests ts) (way inr g Du.nodeL cutL) ∷ [])
-                    (seqI is Du.nextC) (ret (m ∷ []))
-           ++ bs ( ret (x ∷ [])
-                 ∷ (vtag m nullTag ⨾ jmp freeL [])
-                 ∷ (vtag t nullTag ⨾ vst h 0 t ⨾ jmp freeL []) ∷ [])
-           ++ F.blocks (λ n → vmov r x ⨾ vtag l nullTag ⨾ vpush l ⨾ jmp n []) [] F.nextC (vfreec l r wC ⨾ jmp Du.popL []))
-          where
-            module Du = D fr
-            tests : List (VIns ℕ) → List (VIns ℕ)
-            tests ts = loads (readsF c []) ++ ts
+      Data.Maybe.map (Prune.pruneFun c inr j ps rs rg ts g) (inPlace (readsF c []) fr′)
 
     -- ★ BORROWED (tree-common.s `copyT` at COPYLOOP; tree-map.s, tree-mirror.s, tree-prune.s at CHAIN): a node's copy is
     -- written into the hole `h` its parent left. A child that waits does so in the copy's own word for it, whose address
