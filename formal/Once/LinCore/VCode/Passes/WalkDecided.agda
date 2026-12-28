@@ -20,7 +20,7 @@ module Once.LinCore.VCode.Passes.WalkDecided (FS : FrameSemantics) where
 open import Data.Nat.Base using (ℕ; suc; _<ᵇ_)
 open import Data.List.Base using (length)
 import Data.Nat
-open import Data.Bool.Base using (Bool; true; false; _∧_; if_then_else_)
+open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_; if_then_else_)
 open import Data.Bool.ListAction using (all)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (_,_; proj₁; proj₂)
@@ -43,6 +43,7 @@ open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum (fs-numerics FS) (fs-ffi FS
 import Once.LinCore.VCode.Arm.Recursion.Expr
 open import Once.LinCore.VCode.Arm.TreeWrite.Cover (fs-numerics FS) (fs-ffi FS) bw using (module CN)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoverB (fs-numerics FS) (fs-ffi FS) bw using (module CNB)
+open import Once.LinCore.VCode.Arm.TreeWrite.CoverPrune (fs-numerics FS) (fs-ffi FS) bw using (module CP)
 open import Once.LinCore.VCode.Arm.TreeWrite.SameLayer (fs-numerics FS) using (eqF?)
 
 module _ {Γ} (ds : Defs Γ) (f : LTm Γ One One) where
@@ -96,9 +97,32 @@ module _ {Γ} (ds : Defs Γ) (f : LTm Γ One One) where
     {-# CATCHALL #-}
     mapW ds′ alg = false
 
+    -- ★ else down `Shape.PruneLands.PL.prune-land`: the answer's layer the tree's, flat, with children, the prune's
+    -- cover, its writes and test plain, its first child's field the word after the tag
+    pruneC : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} → Maybe (CP.CovP V NCTY ds′ G alg (wsz E)) → Bool
+    pruneC {E = E} {G = G} (just C) =
+      all (λ w → plainE (proj₂ w)) (Lowering.TreeWrite.changed V NCTY (wsz E) (wCT G) (CP.CovP.p C) (CP.CovP.qs C) (CP.CovP.fs C))
+      ∧ (plainE (CP.CovP.t C) ∧ does (cellOff (wCT G) (CP.CovP.p C) Data.Nat.≟ suc (CP.CovP.p C)))
+    pruneC nothing = false
+
+    pruneF : ∀ {Γ′} (ds′ : Defs Γ′) {E G} (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G)))
+           → ∀ a → flatL G ≡ a → ∀ c → (1 <ᵇ length (kidsOf G 0)) ≡ c → Bool
+    pruneF ds′ {E} {G} alg true fl true kd = pruneC (CP.covP? V NCTY ds′ G alg (wsz E) (flat-of G fl) kd)
+    {-# CATCHALL #-}
+    pruneF ds′ alg a fl c kd = false
+
+    pruneE : ∀ {Γ′} (ds′ : Defs Γ′) {E G G′} (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G′))) (μt (Kone ⊕f G′))) → Maybe (G ≡ G′) → Bool
+    pruneE ds′ {G = G} alg (just refl) = pruneF ds′ alg (flatL G) refl (1 <ᵇ length (kidsOf G 0)) refl
+    pruneE ds′ alg nothing = false
+
+    pruneW : ∀ {Γ′} (ds′ : Defs Γ′) {F E A} (alg : Tm Γ′ E (LF∙ F A) A) → Bool
+    pruneW ds′ {F = Kone ⊕f G} {A = μt (Kone ⊕f G′)} alg = pruneE ds′ alg (eqF? G G′)
+    {-# CATCHALL #-}
+    pruneW ds′ alg = false
+
     ownR : ∀ {Γ′} (ds′ : Defs Γ′) {F E A} (alg : Tm Γ′ E (LF∙ F A) A) → ∀ m → recursion? ds′ F alg ≡ m → Bool
     ownR ds′ {F} alg (just rc) er = ownI ds′ alg (rec-inv ds′ F alg er)
-    ownR ds′ alg nothing   er = mapW ds′ alg
+    ownR ds′ alg nothing   er = mapW ds′ alg ∨ pruneW ds′ alg
 
 
     -- ★ a lent walk key the reader does not read, down `Shape.TreeMapLandsB.TMLB.map-landB`: the answer's layer the
