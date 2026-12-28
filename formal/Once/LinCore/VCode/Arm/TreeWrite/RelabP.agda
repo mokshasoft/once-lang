@@ -213,8 +213,7 @@ module RP {G : LF} (fG : Flat G) (src : ℕ → ℕ) (cut : Id → MV (LF∙ G (
   -- fields and moves a child onto a child in every layer the two are one list reordered (`F-relabP`).
   module Ids (F : MV T → List Id) (Fn : Id → List Id → List Id)
              (Feq : ∀ i p → F (mmu i (minr p)) ≡ Fn i (layF F fG p)) (Fresp : ∀ i {xs ys} → xs ↭ ys → Fn i xs ↭ Fn i ys)
-             (mv : ∀ p → Moves (slots fG p)) (permK : map src (kidsOf G 0) ↭ kidsOf G 0)
-             (Fcut : ∀ i p → F (cut i p) ↭ F (mmu i (minr p))) where
+             (mv : ∀ p → Moves (slots fG p)) (permK : map src (kidsOf G 0) ↭ kidsOf G 0) where
 
     FS′ : Maybe Slot → List Id
     FS′ (just (sk w)) = F w
@@ -251,34 +250,76 @@ module RP {G : LF} (fG : Flat G) (src : ℕ → ℕ) (cut : Id → MV (LF∙ G (
                         (trans (walked-ids fb ss (k + wd fa) y (sits-r fa fb x y st)) (cong (λ n → concatMap (λ k′ → FS′ (nth ss k′)) (kidsOf H₂ n)) (sym (off-r fa k)))))
             (sym (cm-++ (λ k′ → FS′ (nth ss k′)) (kidsOf H₁ k) (kidsOf H₂ (proj₂ (layIn H₁ k)))))
 
-    mutual
-      -- ★★ the answer's ids, the walked tree's reordered
-      F-relabP : ∀ v d → F (relabP v d) ↭ F v
-      F-relabP (mmu i (minl a)) d              = ↭-refl
-      F-relabP (mmu i (minr p)) (inμ (inj₁ _)) = Fcut i p
-      F-relabP (mmu i (minr p)) (inμ (inj₂ d)) =
-        ↭-trans (↭-reflexive (Feq i _))
-          (↭-trans (Fresp i (fill-ids fG (slots fG p) 0 p d ([] , [] , sym (Data.List.Properties.++-identityʳ (slots fG p)) , refl) (mv p)))
-            (↭-trans (Fresp i (↭-trans (↭-reflexive (cm-map (λ k′ → FS′ (nth (slots fG p) k′)) src (kidsOf G 0)))
-                                       (cm-↭ (λ k′ → FS′ (nth (slots fG p) k′)) permK)))
-                     (↭-reflexive (trans (cong (Fn i) (sym (walked-ids fG (slots fG p) 0 p ([] , [] , sym (Data.List.Properties.++-identityʳ (slots fG p)) , refl))))
-                                         (sym (Feq i p))))))
+    -- ★★ the answer's ids, the walked tree's reordered, where a cut keeps a node's ids (a map: no cut)
+    module Perm (Fcut : ∀ i p → F (cut i p) ↭ F (mmu i (minr p))) where
+      mutual
+        -- ★★ the answer's ids, the walked tree's reordered
+        F-relabP : ∀ v d → F (relabP v d) ↭ F v
+        F-relabP (mmu i (minl a)) d              = ↭-refl
+        F-relabP (mmu i (minr p)) (inμ (inj₁ _)) = Fcut i p
+        F-relabP (mmu i (minr p)) (inμ (inj₂ d)) =
+          ↭-trans (↭-reflexive (Feq i _))
+            (↭-trans (Fresp i (fill-ids fG (slots fG p) 0 p d ([] , [] , sym (Data.List.Properties.++-identityʳ (slots fG p)) , refl) (mv p)))
+              (↭-trans (Fresp i (↭-trans (↭-reflexive (cm-map (λ k′ → FS′ (nth (slots fG p) k′)) src (kidsOf G 0)))
+                                         (cm-↭ (λ k′ → FS′ (nth (slots fG p) k′)) permK)))
+                       (↭-reflexive (trans (cong (Fn i) (sym (walked-ids fG (slots fG p) 0 p ([] , [] , sym (Data.List.Properties.++-identityʳ (slots fG p)) , refl))))
+                                           (sym (Feq i p))))))
 
-      -- the relabelled layer's ids: the walked children's at `src` of the kid fields
-      fill-ids : ∀ {H} (fH : Flat H) ss k x d → Sits ss k (slots fH x) → Moves ss
-               → layF F fH (fillL fH ss k x d) ↭ concatMap (λ k′ → FS′ (nth ss (src k′))) (kidsOf H k)
-      fill-ids f-id ss k x d st m = by (m k (at-k st))
-        where
-          by : (Σ (MV T) λ w′ → nth ss (src k) ≡ just (sk w′)) → F (relabP (kidAt ss (src k) x) d) ↭ FS′ (nth ss (src k)) ++ []
-          by (w′ , e) = ↭-trans (↭-reflexive (cong (λ s → F (relabP (slotKid x s) d)) e))
-                          (↭-trans (F-relabP w′ d) (↭-reflexive (trans (sym (Data.List.Properties.++-identityʳ (F w′))) (cong (λ s → FS′ s ++ []) (sym e)))))
-      fill-ids f-one ss k x d st m = ↭-refl
-      fill-ids f-b ss k (mbase h) d st m = ↭-refl
-      fill-ids {H₁ ⊗f H₂} (f-pair fa fb) ss k (mpair x y) (a , b) st m =
-        ↭-trans (PP′.++⁺ (fill-ids fa ss k x a (sits-l fa fb x y st) m)
-                         (↭-trans (fill-ids fb ss (k + wd fa) y b (sits-r fa fb x y st) m)
-                                  (↭-reflexive (cong (λ n → concatMap (λ k′ → FS′ (nth ss (src k′))) (kidsOf H₂ n)) (sym (off-r fa k))))))
-                (↭-reflexive (sym (cm-++ (λ k′ → FS′ (nth ss (src k′))) (kidsOf H₁ k) (kidsOf H₂ (proj₂ (layIn H₁ k))))))
+        -- the relabelled layer's ids: the walked children's at `src` of the kid fields
+        fill-ids : ∀ {H} (fH : Flat H) ss k x d → Sits ss k (slots fH x) → Moves ss
+                 → layF F fH (fillL fH ss k x d) ↭ concatMap (λ k′ → FS′ (nth ss (src k′))) (kidsOf H k)
+        fill-ids f-id ss k x d st m = by (m k (at-k st))
+          where
+            by : (Σ (MV T) λ w′ → nth ss (src k) ≡ just (sk w′)) → F (relabP (kidAt ss (src k) x) d) ↭ FS′ (nth ss (src k)) ++ []
+            by (w′ , e) = ↭-trans (↭-reflexive (cong (λ s → F (relabP (slotKid x s) d)) e))
+                            (↭-trans (F-relabP w′ d) (↭-reflexive (trans (sym (Data.List.Properties.++-identityʳ (F w′))) (cong (λ s → FS′ s ++ []) (sym e)))))
+        fill-ids f-one ss k x d st m = ↭-refl
+        fill-ids f-b ss k (mbase h) d st m = ↭-refl
+        fill-ids {H₁ ⊗f H₂} (f-pair fa fb) ss k (mpair x y) (a , b) st m =
+          ↭-trans (PP′.++⁺ (fill-ids fa ss k x a (sits-l fa fb x y st) m)
+                           (↭-trans (fill-ids fb ss (k + wd fa) y b (sits-r fa fb x y st) m)
+                                    (↭-reflexive (cong (λ n → concatMap (λ k′ → FS′ (nth ss (src k′))) (kidsOf H₂ n)) (sym (off-r fa k))))))
+                  (↭-reflexive (sym (cm-++ (λ k′ → FS′ (nth ss (src k′))) (kidsOf H₁ k) (kidsOf H₂ (proj₂ (layIn H₁ k))))))
+
+    -- ★★ the answer's ids among the walked tree's, where a cut's are among the node's (a prune: its leftmost nil)
+    module Sub (Fmono : ∀ i {xs ys} → (∀ {j} → j ∈ xs → j ∈ ys) → ∀ {j} → j ∈ Fn i xs → j ∈ Fn i ys)
+               (Fcut⊆ : ∀ i p {j} → j ∈ F (cut i p) → j ∈ F (mmu i (minr p))) where
+      private
+        st₀ : ∀ p → Sits (slots fG p) 0 (slots fG p)
+        st₀ p = [] , [] , sym (Data.List.Properties.++-identityʳ (slots fG p)) , refl
+
+      mutual
+        F-relabP⊆ : ∀ v d {j} → j ∈ F (relabP v d) → j ∈ F v
+        F-relabP⊆ (mmu i (minl a)) d m              = m
+        F-relabP⊆ (mmu i (minr p)) (inμ (inj₁ _)) m = Fcut⊆ i p m
+        F-relabP⊆ (mmu i (minr p)) (inμ (inj₂ d)) {j} m =
+          subst (j ∈_) (sym (Feq i p))
+            (Fmono i (λ {j′} m′ → subst (j′ ∈_) (sym (walked-ids fG (slots fG p) 0 p (st₀ p)))
+                                    (PP′.∈-resp-↭ (cm-↭ (λ k′ → FS′ (nth (slots fG p) k′)) permK)
+                                      (subst (j′ ∈_) (cm-map (λ k′ → FS′ (nth (slots fG p) k′)) src (kidsOf G 0))
+                                        (fill-ids⊆ fG (slots fG p) 0 p d (st₀ p) (mv p) m′))))
+                   (subst (j ∈_) (Feq i _) m))
+
+        fill-ids⊆ : ∀ {H} (fH : Flat H) ss k x d → Sits ss k (slots fH x) → Moves ss
+                  → ∀ {j} → j ∈ layF F fH (fillL fH ss k x d) → j ∈ concatMap (λ k′ → FS′ (nth ss (src k′))) (kidsOf H k)
+        fill-ids⊆ f-id ss k x d st m {j} jm = by (m k (at-k st))
+          where
+            by : (Σ (MV T) λ w′ → nth ss (src k) ≡ just (sk w′)) → j ∈ FS′ (nth ss (src k)) ++ []
+            by (w′ , e) = Data.List.Membership.Propositional.Properties.∈-++⁺ˡ
+                            (subst (λ s → j ∈ FS′ s) (sym e) (F-relabP⊆ w′ d (subst (λ s → j ∈ F (relabP (slotKid x s) d)) e jm)))
+        fill-ids⊆ f-one ss k x d st m ()
+        fill-ids⊆ f-b ss k (mbase h) d st m ()
+        fill-ids⊆ {H₁ ⊗f H₂} (f-pair fa fb) ss k (mpair x y) (a , b) st m {j} jm =
+          subst (j ∈_) (sym (cm-++ (λ k′ → FS′ (nth ss (src k′))) (kidsOf H₁ k) (kidsOf H₂ (proj₂ (layIn H₁ k)))))
+            (by (Data.List.Membership.Propositional.Properties.∈-++⁻ (layF F fa (fillL fa ss k x a)) jm))
+          where
+            by : j ∈ layF F fa (fillL fa ss k x a) ⊎ j ∈ layF F fb (fillL fb ss (k + wd fa) y b)
+               → j ∈ concatMap (λ k′ → FS′ (nth ss (src k′))) (kidsOf H₁ k) ++ concatMap (λ k′ → FS′ (nth ss (src k′))) (kidsOf H₂ (proj₂ (layIn H₁ k)))
+            by (inj₁ q) = Data.List.Membership.Propositional.Properties.∈-++⁺ˡ (fill-ids⊆ fa ss k x a (sits-l fa fb x y st) m q)
+            by (inj₂ q) = Data.List.Membership.Propositional.Properties.∈-++⁺ʳ _
+                            (subst (λ n → j ∈ concatMap (λ k′ → FS′ (nth ss (src k′))) (kidsOf H₂ n)) (sym (off-r fa k))
+                              (fill-ids⊆ fb ss (k + wd fa) y b (sits-r fa fb x y st) m q))
+
 
   -- ★ one shape, the children moved: a nil at a nil, a node at a node, its child `q` at the walked child `src q`
   data AgP : MV T → Mu (Kone ⊕f G) → Set

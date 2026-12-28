@@ -236,14 +236,14 @@ module MR {FSe : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     -- ★★ where `src` permutes the kid fields (moving a child onto a child): the answer at the walked names has the walked
     -- tree's nodes and nils, reordered, so each name as often
     module Perm (mv : ∀ p → Moves (slots fG p)) (permK : map src (kidsOf G 0) ↭ kidsOf G 0) where
-      module IT = Ids tids (λ i xs → i ∷ xs) (λ i p → cong (i ∷_) (tidsL-layF fG p)) (λ i q → Data.List.Relation.Binary.Permutation.Propositional.prep i q) mv permK (λ _ _ → Data.List.Relation.Binary.Permutation.Propositional.↭-refl)
-      module IN = Ids nids (λ i xs → xs) (λ i p → nidsL-layF fG p) (λ i q → q) mv permK (λ _ _ → Data.List.Relation.Binary.Permutation.Propositional.↭-refl)
+      module IT = Ids tids (λ i xs → i ∷ xs) (λ i p → cong (i ∷_) (tidsL-layF fG p)) (λ i q → Data.List.Relation.Binary.Permutation.Propositional.prep i q) mv permK
+      module IN = Ids nids (λ i xs → xs) (λ i p → nidsL-layF fG p) (λ i q → q) mv permK
 
       tids-relabP : ∀ v d → tids (relabP v d) ↭ tids v
-      tids-relabP = IT.F-relabP
+      tids-relabP = IT.Perm.F-relabP (λ _ _ → Data.List.Relation.Binary.Permutation.Propositional.↭-refl)
 
       nids-relabP : ∀ v d → nids (relabP v d) ↭ nids v
-      nids-relabP = IN.F-relabP
+      nids-relabP = IN.Perm.F-relabP (λ _ _ → Data.List.Relation.Binary.Permutation.Propositional.↭-refl)
 
       cnt-relabP : ∀ v d j → cnt (relabP v d) j ≡ cnt v j
       cnt-relabP v d j = trans (cnt-tree (relabP v d) j) (trans (cong₂ _+_ (occ-↭ j (tids-relabP v d)) (occ-↭ j (nids-relabP v d))) (sym (cnt-tree v j)))
