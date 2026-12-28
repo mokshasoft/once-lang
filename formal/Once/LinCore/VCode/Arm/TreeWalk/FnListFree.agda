@@ -14,10 +14,9 @@ open import Data.Nat using (ℕ; zero; suc; _+_)
 import Data.Nat
 import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; length; map)
-open import Relation.Nullary.Decidable.Core using (Dec; yes; no)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Bool.Base using (true; false; T)
+open import Data.Bool.Base using (Bool; true; false; T; _∧_; if_then_else_)
 open import Data.Unit.Base using (tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
@@ -34,7 +33,7 @@ open import Once.LinCore.Image.Universe fmt bw using (univ; module ProgramW)
 open import Once.LinCore.Core.Values fmt bw using (MV; Id; mmu; minl; minr; wsz)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; vcall; _⨾_; ret; module Step; module Machine)
 open import Once.LinCore.Lower fmt bw using (nameOf)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellLink)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellLink; listOf; lastK)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layIn; kidsOf; flatL)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; flat-of)
 open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum fmt ans bw using (wCT)
@@ -55,6 +54,16 @@ import Once.LinCore.VCode.Arm.TreeWalk.SumSem
 import Data.List.Properties
 import Once.LinCore.VCode.Trace.Residue
 import Once.CCC.Codegen.AllocExpandChain
+
+private
+  ∧-split : ∀ a {b} → a ∧ b ≡ true → (a ≡ true) × (b ≡ true)
+  ∧-split true  e = refl , e
+  ∧-split false ()
+
+  last1 : ∀ ks {w} → lastK ks w ≡ true → Σ ℕ λ p → (ks ≡ p ∷ []) × ((suc p Data.Nat.≡ᵇ w) ≡ true)
+  last1 (p ∷ []) e = p , refl , e
+  last1 []           ()
+  last1 (_ ∷ _ ∷ _) ()
 
 module LFF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -85,17 +94,14 @@ module LFF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       wE  : (proj₂ (layIn G 0) Data.Nat.≡ᵇ wCT G) ≡ true
       lk  : cellOff (wCT G) p ≡ cellLink
 
-  covL? : ∀ G → Maybe (CovL G)
-  covL? G = go (flatL G) refl (kidsOf G 0) refl (proj₂ (layIn G 0) Data.Nat.≡ᵇ wCT G) refl
-    where
-      go : ∀ a → flatL G ≡ a → ∀ ks → kidsOf G 0 ≡ ks → ∀ c → (proj₂ (layIn G 0) Data.Nat.≡ᵇ wCT G) ≡ c → Maybe (CovL G)
-      go true ef (p ∷ []) ek true ew = lk? (cellOff (wCT G) p Data.Nat.≟ cellLink)
-        where
-          lk? : Dec (cellOff (wCT G) p ≡ cellLink) → Maybe (CovL G)
-          lk? (yes q) = just (record { fG = flat-of G ef ; p = p ; kE = sym ek ; wE = ew ; lk = q })
-          lk? (no _)  = nothing
-      {-# CATCHALL #-}
-      go a ef ks ek c ew = nothing
+  -- (the lowering's choice, `Lowering.listOf`, is these facts)
+  covL : ∀ G → listOf (Kone ⊕f G) ≡ true → CovL G
+  covL G l =
+    let (ef , r) = ∧-split (flatL G) l
+        (lk′ , ew) = ∧-split (lastK (kidsOf G 0) (wCT G)) r
+        (p , ke , sp) = last1 (kidsOf G 0) lk′
+    in record { fG = flat-of G ef ; p = p ; kE = sym ke ; wE = ew
+              ; lk = cong (λ b → if b then cellLink else suc p) sp }
 
   private
     steps-+ : ∀ n k σ → stepsS Pv (n + k) σ ≡ stepsS Pv k (stepsS Pv n σ)

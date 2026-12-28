@@ -65,7 +65,7 @@ open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; monoidWhy; lent-no-arm)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-var; sv-lit; sv-unit; sv-pair; sv-op)
 open import Once.LinCore.CoreOpt.Recognise.Store fmt using (StoreMap; walk-back)
-open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (TreeFold; tsum; tnode; treeFold?; layIn)
+open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (TreeFold; tsum; tnode; treeFold?; layIn; kidsOf; flatL)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd; isMul)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Recursion; recursion; recursion?; Answer; rets; pick)
 open import Once.LinCore.CoreOpt.Recognise.ListWrite fmt using (ListWrite; lwrite; lwork; Work; write; branch; listWrite?; headOf; headT)
@@ -374,15 +374,19 @@ treeOf (Kone ⊕f G) = treeKids (recWords (μt (Kone ⊕f G)) G 0)
 {-# CATCHALL #-}
 treeOf F           = nothing
 
--- ★ (plan 0.159, the drop of an owned list) a LIST: a null-nil layer `1 + G` whose one recursive field is its payload's
--- last word (so its cell's word 0, `cellOrd`: the allocator's link) and whose other fields are words (`recWords`)
-lastRec : Maybe (List ℕ) → ℕ → Bool
-lastRec (just (p ∷ [])) w = suc p ≡ᵇ w
+-- ★ (plan 0.159, the drop of an owned list) a LIST: a null-nil layer `1 + G` of words (`flatL`) whose one child is its
+-- payload's last word (so its cell's word 0, `cellOrd`: the allocator's link), the layer's words the cell's
+-- (`listAt`): exactly the facts the list free's run reads (`Arm.TreeWalk.FnListFree.LFF.covL`)
+lastK : List ℕ → ℕ → Bool
+lastK (p ∷ []) w = suc p ≡ᵇ w
 {-# CATCHALL #-}
-lastRec m               w = Data.Bool.false
+lastK ks       w = Data.Bool.false
+
+listAt : LF → ℕ → Bool
+listAt G w = flatL G Data.Bool.∧ (lastK (kidsOf G 0) w Data.Bool.∧ (proj₂ (layIn G 0) ≡ᵇ w))
 
 listOf : LF → Bool
-listOf (Kone ⊕f G) = lastRec (recWords (μt (Kone ⊕f G)) G 0) (wsz (LF∙ G (μt (Kone ⊕f G))))
+listOf (Kone ⊕f G) = listAt G (cellW (muLay (Kone ⊕f G)) (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))))
 {-# CATCHALL #-}
 listOf F           = Data.Bool.false
 
