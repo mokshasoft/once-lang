@@ -57,7 +57,7 @@ module MAB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   open CNB.CovNB CB using (fG; nilS; nodeT; fs; qs; nz)
   module RB = MRFB ds′ pa {p} alg nA fG nilS nodeT e ρ
   open RB using (run; yOf; nOf; core)
-  open CA U ncty (CR.ofNB U ncty CB) core nA using (T)
+  open CA U ncty (CR.ofNB U ncty CB) core nA (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) using (T)
   src : ℕ → ℕ
   src = Lowering.TreeWrite.src U ncty x (wCT G) (CNB.CovNB.p CB) qs fs
   open Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG src (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) using (AgP; agp-nil)
@@ -70,5 +70,5 @@ module MAB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
 
   -- ★★ the lent map's answer: of the walked tree's shape, its children moved
   run-agP : ∀ (v : MV T) n → AgP v (er (run v n))
-  run-agP = Once.LinCore.VCode.Arm.TreeWrite.AgreeCore.AGC.run-agP fmt ans bw {FS} U ncty (CR.ofNB U ncty CB) core nA yOf nOf
+  run-agP = Once.LinCore.VCode.Arm.TreeWrite.AgreeCore.AGC.run-agP fmt ans bw {FS} U ncty (CR.ofNB U ncty CB) core nA RB.node-mt yOf nOf
               (λ pv n → refl) (λ z n → refl) (λ h n → _ , refl) (λ fa fb a b n → refl) nil-ag

@@ -198,7 +198,7 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         module NA = NodeAt vvp at nv c
         module HH = CH.H {FS} U ncty wordOf ldConst fr P {G} frm bl st x acc t wC (stepOf C) src c
         module HL′ = HF.H {FS} U ncty wordOf ldConst fr P {G} frm bl st x acc t t wC (stepOf C) ldC c
-        ok = mc-ok vvp at nv c
+        ok = mc-ok vvp at nv c kk
         cw = NA.CO.cwrs ok
         n0c : N₀ ≤ φ i
         n0c = subst (N₀ ≤_) (sym φi) n0

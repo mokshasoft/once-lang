@@ -4,7 +4,7 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Arm.TreeWrite.CopyFn — plan 0.159, the other tree walks, map B48: ★ THE LENT COPY'S FUNCTION AT
 -- ITS CALL. The lowering's function (`Lowering.TreeWrite.copyFun`, read by `CopyCode.CC.MB`) is the copy's code
--- (`CopyMeaning.CM.copyCode`, from the lent cover) at its blocks (`CopySetup.CSU.CSetup`: the pop, take, head and node
+-- (`CopyMeaning.CMap.copyCode`, from the lent cover) at its blocks (`CopySetup.CSU.CSetup`: the pop, take, head and node
 -- blocks, the waits' read in place), so its call is `CopyCall.CC.Call`'s, as `MapCall.MCl.Run` for the owned map.
 ------------------------------------------------------------------------
 
@@ -37,7 +37,7 @@ open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum fmt ans bw using (wCT)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoverRead fmt ans bw using (module CR)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyCore fmt ans bw using (MapCore)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopySetup fmt ans bw using (module CSU)
-open import Once.LinCore.VCode.Arm.TreeWrite.CopyMeaning fmt ans bw using (module CM)
+open import Once.LinCore.VCode.Arm.TreeWrite.CopyMeaning fmt ans bw using (module CMap)
 import Once.LinCore.VCode.Arm.TreeWrite.CopyCode
 import Once.LinCore.VCode.Arm.TreeWrite.CopyCall
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyCallNode fmt ans bw using (module CCN)
@@ -58,7 +58,7 @@ module CF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (LitOK)
   open Once.LinCore.VCode.Arm.Recursion.Expr.EX fmt ans bw {FS} U ncty wordOf ldConst fr P using (OpC)
   open CSU {FS} U ncty wordOf ldConst fr P using (CCode; CSetup)
-  open CM {FS} U ncty wordOf ldConst fr P CB Mc nA using (copyCode)
+  open CMap {FS} U ncty wordOf ldConst fr P CB Mc nA using (copyCode)
   module K = Once.LinCore.VCode.Arm.TreeWrite.CopyCode.CC fmt ans bw U ncty x (wCT G) p qs fs [] []
 
   module Fn (lok : LitOK) (oV : OpC) (j : ℕ) (ps : List ℕ)

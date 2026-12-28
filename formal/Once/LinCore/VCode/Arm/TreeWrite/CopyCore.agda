@@ -59,6 +59,7 @@ open import Once.LinCore.VCode.Arm.TreeWrite.MapSem fmt ans bw using (noAns; lay
 open import Once.LinCore.VCode.Arm.TreeWrite.MapStatic fmt ans bw using (module MS)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyStatic fmt ans bw using (module CS)
 import Once.LinCore.VCode.Arm.TreeWrite.Moved
+import Once.LinCore.VCode.Arm.TreeWrite.RelabP
 import Once.LinCore.VCode.Arm.TreeWrite.MapFields
 import Once.LinCore.VCode.Arm.TreeWrite.Shape
 
@@ -73,7 +74,11 @@ record MapCore {E G} (fG : Flat G) (e : MV E) (c : SV) : Set where
             → nth (SlotsOf.slots {G} fG (yOf pv nv)) j ≡ just (SlotsOf.sb {G} {b} h)
     slot-y  : ∀ pv nv {j v} → nth (SlotsOf.slots {G} fG pv) j ≡ just (SlotsOf.sk {G} v)
             → Σ ℕ λ n′ → (nth (SlotsOf.slots {G} fG (yOf pv nv)) j ≡ just (SlotsOf.sk {G} (run v n′))) × ((v , n′) ∈ NVG.kidsN fG noAns cnt e fG pv nv)
-    node-mt : ∀ i pv nv → Mt (σT (layInT fG 0 (yOf pv nv))) c (μt (Kone ⊕f G)) (run (mmu i (minr pv)) nv)
+
+-- ★ the node's normal form standing for its answer at that layer (at every node a map's; at a kept node a prune's)
+NodeMt : ∀ {E G} {fG : Flat G} {e : MV E} {c : SV} → MapCore fG e c → Id → MV (LF∙ G (μt (Kone ⊕f G))) → ℕ → Set
+NodeMt {G = G} {fG} {c = c} M i pv nv =
+  Mt (σT (layInT fG 0 (MapCore.yOf M pv nv))) c (μt (Kone ⊕f G)) (MapCore.run M (mmu i (minr pv)) nv)
 
 private
   ∧-l : ∀ {a b} → a ∧ b ≡ true → a ≡ true
@@ -104,10 +109,12 @@ private
 
 module CA (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           {G : LF} {x : ℕ} (C : CR.CovR U ncty G x)
-          {E′} {e : MV E′} (M : MapCore (CR.CovR.fG C) e (CR.CovR.c C)) (nA : NotFn (μt (Kone ⊕f G))) where
+          {E′} {e : MV E′} (M : MapCore (CR.CovR.fG C) e (CR.CovR.c C)) (nA : NotFn (μt (Kone ⊕f G)))
+          (cut : Id → MV (LF∙ G (μt (Kone ⊕f G))) → MV (μt (Kone ⊕f G))) where
   open CR.CovR C using (fG; fs; p; qs; kE; wE; kidV; ok; cE; fsE)
-  open Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty C using (src; module RPm; mvs)
-  open MapCore M using (run; cnt; yOf; same-y; slot-y; node-mt)
+  open Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty C using (src; mvs)
+  module RPm = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw (CR.CovR.fG C) src cut
+  open MapCore M using (run; cnt; yOf; same-y; slot-y)
   open Lowering U ncty using (module TreeWrite; cellOff; fieldAt)
   open SlotsOf {G} using (Slot; sb; sk; slots)
   open Once.LinCore.VCode.Arm.TreeWrite.MapFields.MF fmt ans bw {G} using (FMts; mt-fields; fmts-nth; fmts-len; own-tr; sk-kid; kid-entry)
@@ -147,12 +154,12 @@ module CA (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
                      (Data.Nat.Properties.m≤n⊔m 1 w)
 
   -- ★ the core's answer at a node: a node, its layer each field's term's
-  module CoreAt (i : Id) (pv : MV (LF∙ G T)) (nv : ℕ) where
+  module CoreAt (i : Id) (pv : MV (LF∙ G T)) (nv : ℕ) (nm : NodeMt M i pv nv) where
     σc : Asg
     σc = σT (layInT fG 0 (yOf pv nv))
 
     NM = Once.LinCore.VCode.Arm.TreeWrite.Shape.mt-node fmt ans bw
-           (subst (λ c′ → Mt σc c′ T (run (mmu i (minr pv)) nv)) cE (node-mt i pv nv))
+           (subst (λ c′ → Mt σc c′ T (run (mmu i (minr pv)) nv)) cE nm)
 
     opaque
       p′ : MV (LF∙ G T)

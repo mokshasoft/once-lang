@@ -168,5 +168,4 @@ module MRFB {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) {p : lentOn ≡ Data.Bool.B
     { run = run ; cnt = cntB ; yOf = yOf fG
     ; same-y = λ pv nv n″ → same-y fG pv nv n″
     ; word-y = λ pv nv → word-y fG pv nv
-    ; slot-y = λ pv nv → slot-y fG pv nv
-    ; node-mt = node-mt }
+    ; slot-y = λ pv nv → slot-y fG pv nv }

@@ -42,7 +42,7 @@ open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.VCode.Arm.Walk.CoreRun fmt ans bw using (NotFn)
 open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum fmt ans bw using (wCT)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoverRead fmt ans bw using (module CR)
-open import Once.LinCore.VCode.Arm.TreeWrite.CopyCore fmt ans bw using (MapCore; module MapCore)
+open import Once.LinCore.VCode.Arm.TreeWrite.CopyCore fmt ans bw using (MapCore; module MapCore; NodeMt)
 import Once.LinCore.VCode.Arm.TreeWrite.CopyCore
 import Once.LinCore.VCode.Arm.TreeWrite.CopyCover
 import Once.LinCore.VCode.Arm.TreeWrite.CopyRun
@@ -70,6 +70,10 @@ private
   run-subst : ∀ {E G} {fG} {e : MV E} {c c′ : SV} (q : c ≡ c′) (M : MapCore {E} {G} fG e c)
             → MapCore.run (subst (MapCore fG e) q M) ≡ MapCore.run M
   run-subst refl M = refl
+
+  nmt-subst : ∀ {E G} {fG} {e : MV E} {c c′ : SV} (q : c ≡ c′) (M : MapCore {E} {G} fG e c)
+            → (∀ i pv nv → NodeMt M i pv nv) → ∀ i pv nv → NodeMt (subst (MapCore fG e) q M) i pv nv
+  nmt-subst refl M f = f
 
 module FRC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -114,7 +118,7 @@ module FRC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → CopyFnRun nA (nameOf j)
     fnRunCopy {G} C nA j plW fF frm₀ bl₀ cK st₀ e₀ m₀ as c wl θ v n eg vT CT hm =
       Once.LinCore.VCode.Arm.TreeWrite.CopyRunAt.CRA.At.runAt fmt ans bw {FS} ds f ldConst fr wordOf Pv lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀})
-        CB M nA j plW fF frm₀ bl₀ cK st₀ e₀ m₀ as c wl [] θ VI.θ° c′ c′ n
+        CB M nmt nA j plW fF frm₀ bl₀ cK st₀ e₀ m₀ as c wl [] θ VI.θ° c′ c′ n
         (trans eg (cong just (sym (Data.List.Properties.++-identityʳ wl)))) VI.vT° CT (λ i → refl) U1 VI.ρθ hm ANS
       where
         CB = CovCopy.cp C
@@ -128,6 +132,9 @@ module FRC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         -- ★ the core: the copy
         M : MapCore fG mone (CR.CovR.c R)
         M = subst (MapCore fG mone) (sym (CovCopy.c≡ C)) (Once.LinCore.VCode.Arm.TreeWrite.CopyRun.CPR.core fmt ans bw nA fG)
+        nmt : ∀ i pv nv → NodeMt M i pv nv
+        nmt = nmt-subst (sym (CovCopy.c≡ C)) (Once.LinCore.VCode.Arm.TreeWrite.CopyRun.CPR.core fmt ans bw nA fG)
+                (Once.LinCore.VCode.Arm.TreeWrite.CopyRun.CPR.node-mt fmt ans bw nA fG)
 
         -- ★ the view: the copy, of the walked tree's shape at its own names (`relabP` at the identity)
         module RPI = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG (λ i → i) (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw)
@@ -145,7 +152,7 @@ module FRC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
         -- ★ the copy's answer at the view: the copy (the identity fields keep each child in place)
         module SM = MDb.RPm.Self MDb.kin (src-id C)
-        open Once.LinCore.VCode.Arm.TreeWrite.CopyCore.CA fmt ans bw U ncty R M nA using (ansOf)
+        open Once.LinCore.VCode.Arm.TreeWrite.CopyCore.CA fmt ans bw U ncty R M nA (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) using (ansOf)
         ANS : ansOf (c′ , n) ≡ c′
         ANS = trans (cong (λ r → MDb.RPm.relabP c′ (er (r c′ n))) (run-subst (sym (CovCopy.c≡ C)) (Once.LinCore.VCode.Arm.TreeWrite.CopyRun.CPR.core fmt ans bw nA fG)))
                 (trans (cong (MDb.RPm.relabP c′) (copy-er c′ n)) (SM.relabP-self c′))

@@ -107,3 +107,24 @@ module RD (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       ; ws = words ; is = is ; cc = cc ; c″ = c″ ; have = have ; hvO = hvO ; cpE = cpE ; flc = flc
       ; kU = kU ; perm = MDc.perm ; kB = kB ; wB = wB
       ; keep = keep ; visitC = visitC ; headL = headL ; nodeL = nodeL ; waitL = waitL }
+
+    -- ★ an instance's choices, the reader's node aside: its blocks, the fields its visit loaded, the node block's code,
+    -- which nodes it keeps and how it visits them
+    record CcArgs : Set where
+      field
+        popL takeL endL : ℕ
+        have   : List ℕ
+        hvO    : ∀ {k} → k ∈ have → OwnF (kidsOf G 0) (proj₂ (layIn G 0)) k
+        is     : List (VIns ℕ)
+        cc c″  : ℕ
+        cpE    : TreeWrite.intoCopy x wC p qs fs have words cc ≡ just (is , c″)
+        flc    : TreeNames.flds x + proj₂ (layIn G 0) ≤ cc
+        keep   : Id → MV (LF∙ G (μt (Kone ⊕f G))) → ℕ → Bool
+        visitC : VCode ℕ
+        headL nodeL waitL : ℕ
+
+    ccA : Once.LinCore.VCode.Machine.LoadCell.L.LitOK fmt ans bw {FS} U ncty wordOf ldConst fr P
+        → Once.LinCore.VCode.Arm.Recursion.Expr.EX.OpC fmt ans bw {FS} U ncty wordOf ldConst fr P
+        → SM.LayerSem fG → CcArgs → CCode
+    ccA lok oV LS A = ccOf lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) LS popL takeL endL have hvO is cc c″ cpE flc keep visitC headL nodeL waitL
+      where open CcArgs A

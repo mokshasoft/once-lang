@@ -261,14 +261,14 @@ module CSU {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     -- ★ what a node's copy means (`CopyNode` proves it), at subtrees `Good`, the answer's cells placed by `φ`, live at `alF`
     record CMeaning {B : LTy} (φ : Id → ℕ) (ansOf : MV T × ℕ → MV B) (Good : MV T × ℕ → Set) (alF : AllocState {FS}) : Set where
       field
-        mc-ok    : ∀ {i pv wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp)) nv c → NodeAt.CO.CWOk vvp at nv c ws
+        mc-ok    : ∀ {i pv wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp)) nv c → keep i pv nv ≡ true → NodeAt.CO.CWOk vvp at nv c ws
         mc-nil   : ∀ j nv h → Good (mmu j (minl mone) , nv) → VV (φ , h , alF) (ansOf (mmu j (minl mone) , nv)) (treeW φ (mmu j (minl mone)) ∷ [])
         mc-cut   : ∀ i pv nv h → keep i pv nv ≡ false → Good (mmu i (minr pv) , nv)
                  → VV (φ , h , alF) (ansOf (mmu i (minr pv) , nv)) (treeW φ (mmu i (minl mone)) ∷ [])
         mc-node  : ∀ {i pv wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp)) nv (h H₀ : HeapLocation → Maybe W)
-                 → keep i pv nv ≡ true → Good (mmu i (minr pv) , nv)
+                 → (kk : keep i pv nv ≡ true) → Good (mmu i (minr pv) , nv)
                  → (∀ k → (∀ {q} → q ∈ p ∷ qs → ¬ k ≡ cellOff wC q)
-                        → h (cellLoc (place φ i) k) ≡ NodeAt.CO.wrC vvp at nv (place φ i) H₀ (NodeAt.CO.cwrs vvp at nv (place φ i) (mc-ok vvp at nv (place φ i))) (cellLoc (place φ i) k))
+                        → h (cellLoc (place φ i) k) ≡ NodeAt.CO.wrC vvp at nv (place φ i) H₀ (NodeAt.CO.cwrs vvp at nv (place φ i) (mc-ok vvp at nv (place φ i) kk)) (cellLoc (place φ i) k))
                  → KidsW h (place φ i) wC (ansW φ) (p ∷ qs) (wk (kidsN pv nv))
                  → All (λ kv → VV (φ , h , alF) (ansOf kv) (ansW φ kv ∷ [])) (kidsN pv nv)
                  → LiveB alF (φ i) wC

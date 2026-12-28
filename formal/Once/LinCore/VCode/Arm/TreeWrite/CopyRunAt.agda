@@ -56,9 +56,10 @@ open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs
 open import Once.LinCore.VCode.Arm.TreeWrite.MapSem fmt ans bw using (noAns)
 open import Once.LinCore.VCode.Arm.TreeWrite.RenTree fmt ans bw using (ρOf; ρ-map2; ρ-off; occ-++; module RN; module RT)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyOrder fmt ans bw using (module CO)
-open import Once.LinCore.VCode.Arm.TreeWrite.CopyMeaning fmt ans bw using (module CM)
+open import Once.LinCore.VCode.Arm.TreeWrite.CopyMeaning fmt ans bw using (module CMap)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyNode fmt ans bw using (module CN)
-open import Once.LinCore.VCode.Arm.TreeWrite.CopyCore fmt ans bw using (MapCore; module MapCore)
+import Once.LinCore.VCode.Arm.TreeWrite.RelabP
+open import Once.LinCore.VCode.Arm.TreeWrite.CopyCore fmt ans bw using (MapCore; module MapCore; NodeMt)
 import Once.LinCore.VCode.Arm.TreeWrite.CopyCore
 open import Once.LinCore.VCode.Arm.TreeWrite.CoverRead fmt ans bw using (module CR)
 import Once.LinCore.VCode.Arm.TreeWrite.CopyAlloc
@@ -135,7 +136,8 @@ module CRA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   -- ★★ THE COPY FUNCTION'S RUN at its name, over a view and a core
   module At (lok : LitOK) (oV : OpC) {G : LF} {xN : ℕ} (CB : CR.CovCp U ncty G xN) {E′} {e : MV E′}
-            (M : MapCore (CR.CovR.fG (CR.CovCp.rd CB)) e (CR.CovR.c (CR.CovCp.rd CB))) (nA : NotFn (μt (Kone ⊕f G))) (j : ℕ)
+            (M : MapCore (CR.CovR.fG (CR.CovCp.rd CB)) e (CR.CovR.c (CR.CovCp.rd CB))) (nmt : ∀ i pv nv → NodeMt M i pv nv)
+            (nA : NotFn (μt (Kone ⊕f G))) (j : ℕ)
             (plW : all (λ w → plainE (proj₂ w)) (TreeWrite.words xN (wCT G) (CR.CovR.p (CR.CovCp.rd CB)) (CR.CovR.qs (CR.CovCp.rd CB)) (CR.CovR.fs (CR.CovCp.rd CB))) ≡ true)
             (fF : findFn Pv (e-fn (nameOf j))
                   ≡ just (TreeWrite.copyFun xN (wCT G) (CR.CovR.p (CR.CovCp.rd CB)) (CR.CovR.qs (CR.CovCp.rd CB)) (CR.CovR.fs (CR.CovCp.rd CB)) j (xN ∷ upTo xN)
@@ -144,7 +146,7 @@ module CRA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     fG = CR.CovR.fG R
     wC = wCT G
     ps = xN ∷ upTo xN
-    open Once.LinCore.VCode.Arm.TreeWrite.CopyCore.CA fmt ans bw U ncty R M nA using (ansOf; LS)
+    open Once.LinCore.VCode.Arm.TreeWrite.CopyCore.CA fmt ans bw U ncty R M nA (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) using (ansOf; LS)
     open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} using (treeW; kid-word)
     open TCs fG using (cs; csL; css)
     open SM fG using (sz)
@@ -191,10 +193,11 @@ module CRA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
         -- ★ what the copy's writes mean
         alF = bumpN wC k al₀
-        MN = CN.At′.mnode {FS} U ncty wordOf ldConst fr Pv CB M nA lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) CFm.K.popL CFm.K.takeL CFm.K.endL plW
-               (FN.SC stF) θ° hp₀ al₀ φ alF φ0 φ1
-        Mn = CM.At.Mean.meaning {FS} U ncty wordOf ldConst fr Pv CB M nA lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) CFm.K.popL CFm.K.takeL CFm.K.endL plW
-               (FN.SC stF) θ° hp₀ al₀ φ alF φ0 φ1 csK MN
+        MN = CN.At′.mnode {FS} U ncty wordOf ldConst fr Pv CB M nA (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw)
+               lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) (CMap.args {FS} U ncty wordOf ldConst fr Pv CB M nA CFm.K.popL CFm.K.takeL CFm.K.endL) plW
+               (FN.SC stF) θ° hp₀ al₀ φ alF φ0 φ1 (λ i pv nv _ → nmt i pv nv)
+        Mn = CMap.At.Mean.meaning {FS} U ncty wordOf ldConst fr Pv CB M nA lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) CFm.K.popL CFm.K.takeL CFm.K.endL plW
+               (FN.SC stF) θ° hp₀ al₀ φ alF φ0 φ1 nmt csK MN
 
         -- ★ the call's words: the view's tree's the parameter `xN`'s
         UP : All (λ d → ¬ xN ≡ d) (upTo xN)

@@ -40,7 +40,7 @@ open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum fmt ans bw using (wCT)
 open import Once.LinCore.VCode.Arm.TreeWalk.Own fmt ans bw using (has-∈)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoverRead fmt ans bw using (module CR)
 open import Once.LinCore.VCode.Arm.TreeWrite.MapStatic fmt ans bw using (module MS)
-open import Once.LinCore.VCode.Arm.TreeWrite.CopyCore fmt ans bw using (MapCore; module CA)
+open import Once.LinCore.VCode.Arm.TreeWrite.CopyCore fmt ans bw using (MapCore; NodeMt; module CA)
 import Once.LinCore.VCode.Arm.TreeWrite.MapFields
 import Once.LinCore.VCode.Arm.TreeWrite.RelabP
 import Once.LinCore.VCode.Arm.TreeWrite.AgreeRun
@@ -48,7 +48,7 @@ import Once.LinCore.VCode.Arm.TreeWrite.AgreeRun
 
 module AGC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
            {G : LF} {x : ℕ} (C : CR.CovR U ncty G x) {E′} {e : MV E′} (M : MapCore (CR.CovR.fG C) e (CR.CovR.c C))
-           (nA : NotFn (μt (Kone ⊕f G)))
+           (nA : NotFn (μt (Kone ⊕f G))) (nmt : ∀ i pv n → NodeMt M i pv n)
            (yOf : ∀ {H} → Flat H → MV (LF∙ H (μt (Kone ⊕f G))) → ℕ → MV (LF∙ H (μt (Kone ⊕f G))))
            (nOf : ∀ {H} → Flat H → MV (LF∙ H (μt (Kone ⊕f G))) → ℕ → ℕ)
            (yE : ∀ pv n → MapCore.yOf M pv n ≡ yOf (CR.CovR.fG C) pv n)
@@ -57,7 +57,7 @@ module AGC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
            (y-pair : ∀ {H₁ H₂} (fa : Flat H₁) (fb : Flat H₂) a b n → yOf (f-pair fa fb) (mpair a b) n ≡ mpair (yOf fa a n) (yOf fb b (nOf fa a n)))
            where
   open CR.CovR C using (fG; fs; qs; kE; kidV)
-  open CA U ncty C M nA using (T; module CoreAt; nth-fieldAt)
+  open CA U ncty C M nA (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) using (T; module CoreAt; nth-fieldAt)
   open MS U ncty x (wCT G) (CR.CovR.p C) qs fs G kE using (kid-has; kid-src)
   open SlotsOf {G} using (sk; slots)
   open Once.LinCore.VCode.Arm.TreeWrite.MapFields.MF fmt ans bw {G} using (fmts-nth; fmts-len; sk-kid; kid-entry)
@@ -66,13 +66,13 @@ module AGC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   open Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG src (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) using (AgP)
 
   -- the answer's child slot `j`: erased, the layer of answers' at the variable of its field, `src j`
-  mk : ∀ i pv n j q → nth (slots fG (CoreAt.p′ i pv n)) j ≡ just (sk q)
+  mk : ∀ i pv n j q → nth (slots fG (CoreAt.p′ i pv n (nmt i pv n))) j ≡ just (sk q)
      → Σ ℕ λ j₁ → Σ (MV T) λ v₁ → (src j ≡ j₁) × (nth (slots fG (yOf fG pv n)) j₁ ≡ just (sk v₁)) × (er q ≡ er v₁)
   mk i pv n j q nb =
-    let lt = subst (j <_) (sym (fmts-len (CoreAt.FM i pv n))) (nth-len (slots fG (CoreAt.p′ i pv n)) nb)
-        kj = trans (kid-has j) (sk-kid fG 0 (CoreAt.p′ i pv n) nb)
+    let lt = subst (j <_) (sym (fmts-len (CoreAt.FM i pv n (nmt i pv n)))) (nth-len (slots fG (CoreAt.p′ i pv n (nmt i pv n))) nb)
+        kj = trans (kid-has j) (sk-kid fG 0 (CoreAt.p′ i pv n (nmt i pv n)) nb)
         fv = kid-src kidV (has-∈ (CR.CovR.p C ∷ qs) j kj)
-        mem = CoreAt.mtvar i pv n (subst (λ e′ → Mt (CoreAt.σc i pv n) e′ T q) fv (fmts-nth (CoreAt.FM i pv n) (nth-fieldAt fs j lt) nb))
+        mem = CoreAt.mtvar i pv n (nmt i pv n) (subst (λ e′ → Mt (CoreAt.σc i pv n (nmt i pv n)) e′ T q) fv (fmts-nth (CoreAt.FM i pv n (nmt i pv n)) (nth-fieldAt fs j lt) nb))
         (j₁ , e₁ , v₁ , ny₁ , dv₁) = kid-entry fG 0 (MapCore.yOf M pv n) mem
     in j₁ , v₁ , e₁ , subst (λ y → nth (slots fG y) j₁ ≡ just (sk v₁)) (yE pv n) ny₁ , dv₁
 
@@ -81,4 +81,4 @@ module AGC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   -- ★★ the core's answer: of the walked tree's shape, its children moved
   run-agP : (∀ i n → AgP (mmu i (minl mone)) (er (MapCore.run M (mmu i (minl mone)) n)))
           → ∀ (v : MV T) n → AgP v (er (MapCore.run M v n))
-  run-agP nil-ag = ARm.Run.run-agP nil-ag (λ i pv n → proj₁ (CoreAt.NM i pv n)) CoreAt.p′ CoreAt.wEq mk
+  run-agP nil-ag = ARm.Run.run-agP nil-ag (λ i pv n → proj₁ (CoreAt.NM i pv n (nmt i pv n))) (λ i pv n → CoreAt.p′ i pv n (nmt i pv n)) (λ i pv n → CoreAt.wEq i pv n (nmt i pv n)) mk

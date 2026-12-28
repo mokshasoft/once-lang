@@ -172,6 +172,11 @@ pw-∈ : ∀ {X : Set} {P : ℕ → X → Set} {js ks j} → PW P js ks → j �
 pw-∈ (pw∷ p ps) (here refl) = _ , p
 pw-∈ (pw∷ p ps) (there m)   = pw-∈ ps m
 
+-- (each value also one of a list holding them all)
+pw-in : ∀ {X : Set} {P : ℕ → X → Set} {js ks′} {ks : List X} → (∀ {k} → k ∈ ks′ → k ∈ ks) → PW P js ks′ → PW (λ j k → P j k × k ∈ ks) js ks′
+pw-in inc pw[]       = pw[]
+pw-in inc (pw∷ p ps) = pw∷ (p , inc (here refl)) (pw-in (λ m → inc (there m)) ps)
+
 -- ★★ A PERMUTATION, DECIDED: each value of the first list taken out of the second (`remove`), none left
 remove : ℕ → List ℕ → Maybe (List ℕ)
 remove x []       = nothing
