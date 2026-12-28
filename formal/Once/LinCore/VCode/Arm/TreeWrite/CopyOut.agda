@@ -156,25 +156,32 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       -- ★ the visit's run, from block 1's code: a node on to the head (kept) or to the pop, the null in `x` (cut); the
       -- heap, the stack's words and the hole's address as they were, the fields it read in registers (the map's none:
       -- its visit the head)
-      record VOut {i} {pv : MV (LF∙ G T)} {wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp)) (nv : ℕ)
-                  (e₀ : Env) (m : Mem) : Set where
+      record VOutAt {i} {pv : MV (LF∙ G T)} {wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp)) (nv : ℕ)
+                    (e₀ : Env) (m : Mem) (cd kC cC : VCode ℕ) : Set where
         field
           N    : ℕ
           e′   : Env
           m′   : Mem
-          run  : stepsS P N (vstate frm bl visitC e₀ m st) ≡ vstate frm bl (if keep i pv nv then headC else popC) e′ m′ st
+          run  : stepsS P N (vstate frm bl cd e₀ m st) ≡ vstate frm bl (if keep i pv nv then kC else cC) e′ m′ st
           dE   : e′ d ≡ e₀ d
           xE   : e′ x ≡ just (ansW θ (mmu i (minr pv) , nv))
           fa   : HaveAt vvp at nv e′
           kept : Kept m m′
           stk  : ∀ f j → LocState.stackMem (Mem.loc m′) f j ≡ LocState.stackMem (Mem.loc m) f j
-          tr   : Tr N (vstate frm bl visitC e₀ m st)
+          tr   : Tr N (vstate frm bl cd e₀ m st)
 
-      VRun : Set
-      VRun = ∀ i (pv : MV (LF∙ G T)) nv {wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp))
+      VOut : ∀ {i} {pv : MV (LF∙ G T)} {wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp)) (nv : ℕ) (e₀ : Env) (m : Mem) → Set
+      VOut vvp at nv e₀ m = VOutAt vvp at nv e₀ m visitC headC popC
+
+      -- (a node's run from `cd`, on to `kC` kept, to `cC` cut: a visit's, the root's test's)
+      VRunAt : (cd kC cC : VCode ℕ) → Set
+      VRunAt cd kC cC = ∀ i (pv : MV (LF∙ G T)) nv {wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp))
            → Good (mmu i (minr pv) , nv) → ∀ (e₀ : Env) m
            → e₀ x ≡ just (cellPtr (place θ i)) → (∀ k → hpOf m (cellLoc (place θ i) k) ≡ hp₀ (cellLoc (place θ i) k))
-           → LocState.halted (Mem.loc m) ≡ false → VOut vvp at nv e₀ m
+           → LocState.halted (Mem.loc m) ≡ false → VOutAt vvp at nv e₀ m cd kC cC
+
+      VRun : Set
+      VRun = VRunAt visitC headC popC
 
       -- (no field in registers)
       have-0 : ∀ {i} {pv : MV (LF∙ G T)} {wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp)) nv e → have ≡ [] → HaveAt vvp at nv e
@@ -183,13 +190,16 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           ⊥-elim′ : ∀ {A : Set} → k ∈ [] → A
           ⊥-elim′ ()
 
-      -- (every node kept, the visit the head: the visit's run none)
-      vrun-head : (∀ i pv nv → keep i pv nv ≡ true) → visitC ≡ headC → have ≡ [] → VRun
-      vrun-head aK vh h0 i pv nv vvp at gd e₀ m ex ag hm = record
+      -- (every node kept: a run from its kept target none; the visit the head, the lent map's root)
+      vrun-0 : (∀ i pv nv → keep i pv nv ≡ true) → ∀ cd cC → have ≡ [] → VRunAt cd cd cC
+      vrun-0 aK cd cC h0 i pv nv vvp at gd e₀ m ex ag hm = record
         { N = 0 ; e′ = e₀ ; m′ = m
-        ; run = cong (λ c → vstate frm bl c e₀ m st) (trans vh (cong (λ b → if b then headC else popC) (sym (aK i pv nv))))
+        ; run = cong (λ c → vstate frm bl c e₀ m st) (cong (λ b → if b then cd else cC) (sym (aK i pv nv)))
         ; dE = refl ; xE = trans ex (cong just (sym (ansW-keep θ (aK i pv nv)))) ; fa = have-0 vvp at nv e₀ h0
         ; kept = kept-refl m hm ; stk = λ _ _ → refl ; tr = tr-0 }
+
+      vrun-head : (∀ i pv nv → keep i pv nv ≡ true) → visitC ≡ headC → have ≡ [] → VRun
+      vrun-head aK vh h0 = subst (λ c → VRunAt c headC popC) (sym vh) (vrun-0 aK headC popC h0)
 
       -- ★ a tree's run, from the branch on it, its hole in `h`
       RT : ℕ → Set

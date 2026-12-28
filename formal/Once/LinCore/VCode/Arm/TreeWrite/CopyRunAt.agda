@@ -68,6 +68,8 @@ import Once.LinCore.VCode.Arm.TreeWrite.MapRen
 import Once.LinCore.VCode.Arm.TreeWalk.Visited
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Arm.TreeWrite.CopyListEnd
+import Once.LinCore.VCode.Arm.TreeWrite.CopyCallEnd
+open import Once.LinCore.VCode.Arm.TreeWrite.CopySetup fmt ans bw using (module CSU)
 import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
 import Once.LinCore.VCode.Arm.Recursion.Cells
 import Once.LinCore.VCode.Arm.Recursion.Expr
@@ -200,8 +202,12 @@ module CRA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         EX : sets ∅ ps (wl ++ we) xN ≡ just (treeW θ° v°)
         EX = trans (cong (λ ws → sets ∅ ps (ws ++ we) xN) KW) (trans (sets-miss (set ∅ xN (treeW θ° v°)) (upTo xN) we xN UP) (set-hit ∅ xN (treeW θ° v°)))
 
-        IN : FN.CL.In frm₀ bl₀ cK st₀ e₀ m₀ as c θ° (v° , n)
+        IN : FN.CL.ND.In frm₀ bl₀ cK st₀ e₀ m₀ as c θ° (v° , n)
         IN = record { aw = wl ++ we ; eg = eg ; ex = EX ; tv = TV° ; hm = hm ; c1 = proj₁ CT ; cf = proj₂ CT }
 
-        CALL = FN.CL.callRun frm₀ bl₀ cK st₀ e₀ m₀ as c θ° (v° , n) IN φ ansOf (Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF.TV fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG LS θ° hp₀ al₀)
+        CALL₀ = FN.CL.callRun frm₀ bl₀ cK st₀ e₀ m₀ as c θ° (v° , n) IN k φ ansOf (Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF.TV fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG LS θ° hp₀ al₀)
                  Mn TV° (OR.aoT θ° nx (v° , n) U1°) csK
+        -- (every node kept: the answer's word the tree's)
+        CALL = subst (λ w → Once.LinCore.VCode.Arm.TreeWrite.CopyCallEnd.CCE.Res fmt ans bw {FS} U ncty wordOf ldConst fr Pv frm₀ bl₀ cK st₀ e₀ m₀ (nameOf j) as c w wC k
+                              (λ h → VV (φ , h , alF) (ansOf (v° , n)) (w ∷ [])))
+                 (CSU.Loop.ansW-all {FS} U ncty wordOf ldConst fr Pv (FN.SC stF) θ° hp₀ al₀ (λ _ _ _ → refl) φ (v° , n)) CALL₀

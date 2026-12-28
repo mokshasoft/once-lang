@@ -30,7 +30,7 @@ open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF; μt; Kone; _⊕f_)
 open import Once.LinCore.Core.Values fmt bw using (MV)
 open import Once.LinCore.Lower fmt bw using (nameOf)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VIns; vblock; module Machine)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VIns; vblock; ret; module Machine)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.VCode.Arm.Walk.CoreRun fmt ans bw using (NotFn)
 open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum fmt ans bw using (wCT)
@@ -40,6 +40,8 @@ open import Once.LinCore.VCode.Arm.TreeWrite.CopySetup fmt ans bw using (module 
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyMeaning fmt ans bw using (module CM)
 import Once.LinCore.VCode.Arm.TreeWrite.CopyCode
 import Once.LinCore.VCode.Arm.TreeWrite.CopyCall
+open import Once.LinCore.VCode.Arm.TreeWrite.CopyCallNode fmt ans bw using (module CCN)
+open import Once.LinCore.VCode.Arm.TreeWrite.CopyOut fmt ans bw using (module CO)
 import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Arm.Recursion.Expr
 
@@ -76,4 +78,9 @@ module CF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                    ; wb = B.wbW st }
 
     module CL = Once.LinCore.VCode.Arm.TreeWrite.CopyCall.CC.Call fmt ans bw {FS} U ncty wordOf ldConst fr P
-                  Cd F (nameOf j) fF K.afterL refl (B.b0 []) (B.ba []) (B.be []) SC (λ _ _ _ → refl) refl refl
+                  Cd F (nameOf j) fF K.afterL 0 refl (B.b0 []) (B.ba []) (B.be []) SC (CCN.startOf {FS} U ncty wordOf ldConst fr P Cd) (B.b0 [])
+                  (λ st θ hp₀ al₀ φ ansOf Good alF Mn csK M N₀ NF →
+                     CO.Run.At.vrun-head {FS} U ncty wordOf ldConst fr P (SC st) θ hp₀ al₀ φ ansOf Good alF Mn csK M N₀ NF (λ _ _ _ → refl) refl refl)
+                  (λ st θ hp₀ al₀ φ ansOf Good alF Mn csK M N₀ NF →
+                     CO.Run.At.vrun-0 {FS} U ncty wordOf ldConst fr P (SC st) θ hp₀ al₀ φ ansOf Good alF Mn csK M N₀ NF (λ _ _ _ → refl)
+                       (CCN.startOf {FS} U ncty wordOf ldConst fr P Cd) (ret (x ∷ [])) refl)

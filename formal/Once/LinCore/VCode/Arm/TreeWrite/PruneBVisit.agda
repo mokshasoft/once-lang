@@ -36,7 +36,7 @@ open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LTy; LF∙; μt; Kone;
 open import Once.LinCore.Core.Values fmt bw using (Id; MV)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layIn; kidsOf)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VCode; VIns; vtag; jmp; brt; _⨾_; module Step; module Machine)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VCode; VIns; vtag; jmp; brt; ret; _⨾_; module Step; module Machine)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; nullTag)
 open import Once.LinCore.VCode.Arm.Walk.CoreRun fmt ans bw using (NotFn)
@@ -75,12 +75,12 @@ module PBV {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (jmp-step; Kept; module Kept; kept-trans)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; tr-0; tr-step; tr-+)
   open Once.LinCore.VCode.Arm.Recursion.Expr.EX fmt ans bw {FS} U ncty wordOf ldConst fr P using (seqI-++)
-  open Lowering U ncty using (readsF; seqI; module TreeNames)
+  open Lowering U ncty using (readsF; seqI; svCE; envF; module TreeNames)
   open TreeNames x using (d; flds)
   open CSU {FS} U ncty wordOf ldConst fr P using (CCode; CSetup; module Loop)
 
   module PB0 = Once.LinCore.VCode.Arm.TreeWrite.PruneBCode.PBC fmt ans bw {FS} U ncty wordOf ldConst fr P ds′ pa alg x CP nA e
-  open Once.LinCore.VCode.Arm.TreeWrite.CoverPrune.CP.CovP CP using (inr; p; qs; fs; ts; g; fr₁; tsE; tOwn)
+  open Once.LinCore.VCode.Arm.TreeWrite.CoverPrune.CP.CovP CP using (inr; p; qs; fs; ts; g; fr₁; tsE; rs; rg; rsE; tOwn)
   open PB0 using (tst; wC; up₁; testC; keep; module PB; module PMm; module RDc)
   module PA = PB0.At lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j ps
   open PA using (F; Cd; SC)
@@ -114,66 +114,76 @@ module PBV {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   kept-tag : ∀ m t → LocState.halted (Mem.loc m) ≡ false → Kept m (tagM m t)
   kept-tag m t h = record { k-heap = λ _ → refl ; k-al = refl ; k-hlt = h ; k-log = refl ; k-flt = refl ; k-lft = refl }
 
-  -- ★ the visit's code: the test's loads, its code, its branch
-  way-eq : ∀ b lk lc → Lowering.TreeWrite.way U ncty x wC p qs fs b g lk lc ≡ brt g (lab₀ b lk lc) [] (lab₁ b lk lc) []
-  way-eq true  lk lc = refl
-  way-eq false lk lc = refl
+  -- ★ a test's code: its loads, its code, its branch
+  way-eq : ∀ b g′ lk lc → Lowering.TreeWrite.way U ncty x wC p qs fs b g′ lk lc ≡ brt g′ (lab₀ b lk lc) [] (lab₁ b lk lc) []
+  way-eq true  g′ lk lc = refl
+  way-eq false g′ lk lc = refl
 
   R₀ : List ℕ
   R₀ = readsF tst []
 
-  code-eq : testC ≡ Once.LinCore.VCode.Arm.TreeWalk.Loads.LD.ldsC fmt ans bw {FS} U ncty wordOf ldConst fr P x flds wC R₀
-                      (seqI ts (brt g (lab₀ inr 2 PB.cutL) [] (lab₁ inr 2 PB.cutL) []))
-  code-eq = trans (seqI-++ (Lowering.TreeWrite.loads U ncty x wC p qs fs R₀) ts _)
-              (trans (cong (λ k → seqI (Lowering.TreeWrite.loads U ncty x wC p qs fs R₀) (seqI ts k)) (way-eq inr 2 PB.cutL))
-                     (Once.LinCore.VCode.Arm.TreeWalk.Loads.LD.InPlace.loads-eq fmt ans bw {FS} U ncty wordOf ldConst fr P x wC p qs fs R₀ _))
+  code-eq : ∀ ts′ g′ lk lc → PB.test ts′ g′ lk lc ≡ Once.LinCore.VCode.Arm.TreeWalk.Loads.LD.ldsC fmt ans bw {FS} U ncty wordOf ldConst fr P x flds wC R₀
+                                                       (seqI ts′ (brt g′ (lab₀ inr lk lc) [] (lab₁ inr lk lc) []))
+  code-eq ts′ g′ lk lc =
+    trans (seqI-++ (Lowering.TreeWrite.loads U ncty x wC p qs fs R₀) ts′ _)
+      (trans (cong (λ k → seqI (Lowering.TreeWrite.loads U ncty x wC p qs fs R₀) (seqI ts′ k)) (way-eq inr g′ lk lc))
+             (Once.LinCore.VCode.Arm.TreeWalk.Loads.LD.InPlace.loads-eq fmt ans bw {FS} U ncty wordOf ldConst fr P x wC p qs fs R₀ _))
 
-  -- the blocks the test goes on to: the copy's head, the cut
-  cutB : VCode ℕ
-  cutB = vtag x nullTag ⨾ jmp PB.W.popL []
-
-  bc : blockAt bl PB.cutL ≡ just (vblock [] cutB)
+  -- the cut blocks: a node's null to the pop, the root's returned
+  bc : blockAt bl PB.cutL ≡ just (vblock [] (vtag x nullTag ⨾ jmp PB.W.popL []))
   bc = trans (cong (blockAt bl) (sym (Data.Nat.Properties.+-comm (suc PA.K.afterL) 1))) (KB.bmore 1)
+
+  brc : blockAt bl PB.rcutL ≡ just (vblock [] (vtag x nullTag ⨾ ret (x ∷ [])))
+  brc = trans (cong (blockAt bl) (sym (Data.Nat.Properties.+-comm (suc PA.K.afterL) 2))) (KB.bmore 2)
+
+  -- (the root's test's names after the node's fields)
+  rflc : flds + proj₂ (layIn G 0) ≤ flds + wC
+  rflc = Data.Nat.Properties.≤-reflexive (cong (flds +_) RDc.nE)
 
   module V {B : LTy} (φ : Id → ℕ) (ansOf : MV (SlotsOf.T {G}) × ℕ → MV B) (Good : MV (SlotsOf.T {G}) × ℕ → Set)
            (alF : AllocState {FS}) (Mn : CMeaning φ ansOf Good alF)
            (csK : ∀ pv nv → TCs.csL (CCode.fG Cd) (CCode.fG Cd) pv ≡ TCs.css (CCode.fG Cd) (SM.LayerSem.kidsN (CCode.LS Cd) pv nv))
            (M : ℕ → Bool) (N₀ NF : ℕ) where
-    open R.At φ ansOf Good alF Mn csK M N₀ NF using (VRun; VOut)
+    open R.At φ ansOf Good alF Mn csK M N₀ NF using (VRun; VRunAt; VOutAt; module VOutAt)
 
-    -- ★★ THE VISIT: the test, then the head (kept) or the null and the pop (cut)
-    visit : VRun
-    visit i pv nv vvp at gd e₀ m ex nodeI hm = fin (keep i pv nv) refl T
+    -- ★★ A TEST'S RUN at a node: on to the kept block `Bk`, or the cut block's null and then `k`
+    wayRun : ∀ ts′ g′ c {c′} → svCE tst (envF flds) c ≡ just (ts′ , g′ ∷ [] , c′) → flds + proj₂ (layIn G 0) ≤ c
+           → ∀ lk lc {Bk} k → blockAt bl lk ≡ just (vblock [] Bk) → blockAt bl lc ≡ just (vblock [] (vtag x nullTag ⨾ k))
+           → VRunAt (PB.test ts′ g′ lk lc) Bk k
+    wayRun ts′ g′ c {c′} tE tfl lk lc {Bk} k bk bc′ i pv nv vvp at gd e₀ m ex nodeI hm = fin (keep i pv nv) refl T
       where
         module ND = NodeAt.ND vvp at nv (VRelW.place {FS} U wordOf θ i)
         module Wy = WY {FS} U ncty wordOf ldConst fr P lok (λ {s} {x = x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x flds wC
                       (proj₂ (layIn G 0)) (kidsOf G 0)
                       (VRelW.place {FS} U wordOf θ i) ND.H xlt
+        cutB = vtag x nullTag ⨾ k
         T = Wy.way-run (SM.LayerSem.syms (CCode.LS Cd) pv nv) ND.sym-ok tst inr (PMm.tagOf pv nv (PMm.SPL i pv nv)) tOwn tpl
-              fr₁ tsE tflc 2 PB.cutL (KB.bh) bc e₀ m ex (λ {k} ow → trans (nodeI _) (ND.hO ow)) hm
+              c tE tfl lk lc bk bc′ e₀ m ex (λ {k} ow → trans (nodeI _) (ND.hO ow)) hm
 
-        σ₀ = vstate frm bl testC e₀ m st
+        cd = PB.test ts′ g′ lk lc
+        σ₀ = vstate frm bl cd e₀ m st
+        CE = code-eq ts′ g′ lk lc
 
-        fin : ∀ b → keep i pv nv ≡ b → Wy.TS.TOut R₀ ts g (lab₀ inr 2 PB.cutL) (lab₁ inr 2 PB.cutL) (if b then headC else cutB) e₀ m fr₁ _
-            → VOut vvp at nv e₀ m
-        fin true k O = record
+        fin : ∀ b → keep i pv nv ≡ b → Wy.TS.TOut R₀ ts′ g′ (lab₀ inr lk lc) (lab₁ inr lk lc) (if b then Bk else cutB) e₀ m c c′
+            → VOutAt vvp at nv e₀ m cd Bk k
+        fin true kk O = record
           { N = Wy.TS.TOut.N O ; e′ = Wy.TS.TOut.e′ O ; m′ = Wy.TS.TOut.m′ O
-          ; run = trans (cong (λ c → stepsS P (Wy.TS.TOut.N O) (vstate frm bl c e₀ m st)) code-eq)
-                    (trans (Wy.TS.TOut.run O) (cong (λ b → vstate frm bl (if b then headC else popC) (Wy.TS.TOut.e′ O) (Wy.TS.TOut.m′ O) st) (sym k)))
+          ; run = trans (cong (λ c → stepsS P (Wy.TS.TOut.N O) (vstate frm bl c e₀ m st)) CE)
+                    (trans (Wy.TS.TOut.run O) (cong (λ b → vstate frm bl (if b then Bk else k) (Wy.TS.TOut.e′ O) (Wy.TS.TOut.m′ O) st) (sym kk)))
           ; dE = Wy.TS.TOut.keepE O d dlt
-          ; xE = trans (Wy.TS.TOut.keepE O x xlt) (trans ex (cong just (sym (ansW-keep θ k))))
+          ; xE = trans (Wy.TS.TOut.keepE O x xlt) (trans ex (cong just (sym (ansW-keep θ kk))))
           ; fa = λ km → Wy.TS.TOut.got O km
           ; kept = Wy.TS.TOut.kept O ; stk = Wy.TS.TOut.stk O
-          ; tr = subst (λ c → Tr (Wy.TS.TOut.N O) (vstate frm bl c e₀ m st)) (sym code-eq) (Wy.TS.TOut.tr O) }
-        fin false k O = record
-          { N = Wy.TS.TOut.N O + 2 ; e′ = e₂ ; m′ = m₂
-          ; run = trans (steps-+ (Wy.TS.TOut.N O) 2 σ₀) (trans (cong (stepsS P 2) R₁) (trans (cong (stepsS P 1) L₁) L₂′))
+          ; tr = subst (λ c → Tr (Wy.TS.TOut.N O) (vstate frm bl c e₀ m st)) (sym CE) (Wy.TS.TOut.tr O) }
+        fin false kc O = record
+          { N = Wy.TS.TOut.N O + 1 ; e′ = e₂ ; m′ = m₂
+          ; run = trans (steps-+ (Wy.TS.TOut.N O) 1 σ₀) (trans (cong (stepsS P 1) R₁) L₁′)
           ; dE = trans (set-miss e₁ x _ d (λ q → Data.Nat.Properties.<-irrefl (sym q) (Data.Nat.Properties.m<n+m x {5} (Data.Nat.s≤s Data.Nat.z≤n)))) (Wy.TS.TOut.keepE O d dlt)
-          ; xE = trans (set-hit e₁ x _) (cong just (sym (ansW-cut θ k)))
+          ; xE = trans (set-hit e₁ x _) (cong just (sym (ansW-cut θ kc)))
           ; fa = λ {q} km → trans (set-miss e₁ x _ (flds + q) (λ eq → Data.Nat.Properties.<-irrefl (sym eq) (Data.Nat.Properties.<-≤-trans xlt (Data.Nat.Properties.m≤m+n flds q)))) (Wy.TS.TOut.got O km)
           ; kept = kept-trans (Wy.TS.TOut.kept O) (kept-tag m₁ nullTag h₁)
           ; stk = λ f q → Wy.TS.TOut.stk O f q
-          ; tr = tr-+ {Wy.TS.TOut.N O} {2} {σ₀} T₀ (subst (Tr 2) (sym R₁) T₂) }
+          ; tr = tr-+ {Wy.TS.TOut.N O} {1} {σ₀} T₀ (subst (Tr 1) (sym R₁) T₁) }
           where
             e₁ = Wy.TS.TOut.e′ O
             m₁ = Wy.TS.TOut.m′ O
@@ -182,12 +192,40 @@ module PBV {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
             h₁ : LocState.halted (Mem.loc m₁) ≡ false
             h₁ = Kept.k-hlt (Wy.TS.TOut.kept O)
             R₁ : stepsS P (Wy.TS.TOut.N O) σ₀ ≡ vstate frm bl cutB e₁ m₁ st
-            R₁ = trans (cong (λ c → stepsS P (Wy.TS.TOut.N O) (vstate frm bl c e₀ m st)) code-eq) (Wy.TS.TOut.run O)
-            L₁ = tag-step frm bl (jmp PB.W.popL []) st x nullTag e₁ m₁ h₁
-            L₂ = jmp-step frm bl st PB.W.popL [] e₂ m₂ (CSetup.bp S) refl h₁
-            L₂′ : stepsS P 1 (vstate frm bl (jmp PB.W.popL []) e₂ m₂ st) ≡ vstate frm bl (if keep i pv nv then headC else popC) e₂ m₂ st
-            L₂′ = trans L₂ (cong (λ b → vstate frm bl (if b then headC else popC) e₂ m₂ st) (sym k))
+            R₁ = trans (cong (λ c → stepsS P (Wy.TS.TOut.N O) (vstate frm bl c e₀ m st)) CE) (Wy.TS.TOut.run O)
+            L₁ = tag-step frm bl k st x nullTag e₁ m₁ h₁
+            L₁′ : stepsS P 1 (vstate frm bl cutB e₁ m₁ st) ≡ vstate frm bl (if keep i pv nv then Bk else k) e₂ m₂ st
+            L₁′ = trans L₁ (cong (λ b → vstate frm bl (if b then Bk else k) e₂ m₂ st) (sym kc))
             T₀ : Tr (Wy.TS.TOut.N O) σ₀
-            T₀ = subst (λ c → Tr (Wy.TS.TOut.N O) (vstate frm bl c e₀ m st)) (sym code-eq) (Wy.TS.TOut.tr O)
-            T₂ : Tr 2 (vstate frm bl cutB e₁ m₁ st)
-            T₂ = tr-step (λ _ → tt) (subst (Tr 1) (sym L₁) (tr-step (λ _ → tt) tr-0))
+            T₀ = subst (λ c → Tr (Wy.TS.TOut.N O) (vstate frm bl c e₀ m st)) (sym CE) (Wy.TS.TOut.tr O)
+            T₁ : Tr 1 (vstate frm bl cutB e₁ m₁ st)
+            T₁ = tr-step (λ _ → tt) tr-0
+
+    -- (a cut run's jump on to its block)
+    jmpOn : ∀ {i} {pv : MV (LF∙ G (μt (Kone ⊕f G)))} {wp} {vvp} {at} {nv} {e₀ : Env} {m} {cd kC} l {cC}
+          → blockAt bl l ≡ just (vblock [] cC) → VOutAt {i} {pv} {wp} vvp at nv e₀ m cd kC (jmp l []) → VOutAt vvp at nv e₀ m cd kC cC
+    jmpOn {i} {pv} {nv = nv} {e₀} {m} {cd} {kC} l {cC} bl′ O = by (keep i pv nv) refl
+      where
+        RN : ∀ {b} → keep i pv nv ≡ b → stepsS P (VOutAt.N O) (vstate frm bl cd e₀ m st) ≡ vstate frm bl (if b then kC else jmp l []) (VOutAt.e′ O) (VOutAt.m′ O) st
+        RN q = subst (λ b → stepsS P (VOutAt.N O) (vstate frm bl cd e₀ m st) ≡ vstate frm bl (if b then kC else jmp l []) (VOutAt.e′ O) (VOutAt.m′ O) st) q (VOutAt.run O)
+        by : ∀ b → keep i pv nv ≡ b → VOutAt _ _ nv e₀ m cd kC cC
+        by true kk = record
+          { N = VOutAt.N O ; e′ = VOutAt.e′ O ; m′ = VOutAt.m′ O
+          ; run = trans (RN kk) (cong (λ b → vstate frm bl (if b then kC else cC) (VOutAt.e′ O) (VOutAt.m′ O) st) (sym kk))
+          ; dE = VOutAt.dE O ; xE = VOutAt.xE O ; fa = VOutAt.fa O ; kept = VOutAt.kept O ; stk = VOutAt.stk O ; tr = VOutAt.tr O }
+        by false kc = record
+          { N = VOutAt.N O + 1 ; e′ = VOutAt.e′ O ; m′ = VOutAt.m′ O
+          ; run = trans (steps-+ (VOutAt.N O) 1 (vstate frm bl cd e₀ m st)) (trans (cong (stepsS P 1) (RN kc))
+                    (trans (jmp-step frm bl st l [] (VOutAt.e′ O) (VOutAt.m′ O) bl′ refl (Kept.k-hlt (VOutAt.kept O)))
+                           (cong (λ b → vstate frm bl (if b then kC else cC) (VOutAt.e′ O) (VOutAt.m′ O) st) (sym kc))))
+          ; dE = VOutAt.dE O ; xE = VOutAt.xE O ; fa = VOutAt.fa O ; kept = VOutAt.kept O ; stk = VOutAt.stk O
+          ; tr = tr-+ {VOutAt.N O} {1} {vstate frm bl cd e₀ m st} (VOutAt.tr O) (subst (Tr 1) (sym (RN kc)) (tr-step (λ _ → tt) tr-0)) }
+
+    -- ★★ THE VISIT: the test, then the head (kept) or the null and the pop (cut)
+    visit : VRun
+    visit i pv nv vvp at gd e₀ m ex nodeI hm =
+      jmpOn PB.W.popL (CSetup.bp S) (wayRun ts g fr₁ tsE tflc 2 PB.cutL (jmp PB.W.popL []) KB.bh bc i pv nv vvp at gd e₀ m ex nodeI hm)
+
+    -- ★★ THE ROOT'S RUN: its test, then the start block (kept) or the null returned (cut)
+    root : VRunAt (PB.test rs rg 0 PB.rcutL) _ (ret (x ∷ []))
+    root = wayRun rs rg (flds + wC) rsE rflc 0 PB.rcutL (ret (x ∷ [])) (KB.b0) brc

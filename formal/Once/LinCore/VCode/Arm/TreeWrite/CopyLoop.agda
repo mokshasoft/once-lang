@@ -249,27 +249,27 @@ module CL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         nodeI : ∀ k → hpOf m (cellLoc (place θ i) k) ≡ hp₀ (cellLoc (place θ i) k)
         nodeI k = ag _ (Data.Nat.Properties.<-≤-trans (NodeV.ilt (tv-node tv)) oldIn)
         VO = vr i pv nv (NodeV.vvp (tv-node tv)) (NodeV.at (tv-node tv)) gd e₀ m ex nodeI (Stk.hlt St)
-        e′ = VOut.e′ VO
-        m′ = VOut.m′ VO
+        e′ = VOutAt.e′ VO
+        m′ = VOutAt.m′ VO
         nV = tv-node tv
         St′ : Stk a M rs m′
-        St′ = stk-same St (Kept.k-al (VOut.kept VO)) (VOut.stk VO) (Kept.k-hlt (VOut.kept VO))
+        St′ = stk-same St (Kept.k-al (VOutAt.kept VO)) (VOutAt.stk VO) (Kept.k-hlt (VOutAt.kept VO))
         ag′ : Agr m′
-        ag′ hl lt = trans (Kept.k-heap (VOut.kept VO) hl) (ag hl lt)
+        ag′ hl lt = trans (Kept.k-heap (VOutAt.kept VO) hl) (ag hl lt)
         eh′ : e′ d ≡ just (addrPtr j k)
-        eh′ = trans (VOut.dE VO) eh
-        RN : ∀ {b} → keep i pv nv ≡ b → stepsS P (VOut.N VO) (vstate frm bl visitC e₀ m st) ≡ vstate frm bl (if b then headC else popC) e′ m′ st
-        RN q = subst (λ b → stepsS P (VOut.N VO) (vstate frm bl visitC e₀ m st) ≡ vstate frm bl (if b then headC else popC) e′ m′ st) q (VOut.run VO)
+        eh′ = trans (VOutAt.dE VO) eh
+        RN : ∀ {b} → keep i pv nv ≡ b → stepsS P (VOutAt.N VO) (vstate frm bl visitC e₀ m st) ≡ vstate frm bl (if b then headC else popC) e′ m′ st
+        RN q = subst (λ b → stepsS P (VOutAt.N VO) (vstate frm bl visitC e₀ m st) ≡ vstate frm bl (if b then headC else popC) e′ m′ st) q (VOutAt.run VO)
         by : ∀ b → keep i pv nv ≡ b → ResT
-        by true  kk = out-pre (VOut.N VO) (RN kk) (VOut.tr VO) (VOut.kept VO)
+        by true  kk = out-pre (VOutAt.N VO) (RN kk) (VOutAt.tr VO) (VOutAt.kept VO)
                         (out-q (λ { (hc , av) → trans hc (cong just (sym (ansW-keep φ kk))) , av })
                           (tree-kept f i pv nv {NodeV.wp nV} (NodeV.vvp nV) (NodeV.at nV) (NodeV.ilt nV) le gd kk a K A n0 nf e′ m′ rs j k H lo eh′
-                             (trans (VOut.xE VO) (cong just (ansW-keep θ kk))) (VOut.fa VO) ag′ St′ rt rl))
-        by false kc = out-pre (VOut.N VO) (RN kc) (VOut.tr VO) (VOut.kept VO)
+                             (trans (VOutAt.xE VO) (cong just (ansW-keep θ kk))) (VOutAt.fa VO) ag′ St′ rt rl))
+        by false kc = out-pre (VOutAt.N VO) (RN kc) (VOutAt.tr VO) (VOutAt.kept VO)
                         (subst (λ K′ → Out popC e′ m′ a rs (cellLoc j k ∷ []) K′
                                          (λ h → (h (cellLoc j k) ≡ just (ansW φ (mmu i (minr pv) , nv))) × AnsV h (mmu i (minr pv) , nv)))
                                (sym (cut-0 A kc))
-                               (tree-cut i pv nv kc gd a e′ m′ rs j k H eh′ (trans (VOut.xE VO) (cong just (ansW-cut θ kc))) St′))
+                               (tree-cut i pv nv kc gd a e′ m′ rs j k H eh′ (trans (VOutAt.xE VO) (cong just (ansW-cut θ kc))) St′))
         res : ResT
         res = by (keep i pv nv) refl
 
