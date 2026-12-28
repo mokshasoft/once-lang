@@ -42,7 +42,7 @@ open import Once.LinCore.Core.Syntax fmt using (LTy; LF∙)
 open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minr; serial)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; VCode; vst; _⨾_; module Step; module Machine)
-open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
+open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW; ordW)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (module SlotsOf)
@@ -66,7 +66,7 @@ import Once.LinCore.VCode.Arm.Monoid.Loop
 module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (P : List (VFun ℕ)) where
-  open Rel {FS} U wordOf using (W; cellLoc; cellPtr)
+  open Rel {FS} U wordOf using (W; cellLoc; cellPtr; At)
   open VRelW {FS} U wordOf using (VV; LiveB; place)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; module Mem)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepsS; Susp)
@@ -149,9 +149,15 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           log : LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc m)
           tr  : Tr N (vstate frm bl cd e₀ m st)
 
+      -- the walked node's fields already in registers (`have`), its words
+      HaveAt : ∀ {i} {pv : MV (LF∙ G T)} {wp} → VV (θ , hp₀ , al₀) pv wp → At hp₀ (place θ i) 0 (ordW wp) → ℕ → Env → Set
+      HaveAt {i} vvp at nv e = ∀ {k} → k ∈ have → e (TreeNames.flds x + k) ≡ just (NodeAt.ND.H vvp at nv (place θ i) k)
+
       -- ★ the visit's run, from block 1's code: a node on to the head (kept) or to the pop, the null in `x` (cut); the
-      -- heap, the stack's words and the hole's address as they were (the map's none: its visit the head)
-      record VOut (i : Id) (pv : MV (LF∙ G T)) (nv : ℕ) (e₀ : Env) (m : Mem) : Set where
+      -- heap, the stack's words and the hole's address as they were, the fields it read in registers (the map's none:
+      -- its visit the head)
+      record VOut {i} {pv : MV (LF∙ G T)} {wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp)) (nv : ℕ)
+                  (e₀ : Env) (m : Mem) : Set where
         field
           N    : ℕ
           e′   : Env
@@ -159,20 +165,30 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           run  : stepsS P N (vstate frm bl visitC e₀ m st) ≡ vstate frm bl (if keep i pv nv then headC else popC) e′ m′ st
           dE   : e′ d ≡ e₀ d
           xE   : e′ x ≡ just (ansW θ (mmu i (minr pv) , nv))
+          fa   : HaveAt vvp at nv e′
           kept : Kept m m′
           stk  : ∀ f j → LocState.stackMem (Mem.loc m′) f j ≡ LocState.stackMem (Mem.loc m) f j
           tr   : Tr N (vstate frm bl visitC e₀ m st)
 
       VRun : Set
-      VRun = ∀ i pv nv → TV θ hp₀ al₀ (mmu i (minr pv) , nv) → Good (mmu i (minr pv) , nv) → ∀ (e₀ : Env) m
-           → e₀ x ≡ just (cellPtr (place θ i)) → Agr m → LocState.halted (Mem.loc m) ≡ false → VOut i pv nv e₀ m
+      VRun = ∀ i (pv : MV (LF∙ G T)) nv {wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp))
+           → Good (mmu i (minr pv) , nv) → ∀ (e₀ : Env) m
+           → e₀ x ≡ just (cellPtr (place θ i)) → Agr m → LocState.halted (Mem.loc m) ≡ false → VOut vvp at nv e₀ m
+
+      -- (no field in registers)
+      have-0 : ∀ {i} {pv : MV (LF∙ G T)} {wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp)) nv e → have ≡ [] → HaveAt vvp at nv e
+      have-0 vvp at nv e h0 {k} km = ⊥-elim′ (subst (k ∈_) h0 km)
+        where
+          ⊥-elim′ : ∀ {A : Set} → k ∈ [] → A
+          ⊥-elim′ ()
 
       -- (every node kept, the visit the head: the visit's run none)
-      vrun-head : (∀ i pv nv → keep i pv nv ≡ true) → visitC ≡ headC → VRun
-      vrun-head aK vh i pv nv tv gd e₀ m ex ag hm = record
+      vrun-head : (∀ i pv nv → keep i pv nv ≡ true) → visitC ≡ headC → have ≡ [] → VRun
+      vrun-head aK vh h0 i pv nv vvp at gd e₀ m ex ag hm = record
         { N = 0 ; e′ = e₀ ; m′ = m
         ; run = cong (λ c → vstate frm bl c e₀ m st) (trans vh (cong (λ b → if b then headC else popC) (sym (aK i pv nv))))
-        ; dE = refl ; xE = trans ex (cong just (sym (ansW-keep θ (aK i pv nv)))) ; kept = kept-refl m hm ; stk = λ _ _ → refl ; tr = tr-0 }
+        ; dE = refl ; xE = trans ex (cong just (sym (ansW-keep θ (aK i pv nv)))) ; fa = have-0 vvp at nv e₀ h0
+        ; kept = kept-refl m hm ; stk = λ _ _ → refl ; tr = tr-0 }
 
       -- ★ a tree's run, from the branch on it, its hole in `h`
       RT : ℕ → Set

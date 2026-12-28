@@ -101,7 +101,8 @@ module CC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               (be : blockAt (VFun.blocks F) (CCode.endL C) ≡ just (vblock [] (vpop (TreeNames.acc (CCode.x C)) ⨾ vfits ⨾ ret (TreeNames.acc (CCode.x C) ∷ []))))
               (SC : ∀ st → CSetup C (fr F) (VFun.blocks F) st)
               (aK : ∀ i pv nv → CCode.keep C i pv nv ≡ true)
-              (vh : CCode.visitC C ≡ vbumpt (TreeNames.acc (CCode.x C)) (CCode.wC C) ⨾ vst (TreeNames.d (CCode.x C)) 0 (TreeNames.acc (CCode.x C)) ⨾ jmp (CCode.nodeL C) []) where
+              (vh : CCode.visitC C ≡ vbumpt (TreeNames.acc (CCode.x C)) (CCode.wC C) ⨾ vst (TreeNames.d (CCode.x C)) 0 (TreeNames.acc (CCode.x C)) ⨾ jmp (CCode.nodeL C) [])
+              (hv0 : CCode.have C ≡ []) where
     open CCode C
     open TreeNames x using (t; acc; d)
     open SM fG using (sz; szL)
@@ -193,10 +194,10 @@ module CC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         N₀ = AllocState.next-heap-ref a₀
         open CO.Run {FS} U ncty wordOf ldConst fr P S θ hp₀ al₀ using (nodeB; module BK; module At)
         open BK using (popT)
-        open At φ ansOf Good alF Mn csK M₀ N₀ (N₀ + k) using (Out; module Out; vrun-head)
+        open At φ ansOf Good alF Mn csK M₀ N₀ (N₀ + k) using (Out; module Out; vrun-head; have-0)
         open CL.Run {FS} U ncty wordOf ldConst fr P S θ hp₀ al₀ using (tv-node; module NodeV; module Lp)
         LF = liveF m₀ k c1 cf
-        open Lp φ ansOf Good alF Mn csK M₀ N₀ (N₀ + k) Data.Nat.Properties.≤-refl cf LF (vrun-head aK vh) using (run-tree; run-list; out-q)
+        open Lp φ ansOf Good alF Mn csK M₀ N₀ (N₀ + k) Data.Nat.Properties.≤-refl cf LF (vrun-head aK vh hv0) using (run-tree; run-list; out-q)
         open CB.Run {FS} U ncty wordOf ldConst fr P S θ hp₀ al₀ using (module At′)
         open At′ φ ansOf Good alF Mn csK M₀ N₀ (N₀ + k) Data.Nat.Properties.≤-refl cf LF using (node-body)
         NV = tv-node tv
@@ -236,7 +237,7 @@ module CC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         ea₃ = trans (set-miss e₁ t nul acc (λ q → t≢acc (sym q))) (trans (set-hit eP acc c) (cong just cφ))
         O : Out nodeB e₃ m₄ a₀ (nul ∷ c ∷ []) [] k (λ h → VV (φ , h , alF) (ansOf (v , nv)) (treeW φ v ∷ []))
         O = out-q (λ {h} a → subst (λ w → VV (φ , h , alF) (ansOf (v , nv)) (w ∷ [])) (Loop.ansW-keep S θ hp₀ al₀ φ (aK i pv nv)) a) (node-body (szL fG pv) i pv nv (NodeV.vvp NV) (NodeV.at NV) (NodeV.ilt NV) Data.Nat.Properties.≤-refl gd (aK i pv nv) a₀ k A
-              Data.Nat.Properties.≤-refl Data.Nat.Properties.≤-refl e₃ m₄ (nul ∷ c ∷ []) ex₃ ea₃ (λ _ _ → refl) S₄
+              Data.Nat.Properties.≤-refl Data.Nat.Properties.≤-refl e₃ m₄ (nul ∷ c ∷ []) ex₃ ea₃ (have-0 (NodeV.vvp NV) (NodeV.at NV) nv e₃ hv0) (λ _ _ → refl) S₄
               (run-tree (szL fG pv)) (run-list (szL fG pv)))
         σE σb σ0 σ1 σ2 σ3 σ4 σ5 : VState
         σE = vstate (fr F) (VFun.blocks F) (VFun.entry F) eP mE stF

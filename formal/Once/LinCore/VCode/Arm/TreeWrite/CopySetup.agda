@@ -63,6 +63,7 @@ import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
 import Once.LinCore.VCode.Arm.TreeWrite.PushFacts
 import Once.LinCore.VCode.Arm.TreeWrite.CopyWaits
 import Once.LinCore.VCode.Arm.TreeWrite.HoleFill
+import Once.LinCore.VCode.Arm.TreeWalk.TermRun
 import Once.LinCore.VCode.Arm.TreeWrite.CopyWord
 
 private
@@ -81,6 +82,7 @@ module CSU {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (LitOK)
   open Once.LinCore.VCode.Arm.Recursion.Expr.EX fmt ans bw {FS} U ncty wordOf ldConst fr P using (OpC)
   open Lowering U ncty using (cellOff; seqI; module TreeNames; module TreeWrite)
+  open Once.LinCore.VCode.Arm.TreeWalk.TermRun.TM fmt ans bw {FS} U ncty wordOf ldConst fr P using (OwnF)
 
   -- ★ the loop's fixed facts: the node block's parts
   record CCode : Set₁ where
@@ -100,7 +102,10 @@ module CSU {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
       ws    : List (ℕ × SV)
       is    : List (VIns ℕ)
       cc c″ : ℕ
-      cpE   : TreeWrite.intoCopy x wC p qs fs [] ws cc ≡ just (is , c″)
+      -- (the walked node's fields already in registers as the node block starts: a prune's test's; the map's none)
+      have  : List ℕ
+      hvO   : ∀ {k} → k ∈ have → OwnF (kidsOf G 0) (proj₂ (layIn G 0)) k
+      cpE   : TreeWrite.intoCopy x wC p qs fs have ws cc ≡ just (is , c″)
       flc   : TreeNames.flds x + proj₂ (layIn G 0) ≤ cc
       kU    : Unique (p ∷ qs)
       perm  : map (TreeWrite.src x wC p qs fs) (p ∷ qs) ↭ p ∷ qs

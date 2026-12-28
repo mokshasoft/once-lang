@@ -192,21 +192,26 @@ module CL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                 → AOT φ (AllocState.next-heap-ref a) (mmu i (minr pv) , nv) K → N₀ ≤ AllocState.next-heap-ref a
                 → AllocState.next-heap-ref a + K ≤ NF
                 → ∀ (e₀ : Env) m rs j k → Hole a M j k → N₀ ≤ serial j → e₀ d ≡ just (addrPtr j k) → e₀ x ≡ just (cellPtr (place θ i))
-                → Agr m → Stk a M rs m → RT f → (∀ L → RL f L)
+                → HaveAt vvp at nv e₀ → Agr m → Stk a M rs m → RT f → (∀ L → RL f L)
                 → Out headC e₀ m a rs (cellLoc j k ∷ []) K
                       (λ h → (h (cellLoc j k) ≡ just (cellPtr (place φ i))) × AnsV h (mmu i (minr pv) , nv))
-      tree-kept f i pv nv vvp at ilt le gd kk a K A n0 nf e₀ m rs j k H lo eh ex ag St rt rl = mk 3 (HOut.run HO) (HOut.tr HO)
+      tree-kept f i pv nv vvp at ilt le gd kk a K A n0 nf e₀ m rs j k H lo eh ex fa ag St rt rl = mk 3 (HOut.run HO) (HOut.tr HO)
         where
           φi : φ i ≡ AllocState.next-heap-ref a
           φi = ao-φ A kk
           c′ : W
           c′ = cellPtr (0 , AllocState.next-heap-ref a)
           HO = head-run b2 e₀ m St j k eh H
+          accl : acc < TreeNames.flds x
+          accl = Data.Nat.Properties.+-monoˡ-< x {4} {6} (Data.Nat.Properties.<-trans (Data.Nat.Properties.n<1+n 4) (Data.Nat.Properties.n<1+n 5))
+          -- (the head writes the copy's name only: the fields in registers kept)
+          fa′ : HaveAt vvp at nv (HOut.e′ HO)
+          fa′ km = trans (HOut.keep HO _ (λ q → Data.Nat.Properties.<-irrefl (sym q) (Data.Nat.Properties.<-≤-trans accl (Data.Nat.Properties.m≤m+n _ _)))) (fa km)
           AG : Agr (HOut.m′ HO)
           AG hl lt = trans (HOut.heap HO hl) (trans (wh-miss (hpOf m) (cellLoc j k) c′ hl (λ e → not-old j k lt lo (sym e))) (ag hl lt))
           NB : Out nodeB (HOut.e′ HO) (HOut.m′ HO) a rs [] K (λ h → AnsV h (mmu i (minr pv) , nv))
           NB = node-body f i pv nv vvp at ilt le gd kk a K A n0 nf (HOut.e′ HO) (HOut.m′ HO) rs
-                 (trans (HOut.keep HO x x≢acc) ex) (trans (HOut.mE HO) (cong (λ n → just (cellPtr (0 , n))) (sym φi))) AG (HOut.stk HO) rt rl
+                 (trans (HOut.keep HO x x≢acc) ex) (trans (HOut.mE HO) (cong (λ n → just (cellPtr (0 , n))) (sym φi))) fa′ AG (HOut.stk HO) rt rl
           HOLE : hpOf (Out.m′ NB) (cellLoc j k) ≡ just (cellPtr (place φ i))
           HOLE = trans (Out.off NB (cellLoc j k) (λ ()) (below (Hole.old H)))
                    (trans (HOut.heap HO (cellLoc j k)) (trans (wh-hit (hpOf m) (cellLoc j k) c′) (cong (λ n → just (cellPtr (0 , n))) (sym φi))))
@@ -240,7 +245,7 @@ module CL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         ResT : Set
         ResT = Out visitC e₀ m a rs (cellLoc j k ∷ []) K
                  (λ h → (h (cellLoc j k) ≡ just (ansW φ (mmu i (minr pv) , nv))) × AnsV h (mmu i (minr pv) , nv))
-        VO = vr i pv nv tv gd e₀ m ex ag (Stk.hlt St)
+        VO = vr i pv nv (NodeV.vvp (tv-node tv)) (NodeV.at (tv-node tv)) gd e₀ m ex ag (Stk.hlt St)
         e′ = VOut.e′ VO
         m′ = VOut.m′ VO
         nV = tv-node tv
@@ -256,7 +261,7 @@ module CL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         by true  kk = out-pre (VOut.N VO) (RN kk) (VOut.tr VO) (VOut.kept VO)
                         (out-q (λ { (hc , av) → trans hc (cong just (sym (ansW-keep φ kk))) , av })
                           (tree-kept f i pv nv {NodeV.wp nV} (NodeV.vvp nV) (NodeV.at nV) (NodeV.ilt nV) le gd kk a K A n0 nf e′ m′ rs j k H lo eh′
-                             (trans (VOut.xE VO) (cong just (ansW-keep θ kk))) ag′ St′ rt rl))
+                             (trans (VOut.xE VO) (cong just (ansW-keep θ kk))) (VOut.fa VO) ag′ St′ rt rl))
         by false kc = out-pre (VOut.N VO) (RN kc) (VOut.tr VO) (VOut.kept VO)
                         (subst (λ K′ → Out popC e′ m′ a rs (cellLoc j k ∷ []) K′
                                          (λ h → (h (cellLoc j k) ≡ just (ansW φ (mmu i (minr pv) , nv))) × AnsV h (mmu i (minr pv) , nv)))

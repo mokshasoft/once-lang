@@ -76,4 +76,4 @@ module CF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                    ; wb = B.wb3 st }
 
     module CL = Once.LinCore.VCode.Arm.TreeWrite.CopyCall.CC.Call fmt ans bw {FS} U ncty wordOf ldConst fr P
-                  Cd F (nameOf j) fF K.afterL refl (B.b0 []) (B.ba []) (B.be []) SC (λ _ _ _ → refl) refl
+                  Cd F (nameOf j) fF K.afterL refl (B.b0 []) (B.ba []) (B.be []) SC (λ _ _ _ → refl) refl refl

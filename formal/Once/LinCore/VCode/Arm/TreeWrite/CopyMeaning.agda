@@ -124,6 +124,7 @@ module CM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     ; kE = kE ; nE = nE ; wlen = trans (sym (wsz-layIn {G} fG 0)) nE ; popL = popL ; takeL = takeL ; endL = endL
     ; keep = λ _ _ _ → true ; visitC = vbumpt (TreeNames.acc x) wC ⨾ vst (TreeNames.d x) 0 (TreeNames.acc x) ⨾ jmp 2 []
     ; headL = 1 ; nodeL = 2 ; waitL = 3
+    ; have = [] ; hvO = λ ()
     ; ws = words ; is = is ; cc = TreeNames.flds x + wC ; c″ = CR.CopyCode.fr (CR.CovCp.cc CB) ; cpE = cpE
     ; flc = subst (λ w → TreeNames.flds x + w ≤ TreeNames.flds x + wC) (sym nE) Data.Nat.Properties.≤-refl
     ; kU = subst Unique (sym kE) (kids-uniq G 0)

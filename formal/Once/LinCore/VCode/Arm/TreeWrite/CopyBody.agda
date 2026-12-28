@@ -178,6 +178,7 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           rs  : List W
           ex  : e₀ x ≡ just (cellPtr (place θ i))
           em  : e₀ acc ≡ just (cellPtr (place φ i))
+          fa  : HaveAt vvp at nv e₀
           ag  : Agr m
           St  : Stk (bump wC a) M rs m
           rt  : RT f
@@ -397,8 +398,8 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                   (Data.List.Relation.Unary.All.head GL) a₁ K₁ A (Data.Nat.Properties.≤-trans n0 (Data.Nat.Properties.n≤1+n N)) nf1
                   (NOut.e′ O) m₁ (stkH L ++ rs) c (cellOff wC p) holeP n0c (NOut.hE O) (NOut.xE O) ag₁ (NOut.stk O))
         res : ResT
-        res = M1.res (NN.node-copy ci NA.ND.H (syms pv nv) NA.ND.sym-ok c ws ok cc cpE flc wb popC visitC bp b1 e₀ m θ {a₁} {M} rs kq (proj₁ kp)
-              ex em nc (λ ow → trans (agI _) (NA.ND.hO ow)) live
+        res = M1.res (NN.node-copy ci NA.ND.H (syms pv nv) NA.ND.sym-ok c have ws ok cc cpE flc hvO wb popC visitC bp b1 e₀ m θ {a₁} {M} rs kq (proj₁ kp)
+              ex em fa nc (λ ow → trans (agI _) (NA.ND.hO ow)) live
               (λ mem → subst (cellOff wC _ <_) (sym bsC) (wB mem)) (λ qm → subst (cellOff wC _ <_) (sym bsC) (kB (there qm)))
               (subst (cellOff wC p <_) (sym bsC) (kB (here refl))) (ka-tl KAm) (ka-hd KAm) St)
 
@@ -406,15 +407,15 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                 → θ i < AllocState.next-heap-ref al₀ → szL fG pv ≤ f → Good (mmu i (minr pv) , nv) → keep i pv nv ≡ true → ∀ (a : AllocState {FS}) K
                 → AOT φ (AllocState.next-heap-ref a) (mmu i (minr pv) , nv) K → N₀ ≤ AllocState.next-heap-ref a
                 → AllocState.next-heap-ref a + K ≤ NF
-                → ∀ (e₀ : Env) m rs → e₀ x ≡ just (cellPtr (place θ i)) → e₀ acc ≡ just (cellPtr (place φ i)) → Agr m → Stk (bump wC a) M rs m
-                → RT f → (∀ L → RL f L)
+                → ∀ (e₀ : Env) m rs → e₀ x ≡ just (cellPtr (place θ i)) → e₀ acc ≡ just (cellPtr (place φ i)) → HaveAt vvp at nv e₀ → Agr m
+                → Stk (bump wC a) M rs m → RT f → (∀ L → RL f L)
                 → Out nodeB e₀ m a rs [] K (λ h → AnsV h (mmu i (minr pv) , nv))
 
-      node-body f i pv nv {wp} vvp at ilt le gd kk a _ (ao-node {kp = kp} {kq} {K₁} {K₂} _ φi kN A AL) n0 nf e₀ m rs ex em ag St rt rl =
+      node-body f i pv nv {wp} vvp at ilt le gd kk a _ (ao-node {kp = kp} {kq} {K₁} {K₂} _ φi kN A AL) n0 nf e₀ m rs ex em fa ag St rt rl =
         Body.res (record { f = f ; i = i ; pv = pv ; nv = nv ; wp = wp ; vvp = vvp ; at = at ; ilt = ilt ; le = le ; gd = gd ; kk = kk ; a = a ; kp = kp ; kq = kq
-                         ; K₁ = K₁ ; K₂ = K₂ ; φi = φi ; kN = kN ; A = A ; AL = AL ; n0 = n0 ; nf = nf ; e₀ = e₀ ; m = m ; rs = rs ; ex = ex ; em = em ; ag = ag ; St = St
+                         ; K₁ = K₁ ; K₂ = K₂ ; φi = φi ; kN = kN ; A = A ; AL = AL ; n0 = n0 ; nf = nf ; e₀ = e₀ ; m = m ; rs = rs ; ex = ex ; em = em ; fa = fa ; ag = ag ; St = St
                          ; rt = rt ; rl = rl })
-      node-body f i pv nv vvp at ilt le gd kk a _ (ao-cut k) n0 nf e₀ m rs ex em ag St rt rl = Data.Empty.⊥-elim (f≢t (trans (sym k) kk))
+      node-body f i pv nv vvp at ilt le gd kk a _ (ao-cut k) n0 nf e₀ m rs ex em fa ag St rt rl = Data.Empty.⊥-elim (f≢t (trans (sym k) kk))
         where
           f≢t : false ≡ true → Data.Empty.⊥
           f≢t ()
