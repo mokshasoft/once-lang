@@ -39,11 +39,11 @@ module Once.LinCore.VCode.Arm.TreeWrite.PruneCall (fmt : TargetNum) (ans : FFIAn
 
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Syntax fmt using (LTy)
-open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minl; minr; mone)
+open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minl; minr; mone; wsz)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VCode; vld; vmov; vtag; vpush; vpop; brt; jmp; ret; _⨾_; vcall; module Step; module Machine)
-open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; nullTag)
+open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW; ordW)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; nullTag; cellW; lay-null)
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (module SlotsOf)
 open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs)
@@ -68,6 +68,7 @@ import Data.List.Relation.Unary.All
 import Once.LinCore.VCode.Arm.TreeWrite.CoverPrune
 import Once.LinCore.VCode.Arm.TreeWrite.PruneCallSetup
 import Once.LinCore.VCode.Arm.TreeWrite.PruneMeaning
+import Once.LinCore.VCode.Arm.TreeWrite.PruneRoot
 import Once.LinCore.VCode.Arm.Recursion.Expr
 open import Once.LinCore.Lower fmt bw using (nameOf)
 open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF∙; μt; Kone; _⊕f_)
@@ -80,8 +81,11 @@ open import Once.LinCore.VCode.Arm.TreeWrite.CoverPrune fmt ans bw using (module
 module PCl {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
            (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
            (P : List (VFun ℕ)) where
-  open Rel {FS} U wordOf using (W)
-  open VRelW {FS} U wordOf using (VV)
+  open Rel {FS} U wordOf using (W; cellPtr)
+  open VRelW {FS} U wordOf using (VV; place; LiveB)
+  open Once.LinCore.VCode.Arm.Recursion.Push.PP fmt ans bw {FS} U ncty wordOf ldConst fr P using (Stk; module Stk; Same; module Same)
+  open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-miss)
+  open Once.LinCore.VCode.Sim.FreeKeepsWords.F fmt ans bw {FS} U wordOf using (vv-frame)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; set; sets; gets; popM; pushM)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; stepsS; blockAt; findFn; Susp; susp; ∅; enterM)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; tr-0; tr-step; tr-+)
@@ -140,14 +144,14 @@ module PCl {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
                         (Lowering.TreeWrite.changed U ncty x (wCT G) (CovP.p CP) (CovP.qs CP) (CovP.fs CP)) ≡ true)
              (tpl : Once.LinCore.VCode.Arm.Recursion.Expr.EX.plainE fmt ans bw {FS} U ncty wordOf ldConst fr P (CovP.t CP) ≡ true)
              (offP : cellOff (wCT G) (CovP.p CP) ≡ suc (CovP.p CP)) where
-    module S0 = Once.LinCore.VCode.Arm.TreeWrite.PruneCallSetup.PCS fmt ans bw {FS} U ncty wordOf ldConst fr P ds′ pa alg x CP nA e
-    module SA = S0.At lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j ps
-    open SA using (F; bl; Cd; nodeC)
+    open Once.LinCore.VCode.Arm.TreeWrite.PruneCallSetup.PCS fmt ans bw {FS} U ncty wordOf ldConst fr P ds′ pa alg x CP nA e using (module At)
+    open At lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j ps using (F; bl; module A)
     open TreeNames x using (t; l; r; flds; acc)
+    open Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (steps-∘)
     open SlotsOf {G} using (T)
     open TCs (CovP.fG CP) using (cs)
     open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW)
-    module MI = Once.LinCore.VCode.Arm.TreeWrite.PruneMeaning.PMI fmt ans bw {FS} U ncty wordOf ldConst fr P ds′ pa alg x CP nA e
+    open Once.LinCore.VCode.Arm.TreeWrite.PruneMeaning.PMI fmt ans bw {FS} U ncty wordOf ldConst fr P ds′ pa alg x CP nA e using (ansOf; ansWAt)
     m : ℕ
     m = acc
     h : ℕ
@@ -171,7 +175,83 @@ module PCl {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
         σE = vstate (fr F) bl (VFun.entry F) eP mE stF
         σR = vstate (fr F) bl (ret (x ∷ [])) eP mE stF
         B : stepS P σE ≡ σR
-        B = trans (brt-step (fr F) bl stF x SA.A.nullL [] 0 [] eP mE ex (Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL.tag-tree fmt ans bw {FS} U ncty wordOf ldConst fr P {G} θ (mmu i₀ (minl mone))) hm)
-                  (jump-eq (vstate (fr F) bl (VFun.entry F) eP mE stF) SA.A.nullL [] SA.B.bn refl)
+        B = trans (brt-step (fr F) bl stF x A.nullL [] 0 [] eP mE ex (Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL.tag-tree fmt ans bw {FS} U ncty wordOf ldConst fr P {G} θ (mmu i₀ (minl mone))) hm)
+                  (jump-eq (vstate (fr F) bl (VFun.entry F) eP mE stF) A.nullL [] (A.MB.bn {FS} ldConst fr) refl)
         WRp = WR.wrap frm₀ bl₀ cK st₀ e₀ m₀ as r₀ ws eg hm 1 eP mE (step+ 0 σE σR B refl) ex hm refl refl
                (tr-step (λ _ → tt) (subst (Tr 0) (sym B) (λ _ ())))
+
+    -- (the names apart)
+    m≢h : ¬ m ≡ h
+    m≢h q = Data.Nat.Properties.<-irrefl q (Data.Nat.Properties.n<1+n m)
+    null : W
+    null = SV-Tag nullTag
+
+    -- ★★ A NODE ROOT: the entry on to the root block, the root's run (`PruneRoot`), the stop popped, `ret m`
+    module NodeCall (frm₀ : ℕ) (bl₀ : List (VBlock ℕ)) (cK : VCode ℕ) (st₀ : List Susp) (e₀ : Env) (m₀ : Mem) (as : List ℕ) (r₀ : ℕ)
+                    (ws : List W) (θ : Id → ℕ) (eg : gets e₀ as ≡ just ws) (hm : LocState.halted (Mem.loc m₀) ≡ false) where
+      stF : List Susp
+      stF = susp frm₀ bl₀ e₀ cK (r₀ ∷ []) ∷ st₀
+      eP : Env
+      eP = sets ∅ (VFun.params F) ws
+      mE : Mem
+      mE = enterM (fr F) m₀
+      a₀ : AllocState {FS}
+      a₀ = Mem.alloc mE
+      open Once.LinCore.VCode.Arm.TreeWrite.PruneRoot.PRt.Run.At fmt ans bw {FS} U ncty wordOf ldConst fr P ds′ pa alg x CP nA e lok
+             (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j ps plW tpl offP frm₀ bl₀ cK st₀ e₀ m₀ r₀ eP θ using (ROut; module ROut)
+
+      -- (the root's run, opaque: its cases are never unfolded here)
+      opaque
+        rootO : ∀ i (pv : MV (LF∙ G T)) nv wp (vvp : VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) pv wp)
+                  (at : Rel.At {FS} U wordOf (LocState.heapMem (Mem.loc m₀)) (place θ i) 0 (ordW wp))
+                  (lb : LiveB (Mem.alloc m₀) (θ i) (cellW lay-null (wsz (LF∙ (Kone ⊕f G) T))))
+              → eP x ≡ just (cellPtr (place θ i))
+              → Unique (map θ (cs (mmu i (minr pv)))) → Data.List.Relation.Unary.All.All (λ b → AllocState.freed (Mem.alloc m₀) b ≡ false) (map θ (cs (mmu i (minr pv))))
+              → ROut A.rootC eP mE (mmu i (minr pv) , nv)
+        rootO i pv nv wp vvp at lb ex U0 mf =
+          Once.LinCore.VCode.Arm.TreeWrite.PruneRoot.PRt.Run.At.Root.rootRun fmt ans bw {FS} U ncty wordOf ldConst fr P ds′ pa alg x CP nA e lok
+            (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j ps plW tpl offP frm₀ bl₀ cK st₀ e₀ m₀ r₀ eP θ i pv nv ex hm wp vvp at lb U0 mf
+
+      nodeRun : ∀ i (pv : MV (LF∙ G T)) nv wp (vvp : VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) pv wp)
+                  (at : Rel.At {FS} U wordOf (LocState.heapMem (Mem.loc m₀)) (place θ i) 0 (ordW wp))
+                  (lb : LiveB (Mem.alloc m₀) (θ i) (cellW lay-null (wsz (LF∙ (Kone ⊕f G) T))))
+              → eP x ≡ just (cellPtr (place θ i))
+              → Unique (map θ (cs (mmu i (minr pv)))) → Data.List.Relation.Unary.All.All (λ b → AllocState.freed (Mem.alloc m₀) b ≡ false) (map θ (cs (mmu i (minr pv))))
+              → Res frm₀ bl₀ cK st₀ e₀ m₀ (nameOf j) as r₀ (ansWAt θ (mmu i (minr pv) , nv)) (map θ (cs (mmu i (minr pv))))
+                    (λ hp M′ → VV (θ , hp , record (Mem.alloc m₀) { freed = M′ }) (ansOf (mmu i (minr pv) , nv)) (ansWAt θ (mmu i (minr pv) , nv) ∷ []))
+      nodeRun i pv nv wp vvp at lb ex U0 mf = fin NN RUN TRb
+        where
+          v : MV T
+          v = mmu i (minr pv)
+          O : ROut A.rootC eP mE (v , nv)
+          O = rootO i pv nv wp vvp at lb ex U0 mf
+          σE σ0 σ5 σ6 : VState
+          σE = vstate (fr F) bl (VFun.entry F) eP mE stF
+          σ0 = vstate (fr F) bl A.rootC eP mE stF
+          σ5 = vstate (fr F) bl (vpop h ⨾ brt h A.endL [] A.takeL []) (ROut.e′ O) (ROut.m′ O) stF
+          σ6 = vstate (fr F) bl (ret (m ∷ [])) (set (ROut.e′ O) h null) (popM (ROut.m′ O)) stF
+          B : stepS P σE ≡ σ0
+          B = trans (brt-step (fr F) bl stF x A.nullL [] 0 [] eP mE ex (Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL.tag-tree fmt ans bw {FS} U ncty wordOf ldConst fr P {G} θ v) hm)
+                    (jump-eq σE 0 [] (A.MB.b0 {FS} ldConst fr) refl)
+          PR = Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL.pop-runH fmt ans bw {FS} U ncty wordOf ldConst fr P {G} (fr F) bl stF h A.endL A.takeL
+                 (ret (m ∷ [])) (vld x h 0 ⨾ jmp 1 []) (A.MB.be {FS} ldConst fr) (A.MB.bt {FS} ldConst fr) (ROut.e′ O) (ROut.m′ O)
+                 {a₀} {ROut.M′ O} {null} {[]} {true} (ROut.stk O) refl
+          S₉ = proj₁ (proj₂ PR)
+          SM₉ = proj₁ (proj₂ (proj₂ PR))
+          NN : ℕ
+          NN = 1 + (ROut.N O + 2)
+          RUN : stepsS P NN σE ≡ σ6
+          RUN = step+ (ROut.N O + 2) σE σ0 B (steps-∘ (ROut.N O) 2 σ0 σ5 σ6 (ROut.run O) (proj₁ PR))
+          TRb : Tr NN σE
+          TRb = tr-step (λ _ → tt) (subst (Tr (ROut.N O + 2)) (sym B)
+                  (tr-+ {ROut.N O} {2} {σ0} (ROut.tr O) (subst (Tr 2) (sym (ROut.run O)) (proj₂ (proj₂ (proj₂ PR))))))
+          fin : ∀ N₁ → stepsS P N₁ σE ≡ σ6 → Tr N₁ σE
+              → Res frm₀ bl₀ cK st₀ e₀ m₀ (nameOf j) as r₀ (ansWAt θ (v , nv)) (map θ (cs v))
+                    (λ hp M′ → VV (θ , hp , record (Mem.alloc m₀) { freed = M′ }) (ansOf (v , nv)) (ansWAt θ (v , nv) ∷ []))
+          fin N₁ RN TR =
+            E.finish frm₀ bl₀ cK st₀ e₀ m₀ as r₀ ws eg hm N₁ (set (ROut.e′ O) h null) (popM (ROut.m′ O)) (ROut.M′ O) RN
+              (trans (set-miss (ROut.e′ O) h null m m≢h) (ROut.em O)) (Stk.hlt S₉) (Stk.al S₉) (ROut.mM O)
+              (λ hl nr → trans (Same.s-heap SM₉ hl) (ROut.off O hl nr))
+              (vv-frame {θ} (record { h-miss = λ hl _ → Same.s-heap SM₉ hl ; a-size = λ _ → refl ; a-next = refl ; a-free = λ _ _ → refl })
+                (λ _ _ _ → Data.List.Relation.Unary.All.[]) (ROut.got O))
+              (trans (Same.s-log SM₉) (ROut.log O)) TR

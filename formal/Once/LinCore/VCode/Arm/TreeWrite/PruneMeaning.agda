@@ -167,6 +167,16 @@ module PMI {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   ansOf : MV T × ℕ → MV T
   ansOf = ansOfC cutP
 
+  open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW)
+
+  -- ★ the answer's word: kept, the node's own; cut, null (at the walked tree's names only)
+  pickAt : (Id → ℕ) → MV T → Bool → W
+  pickAt θ v b = Data.Bool.Base.if not (b xor inr) then treeW θ v else Once.LinCore.VCode.Arm.TreeWrite.PruneMean.PM.null fmt ans bw {FS} U ncty wordOf ldConst fr P
+
+  ansWAt : (Id → ℕ) → MV T × ℕ → W
+  ansWAt θ (mmu i (minl a) , n) = treeW θ (mmu i (minl a))
+  ansWAt θ (mmu i (minr pv) , n) = pickAt θ (mmu i (minr pv)) (side (SPL i pv n))
+
   module Loop (lok : Once.LinCore.VCode.Machine.LoadCell.L.LitOK fmt ans bw {FS} U ncty wordOf ldConst fr P)
               (oV : Once.LinCore.VCode.Arm.Recursion.Expr.EX.OpC fmt ans bw {FS} U ncty wordOf ldConst fr P)
               (popL waitL : ℕ) (nodeC : VCode ℕ) (wcode : List (VIns ℕ)) (c₀ c″ : ℕ)
@@ -177,16 +187,11 @@ module PMI {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
               (θ : Id → ℕ) (hp₀ : HeapLocation → Maybe W) (al₀ : AllocState {FS}) where
     Cd = mapCode lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL waitL nodeC wcode c₀ c″ goE flc
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG LS using (TV)
-    open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW)
     module AA = At lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL waitL nodeC wcode c₀ c″ goE flc plW {frm} {bl} {st} θ hp₀ al₀
 
     -- ★ the answer's word: the node's own where kept, null where cut
-    pick : MV T → Bool → W
-    pick v b = Data.Bool.Base.if not (b xor inr) then treeW θ v else Once.LinCore.VCode.Arm.TreeWrite.PruneMean.PM.null fmt ans bw {FS} U ncty wordOf ldConst fr P
-
     ansW : MV T × ℕ → W
-    ansW (mmu i (minl a) , n) = treeW θ (mmu i (minl a))
-    ansW (mmu i (minr pv) , n) = pick (mmu i (minr pv)) (side (SPL i pv n))
+    ansW = ansWAt θ
 
     -- the names: the answer's among the walked tree's
     module IT = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP.Ids fmt ans bw fG src cutP tids (λ i xs → i ∷ xs) (λ i p → cong (i ∷_) (tidsL-layF fG p))
