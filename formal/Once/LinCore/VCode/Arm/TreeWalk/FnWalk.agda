@@ -106,7 +106,7 @@ module FW {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; VResR; tr-0; tr-step; tr-+)
   open Once.LinCore.VCode.Arm.TreeWalk.Call.TWC fmt ans bw {FS} U ncty wordOf ldConst fr P using (BodyRun)
   open Once.LinCore.VCode.Arm.TreeWalk.Free.FR fmt ans bw {FS} U ncty wordOf ldConst fr P using (freeLnk)
-  open Once.LinCore.VCode.Arm.TreeWalk.ChainFree.CF fmt ans bw {FS} U ncty wordOf ldConst fr P using (ser-map; cs-tids; cells-↭; freed-walk)
+  open Once.LinCore.VCode.Arm.TreeWalk.ChainFree.CF fmt ans bw {FS} U ncty wordOf ldConst fr P using (ser-map; cs-tids; cells-↭; freed-walk; module Walked)
   open VS {FS} U wordOf using (LW; Chain; ends)
   open Once.CCC.Codegen.AllocExpandChain {FS} using (Lnk; lnk-frame)
   open Lowering U ncty using (module TreeSumCode; module TreeNames; cellOff)
@@ -168,6 +168,7 @@ module FW {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open Once.LinCore.VCode.Arm.Recursion.Cells.TC fmt ans bw {FS} U ncty wordOf ldConst fr P fG using (tids)
     open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW; isNil)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (tag-tree; steps-∘; pop-run)
+    open Walked fG θ using (perm-w; uniq-w; off-w)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG (SM.layerOf fG SS) using (TV)
 
     frm : ℕ
@@ -247,7 +248,7 @@ module FW {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       ; hold = λ h → ac-set e₈ r _ (λ q → acc≢r (sym q)) (ac-set e x _ (λ q → acc≢x (sym q)) h)
       ; hp9 = H9 ; al9 = Stk.al S₉
       ; log9 = trans (Same.s-log (same-pop m₈ S₈)) (Same.s-log (proj₁ (proj₂ (proj₂ PR))))
-      ; fd = proj₂ (proj₂ FL) }
+      ; fd = proj₁ (proj₂ (proj₂ FL)) }
       where
         PR = pop-run frm bl st x endC nodeC b3 b1 e m {a₀} {M₀} {SV-Tag nullTag} {cellPtr t ∷ []} {true} S refl
         e₈ : Env
@@ -269,6 +270,7 @@ module FW {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         ER : e₉ r ≡ just (cellPtr t)
         ER = trans (set-hit e₈ r (outOf (popM m₈))) (cong just (out-pop m₈ S₈))
         FL : Σ Mem λ m′ → (stepS P (vstate frm bl (vfreec l r wC ⨾ ret rs) e₉ m₉ st) ≡ vstate frm bl (ret rs) e₉ m′ st) × Freed m₉ m′ (b ∷ is)
+             × (∀ g j → LocState.stackMem (Mem.loc m′) g j ≡ LocState.stackMem (Mem.loc m₉) g j)
         FL = freeLnk frm bl st wC l r (ret rs) e₉ m₉ b is t EL ER
                (lnk-frame (LocState.heapMem (Mem.loc m)) (LocState.heapMem (Mem.loc m₉)) (serial b) _ (serial t) (λ y _ → H9 _) lk)
                (subst (λ a → Cells wC a (b ∷ is)) (sym (Stk.al S₉)) C) (Stk.hlt S₉)
@@ -282,24 +284,6 @@ module FW {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         RB = r2 (vstate frm bl (if true then endC else nodeC) (set e x (SV-Tag nullTag)) (popM m) st) (vstate frm bl (vfreec l r wC ⨾ ret rs) e₉ m₉ st) σ₁₀ L9 (proj₁ (proj₂ FL))
         RC : stepsS P (2 + 2) (vstate frm bl (vpop x ⨾ brt x 3 [] 1 []) e m st) ≡ σ₁₀
         RC = steps-∘ 2 2 (vstate frm bl (vpop x ⨾ brt x 3 [] 1 []) e m st) (vstate frm bl (if true then endC else nodeC) (set e x (SV-Tag nullTag)) (popM m) st) σ₁₀ RA RB
-
-    -- (the walk's order of the cells, the tree's)
-    perm-w : ∀ v (Wv : List Id) → Wv ↭ cs v → Wv ++ [] ↭ tids v
-    perm-w v Wv p = ↭-trans (↭-reflexive (Data.List.Properties.++-identityʳ Wv)) (↭-trans p (↭-reflexive (cs-tids fG v)))
-
-    -- (the cells' blocks apart, as the walk takes them)
-    uniq-w : ∀ v → Unique (Once.LinCore.VCode.Arm.Monoid.Loop.L.serials fmt ans bw {FS} U ncty wordOf ldConst fr P (map (place θ) (tids v)))
-           → Unique (map θ (cs v ++ []))
-    uniq-w v u = subst Unique (trans (ser-map θ (tids v)) (cong (map θ) (trans (sym (cs-tids fG v)) (sym (Data.List.Properties.++-identityʳ (cs v)))))) u
-
-    -- (off the met cells' links: off the cells)
-    off-w : ∀ v (Wv : List Id) → Wv ↭ cs v → ∀ hl
-          → All (λ b → ¬ ref-of {FS} hl ≡ b) (Once.LinCore.VCode.Arm.Monoid.Loop.L.serials fmt ans bw {FS} U ncty wordOf ldConst fr P (map (place θ) (tids v)))
-          → All (λ b → ¬ hl ≡ Once.Memory.HeapAddress.heap-loc (Once.Memory.HeapAddress.mkHeapRef b) 0) (map θ (Wv ++ []))
-    off-w v Wv p hl a =
-      Data.List.Relation.Unary.All.map (λ n q → n (cong (ref-of {FS}) q))
-        (PP′.All-resp-↭ (PP′.map⁺ θ (↭-sym (perm-w v Wv p))) (subst (All (λ b → ¬ ref-of {FS} hl ≡ b)) (ser-map θ (tids v)) a))
-      where module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties
 
     -- ★★ THE BODY'S RUN
     walk-body : ∀ (vn : MV T × ℕ) → TV θ hp₀ al₀ vn → ∀ (eP : Env) mE → eP x ≡ just (treeW θ (proj₁ vn))
