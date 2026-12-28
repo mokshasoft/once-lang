@@ -107,6 +107,7 @@ import Once.LinCore.VCode.Sim.Base.Assembly
 import Once.LinCore.VCode.Apex.Instance
 import Once.LinCore.VCode.Shape.NoArm
 import Once.LinCore.VCode.Shape.FreeLands
+import Once.LinCore.VCode.Shape.CopyLands
 
 module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (ι : Interp)
              (o-op : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {y₀ tp L L′}
@@ -993,7 +994,7 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
     store-walk {κ = ktrf _ _}     () l
 
     store-free : ∀ {σ′ : BSig} {κ : Key σ′} {m} → verdictOf κ ≡ just (store-map m)
-               → Once.LinCore.VCode.Shape.NoArm.freeOn (fs-numerics Mach) (fs-ffi Mach) bw κ ≡ true → ⊥
+               → Once.LinCore.VCode.Shape.NoArm.treeOn (fs-numerics Mach) (fs-ffi Mach) bw κ ≡ true → ⊥
     store-free {κ = kfold _ _ _}   q ()
     store-free {κ = kbfold _ _ _ _} q ()
     store-free {κ = kbody1 _ _ _} () l
@@ -1041,13 +1042,9 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
         by (inj₂ (inj₂ fo)) = ⊥-elim (store-free q fo)
     by-keyW wa (tree-key q)  inv C b =
       Once.LinCore.VCode.Shape.FreeLands.FLs.Lands.free-lands Mach bw ds f k ro entry-frame entry-regs image arm-lands-owed q inv C b
-    by-keyW wa (copy-key q)  inv C b = by (Data.List.Relation.Unary.All.lookup wa (proj₁ C))
-      where
-        by : Once.LinCore.VCode.Shape.NoArm.WalkArm (fs-numerics Mach) (fs-ffi Mach) bw _ → _
-        by (inj₁ (inj₁ ra)) = ⊥-elim (refute (copy-key q) tt ra)
-        by (inj₁ (inj₂ ()))
-        by (inj₂ (inj₁ ()))
-        by (inj₂ (inj₂ ()))
+    by-keyW wa (copy-key q)  inv C b =
+      Once.LinCore.VCode.Shape.CopyLands.CLs.Lands.copy-lands Mach bw ds f k ro entry-frame entry-regs image (λ {s} {x} {y₀} → oV {s} {x} {y₀})
+        arm-lands-owed q inv C b
 
     byWalk : Dec (Once.LinCore.VCode.Shape.NoArm.WalkArms (fs-numerics Mach) (fs-ffi Mach) bw (Program.U ds f)) → Once.LinCore.VCode.Sim.Base.Assembly.BB.ArmLands (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf ι (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′}) (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.m₀ Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fP Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fL Mach bw ds f k ro entry-frame entry-regs image)
     byWalk (yes wa) = by-keyW wa

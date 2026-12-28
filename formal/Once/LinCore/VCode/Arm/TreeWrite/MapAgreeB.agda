@@ -3,10 +3,10 @@
 
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Arm.TreeWrite.MapAgreeB — plan 0.159, the other tree walks, map B45 and mirror M6: ★ THE LENT
--- MAP'S ANSWER HAS THE WALKED TREE'S SHAPE, ITS CHILDREN MOVED (`run-agP`, `AgreeRun.AR`'s at the lent run), as
+-- MAP'S ANSWER HAS THE WALKED TREE'S SHAPE, ITS CHILDREN MOVED (`run-agP`, `AgreeCore.AGC`'s at the lent run), as
 -- `MapAgree.MA.run-agP` for the owned map's. At a nil the answer is the nil normal form's, a nil (`MapRen.mt-isnil`, the
 -- cover's `nz`); a node's child slot `j` is, erased, the core's layer of answers' at the variable of its field, `src j`
--- (`MapStatic.kid-src`, `mk`).
+-- (`AgreeCore.AGC.run-agP`, its instance).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -36,20 +36,16 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (env-mt)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; f-id; f-one; f-b; f-pair)
-open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (nth; nth-len; module SlotsOf)
 open import Once.LinCore.VCode.Arm.Walk.CoreRun fmt ans bw using (NotFn)
 open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum fmt ans bw using (wCT)
-open import Once.LinCore.VCode.Arm.TreeWalk.Own fmt ans bw using (has-∈)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoreRun fmt ans bw using (σT; noT)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoverB fmt ans bw using (module CNB)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoverRead fmt ans bw using (module CR)
-open import Once.LinCore.VCode.Arm.TreeWrite.MapStatic fmt ans bw using (module MS)
 open import Once.LinCore.VCode.Arm.TreeWrite.MapRen fmt ans bw using (module MR; mt-isnil)
 open import Once.LinCore.VCode.Arm.TreeWrite.MapRunFactsB fmt ans bw using (module MRFB)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyCore fmt ans bw using (module CA)
-import Once.LinCore.VCode.Arm.TreeWrite.MapFields
 import Once.LinCore.VCode.Arm.TreeWrite.RelabP
-import Once.LinCore.VCode.Arm.TreeWrite.AgreeRun
+import Once.LinCore.VCode.Arm.TreeWrite.AgreeCore
 
 
 module MAB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
@@ -58,13 +54,10 @@ module MAB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
            {Γ′} {ds′ : Defs Γ′} {E G} {pa : SrcPath} {p : lentOn ≡ Data.Bool.Base.true}
            {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))} {x : ℕ}
            (CB : CNB.CovNB U ncty ds′ G alg x) (nA : NotFn (μt (Kone ⊕f G))) (e : MV E) (ρ : Id → Id) where
-  open CNB.CovNB CB using (fG; nilS; nodeT; fs; qs; kE; kidV; nz)
+  open CNB.CovNB CB using (fG; nilS; nodeT; fs; qs; nz)
   module RB = MRFB ds′ pa {p} alg nA fG nilS nodeT e ρ
   open RB using (run; yOf; nOf; core)
-  open CA U ncty (CR.ofNB U ncty CB) core nA using (T; module CoreAt; nth-fieldAt)
-  open MS U ncty x (wCT G) (CNB.CovNB.p CB) qs fs G kE using (kid-has; kid-src)
-  open SlotsOf {G} using (sk; slots)
-  open Once.LinCore.VCode.Arm.TreeWrite.MapFields.MF fmt ans bw {G} using (fmts-nth; fmts-len; sk-kid; kid-entry)
+  open CA U ncty (CR.ofNB U ncty CB) core nA using (T)
   src : ℕ → ℕ
   src = Lowering.TreeWrite.src U ncty x (wCT G) (CNB.CovNB.p CB) qs fs
   open Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG src using (AgP; agp-nil)
@@ -75,19 +68,7 @@ module MAB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     let (i′ , a , q) = mt-isnil nz (Out.mt (normal-sound {σT []} (noT []) alg n nilS (env-mt (mpair (minl mone) e)) (m-inl m-unit)))
     in subst (λ w → AgP (mmu i (minl mone)) (er w)) (sym q) agp-nil
 
-  -- the answer's child slot `j`: erased, the layer of answers' at the variable of its field, `src j`
-  mk : ∀ i pv n j q → nth (slots fG (CoreAt.p′ i pv n)) j ≡ just (sk q)
-     → Σ ℕ λ j₁ → Σ (MV T) λ v₁ → (src j ≡ j₁) × (nth (slots fG (yOf fG pv n)) j₁ ≡ just (sk v₁)) × (er q ≡ er v₁)
-  mk i pv n j q nb =
-    let lt = subst (j <_) (sym (fmts-len (CoreAt.FM i pv n))) (nth-len (slots fG (CoreAt.p′ i pv n)) nb)
-        kj = trans (kid-has j) (sk-kid fG 0 (CoreAt.p′ i pv n) nb)
-        fv = kid-src kidV (has-∈ (CNB.CovNB.p CB ∷ qs) j kj)
-        mem = CoreAt.mtvar i pv n (subst (λ e′ → Mt (CoreAt.σc i pv n) e′ T q) fv (fmts-nth (CoreAt.FM i pv n) (nth-fieldAt fs j lt) nb))
-        (j₁ , e₁ , v₁ , ny₁ , dv₁) = kid-entry fG 0 (yOf fG pv n) mem
-    in j₁ , v₁ , e₁ , ny₁ , dv₁
-
-  module ARm = Once.LinCore.VCode.Arm.TreeWrite.AgreeRun.AR fmt ans bw fG src run yOf nOf (λ z n → refl) (λ h n → _ , refl) (λ fa fb a b n → refl)
-
   -- ★★ the lent map's answer: of the walked tree's shape, its children moved
   run-agP : ∀ (v : MV T) n → AgP v (er (run v n))
-  run-agP = ARm.Run.run-agP nil-ag (λ i pv n → proj₁ (CoreAt.NM i pv n)) CoreAt.p′ CoreAt.wEq mk
+  run-agP = Once.LinCore.VCode.Arm.TreeWrite.AgreeCore.AGC.run-agP fmt ans bw {FS} U ncty (CR.ofNB U ncty CB) core nA yOf nOf
+              (λ pv n → refl) (λ z n → refl) (λ h n → _ , refl) (λ fa fb a b n → refl) nil-ag

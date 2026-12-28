@@ -11,7 +11,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; _+_; _≡ᵇ_; _<ᵇ_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _≡ᵇ_; _<ᵇ_)
 import Data.Nat
 import Relation.Nullary.Decidable.Core
 import Data.Bool.ListAction
@@ -19,6 +19,7 @@ import Data.List
 import Data.Maybe
 import Once.LinCore.CoreOpt.Recognise.Tree
 import Once.LinCore.VCode.Arm.TreeWrite.Walked
+import Once.LinCore.VCode.Arm.TreeWrite.MapStatic
 open import Data.List using (List; []; _∷_; length; map; upTo)
 open import Data.Maybe.Base using (Maybe; just; nothing; _>>=_)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
@@ -68,6 +69,7 @@ module CC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     field
       cp     : CovCp G 0
       fs≡    : CovR.fs (CovCp.rd cp) ≡ fsI G
+      c≡     : CovR.c (CovCp.rd cp) ≡ sv-in (sv-inr (proj₁ (layIn G 0)))
 
   private
     -- (a node read at the layer's fields: its fields, the test that places them)
@@ -102,7 +104,7 @@ module CC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
               ; fsE = trans (proj₂ F) (cong just fe)
               ; p = p ; qs = qs ; tO = tO ; kE = kE ; wE = wE ; isP = isP ; kidV = kidV }
           ; cc = record { is = proj₁ (proj₁ IC) ; fr = proj₂ (proj₁ IC) ; cpE = proj₂ IC } }
-      ; fs≡ = refl })
+      ; fs≡ = refl ; c≡ = refl })
     where
       y = proj₁ (layIn G 0)
       fs = fsI G
@@ -126,3 +128,21 @@ module CC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
             ≡ just (CopyCode.is K , CopyCode.fr K)
       cpI = subst (λ fs → TreeWrite.intoCopy 0 (wCT G) p qs fs [] (TreeWrite.words 0 (wCT G) p qs fs) (TreeNames.flds 0 + wCT G)
                           ≡ just (CopyCode.is K , CopyCode.fr K)) (CovCopy.fs≡ C) (CopyCode.cpE K)
+
+  private
+    -- (the identity's field `j` names `f j`, if any)
+    field-up : ∀ (f : ℕ → ℕ) n j k → Lowering.fieldAt U ncty (map sv-var (Data.List.applyUpTo f n)) j ≡ sv-var k → f j ≡ k
+    field-up f zero j k ()
+    field-up f (suc n) zero k refl = refl
+    field-up f (suc n) (suc j) k e = field-up (λ i → f (suc i)) n j k e
+
+  -- ★ at the identity fields each child stays in place
+  src-id : ∀ {G} (C : CovCopy G) {k} → k ∈ kidsOf G 0
+         → TreeWrite.src 0 (wCT G) (CovR.p (CovCp.rd (CovCopy.cp C))) (CovR.qs (CovCp.rd (CovCopy.cp C))) (CovR.fs (CovCp.rd (CovCopy.cp C))) k ≡ k
+  src-id {G} C {k} m =
+    sym (field-up (λ i → i) (wCT G) k _
+          (subst (λ fs → Lowering.fieldAt U ncty fs k ≡ sv-var (TreeWrite.src 0 (wCT G) (CovR.p R) (CovR.qs R) (CovR.fs R) k)) (CovCopy.fs≡ C)
+                 (Once.LinCore.VCode.Arm.TreeWrite.MapStatic.MS.kid-src fmt ans bw U ncty 0 (wCT G) (CovR.p R) (CovR.qs R) (CovR.fs R) G (CovR.kE R)
+                    (CovR.kidV R) (subst (k ∈_) (sym (CovR.kE R)) m))))
+    where
+      R = CovCp.rd (CovCopy.cp C)

@@ -286,8 +286,9 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         { N = 2 ; e′ = set e x (SV-Tag 0) ; m′ = m ; eq = proj₁ NR
         ; keep = λ k′ lt → set-miss e x (SV-Tag 0) k′ (<⇒≢ lt)
         ; θ′ = extC θ j 0 ; wt′ = SV-Tag 0 ; ex = set-hit e x (SV-Tag 0) ; vvc = vnil (extC-yes θ j 0)
-        ; K′ = 0 ; nx′ = refl ; lo = λ _ _ → refl ; hi = λ _ _ → refl
+        ; al₁ = Mem.alloc m ; L = []
         ; gr = record { g-next = ≤-refl ; g-size = λ _ _ → refl ; g-free = λ _ _ → refl }
+        ; fm = record { h-miss = λ _ _ → refl ; a-size = λ _ → refl ; a-next = refl ; a-free = λ _ _ → refl } ; wrt = []
         ; sl = refl ; sv = refl ; ctr = proj₁ fok ; hal = ru ; lg = refl
         ; agθ = λ i′ hi′ → extC-no θ j 0 i′ (λ q → <⇒≢ (held-ser invh i′ hi′) (cong serial q))
         ; ij = extC-inj0 j (inj invh)

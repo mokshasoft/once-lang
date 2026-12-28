@@ -64,6 +64,7 @@ import Once.LinCore.VCode.Sim.ListCopy.Entry
 import Once.LinCore.VCode.Sim.ListCopy.Loop
 import Once.LinCore.VCode.Sim.ListCopy.Round
 import Once.LinCore.VCode.Sim.Land.ListCopyRebuild
+open import Once.LinCore.VCode.Sim.Land.ListCopyRebuild fmt ans bw using (rng; rng-ge)
 import Once.LinCore.VCode.Sim.AllocKeepsWords
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Names
@@ -95,7 +96,7 @@ module LL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open L P using (Land)
   open Once.LinCore.VCode.Sim.Step.Case.SC fmt ans bw {FS} ds f ldConst fr wordOf P using (bAt-blockAt)
-  open Once.LinCore.VCode.Sim.Land.ListCopyRebuild.LR fmt ans bw {FS} ds f ldConst fr wordOf P using (End; rebuild; hpM; nxOf)
+  open Once.LinCore.VCode.Sim.Land.ListCopyRebuild.LR fmt ans bw {FS} ds f ldConst fr wordOf P using (End; rebuild; hpM; nxOf; frm-rng)
   open Once.LinCore.VCode.Sim.AllocKeepsWords.F fmt ans bw {FS} U wordOf using (Grow)
   open Once.LinCore.VCode.Trace.StraightCopy.TS fmt bw {FS} ldConst fr P using (tr-eq; tr-run)
 
@@ -318,10 +319,10 @@ module LL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           ; θ′ = MM.Out.θ′ oC ; wt′ = MM.Out.wt′ oC
           ; ex = exC
           ; vvc = vvC
-          ; K′ = suc kO ; nx′ = nx′
+          ; al₁ = Mem.alloc m′ ; L = rng (nxOf (VState.vmem σ)) (suc kO)
           ; sl = slC
           ; sv = svC
-          ; lo = loC ; hi = hiC ; gr = grC ; ctr = ctrC
+          ; gr = grC ; fm = frm-rng {m = VState.vmem σ} {m′ = m′} (suc kO) nx′ loC hiC ; wrt = rng-ge (nxOf (VState.vmem σ)) (suc kO) ; ctr = ctrC
           ; hal = MM.Out.hal oC
           ; lg = lgC
           ; agθ = agC
