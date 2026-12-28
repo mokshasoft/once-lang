@@ -185,7 +185,7 @@ module CRA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         kc : ∀ pv nv → ¬ (SM.LayerSem.kidsN LS pv nv ≡ [])
         kc pv nv z = no-kids (length (kidsOf G 0)) (trans (SM.LayerSem.kids-len LS pv nv) (cong length z)) (CR.CovR.kids R)
         module OR = CO.Ord {FS} U ncty wordOf ldConst fr Pv (FN.SC stF) θ° hp₀ al₀ csK kc (λ _ _ _ → refl)
-        φ = OR.φOf θ° nx (v° , n)
+        φ = OR.K.φOf θ° nx (v° , n)
 
         open Place fG θ θ° φ v° w nx k TV° CNT U1 ρθ
                (OR.φ-off θ° nx (v° , n)) (OR.φ-in θ° nx (v° , n)) (OR.φ-inj θ° nx (v° , n))

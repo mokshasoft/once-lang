@@ -185,13 +185,14 @@ module CSU {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
       kin-here : ∀ {pv nv} → keep j pv nv ≡ true → KIn j (mmu j (minr pv) , nv)
       kin-kid  : ∀ {i pv nv kv} → keep i pv nv ≡ true → kv ∈ kidsN pv nv → KIn j kv → KIn j (mmu i (minr pv) , nv)
 
+    -- (a kept-path node: a node)
+    kin-nd : ∀ {j kv} → KIn j kv → isNil (proj₁ kv) ≡ false
+    kin-nd (kin-here _)    = refl
+    kin-nd (kin-kid _ _ _) = refl
+
     private
       f≢t : false ≡ true → Data.Empty.⊥
       f≢t ()
-
-      kin-nd : ∀ {j kv} → KIn j kv → isNil (proj₁ kv) ≡ false
-      kin-nd (kin-here _)    = refl
-      kin-nd (kin-kid _ _ _) = refl
 
       kin-cut : ∀ {j i pv nv} → keep i pv nv ≡ false → KIn j (mmu i (minr pv) , nv) → Data.Empty.⊥
       kin-cut {nv = nv} k (kin-here k′)    = f≢t (trans (sym k) k′)
