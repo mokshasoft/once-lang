@@ -175,7 +175,7 @@ module PK {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         ci : Id
         ci = place θ i
         module NA = NodeAt vvp at nv
-        ok = m-ok vvp at nv
+        ok = m-ok vvp at nv gd sdk
         wrm : List (ℕ × W)
         wrm = NA.WS.wrs ok ++ NA.WS.mvW NA.WS.mvI
         -- the walked children: field `q` holds the child at `src q`

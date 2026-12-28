@@ -78,12 +78,14 @@ module PM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
     record PMeaning {B : LTy} (ansOf : MV T × ℕ → MV B) (ansW : MV T × ℕ → W) (Good : MV T × ℕ → Set) : Set where
       field
-        m-ok    : ∀ {i pv wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp)) nv → NodeAt.WS.WOk vvp at nv ws
-        m-bnd   : ∀ {j e} → (j , e) ∈ ws → cellOff wC j < cellW lay-null (wsz (LF∙ (Kone ⊕f G) T))
-        m-kB    : ∀ {q} → q ∈ p ∷ qs → cellOff wC q < cellW lay-null (wsz (LF∙ (Kone ⊕f G) T))
         -- a node's side, read by its test at its symbols
         m-sd    : ∀ i pv nv → Good (mmu i (minr pv) , nv) → Bool
         m-tst   : ∀ i pv nv (gd : Good (mmu i (minr pv) , nv)) → AtTag (σS (syms pv nv)) tst (m-sd i pv nv gd)
+        -- each written word the core's value, at a kept node (a cut node's words are never written)
+        m-ok    : ∀ {i pv wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp)) nv (gd : Good (mmu i (minr pv) , nv))
+                → m-sd i pv nv gd ≡ inr → NodeAt.WS.WOk vvp at nv ws
+        m-bnd   : ∀ {j e} → (j , e) ∈ ws → cellOff wC j < cellW lay-null (wsz (LF∙ (Kone ⊕f G) T))
+        m-kB    : ∀ {q} → q ∈ p ∷ qs → cellOff wC q < cellW lay-null (wsz (LF∙ (Kone ⊕f G) T))
         -- the answers' words
         w-nil   : ∀ j nv → ansW (mmu j (minl mone) , nv) ≡ treeW θ (mmu j (minl mone))
         w-kept  : ∀ i pv nv (gd : Good (mmu i (minr pv) , nv)) → m-sd i pv nv gd ≡ inr → ansW (mmu i (minr pv) , nv) ≡ treeW θ (mmu i (minr pv))
@@ -94,9 +96,9 @@ module PM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         m-cut   : ∀ i pv nv (gd : Good (mmu i (minr pv) , nv)) → ¬ m-sd i pv nv gd ≡ inr → ∀ (h : Heap) (a : AllocState {FS})
                 → VV (θ′ , h , a) (ansOf (mmu i (minr pv) , nv)) (null ∷ [])
         m-node  : ∀ {i pv wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp)) nv (gd : Good (mmu i (minr pv) , nv))
-                → m-sd i pv nv gd ≡ inr → ∀ (h : Heap) (a : AllocState {FS}) → LiveB a (θ i) (cellW lay-null (wsz (LF∙ (Kone ⊕f G) T)))
+                → (sk : m-sd i pv nv gd ≡ inr) → ∀ (h : Heap) (a : AllocState {FS}) → LiveB a (θ i) (cellW lay-null (wsz (LF∙ (Kone ⊕f G) T)))
                 → (∀ j → kid j ≡ Data.Bool.Base.false → h (cellLoc (place θ i) (cellOff wC j))
-                         ≡ NodeAt.WS.wrH vvp at nv hp₀ (NodeAt.WS.wrs vvp at nv (m-ok vvp at nv) ++ NodeAt.WS.mvW vvp at nv (NodeAt.WS.mvI vvp at nv)) (cellLoc (place θ i) (cellOff wC j)))
+                         ≡ NodeAt.WS.wrH vvp at nv hp₀ (NodeAt.WS.wrs vvp at nv (m-ok vvp at nv gd sk) ++ NodeAt.WS.mvW vvp at nv (NodeAt.WS.mvI vvp at nv)) (cellLoc (place θ i) (cellOff wC j)))
                 → (∀ {q kv} → kid q ≡ Data.Bool.Base.true → kv ∈ kidsN pv nv → hp₀ (cellLoc (place θ i) (cellOff wC (src q))) ≡ just (treeW θ (proj₁ kv))
                    → h (cellLoc (place θ i) (cellOff wC q)) ≡ just (ansW kv))
                 → All (λ kv → VV (θ′ , h , a) (ansOf kv) (ansW kv ∷ [])) (kidsN pv nv)
