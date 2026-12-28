@@ -15,6 +15,8 @@ open import Data.Nat.Base using (ℕ)
 open import Data.Product.Base using (Σ; _×_; _,_)
 open import Data.Bool.Base using (Bool; true; false)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
+open import Relation.Nullary using (¬_)
+import Data.Empty
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base)
@@ -56,3 +58,22 @@ split true  oN (m-condˡ c m) = by (nil-leaf oN m)
     by : _ → Split _ true _ _ _
     by (j , e) = Cut (tag-inl c) e
 split true  oN (m-condʳ c m) = Kept (tag-inr c) m
+
+-- ★ a split's side: kept, the kept one; cut, the other
+side : ∀ {σ G inr t k w} → Split σ {G} inr t k w → Bool
+side {inr = inr} (Kept _ _) = inr
+side {inr = inr} (Cut _ _)  = Data.Bool.Base.not inr
+
+private
+  not-≢ : ∀ b → ¬ Data.Bool.Base.not b ≡ b
+  not-≢ false ()
+  not-≢ true  ()
+
+-- ★ at the kept side, the kept form; at the other, a nil
+keptOf : ∀ {σ G inr t k w} (s : Split σ {G} inr t k w) → side s ≡ inr → Mt σ k (μt (Kone ⊕f G)) w
+keptOf (Kept _ m) _ = m
+keptOf {inr = inr} (Cut _ _) q = Data.Empty.⊥-elim (not-≢ inr q)
+
+cutOf : ∀ {σ G inr t k w} (s : Split σ {G} inr t k w) → ¬ side s ≡ inr → Σ Id λ j → w ≡ mmu j (minl mone)
+cutOf (Kept _ _) n = Data.Empty.⊥-elim (n refl)
+cutOf (Cut _ q)  _ = _ , q

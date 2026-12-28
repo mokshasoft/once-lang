@@ -100,7 +100,7 @@ module CM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           {G : LF} {x : ℕ}
           (C : CR.CovR U ncty G x) {E′} {e : MV E′} (Mc : MapCore (CR.CovR.fG C) e (CR.CovR.c C))
           (nA : NotFn (μt (Kone ⊕f G))) (cut : Id → MV (LF∙ G (μt (Kone ⊕f G))) → MV (μt (Kone ⊕f G))) where
-  open CA U ncty C Mc nA cut using (T; wC; nE; LS; ansOf; module CoreAt)
+  open CA U ncty C Mc nA cut using (T; wC; nE; LS; ansOf; module CoreAt; tr-at)
   open CR.CovR C using (fG; fs; p; qs; kE; ok; fsE)
   open Lowering U ncty using (module TreeWrite; module TreeNames; cellOff)
   open TreeWrite x wC p qs fs using (words)
@@ -128,13 +128,13 @@ module CM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     module OkAt {i} {pv : MV (LF∙ G T)} {wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : Rel.At {FS} U wordOf hp₀ (place θ i) 0 (ordW wp))
                 (nv : ℕ) (c : Id) (nm : NodeMt Mc i pv nv) where
       open NodeAt vvp at nv c
-      open CoreAt i pv nv nm using (tr-at; wslot)
+      open CoreAt i pv nv nm using (wslot)
 
       cwok : ∀ (ws′ : List (ℕ × SV)) → (∀ {j e′} → (j , e′) ∈ ws′ → (j , e′) ∈ words) → CO.CWOk ws′
       cwok []               inc = CO.c[]
       cwok ((j , e′) ∷ ws′) inc =
         CO.c∷ (proj₁ W) (proj₁ (proj₂ W))
-              (Once.LinCore.VCode.Arm.TreeWrite.Shape.mt-own fmt ans bw OW (λ {k} {A′} {d} o q → tr-at {k} {A′} {d} o q) (proj₂ (proj₂ (proj₂ W))))
+              (Once.LinCore.VCode.Arm.TreeWrite.Shape.mt-own fmt ans bw OW (λ {k} {A′} {d} o q → tr-at pv nv {k} {A′} {d} o q) (proj₂ (proj₂ (proj₂ W))))
               OW (all-∈ (λ w → plainE (proj₂ w)) plWB m) (proj₁ MC) (cwok ws′ (λ m′ → inc (there m′)))
         where
           m = inc (here refl)

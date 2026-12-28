@@ -26,14 +26,17 @@ open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; LocState; module LocState; AllocState)
 open import Once.Memory.HeapAddress using (HeapLocation)
-open import Once.SourcePath using (SrcPath)
 open import Data.List.Membership.Propositional using (_∈_)
 
 module Once.LinCore.VCode.Arm.TreeWrite.PruneBVisit (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LTy; LF∙; μt; Kone; _⊕f_)
-open import Once.LinCore.Core.Values fmt bw using (Id; MV)
+open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minr)
+open import Once.LinCore.VCode.Arm.TreeWrite.CoreRun fmt ans bw using (σT; layInT)
+open import Once.LinCore.VCode.Arm.TreeWrite.CoverRead fmt ans bw using (module CR)
+open import Once.LinCore.VCode.Arm.TreeWrite.CopyCore fmt ans bw using (MapCore)
+open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layIn; kidsOf)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VCode; VIns; vtag; jmp; brt; ret; _⨾_; module Step; module Machine)
@@ -58,9 +61,14 @@ import Once.LinCore.VCode.Trace.Residue
 module PBV {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
            (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
            (P : List (VFun ℕ))
-           {Γ′} (ds′ : Defs Γ′) {E G} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))) (x : ℕ)
+           {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} (x : ℕ)
            (CP : Once.LinCore.VCode.Arm.TreeWrite.CoverPrune.CP.CovP fmt ans bw U ncty ds′ G alg x false)
-           (nA : NotFn (μt (Kone ⊕f G))) (e : MV E)
+           (nA : NotFn (μt (Kone ⊕f G))) {E′} {e : MV E′}
+           (M : MapCore (Once.LinCore.VCode.Arm.TreeWrite.CoverPrune.CP.CovP.fG CP) e
+                        (CR.CovR.c (Once.LinCore.VCode.Arm.TreeWrite.CoverPrune.CP.ofP fmt ans bw U ncty CP)))
+           (nodeC : ∀ i pv nv → Mt (σT (layInT (Once.LinCore.VCode.Arm.TreeWrite.CoverPrune.CP.CovP.fG CP) 0 (MapCore.yOf M pv nv)))
+                                   (Once.LinCore.VCode.Arm.TreeWrite.CoverPrune.CP.CovP.c CP) (μt (Kone ⊕f G))
+                                   (MapCore.run M (mmu i (minr pv)) nv))
            (lok : Once.LinCore.VCode.Machine.LoadCell.L.LitOK fmt ans bw {FS} U ncty wordOf ldConst fr P)
            (oV : Once.LinCore.VCode.Arm.Recursion.Expr.EX.OpC fmt ans bw {FS} U ncty wordOf ldConst fr P)
            (j : ℕ) (ps : List ℕ) (st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr))
@@ -79,7 +87,7 @@ module PBV {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   open TreeNames x using (d; flds)
   open CSU {FS} U ncty wordOf ldConst fr P using (CCode; CSetup; module Loop)
 
-  module PB0 = Once.LinCore.VCode.Arm.TreeWrite.PruneBCode.PBC fmt ans bw {FS} U ncty wordOf ldConst fr P ds′ pa alg x CP nA e
+  module PB0 = Once.LinCore.VCode.Arm.TreeWrite.PruneBCode.PBC fmt ans bw {FS} U ncty wordOf ldConst fr P x CP nA M nodeC
   open Once.LinCore.VCode.Arm.TreeWrite.CoverPrune.CP.CovP CP using (inr; p; qs; fs; ts; g; fr₁; tsE; rs; rg; rsE; tOwn)
   open PB0 using (tst; wC; up₁; testC; keep; module PB; module PMm; module RDc)
   module PA = PB0.At lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j ps

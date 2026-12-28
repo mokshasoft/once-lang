@@ -153,6 +153,11 @@ module CA (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
                      (Data.Nat.Properties.≤∧≢⇒< lt (λ eq → subst Data.Bool.Base.T q (Data.Nat.Properties.≡⇒≡ᵇ (suc j) w eq)))
                      (Data.Nat.Properties.m≤n⊔m 1 w)
 
+  -- ★ an own symbol: the machine's for the core's
+  tr-at : ∀ pv nv {k A d} → own (kidsOf G 0) (proj₂ (layIn G 0)) (sv-var k) ≡ true
+        → Asg.at (σT (layInT fG 0 (yOf pv nv))) k A d → Asg.at (σS (SM.LayerSem.syms LS pv nv)) k A d
+  tr-at pv nv o (nf , m) = own-tr fG 0 (yOf pv nv) (NVG.mapY fG noAns cnt e fG pv nv) (same-y pv nv nv) m (not-t (∧-r o))
+
   -- ★ the core's answer at a node: a node, its layer each field's term's
   module CoreAt (i : Id) (pv : MV (LF∙ G T)) (nv : ℕ) (nm : NodeMt M i pv nv) where
     σc : Asg
@@ -182,11 +187,6 @@ module CA (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
           by : (Σ _ λ s → nth (slots fG p′) j ≡ just s) → Σ Base λ b → Σ ⟦ b ⟧b λ d → (nth (slots fG p′) j ≡ just (sb {b} d)) × Mt σc e′ (Bt b) (mbase d)
           by (sb {b} d , q) = b , d , q , subst (λ e″ → Mt σc e″ (Bt b) (mbase d)) (sym (proj₁ (proj₂ MC))) (fmts-nth FM (nth-fieldAt fs j lt) q)
           by (sk v , q) = Data.Empty.⊥-elim (t≢f (trans (sym (sk-kid fG 0 p′ q)) (trans (sym (kid-has j)) (proj₁ MC))))
-
-    -- an own symbol: the machine's for the core's
-    tr-at : ∀ {k A d} → own (kidsOf G 0) (proj₂ (layIn G 0)) (sv-var k) ≡ true
-          → Asg.at σc k A d → Asg.at (σS (SM.LayerSem.syms LS pv nv)) k A d
-    tr-at o (nf , m) = own-tr fG 0 (yOf pv nv) (NVG.mapY fG noAns cnt e fG pv nv) (same-y pv nv nv) m (not-t (∧-r o))
 
     mtvar : ∀ {k A q} → Mt σc (sv-var k) A q → (k , (A , er q)) ∈ layInT fG 0 (yOf pv nv)
     mtvar (m-var (_ , m)) = m
