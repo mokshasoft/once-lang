@@ -234,6 +234,10 @@ module PC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         e₃ = FR.FOut.e′ FO
         fd : Freed m₂ m₃ (map (place θ) (tids v))
         fd = FR.FOut.fd FO
+        keep₃ : ∀ y → ¬ y ≡ x → ¬ y ≡ l → ¬ y ≡ r → e₃ y ≡ e₂ y
+        keep₃ = FR.FOut.keep FO
+        stk₃ : Stk a₀ (Freed.f-M fd) rs m₃
+        stk₃ = FR.FOut.stk FO
         J : stepS P (vstate frm bl (jmp popL []) e₃ m₃ st) ≡ vstate frm bl popC e₃ m₃ st
         J = jmp-step frm bl st popL [] e₃ m₃ bp refl (Freed.f-hlt fd)
         σ₂ σ₃ σ₄ : VState

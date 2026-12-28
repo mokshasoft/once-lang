@@ -77,6 +77,7 @@ open import Data.Bool.ListAction using (all)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoverPrune fmt ans bw using (module CP)
 
 import Once.LinCore.VCode.Arm.TreeWrite.PruneBody
+import Once.LinCore.VCode.Arm.TreeWrite.PruneSetup
 import Once.LinCore.VCode.Arm.TreeWalk.Loads
 import Once.LinCore.VCode.Arm.TreeWalk.Steps
 import Once.LinCore.VCode.Arm.TreeWalk.NodeLent
@@ -108,7 +109,7 @@ module PRt {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; tr-0; tr-step; tr-+)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-miss; set-hit)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (tag-step; tagM)
-  open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (step+; mov-step; jmp-step; brt-step; jump-eq; Kept; module Kept)
+  open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (step+; mov-step; jmp-step; brt-step; jump-eq; Kept; module Kept; Freed; module Freed)
   open Once.LinCore.VCode.Arm.Recursion.Push.PP fmt ans bw {FS} U ncty wordOf ldConst fr P using (Stk; module Stk; stk-push)
   open Once.LinCore.VCode.Arm.TreeWalk.Steps.TS fmt ans bw {FS} U ncty wordOf ldConst fr P using (push-step; stk-same)
   open Lowering U ncty using (cellOff; seqI; readsF; module TreeNames)
@@ -216,7 +217,9 @@ module PRt {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
       rootE = trans (S0.IP.seqI-++ (loads (readsF tst [])) rs (way inr rg 2 A.rcutL)) (S0.IP.loads-eq (readsF tst []) (seqI rs (way inr rg 2 A.rcutL)))
 
       -- ★ a node root: its word into `m`, the stop pushed; the state the test begins at
-      module Root (i : Id) (pv : MV (LF∙ G T)) (nv : ℕ) (ex : eP x ≡ just (cellPtr (place θ i))) (hm : LocState.halted (Mem.loc m₀) ≡ false) where
+      module Root (i : Id) (pv : MV (LF∙ G T)) (nv : ℕ) (ex : eP x ≡ just (cellPtr (place θ i))) (hm : LocState.halted (Mem.loc m₀) ≡ false)
+                  (wp : List W) (vvp : VV (θ , hp₀ , al₀) pv wp) (at : Rel.At {FS} U wordOf hp₀ (place θ i) 0 (ordW wp))
+                  (lb : LiveB al₀ (θ i) (cellW lay-null (wsz (LF∙ (Kone ⊕f G) T)))) where
         v : MV T
         v = mmu i (minr pv)
         xw : W
@@ -224,10 +227,10 @@ module PRt {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
         e₁ e₂ : Env
         e₁ = set eP m xw
         e₂ = set e₁ t null
-        m₂ m₃ : Mem
+        m₂ mP : Mem
         m₂ = tagM mE nullTag
-        m₃ = pushM null m₂
-        S₃ : Stk a₀ M₀ (null ∷ []) m₃
+        mP = pushM null m₂
+        S₃ : Stk a₀ M₀ (null ∷ []) mP
         S₃ = stk-push null (record { al = refl ; sf = tt ; hlt = hm })
         ex₂ : e₂ x ≡ just xw
         ex₂ = trans (set-miss e₁ t _ x (λ q → t≢x (sym q))) (trans (set-miss eP m xw x (λ q → m≢x (sym q))) ex)
@@ -235,29 +238,28 @@ module PRt {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
         σ0 = vstate (fr F) bl A.rootC eP mE stF
         σ1 = vstate (fr F) bl (vtag t nullTag ⨾ vpush t ⨾ rest) e₁ mE stF
         σ2 = vstate (fr F) bl (vpush t ⨾ rest) e₂ m₂ stF
-        σ3 = vstate (fr F) bl (ldsC x flds (wCT G) (readsF tst []) (seqI rs (way inr rg 2 A.rcutL))) e₂ m₃ stF
+        σ3 = vstate (fr F) bl (ldsC x flds (wCT G) (readsF tst []) (seqI rs (way inr rg 2 A.rcutL))) e₂ mP stF
         L1 : stepS P σ0 ≡ σ1
         L1 = mov-step (fr F) bl (vtag t nullTag ⨾ vpush t ⨾ rest) stF m x eP mE ex hm
         L2 : stepS P σ1 ≡ σ2
         L2 = tag-step (fr F) bl (vpush t ⨾ rest) stF t nullTag e₁ mE hm
         L3 : stepS P σ2 ≡ σ3
-        L3 = trans (push-step (fr F) bl rest stF t e₂ m₂ (set-hit e₁ t _) hm) (cong (λ c → vstate (fr F) bl c e₂ m₃ stF) rootE)
+        L3 = trans (push-step (fr F) bl rest stF t e₂ m₂ (set-hit e₁ t _) hm) (cong (λ c → vstate (fr F) bl c e₂ mP stF) rootE)
         R3 : stepsS P 3 σ0 ≡ σ3
         R3 = step+ 2 σ0 σ1 L1 (step+ 1 σ1 σ2 L2 (step+ 0 σ2 σ3 L3 refl))
         T3 : Tr 3 σ0
         T3 = tr-step (λ _ → tt) (subst (Tr 2) (sym L1) (tr-step (λ _ → tt) (subst (Tr 1) (sym L2) (tr-step (λ _ → tt) (subst (Tr 0) (sym L3) tr-0)))))
+        gd : Good (v , nv)
+        gd = vcons vvp at lb
+        -- (the root's test at its own names, on to the node block or to the root's cut block)
+        open NodeAt vvp at nv using (module ND)
+        open TK (place θ i) ND.H (syms pv nv) ND.sym-ok using (module At′)
+        open At′ rs rg (flds + wCT G) fr₁ rsE S0.rflc A.rcutL (A.MB.brc {FS} ldConst fr) using (go-keep; go-cut)
 
         -- ★ kept: the root's test on to the node block, the node's run (no hole), `m` still its word
-        module KeptR (wp : List W) (vvp : VV (θ , hp₀ , al₀) pv wp) (at : Rel.At {FS} U wordOf hp₀ (place θ i) 0 (ordW wp))
-                    (lb : LiveB al₀ (θ i) (cellW lay-null (wsz (LF∙ (Kone ⊕f G) T))))
-                    (sdk : m-sd i pv nv (vcons vvp at lb) ≡ inr) (kp : MV T × ℕ) (kq : List (MV T × ℕ)) (kN : kidsN pv nv ≡ kp ∷ kq)
+        module KeptR (sdk : m-sd i pv nv gd ≡ inr) (kp : MV T × ℕ) (kq : List (MV T × ℕ)) (kN : kidsN pv nv ≡ kp ∷ kq)
                     (U0 : Unique (map θ (cs v))) (mf : All (λ b → M₀ b ≡ false) (map θ (cs v))) where
-          gd : Good (v , nv)
-          gd = vcons vvp at lb
-          module NA = NodeAt vvp at nv
-          module TKR = TK (place θ i) NA.ND.H (syms pv nv) NA.ND.sym-ok
-          module AR = TKR.At′ rs rg (flds + wCT G) fr₁ rsE S0.rflc A.rcutL (A.MB.brc {FS} ldConst fr)
-          T₁ = AR.go-keep inr (m-tst i pv nv gd) sdk e₂ m₃ ex₂ NA.ND.hO (Stk.hlt S₃)
+          T₁ = go-keep inr (m-tst i pv nv gd) sdk e₂ mP ex₂ ND.hO (Stk.hlt S₃)
           N₁ : ℕ
           N₁ = proj₁ T₁
           e₄ : Env
@@ -270,18 +272,18 @@ module PRt {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
           R₁ = proj₁ (proj₂ (proj₂ (proj₂ T₁)))
           K₁ : ∀ y → y < flds → e₄ y ≡ e₂ y
           K₁ = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ T₁))))
-          G₁ : ∀ {j} → j ∈ readsF tst [] → e₄ (flds + j) ≡ just (NA.ND.H j)
+          G₁ : ∀ {j} → j ∈ readsF tst [] → e₄ (flds + j) ≡ just (ND.H j)
           G₁ = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ T₁)))))
-          KP₁ : Kept m₃ m₄
+          KP₁ : Kept mP m₄
           KP₁ = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ T₁))))))
-          SK₁ : ∀ f j → LocState.stackMem (Mem.loc m₄) f j ≡ LocState.stackMem (Mem.loc m₃) f j
+          SK₁ : ∀ f j → LocState.stackMem (Mem.loc m₄) f j ≡ LocState.stackMem (Mem.loc mP) f j
           SK₁ = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ T₁)))))))
           TR₁ : Tr N₁ σ3
           TR₁ = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ T₁)))))))
           ND : Out nodeC e₄ m₄ M₀ (null ∷ []) [] (cs v) (λ hp M′ → AnsV hp M′ (v , nv))
           ND = Node.res (record
                  { f = szL fG pv ; i = i ; pv = pv ; nv = nv ; wp = wp ; vvp = vvp ; at = at ; lb = lb ; le = Data.Nat.Properties.≤-refl
-                 ; gd = gd ; sdk = sdk ; kp = kp ; kq = kq ; kN = kN ; m = m₃ ; M = M₀ ; rs = null ∷ [] ; U0 = U0 ; ag = λ _ _ → refl ; mf = mf
+                 ; gd = gd ; sdk = sdk ; kp = kp ; kq = kq ; kN = kN ; m = mP ; M = M₀ ; rs = null ∷ [] ; U0 = U0 ; ag = λ _ _ → refl ; mf = mf
                  ; e₁ = e₄ ; m₁ = m₄ ; heap₁ = Kept.k-heap KP₁
                  ; St₁ = stk-same S₃ (Kept.k-al KP₁) SK₁ (Kept.k-hlt KP₁)
                  ; xE₁ = trans (K₁ x x<flds) ex₂ ; got₁ = G₁ ; rt = run-tree (szL fG pv) ; rl = run-list (szL fG pv) })
@@ -312,6 +314,84 @@ module PRt {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
           fin : ∀ N′ → stepsS P N′ σ0 ≡ σ5 → Tr N′ σ0 → ROut A.rootC eP mE (v , nv)
           fin N′ RN TR = record
             { N = N′ ; e′ = Out.e′ ND ; m′ = Out.m′ ND ; run = RN ; M′ = Out.M′ ND ; mM = MM ; off = OFF ; got = GOT
+            ; em = EM ; stk = STK ; log = LOG ; tr = TR }
+          res : ROut A.rootC eP mE (v , nv)
+          res = fin NR RUN TRR
+
+        -- ★ cut: the root's test on to the root's cut block, `m` null, the tree freed in line
+        module CutR (sdc : ¬ m-sd i pv nv gd ≡ inr)
+                    (U0 : Unique (map θ (cs v))) (mf : All (λ b → M₀ b ≡ false) (map θ (cs v))) where
+          cutC : VCode ℕ
+          cutC = vtag m nullTag ⨾ jmp A.freeL []
+          T₁ = go-cut inr (m-tst i pv nv gd) (Data.Bool.Properties.¬-not sdc) e₂ mP ex₂ ND.hO (Stk.hlt S₃)
+          N₁ : ℕ
+          N₁ = proj₁ T₁
+          e₄ : Env
+          e₄ = proj₁ (proj₂ T₁)
+          m₄ : Mem
+          m₄ = proj₁ (proj₂ (proj₂ T₁))
+          σ4 : VState
+          σ4 = vstate (fr F) bl cutC e₄ m₄ stF
+          R₁ : stepsS P N₁ σ3 ≡ σ4
+          R₁ = proj₁ (proj₂ (proj₂ (proj₂ T₁)))
+          K₁ : ∀ y → y < flds → e₄ y ≡ e₂ y
+          K₁ = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ T₁))))
+          KP₁ : Kept mP m₄
+          KP₁ = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ T₁))))))
+          SK₁ : ∀ f j → LocState.stackMem (Mem.loc m₄) f j ≡ LocState.stackMem (Mem.loc mP) f j
+          SK₁ = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ T₁)))))))
+          TR₁ : Tr N₁ σ3
+          TR₁ = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ T₁)))))))
+          -- (the cut block: `m` null, the jump to the free)
+          e₅ : Env
+          e₅ = set e₄ m null
+          m₅ : Mem
+          m₅ = tagM m₄ nullTag
+          S₄ : Stk a₀ M₀ (null ∷ []) m₄
+          S₄ = stk-same S₃ (Kept.k-al KP₁) SK₁ (Kept.k-hlt KP₁)
+          S₅ : Stk a₀ M₀ (null ∷ []) m₅
+          S₅ = stk-same S₄ refl (λ _ _ → refl) (Stk.hlt S₄)
+          -- (the free, in line, from the free's block to the pop)
+          open Once.LinCore.VCode.Arm.TreeWrite.PruneCutCase.PC.Run.FreeAt.Free fmt ans bw {FS} U ncty wordOf ldConst fr P Cd (fr F) bl stF S θ hp₀ al₀
+                 a₀ (λ _ → refl) refl (record
+            { i = i ; pv = pv ; nv = nv ; wp = wp ; vvp = vvp ; at = at ; lb = lb ; U0 = U0 ; M = M₀ ; mf = mf ; rs = null ∷ []
+            ; e₂ = e₅ ; m₂ = m₅ ; al₂ = Stk.al S₅ ; h₂-tree = λ hl _ → Kept.k-heap KP₁ hl
+            ; ex₂ = trans (set-miss e₄ m null x (λ q → m≢x (sym q))) (trans (K₁ x x<flds) ex₂)
+            ; St₂ = S₅ }) using (apartT; FZ; fd; NF; RUNF; TRF; σ₂; σ₄; e₃; m₃; keep₃; stk₃)
+          σ5 : VState
+          σ5 = vstate (fr F) bl (jmp A.freeL []) e₅ m₅ stF
+          L5 : stepS P σ4 ≡ σ5
+          L5 = tag-step (fr F) bl (jmp A.freeL []) stF m nullTag e₄ m₄ (Stk.hlt S₄)
+          J : stepS P σ5 ≡ σ₂
+          J = jmp-step (fr F) bl stF A.freeL [] e₅ m₅ (Once.LinCore.VCode.Arm.TreeWrite.PruneSetup.PS.PSetup.f0 S) refl (Stk.hlt S₅)
+          R2 : stepsS P 2 σ4 ≡ σ₂
+          R2 = step+ 1 σ4 σ5 L5 (step+ 0 σ5 σ₂ J refl)
+          T2 : Tr 2 σ4
+          T2 = tr-step (λ _ → tt) (subst (Tr 1) (sym L5) (tr-step (λ _ → tt) (subst (Tr 0) (sym J) tr-0)))
+          NR : ℕ
+          NR = 3 + (N₁ + (2 + NF))
+          RUN : stepsS P NR σ0 ≡ σ₄
+          RUN = steps-∘ 3 (N₁ + (2 + NF)) σ0 σ3 σ₄ R3 (steps-∘ N₁ (2 + NF) σ3 σ4 σ₄ R₁ (steps-∘ 2 NF σ4 σ₂ σ₄ R2 RUNF))
+          TRR : Tr NR σ0
+          TRR = tr-+ {3} {N₁ + (2 + NF)} {σ0} T3 (subst (Tr (N₁ + (2 + NF))) (sym R3)
+                  (tr-+ {N₁} {2 + NF} {σ3} TR₁ (subst (Tr (2 + NF)) (sym R₁)
+                    (tr-+ {2} {NF} {σ4} T2 (subst (Tr NF) (sym R2) TRF)))))
+          MM : ∀ y → ¬ y ∈ map θ (cs v) → Freed.f-M fd y ≡ M₀ y
+          MM y ny = trans (Freed.f-M-miss fd y (apartT y ny)) (FZ y)
+          OFF : ∀ hl → ¬ ref-of {FS} hl ∈ map θ (cs v) → LocState.heapMem (Mem.loc m₃) hl ≡ hp₀ hl
+          OFF hl nr = trans (Freed.f-miss fd hl (apartT (ref-of {FS} hl) nr)) (Kept.k-heap KP₁ hl)
+          GOT : AnsV (LocState.heapMem (Mem.loc m₃)) (Freed.f-M fd) (v , nv)
+          GOT = subst (λ w → VV (θ , LocState.heapMem (Mem.loc m₃) , record al₀ { freed = Freed.f-M fd }) (MI.ansOf (v , nv)) (w ∷ []))
+                  (sym (w-cut i pv nv gd sdc)) (m-cut i pv nv gd sdc (LocState.heapMem (Mem.loc m₃)) (record al₀ { freed = Freed.f-M fd }))
+          EM : e₃ m ≡ just (ansW (v , nv))
+          EM = trans (keep₃ m m≢x m≢l m≢r) (trans (set-hit e₄ m null) (cong just (sym (w-cut i pv nv gd sdc))))
+          STK : Stk a₀ (Freed.f-M fd) (null ∷ []) m₃
+          STK = stk₃
+          LOG : LocState.ev-log (Mem.loc m₃) ≡ LocState.ev-log (Mem.loc m₀)
+          LOG = trans (Freed.f-log fd) (Kept.k-log KP₁)
+          fin : ∀ N′ → stepsS P N′ σ0 ≡ σ₄ → Tr N′ σ0 → ROut A.rootC eP mE (v , nv)
+          fin N′ RN TR = record
+            { N = N′ ; e′ = e₃ ; m′ = m₃ ; run = RN ; M′ = Freed.f-M fd ; mM = MM ; off = OFF ; got = GOT
             ; em = EM ; stk = STK ; log = LOG ; tr = TR }
           res : ROut A.rootC eP mE (v , nv)
           res = fin NR RUN TRR
