@@ -115,6 +115,7 @@ open import Once.CCC.Machine.SavedFrames using (savedOf)
 import Once.LinCore.VCode.Arm.TreeWrite.MapCall
 import Once.LinCore.VCode.Arm.TreeWrite.MapRen
 import Once.LinCore.VCode.Arm.TreeWrite.MapAgree
+import Once.LinCore.VCode.Arm.TreeWrite.AnsPlace
 import Once.LinCore.VCode.Sim.Step.TreeCall
 import Once.LinCore.VCode.Sim.Step.WalkSiteL
 import Once.LinCore.VCode.Sim.FreeKeepsWords
@@ -126,15 +127,6 @@ import Once.LinCore.VCode.Arm.TreeWalk.Visited
 import Data.List.Relation.Binary.Permutation.Propositional.Properties
 open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; ↭-sym)
 import Once.LinCore.VCode.Trace.Residue
-
-private
-  one≰0 : 1 ≤ 0 → Data.Empty.⊥
-  one≰0 ()
-
-  -- a count of one: the nils' ids off the nodes'
-  le1-off : ∀ a b → a + b ≤ 1 → 1 ≤ b → a ≡ 0
-  le1-off zero    b _ _ = refl
-  le1-off (suc a) b (s≤s le) o = Data.Empty.⊥-elim (one≰0 (Data.Nat.Properties.≤-trans o (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n+m b a) le)))
 
 module FRM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -194,42 +186,18 @@ module FRM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         TU : tids u ↭ tids v
         TU = MRP.tids-relabP v (er w)
 
-        -- ★ the answer's placement: its nodes at the blocks of the walked nodes they sit in, its nils at 0
-        Bv = map θ (tids u)
-        dθ : Id → ℕ
-        dθ i = sel (1 Data.Nat.≤? occ i (nids w)) 0 (θ i)
-        θ′ = assign (tids w) Bv dθ
-
-        LEN : length (tids w) ≡ length Bv
-        LEN = trans (ag-len u w AGu) (sym (Data.List.Properties.length-map θ (tids u)))
-        ole : ∀ i → occ i (tids w) ≤ 1
-        ole i = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n _ _) (subst (_≤ 1) (cnt-tree w i) (U1 i))
-        MAP : map θ′ (tids w) ≡ Bv
-        MAP = assign-map (tids w) Bv dθ ole LEN
-        nz0 : ∀ i → 1 ≤ occ i (nids w) → θ′ i ≡ 0
-        nz0 i o = trans (assign-off (tids w) Bv dθ i (le1-off (occ i (tids w)) (occ i (nids w)) (subst (_≤ 1) (cnt-tree w i) (U1 i)) o))
-                        (sel-yes o (1 Data.Nat.≤? occ i (nids w)) 0 (θ i))
-        UQ : Unique Bv
+        UQ : Unique (map θ (tids u))
         UQ = Once.LinCore.VCode.Arm.TreeWalk.Visited.uniq-↭ fmt ans bw
                (subst Unique (Once.LinCore.VCode.Arm.TreeWalk.ChainFree.CF.ser-map fmt ans bw {FS} U ncty wordOf ldConst fr Pv θ (tids v)) (Cells.c-uniq CLv))
                (Data.List.Relation.Binary.Permutation.Propositional.Properties.map⁺ θ (↭-sym TU))
 
-        occ-pos : ∀ i → 1 ≤ cnt w i → 1 ≤ θ′ i → 1 ≤ occ i (tids w)
-        occ-pos i hh q = by (occ i (tids w)) refl
-          where
-            by : ∀ k → occ i (tids w) ≡ k → 1 ≤ occ i (tids w)
-            by zero    o = Data.Empty.⊥-elim (one≰0 (subst (1 ≤_) (nz0 i (subst (1 ≤_) (trans (cnt-tree w i) (cong (_+ occ i (nids w)) o)) hh)) q))
-            by (suc k) o = subst (1 ≤_) (sym o) (s≤s z≤n)
-
-        keep : ∀ i → cnt w i ≡ 0 → θ′ i ≡ θ i
-        keep i z = trans (assign-off (tids w) Bv dθ i (Data.Nat.Properties.m+n≡0⇒m≡0 _ (trans (sym (cnt-tree w i)) z)))
-                         (sel-no (λ o → one≰0 (subst (1 ≤_) (Data.Nat.Properties.m+n≡0⇒n≡0 (occ i (tids w)) (trans (sym (cnt-tree w i)) z)) o))
-                                 (1 Data.Nat.≤? occ i (nids w)) 0 (θ i))
-        injW : ∀ i j′ → 1 ≤ cnt w i → 1 ≤ cnt w j′ → 1 ≤ θ′ i → θ′ i ≡ θ′ j′ → i ≡ j′
-        injW i j′ hi hj q e′ = assign-inj (tids w) Bv dθ LEN UQ i j′ (occ-pos i hi q) (occ-pos j′ hj (subst (1 ≤_) e′ q)) e′
+        -- ★ the answer's placement (`AnsPlace`): its nodes at the blocks of the walked nodes they sit in, its nils at 0
+        open Once.LinCore.VCode.Arm.TreeWrite.AnsPlace.AP fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG θ v u w AGu
+               (λ m → Data.List.Relation.Binary.Permutation.Propositional.Properties.∈-resp-↭ TU m) UQ U1 using (θ′; MAP; nz0; keep; injW)
         plc : ∀ i → 1 ≤ cnt w i → 1 ≤ θ′ i → OldOrNew θ v (nxt m₀) (θ′ i)
-        plc i hh q = let (k , mk , ek) = Data.List.Membership.Propositional.Properties.∈-map⁻ θ (assign-in (tids w) Bv dθ i LEN (occ-pos i hh q))
-                     in inj₁ (k , tids-cnt v (Data.List.Relation.Binary.Permutation.Propositional.Properties.∈-resp-↭ TU mk) , ek)
+        plc i hh q = let (k , mk , ek) = Once.LinCore.VCode.Arm.TreeWrite.AnsPlace.AP.plc fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG θ v u w AGu
+                                           (λ m → Data.List.Relation.Binary.Permutation.Propositional.Properties.∈-resp-↭ TU m) UQ U1 i hh q
+                     in inj₁ (k , tids-cnt v mk , ek)
 
         CS = Once.LinCore.VCode.Arm.TreeWalk.ChainFree.CF.cs-tids fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG v
         held : ∀ {k} → k ∈ cs v → OldOrNew θ v (nxt m₀) (θ k)

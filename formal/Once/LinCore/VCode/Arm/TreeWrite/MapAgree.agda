@@ -24,7 +24,7 @@ import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Unit.Base using (tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
@@ -118,7 +118,7 @@ module MA {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (C : CR.CovR U ncty G x) (nilS : normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just (CR.CovR.z C))
           (nodeT : normal ds′ alg (envOf E) (sv-inr (proj₁ (layIn G 0))) ≡ just (CR.CovR.c C))
           (nA : NotFn (μt (Kone ⊕f G))) (e : MV E) where
-  open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nilS nodeT nA e using (T; module CoreAt; nth-fieldAt; map-mt)
+  open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nilS nodeT nA e using (T; KMt; module CoreAt; nth-fieldAt; map-mt)
   open CR.CovR C using (fG; kids; fs; p; qs; kE; kidV; nz)
   open Lowering U ncty using (module TreeWrite; fieldAt)
   open MS U ncty x (wCT G) p qs fs G kE using (kid-has; kid-src)
@@ -134,28 +134,38 @@ module MA {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   src : ℕ → ℕ
   src = TreeWrite.src x (wCT G) p qs fs
 
-  open Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG src (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) using (AgP; agp-nil)
-
-  -- a nil's answer: a nil
-  nil-ag : ∀ i n → AgP (mmu i (minl mone)) (er (RecOutW.w (map-run (mmu i (minl mone)) n)))
-  nil-ag i n =
-    let (i′ , a , q) = mt-isnil nz (Out.mt (normal-sound {σS []} (noS []) alg n nilS (env-mt e) (m-inl m-unit)))
-    in subst (λ w → AgP (mmu i (minl mone)) (er w)) (sym q) agp-nil
-
-  -- the answer's child slot `j`: erased, the layer of answers' at the variable of its field, `src j`
-  mk : ∀ i pv n j q → nth (slots fG (CoreAt.p′ i pv n (map-mt refl i pv n))) j ≡ just (sk q)
-     → Σ ℕ λ j₁ → Σ (MV T) λ v₁ → (src j ≡ j₁) × (nth (slots fG (yOf fG pv n)) j₁ ≡ just (sk v₁)) × (er q ≡ er v₁)
-  mk i pv n j q nb =
-    let lt = subst (j <_) (sym (fmts-len (CoreAt.FM i pv n (map-mt refl i pv n)))) (nth-len (slots fG (CoreAt.p′ i pv n (map-mt refl i pv n))) nb)
-        kj = trans (kid-has j) (sk-kid fG 0 (CoreAt.p′ i pv n (map-mt refl i pv n)) nb)
+  -- the answer's child slot `j`, at a node answered by the map's node form: erased, the layer of answers' at the
+  -- variable of its field, `src j`
+  mkAt : ∀ i pv n (mK : KMt i pv n) j q → nth (slots fG (CoreAt.p′ i pv n mK)) j ≡ just (sk q)
+       → Σ ℕ λ j₁ → Σ (MV T) λ v₁ → (src j ≡ j₁) × (nth (slots fG (yOf fG pv n)) j₁ ≡ just (sk v₁)) × (er q ≡ er v₁)
+  mkAt i pv n mK j q nb =
+    let lt = subst (j <_) (sym (fmts-len (CoreAt.FM i pv n mK))) (nth-len (slots fG (CoreAt.p′ i pv n mK)) nb)
+        kj = trans (kid-has j) (sk-kid fG 0 (CoreAt.p′ i pv n mK) nb)
         fv = kid-src kidV (has-∈ (p ∷ qs) j kj)
-        mem = mtvar (subst (λ e′ → Mt (CoreAt.σc i pv n (map-mt refl i pv n)) e′ T q) fv (fmts-nth (CoreAt.FM i pv n (map-mt refl i pv n)) (nth-fieldAt fs j lt) nb))
+        mem = mtvar (subst (λ e′ → Mt (CoreAt.σc i pv n mK) e′ T q) fv (fmts-nth (CoreAt.FM i pv n mK) (nth-fieldAt fs j lt) nb))
         (j₁ , e₁ , v₁ , ny₁ , dv₁) = kid-entry fG 0 (yOf fG pv n) mem
     in j₁ , v₁ , e₁ , ny₁ , dv₁
 
-  module ARm = Once.LinCore.VCode.Arm.TreeWrite.AgreeRun.AR fmt ans bw fG src (λ v n → RecOutW.w (map-run v n)) yOf
-                 (λ fH z n → I.MapOut.n′ (I.mapL fH z n)) (λ z n → refl) (λ h n → _ , refl) (λ fa fb a b n → refl)
+  -- ★★ at any cut (a prune's): each node either answered by the map's node form or cut to its cut's nil
+  module Cut (cut : Id → MV (LF∙ G T) → MV T) where
+    open Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG src cut using (AgP; agp-nil)
 
-  -- ★★ the map's answer: of the walked tree's shape, its children moved
-  run-agP : ∀ (v : MV T) n → AgP v (er (RecOutW.w (map-run v n)))
-  run-agP = ARm.Run.run-agP nil-ag (λ i pv n → proj₁ (CoreAt.NM i pv n (map-mt refl i pv n))) (λ i pv n → CoreAt.p′ i pv n (map-mt refl i pv n)) (λ i pv n → CoreAt.wEq i pv n (map-mt refl i pv n)) mk
+    -- a nil's answer: a nil
+    nil-ag : ∀ i n → AgP (mmu i (minl mone)) (er (RecOutW.w (map-run (mmu i (minl mone)) n)))
+    nil-ag i n =
+      let (i′ , a , q) = mt-isnil nz (Out.mt (normal-sound {σS []} (noS []) alg n nilS (env-mt e) (m-inl m-unit)))
+      in subst (λ w → AgP (mmu i (minl mone)) (er w)) (sym q) agp-nil
+
+    module ARc = Once.LinCore.VCode.Arm.TreeWrite.AgreeRun.AR fmt ans bw fG src cut (λ v n → RecOutW.w (map-run v n)) yOf
+                   (λ fH z n → I.MapOut.n′ (I.mapL fH z n)) (λ z n → refl) (λ h n → _ , refl) (λ fa fb a b n → refl)
+
+    nodeF : ∀ i pv n → KMt i pv n ⊎ ARc.CutF i pv n → ARc.NodeF i pv n ⊎ ARc.CutF i pv n
+    nodeF i pv n (inj₁ mK) = inj₁ (proj₁ (CoreAt.NM i pv n mK) , CoreAt.p′ i pv n mK , CoreAt.wEq i pv n mK , mkAt i pv n mK)
+    nodeF i pv n (inj₂ c)  = inj₂ c
+
+    run-agC : (∀ i pv n → KMt i pv n ⊎ ARc.CutF i pv n) → ∀ (v : MV T) n → AgP v (er (RecOutW.w (map-run v n)))
+    run-agC side = ARc.RunC.run-agP nil-ag (λ i pv n → nodeF i pv n (side i pv n))
+
+  -- ★★ the map's answer: of the walked tree's shape, its children moved (every node kept)
+  run-agP : ∀ (v : MV T) n → Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP.AgP fmt ans bw fG src (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) v (er (RecOutW.w (map-run v n)))
+  run-agP = Cut.run-agC (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) (λ i pv n → inj₁ (map-mt refl i pv n))

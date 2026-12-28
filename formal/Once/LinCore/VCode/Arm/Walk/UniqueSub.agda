@@ -12,7 +12,7 @@
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; z≤n; s≤s)
 import Data.Nat.Properties
-open import Data.List using (List; []; _∷_; map)
+open import Data.List using (List; []; _∷_; _++_; map)
 open import Data.List.Membership.Propositional using (_∈_)
 import Data.List.Membership.Propositional.Properties
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -33,6 +33,11 @@ module Once.LinCore.VCode.Arm.Walk.UniqueSub (fmt : TargetNum) (ans : FFIAnswers
 open import Once.LinCore.Core.Values fmt bw using (Id; _≟ᵢ_)
 open import Once.LinCore.Events.Semantics fmt ans bw using (δ; δ-same; δ-≢)
 open import Once.LinCore.VCode.Arm.Walk.Assign fmt ans bw using (occ)
+
+-- (a joined list's count: its parts')
+occ-++ : ∀ i (xs ys : List Id) → occ i (xs ++ ys) ≡ occ i xs + occ i ys
+occ-++ i []       ys = refl
+occ-++ i (x ∷ xs) ys = trans (cong (δ x i +_) (occ-++ i xs ys)) (sym (Data.Nat.Properties.+-assoc (δ x i) (occ i xs) (occ i ys)))
 
 -- (an id counted: there)
 occ-in : ∀ is {i} → i ∈ is → 1 ≤ occ i is
