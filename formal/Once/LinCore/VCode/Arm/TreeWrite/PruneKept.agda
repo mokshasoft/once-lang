@@ -168,8 +168,41 @@ module PK {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           rt  : RT f
           rl  : ∀ L → RL f L
 
-      module Body (I : BodyIn) where
-        open BodyIn I
+      -- ★ a kept node from its node block, its test run already (at the root: no hole, the answer kept in `m`)
+      record NodeIn : Set where
+        field
+          f   : ℕ
+          i   : Id
+          pv  : MV (LF∙ G T)
+          nv  : ℕ
+          wp  : List W
+          vvp : VV (θ , hp₀ , al₀) pv wp
+          at  : At hp₀ (place θ i) 0 (ordW wp)
+          lb  : LiveB al₀ (θ i) (cellW lay-null (wsz (LF∙ (Kone ⊕f G) T)))
+          le  : szL fG pv ≤ f
+          gd  : Good (mmu i (minr pv) , nv)
+          sdk : m-sd i pv nv gd ≡ inr
+          kp  : MV T × ℕ
+          kq  : List (MV T × ℕ)
+          kN  : kidsN pv nv ≡ kp ∷ kq
+          m   : Mem
+          M   : ℕ → Bool
+          rs  : List W
+          U0  : Unique (map θ (cs (mmu i (minr pv))))
+          ag  : Agr (cs (mmu i (minr pv))) m
+          mf  : All (λ b → M b ≡ false) (map θ (cs (mmu i (minr pv))))
+          -- the test's run: its names and memory, the heap as it was
+          e₁  : Env
+          m₁  : Mem
+          heap₁ : ∀ hl → hpOf m₁ hl ≡ hpOf m hl
+          St₁ : Stk a₀ M rs m₁
+          xE₁ : e₁ x ≡ just (cellPtr (place θ i))
+          got₁ : ∀ {j} → j ∈ readsF tst [] → e₁ (flds + j) ≡ just (NodeAt.ND.H vvp at nv j)
+          rt  : RT f
+          rl  : ∀ L → RL f L
+
+      module Node (I : NodeIn) where
+        open NodeIn I
         vn : MV T × ℕ
         vn = mmu i (minr pv) , nv
         ci : Id
@@ -240,18 +273,6 @@ module PK {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         kB0 : ∀ {q} → q ∈ p ∷ qs → cellOff wC q < AllocState.block-size a₀ (θ i)
         kB0 qm = subst (cellOff wC _ <_) (sym (trans (size (θ i)) cw)) (m-kB qm)
 
-        -- ★ the test, on to the node block
-        module TKI = TK ci NA.ND.H (syms pv nv) NA.ND.sym-ok
-        T₁ : KT nodeC e₀ m NA.ND.H
-        T₁ = TKI.test-kept (m-tst i pv nv gd) sdk e₀ m ex (λ ow → trans (agI _) (NA.ND.hO ow)) (Stk.hlt St)
-        e₁ : Env
-        e₁ = KT.e′ T₁
-        m₁ : Mem
-        m₁ = KT.m′ T₁
-        heap₁ : ∀ hl → hpOf m₁ hl ≡ hpOf m hl
-        heap₁ = Kept.k-heap (KT.kept T₁)
-        St₁ : Stk a₀ M rs m₁
-        St₁ = stk-same St (Kept.k-al (KT.kept T₁)) (KT.stk T₁) (Kept.k-hlt (KT.kept T₁))
         bs₁ : ∀ y → AllocState.block-size (Mem.alloc m₁) y ≡ AllocState.block-size al₀ y
         bs₁ y = trans (cong (λ a → AllocState.block-size a y) (Stk.al St₁)) (trans (size-enterN {G} (length rs) a₀ y) (size y))
         KAm₁ : KidsAt (hpOf m₁) ci θ wC (map src (p ∷ qs)) Wk
@@ -261,14 +282,14 @@ module PK {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         L : List Pend
         L = NN.PWW.H.pushH ci qs kws []
         hR : ∀ {k} → k ∈ R → k ∈ Rl ⊎ e₁ (flds + k) ≡ just (NA.ND.H k)
-        hR km = Data.Sum.Base.map (subst (_ ∈_) (sym rlE)) (KT.got T₁) (miss-or (readsF tst []) R km)
+        hR km = Data.Sum.Base.map (subst (_ ∈_) (sym rlE)) got₁ (miss-or (readsF tst []) R km)
         fa₀ : ∀ {j} → j ∈ Rl ++ moved → hpOf m₁ (cellLoc ci (cellOff wC j)) ≡ just (NA.ND.H j)
         fa₀ {j} jm = trans (heap₁ _) (trans (agI _) (Data.Sum.Base.[ (λ m′ → NA.ND.hO (rown (miss-sub (readsF tst []) R (subst (_ ∈_) rlE m′))))
                                                               , (λ m′ → NA.ND.hW (mvlt m′)) ]′ (MP.∈-++⁻ Rl jm)))
         O : NOut nodeC e₁ m₁ popC testC (proj₁ kw) θ ci a₀ M (stkH L ++ rs) (λ hp → NA.WS.wrH hp wrm)
         O = subst (λ c → NOut c e₁ m₁ popC testC (proj₁ kw) θ ci a₀ M (stkH L ++ rs) (λ hp → NA.WS.wrH hp wrm)) (sym nodeE)
               (node-run ci NA.ND.H R Rl moved (syms pv nv) NA.ND.sym-ok rown (λ jm → MP.∈-map⁺ src jm) mvlt ws ok c₀ goE flc flu wb popC testC bp b1
-                 kidP kidQ e₁ m₁ θ {a₀} {M} [] rs kws (proj₁ kw) (trans (KT.keepE T₁ x xlt) ex) hR fa₀
+                 kidP kidQ e₁ m₁ θ {a₀} {M} [] rs kws (proj₁ kw) xE₁ hR fa₀
                  (trans (cong (λ a → AllocState.freed a (θ i)) (Stk.al St₁)) mfi)
                  (λ mem → subst (cellOff wC _ <_) (sym (trans (bs₁ (θ i)) cw)) (m-bnd mem))
                  (λ mem → subst (cellOff wC _ <_) (sym (trans (bs₁ (θ i)) cw)) (mvB mem))
@@ -403,49 +424,78 @@ module PK {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
             ANS = subst (λ w → VV (θ′ , h₄ , record al₀ { freed = M₂ }) (ansOf vn) (w ∷ [])) (sym (w-kept i pv nv gd sdk))
                     (m-node vvp at nv gd sdk h₄ (record al₀ { freed = M₂ }) lbA hEw kidSlot
                        (subst (All (AnsV h₄ M₂)) (sym kN) (PP′.All-resp-↭ WP (a1 ∷ aq))))
-            nr0 : ¬ ref-of {FS} hl₀ ≡ θ i
-            nr0 = Data.List.Relation.Unary.All.head hoff
-            GOT : h₄ hl₀ ≡ just (ansW vn)
-            GOT = trans (Out.off IH2 hl₀ (λ lm → nr0 (refL lm)) (λ bm → Data.List.Relation.Unary.All.lookup hoff (inB (inBL bm)) refl))
-                    (trans (Out.off IH1 hl₀ (λ { (here e) → nr0 (cong (ref-of {FS}) e) ; (there ()) }) (λ bm → Data.List.Relation.Unary.All.lookup hoff (inA bm) refl))
-                           (trans (wmiss hl₀ nr0) (trans (HoleI.hc Hh) (cong just (sym (w-kept i pv nv gd sdk))))))
-            σ₀ σ₁ σ₂ σ₃ σ₄ : VState
-            σ₀ = vstate frm bl testC e₀ m st
+            σ₁ σ₂ σ₃ σ₄ : VState
             σ₁ = vstate frm bl nodeC e₁ m₁ st
             σ₂ = vstate frm bl (if isNil (proj₁ kw) then popC else testC) (NOut.e′ O) m₂ st
             σ₃ = vstate frm bl popC (Out.e′ IH1) m₃ st
             σ₄ = vstate frm bl popC (Out.e′ IH2) m₄ st
             NS : ℕ
-            NS = KT.N T₁ + (NOut.N O + (Out.N IH1 + Out.N IH2))
-            RUN : stepsS P NS σ₀ ≡ σ₄
-            RUN = steps-∘ (KT.N T₁) _ σ₀ σ₁ σ₄ (KT.run T₁)
-                    (steps-∘ (NOut.N O) _ σ₁ σ₂ σ₄ (NOut.run O) (steps-∘ (Out.N IH1) (Out.N IH2) σ₂ σ₃ σ₄ (Out.run IH1) (Out.run IH2)))
-            TR : Tr NS σ₀
-            TR = tr-∘ (KT.N T₁) _ σ₀ σ₁ (KT.run T₁) (KT.tr T₁)
-                   (tr-∘ (NOut.N O) _ σ₁ σ₂ (NOut.run O) (NOut.tr O) (tr-∘ (Out.N IH1) (Out.N IH2) σ₂ σ₃ (Out.run IH1) (Out.tr IH1) (Out.tr IH2)))
+            NS = NOut.N O + (Out.N IH1 + Out.N IH2)
+            RUN : stepsS P NS σ₁ ≡ σ₄
+            RUN = steps-∘ (NOut.N O) _ σ₁ σ₂ σ₄ (NOut.run O) (steps-∘ (Out.N IH1) (Out.N IH2) σ₂ σ₃ σ₄ (Out.run IH1) (Out.run IH2))
+            TR : Tr NS σ₁
+            TR = tr-∘ (NOut.N O) _ σ₁ σ₂ (NOut.run O) (NOut.tr O) (tr-∘ (Out.N IH1) (Out.N IH2) σ₂ σ₃ (Out.run IH1) (Out.tr IH1) (Out.tr IH2))
             inN : ∀ {hl} → ref-of {FS} hl ≡ θ i → ref-of {FS} hl ∈ map θ (cs (mmu i (minr pv)))
             inN e = subst (_∈ map θ (cs (mmu i (minr pv)))) (sym e) (here refl)
-            res : Out testC e₀ m M rs (hl₀ ∷ []) (cs (mmu i (minr pv))) (λ hp M′ → (hp hl₀ ≡ just (ansW vn)) × AnsV hp M′ vn)
+            res : Out nodeC e₁ m₁ M rs [] (cs (mmu i (minr pv))) (λ hp M′ → AnsV hp M′ vn)
             res = record
               { N = NS ; e′ = Out.e′ IH2 ; m′ = m₄ ; run = RUN
               ; keepE = λ y lt nt nx nh nl nr → trans (Out.keepE IH2 y lt nt nx nh nl nr)
-                          (trans (Out.keepE IH1 y lt nt nx nh nl nr) (trans (NOut.keepE O y lt nt nx nh) (KT.keepE T₁ y lt)))
+                          (trans (Out.keepE IH1 y lt nt nx nh nl nr) (NOut.keepE O y lt nt nx nh))
               ; M′ = M₂
               ; mM = λ y ny → trans (Out.mM IH2 y (λ bm → ny (inB (inBL bm)))) (Out.mM IH1 y (λ bm → ny (inA bm)))
               ; off = λ hl nh nr → trans (Out.off IH2 hl (λ lm → nr (inN {hl} (refL lm))) (λ bm → nr (inB (inBL bm))))
                                      (trans (Out.off IH1 hl (λ { (here e) → nr (inN {hl} (cong (ref-of {FS}) e)) ; (there ()) }) (λ bm → nr (inA bm)))
-                                            (wmiss hl (λ e → nr (inN {hl} e))))
-              ; got = GOT , ANS ; stk = Out.stk IH2
-              ; log = trans (Out.log IH2) (trans (Out.log IH1) (trans (NOut.log O) (Kept.k-log (KT.kept T₁))))
+                                            (trans (wmiss hl (λ e → nr (inN {hl} e))) (sym (heap₁ hl))))
+              ; got = ANS ; stk = Out.stk IH2
+              ; log = trans (Out.log IH2) (trans (Out.log IH1) (NOut.log O))
               ; tr = TR }
 
-          res : Out testC e₀ m M rs (hl₀ ∷ []) (cs (mmu i (minr pv))) (λ hp M′ → (hp hl₀ ≡ just (ansW vn)) × AnsV hp M′ vn)
+          res : Out nodeC e₁ m₁ M rs [] (cs (mmu i (minr pv))) (λ hp M′ → AnsV hp M′ vn)
           res = M2.res (rl L rs le₂ (allL (Data.List.Relation.Unary.All.tail TVs)) (allL (Data.List.Relation.Unary.All.tail GL)) NdL
                           (Out.e′ IH1) m₃ M₁ ULq UHL HIL hoffL ag₃ mfL (Out.stk IH1))
 
-        res : Out testC e₀ m M rs (hl₀ ∷ []) (cs (mmu i (minr pv))) (λ hp M′ → (hp hl₀ ≡ just (ansW vn)) × AnsV hp M′ vn)
+        res : Out nodeC e₁ m₁ M rs [] (cs (mmu i (minr pv))) (λ hp M′ → AnsV hp M′ vn)
         res = M1.res (rt kw (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (sz (proj₁ kw)) (szs kws)) LE)
                         (Data.List.Relation.Unary.All.head TVs) (Data.List.Relation.Unary.All.head GL) (NOut.e′ O) m₂ M (stkH L ++ rs) (kw , hole₁) refl
                         (uniq-l (map θ A) (map θ Bq) UAB) (Data.List.Relation.Unary.All.tabulate (λ bm → niA bm)) (NOut.xE O) HI₁ (NOut.hE O)
                         (λ hl hm → trans (wmiss hl (λ eq → niA hm (sym eq))) (ag hl (inA hm)))
                         (Data.List.Relation.Unary.All.tabulate (λ bm → mfAB (inL θ A Bq bm))) (NOut.stk O))
+
+      -- ★ a kept node in its hole: the test, on to the node block, then the node's run; the hole untouched, its own word
+      module Body (I : BodyIn) where
+        open BodyIn I
+        vn : MV T × ℕ
+        vn = mmu i (minr pv) , nv
+        module NA = NodeAt vvp at nv
+        agI : ∀ k → hpOf m (cellLoc (place θ i) k) ≡ hp₀ (cellLoc (place θ i) k)
+        agI k = ag _ (here refl)
+        module TKI = TK (place θ i) NA.ND.H (syms pv nv) NA.ND.sym-ok
+        T₁ : KT nodeC e₀ m NA.ND.H
+        T₁ = TKI.test-kept (m-tst i pv nv gd) sdk e₀ m ex (λ ow → trans (agI _) (NA.ND.hO ow)) (Stk.hlt St)
+        heap₁ : ∀ hl → hpOf (KT.m′ T₁) hl ≡ hpOf m hl
+        heap₁ = Kept.k-heap (KT.kept T₁)
+        ND : Out nodeC (KT.e′ T₁) (KT.m′ T₁) M rs [] (cs (mmu i (minr pv))) (λ hp M′ → AnsV hp M′ vn)
+        ND = Node.res (record
+               { f = f ; i = i ; pv = pv ; nv = nv ; wp = wp ; vvp = vvp ; at = at ; lb = lb ; le = le ; gd = gd ; sdk = sdk
+               ; kp = kp ; kq = kq ; kN = kN ; m = m ; M = M ; rs = rs ; U0 = U0 ; ag = ag ; mf = mf
+               ; e₁ = KT.e′ T₁ ; m₁ = KT.m′ T₁ ; heap₁ = heap₁
+               ; St₁ = stk-same St (Kept.k-al (KT.kept T₁)) (KT.stk T₁) (Kept.k-hlt (KT.kept T₁))
+               ; xE₁ = trans (KT.keepE T₁ x xlt) ex ; got₁ = KT.got T₁ ; rt = rt ; rl = rl })
+        GOT : hpOf (Out.m′ ND) hl₀ ≡ just (ansW vn)
+        GOT = trans (Out.off ND hl₀ (λ ()) (λ bm → Data.List.Relation.Unary.All.lookup hoff bm refl))
+                (trans (heap₁ hl₀) (trans (HoleI.hc Hh) (cong just (sym (w-kept i pv nv gd sdk)))))
+        σ₀ σ₁ σ₂ : VState
+        σ₀ = vstate frm bl testC e₀ m st
+        σ₁ = vstate frm bl nodeC (KT.e′ T₁) (KT.m′ T₁) st
+        σ₂ = vstate frm bl popC (Out.e′ ND) (Out.m′ ND) st
+        res : Out testC e₀ m M rs (hl₀ ∷ []) (cs (mmu i (minr pv))) (λ hp M′ → (hp hl₀ ≡ just (ansW vn)) × AnsV hp M′ vn)
+        res = record
+          { N = KT.N T₁ + Out.N ND ; e′ = Out.e′ ND ; m′ = Out.m′ ND
+          ; run = steps-∘ (KT.N T₁) (Out.N ND) σ₀ σ₁ σ₂ (KT.run T₁) (Out.run ND)
+          ; keepE = λ y lt nt nx nh nl nr → trans (Out.keepE ND y lt nt nx nh nl nr) (KT.keepE T₁ y lt)
+          ; M′ = Out.M′ ND ; mM = Out.mM ND
+          ; off = λ hl nh nr → trans (Out.off ND hl (λ ()) nr) (heap₁ hl)
+          ; got = GOT , Out.got ND ; stk = Out.stk ND
+          ; log = trans (Out.log ND) (Kept.k-log (KT.kept T₁))
+          ; tr = tr-∘ (KT.N T₁) (Out.N ND) σ₀ σ₁ (KT.run T₁) (KT.tr T₁) (Out.tr ND) }
