@@ -39,7 +39,7 @@ import Once.LinCore.VCode.Arm.TreeWrite.Walked
 import Once.LinCore.VCode.Arm.TreeWrite.RelabP
 
 module MD (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
-          {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x : ℕ} (C : CR.CovR U ncty ds′ G alg x) where
+          {G : LF} {x : ℕ} (C : CR.CovR U ncty G x) where
   open CR.CovR C using (fG; fs; p; qs; kE; isP)
   open SlotsOf {G} using (sk; slots)
 

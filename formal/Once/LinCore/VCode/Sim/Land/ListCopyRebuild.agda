@@ -170,11 +170,12 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       wt′  : W
       ex   : e′ x ≡ just wt′
       vvc  : VV (θ′ , hpM m′ , Mem.alloc m′) v (wt′ ∷ [])
-      K′   : ℕ
-      nx′  : nxOf m′ ≡ K′ + nxOf (VState.vmem σ)
-      lo   : ∀ hl → ref-of {FS} hl < nxOf (VState.vmem σ) → hpM m′ hl ≡ hpM (VState.vmem σ) hl
-      hi   : ∀ hl → nxOf m′ ≤ ref-of {FS} hl → hpM m′ hl ≡ hpM (VState.vmem σ) hl
-      gr   : Grow (Mem.alloc (VState.vmem σ)) (Mem.alloc m′)
+      -- (the blocks written, all fresh: the heap off them kept)
+      al₁  : AllocState {FS}
+      L    : List ℕ
+      gr   : Grow (Mem.alloc (VState.vmem σ)) al₁
+      fm   : Frm (hpM (VState.vmem σ)) (hpM m′) al₁ (Mem.alloc m′) L
+      wrt  : All (nxOf (VState.vmem σ) ≤_) L
       sl   : AllocState.frame-slots (Mem.alloc m′) ≡ AllocState.frame-slots (Mem.alloc (VState.vmem σ))
       sv   : savedOf (Mem.alloc m′) ≡ savedOf (Mem.alloc (VState.vmem σ))
       ctr  : Ctr (Mem.alloc m′)
@@ -184,6 +185,20 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ij   : Inj θ′ (play tr h)
       -- ★ (D744) the run's trace
       trc  : Tr N σ
+
+  -- (a run writing only a range from the old counter: the heap off the range kept)
+  frm-rng : ∀ {m m′ : Mem} K′ → nxOf m′ ≡ K′ + nxOf m
+          → (∀ hl → ref-of {FS} hl < nxOf m → hpM m′ hl ≡ hpM m hl)
+          → (∀ hl → nxOf m′ ≤ ref-of {FS} hl → hpM m′ hl ≡ hpM m hl)
+          → Frm (hpM m) (hpM m′) (Mem.alloc m′) (Mem.alloc m′) (rng (nxOf m) K′)
+  frm-rng {m} {m′} K′ nx′ lo hi = record { h-miss = hmiss ; a-size = λ _ → refl ; a-next = refl ; a-free = λ _ _ → refl }
+    where
+      hmiss : ∀ hl → All (λ b → ¬ ref-of {FS} hl ≡ b) (rng (nxOf m) K′) → hpM m′ hl ≡ hpM m hl
+      hmiss hl ne = go (rng-out (nxOf m) K′ (ref-of {FS} hl) ne)
+        where
+          go : (ref-of {FS} hl < nxOf m) ⊎ (K′ + nxOf m ≤ ref-of {FS} hl) → hpM m′ hl ≡ hpM m hl
+          go (inj₁ lt) = lo hl lt
+          go (inj₂ le) = hi hl (subst (_≤ ref-of {FS} hl) (sym nx′) le)
 
   ----------------------------------------------------------------------
   -- ★ the copy step lands
@@ -230,7 +245,7 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       e′ = End.e′ E
       H′ = hpM m′
       al′ = Mem.alloc m′
-      Lb = rng nx (End.K′ E)
+      Lb = End.L E
       invh = InvI.i-h inv
       FH : Fresh θ nx h
       FH = fresh-held {nm = (na ∷ en) ∥ₙ (o ∷ ns₀)} cfg kr invh
@@ -242,16 +257,10 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       AGw u wi i p = End.agθ E i (wi i p)
       OFw : ∀ {A} (u : MV A) → Wi.WithinV h u → Off θ′ u Lb
       OFw u wi i p pos =
-        below-rng nx (End.K′ E) (θ′ i)
-          (subst (_< nx) (sym (End.agθ E i (wi i p))) (FH i (wi i p) (subst (1 ≤_) (End.agθ E i (wi i p)) pos)))
-      hmiss : ∀ hl → All (λ b → ¬ ref-of {FS} hl ≡ b) Lb → H′ hl ≡ H hl
-      hmiss hl ne = go (rng-out nx (End.K′ E) (ref-of {FS} hl) ne)
-        where
-          go : (ref-of {FS} hl < nx) ⊎ (End.K′ E + nx ≤ ref-of {FS} hl) → H′ hl ≡ H hl
-          go (inj₁ lt) = End.lo E hl lt
-          go (inj₂ le) = End.hi E hl (subst (_≤ ref-of {FS} hl) (sym (End.nx′ E)) le)
-      fm : Frm H H′ al′ al′ Lb
-      fm = record { h-miss = hmiss ; a-size = λ _ → refl ; a-next = refl ; a-free = λ _ _ → refl }
+        Data.List.Relation.Unary.All.map
+          (λ le e′ → <⇒≢ (<-≤-trans (subst (_< nx) (sym (End.agθ E i (wi i p))) (FH i (wi i p) (subst (1 ≤_) (End.agθ E i (wi i p)) pos))) le) e′)
+          (End.wrt E)
+      fm = End.fm E
       gr = End.gr E
       cX = proj₁ (lowC ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) k ec K σX)
       σ′ = vstate (VState.frame σ) (VState.blocks σ) cX e′ m′ (VState.stack σ)

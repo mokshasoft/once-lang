@@ -347,3 +347,35 @@ module RP {G : LF} (fG : Flat G) (src : ℕ → ℕ) where
       by : ∀ j q → (Σ (MV T) λ w′ → (nth ss (src (k + (wd fa + j))) ≡ just (sk w′)) × AgP w′ (er q))
          → Σ (MV T) λ w′ → (nth ss (src (k + wd fa + j)) ≡ just (sk w′)) × AgP w′ (er q)
       by j q (w′ , e , ag) = w′ , trans (cong (λ n → nth ss (src n)) (Data.Nat.Properties.+-assoc k (wd fa) j)) e , ag
+
+  -- ★ where `src` keeps each child in place (the identity fields: a tree's copy), a tree at its own shape is itself
+  module Self (kin : ∀ p {n w} → nth (slots fG p) n ≡ just (sk w) → n ∈ kidsOf G 0)
+              (sid : ∀ {k} → k ∈ kidsOf G 0 → src k ≡ k) where
+    relabP-self : ∀ v → relabP v (er v) ≡ v
+    fill-self   : ∀ {H} (fH : Flat H) ss k (x : MV (LF∙ H T)) → Sits ss k (slots fH x)
+                → (∀ {n w} → nth ss n ≡ just (sk w) → src n ≡ n) → fillL fH ss k x (coh H T (er x)) ≡ x
+    relabP-self (mmu i (minl a)) = refl
+    relabP-self (mmu i (minr p)) =
+      cong (λ z → mmu i (minr z))
+           (fill-self fG (slots fG p) 0 p ([] , [] , sym (Data.List.Properties.++-identityʳ (slots fG p)) , refl) (λ e → sid (kin p e)))
+    fill-self f-id ss k v st ks =
+      trans (cong (λ z → relabP z (er v)) (trans (cong (λ n → slotKid v (nth ss n)) (ks (at-k st))) (cong (slotKid v) (at-k st))))
+            (relabP-self v)
+    fill-self f-one ss k mone st ks = refl
+    fill-self f-b ss k (mbase h) st ks = refl
+    fill-self (f-pair fa fb) ss k (mpair a b) st ks =
+      cong₂ mpair (fill-self fa ss k a (sits-l fa fb a b st) ks) (fill-self fb ss (k + wd fa) b (sits-r fa fb a b st) ks)
+
+    -- ★ and a tree agrees with its own shape
+    agP-self  : ∀ v → AgP v (er v)
+    agPL-self : ∀ {H} (fH : Flat H) ss k (x : MV (LF∙ H T)) → Sits ss k (slots fH x)
+              → (∀ {n w} → nth ss n ≡ just (sk w) → src n ≡ n) → AgPL fH ss k x (coh H T (er x))
+    agP-self (mmu i (minl a)) = agp-nil
+    agP-self (mmu i (minr p)) =
+      agp-node (agPL-self fG (slots fG p) 0 p ([] , [] , sym (Data.List.Properties.++-identityʳ (slots fG p)) , refl) (λ e → sid (kin p e)))
+    agPL-self f-id ss k v st ks =
+      apl-id (subst (λ z → AgP z (er v)) (sym (trans (cong (λ n → slotKid v (nth ss n)) (ks (at-k st))) (cong (slotKid v) (at-k st)))) (agP-self v))
+    agPL-self f-one ss k mone st ks = apl-one
+    agPL-self f-b ss k (mbase h) st ks = apl-b
+    agPL-self (f-pair fa fb) ss k (mpair a b) st ks =
+      apl-pair (agPL-self fa ss k a (sits-l fa fb a b st) ks) (agPL-self fb ss (k + wd fa) b (sits-r fa fb a b st) ks)

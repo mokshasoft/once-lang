@@ -4,7 +4,7 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Arm.TreeWrite.CopyMeaning — plan 0.159, the other tree walks, map B40: ★★ WHAT THE LENT COPY'S
 -- NODE WRITES MEAN (`CopySetup.CSU.Loop.CMeaning`), from the core's run, as `MapMeaning` for the owned map. Where the
--- lent cover read the map (`CoverB.CNB.CovNB`, its reader's part `CoverRead.CR.ofNB`), its loop's code (`copyCode`: every
+-- lent copy's cover (`CoverRead.CR.CovCp`: the lent map's, `ofNBc`; a tree's copy's), its loop's code (`copyCode`: every
 -- own word, the copy's code of them); the answer at a subtree is the core's run's (`CopyCore.CA.ansOf`, any run's
 -- `CopyCore.MapCore`: the lent map's), placed by
 -- `φ` (a node's copy where it is allocated, a nil where the walked tree has it: at 0); the subtrees good where they are
@@ -58,7 +58,6 @@ open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum fmt ans bw using (wCT)
 open import Once.LinCore.VCode.Arm.TreeWalk.FnRunLent fmt ans bw using (wsz-layIn)
 open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs)
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
-open import Once.LinCore.VCode.Arm.TreeWrite.CoverB fmt ans bw using (module CNB)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoverRead fmt ans bw using (module CR)
 open import Once.LinCore.VCode.Arm.TreeWrite.MapStatic fmt ans bw using (module MS)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyCore fmt ans bw using (MapCore; module CA)
@@ -96,11 +95,12 @@ private
 module CM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (P : List (VFun ℕ))
-          {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x : ℕ}
-          (CB : CNB.CovNB U ncty ds′ G alg x) {E′} {e : MV E′} (Mc : MapCore (CNB.CovNB.fG CB) e (CNB.CovNB.c CB))
+          {G : LF} {x : ℕ}
+          (CB : CR.CovCp U ncty G x) {E′} {e : MV E′} (Mc : MapCore (CR.CovR.fG (CR.CovCp.rd CB)) e (CR.CovR.c (CR.CovCp.rd CB)))
           (nA : NotFn (μt (Kone ⊕f G))) where
-  open CA U ncty (CR.ofNB U ncty CB) Mc nA using (T; wC; nE; LS; ansOf; module CoreAt; off-in)
-  open CNB.CovNB CB using (fG; fs; p; qs; kE; ok; is; cpE; fsE)
+  open CA U ncty (CR.CovCp.rd CB) Mc nA using (T; wC; nE; LS; ansOf; module CoreAt; off-in)
+  open CR.CovR (CR.CovCp.rd CB) using (fG; fs; p; qs; kE; ok; fsE)
+  open CR.CopyCode (CR.CovCp.cc CB) using (is; cpE)
   open Lowering U ncty using (module TreeWrite; module TreeNames; cellOff)
   open TreeWrite x wC p qs fs using (words)
   open MS U ncty x wC p qs fs G kE using (module Placed)
@@ -113,7 +113,7 @@ module CM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   off-lt : ∀ {j w} → j < w → cellOff w j < w
   off-lt {j} {w} lt = subst (cellOff w j <_) (Data.Nat.Properties.m≤n⇒m⊔n≡n (Data.Nat.Properties.≤-trans (s≤s z≤n) lt)) (off-in lt)
 
-  module MDc = Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty (CR.ofNB U ncty CB)
+  module MDc = Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty (CR.CovCp.rd CB)
   module MRP = Once.LinCore.VCode.Arm.TreeWrite.MapRen.MR.P.Perm fmt ans bw {FS} U ncty wordOf ldConst fr P fG MDc.src MDc.mvs MDc.permK
 
   -- ★ the copy's loop code, from the lent cover
@@ -121,7 +121,7 @@ module CM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   copyCode lok oV popL takeL endL = record
     { lok = lok ; oV = λ {s} {x′} {y₀} → oV {s} {x′} {y₀} ; G = G ; fG = fG ; LS = LS ; x = x ; wC = wC ; p = p ; qs = qs ; fs = fs
     ; kE = kE ; nE = nE ; wlen = trans (sym (wsz-layIn {G} fG 0)) nE ; popL = popL ; takeL = takeL ; endL = endL
-    ; ws = words ; is = is ; cc = TreeNames.flds x + wC ; c″ = CNB.CovNB.fr CB ; cpE = cpE
+    ; ws = words ; is = is ; cc = TreeNames.flds x + wC ; c″ = CR.CopyCode.fr (CR.CovCp.cc CB) ; cpE = cpE
     ; flc = subst (λ w → TreeNames.flds x + w ≤ TreeNames.flds x + wC) (sym nE) Data.Nat.Properties.≤-refl
     ; kU = subst Unique (sym kE) (kids-uniq G 0)
     ; perm = MDc.perm

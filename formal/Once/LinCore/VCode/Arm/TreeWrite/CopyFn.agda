@@ -27,14 +27,14 @@ open import Once.CCC.Label using (e-fn)
 module Once.LinCore.VCode.Arm.TreeWrite.CopyFn (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
-open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; μt; Kone; _⊕f_)
+open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF; μt; Kone; _⊕f_)
 open import Once.LinCore.Core.Values fmt bw using (MV)
 open import Once.LinCore.Lower fmt bw using (nameOf)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VIns; vblock; module Machine)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.VCode.Arm.Walk.CoreRun fmt ans bw using (NotFn)
 open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum fmt ans bw using (wCT)
-open import Once.LinCore.VCode.Arm.TreeWrite.CoverB fmt ans bw using (module CNB)
+open import Once.LinCore.VCode.Arm.TreeWrite.CoverRead fmt ans bw using (module CR)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyCore fmt ans bw using (MapCore)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopySetup fmt ans bw using (module CSU)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyMeaning fmt ans bw using (module CM)
@@ -46,10 +46,11 @@ import Once.LinCore.VCode.Arm.Recursion.Expr
 module CF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (P : List (VFun ℕ))
-          {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x : ℕ}
-          (CB : CNB.CovNB U ncty ds′ G alg x) {E′} {e : MV E′} (Mc : MapCore (CNB.CovNB.fG CB) e (CNB.CovNB.c CB))
+          {G : LF} {x : ℕ}
+          (CB : CR.CovCp U ncty G x) {E′} {e : MV E′} (Mc : MapCore (CR.CovR.fG (CR.CovCp.rd CB)) e (CR.CovR.c (CR.CovCp.rd CB)))
           (nA : NotFn (μt (Kone ⊕f G))) where
-  open CNB.CovNB CB using (p; qs; fs; is)
+  open CR.CovR (CR.CovCp.rd CB) using (p; qs; fs)
+  open CR.CopyCode (CR.CovCp.cc CB) using (is)
   open Lowering U ncty using (module TreeWrite; seqI)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (LitOK)
@@ -59,9 +60,9 @@ module CF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   module K = Once.LinCore.VCode.Arm.TreeWrite.CopyCode.CC fmt ans bw U ncty x (wCT G) p qs fs
 
   module Fn (lok : LitOK) (oV : OpC) (j : ℕ) (ps : List ℕ)
-            (fF : findFn P (e-fn (nameOf j)) ≡ just (TreeWrite.copyFun x (wCT G) p qs fs j ps (is , CNB.CovNB.fr CB))) where
+            (fF : findFn P (e-fn (nameOf j)) ≡ just (TreeWrite.copyFun x (wCT G) p qs fs j ps (is , CR.CopyCode.fr (CR.CovCp.cc CB)))) where
     F : VFun ℕ
-    F = TreeWrite.copyFun x (wCT G) p qs fs j ps (is , CNB.CovNB.fr CB)
+    F = TreeWrite.copyFun x (wCT G) p qs fs j ps (is , CR.CopyCode.fr (CR.CovCp.cc CB))
 
     Cd : CCode
     Cd = copyCode lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) K.popL K.takeL K.endL

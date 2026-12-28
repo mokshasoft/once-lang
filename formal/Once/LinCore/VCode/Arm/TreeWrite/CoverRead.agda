@@ -34,19 +34,18 @@ open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat)
 open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum fmt ans bw using (wCT)
 open import Once.LinCore.VCode.Arm.TreeWrite.Cover fmt ans bw using (module CN)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoverB fmt ans bw using (module CNB)
+open import Once.LinCore.VCode.Syntax fmt using (VIns)
 open import Data.List.Membership.Propositional using (_∈_)
 
 module CR (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
-  open Lowering U ncty using (module TreeWrite)
+  open Lowering U ncty using (module TreeWrite; module TreeNames)
 
   -- ★ the node a tree map's cover reads: `CN.CovN`'s fields but the words' code
-  record CovR {Γ′} (ds′ : Defs Γ′) {E X} (G : LF) (alg : Tm Γ′ E X (μt (Kone ⊕f G))) (x : ℕ) : Set where
+  record CovR (G : LF) (x : ℕ) : Set where
     field
       fG     : Flat G
       kids   : (1 <ᵇ length (kidsOf G 0)) ≡ true
       z c    : SV
-      nilS   : normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just z
-      nodeT  : normal ds′ alg (envOf E) (sv-inr (proj₁ (layIn G 0))) ≡ just c
       sl     : sameL G G ≡ true
       fs     : List SV
       nodeE  : Node.nodeOf G (proj₂ (layIn G 0)) z c ≡ just (tnode nothing fs)
@@ -64,17 +63,34 @@ module CR (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       kidV   : all (λ i → isVar (TreeWrite.src x (wCT G) p qs fs i) (Lowering.fieldAt U ncty fs i)) (p ∷ qs) ≡ true
 
   -- ★ the owned map's cover reads it
-  ofN : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x} → CN.CovN U ncty ds′ G alg x → CovR ds′ G alg x
+  ofN : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x} → CN.CovN U ncty ds′ G alg x → CovR G x
   ofN C = record
-    { fG = CN.CovN.fG C ; kids = CN.CovN.kids C ; z = CN.CovN.z C ; c = CN.CovN.c C ; nilS = CN.CovN.nilS C ; nodeT = CN.CovN.nodeT C
+    { fG = CN.CovN.fG C ; kids = CN.CovN.kids C ; z = CN.CovN.z C ; c = CN.CovN.c C
     ; sl = CN.CovN.sl C ; fs = CN.CovN.fs C ; nodeE = CN.CovN.nodeE C ; nz = CN.CovN.nz C ; ok = CN.CovN.ok C ; y = CN.CovN.y C
     ; cE = CN.CovN.cE C ; fsE = CN.CovN.fsE C ; p = CN.CovN.p C ; qs = CN.CovN.qs C ; tO = CN.CovN.tO C ; kE = CN.CovN.kE C
     ; wE = CN.CovN.wE C ; isP = CN.CovN.isP C ; kidV = CN.CovN.kidV C }
 
   -- ★ the lent map's cover reads it
-  ofNB : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x} → CNB.CovNB U ncty ds′ G alg x → CovR ds′ G alg x
+  ofNB : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x} → CNB.CovNB U ncty ds′ G alg x → CovR G x
   ofNB C = record
-    { fG = CNB.CovNB.fG C ; kids = CNB.CovNB.kids C ; z = CNB.CovNB.z C ; c = CNB.CovNB.c C ; nilS = CNB.CovNB.nilS C
-    ; nodeT = CNB.CovNB.nodeT C ; sl = CNB.CovNB.sl C ; fs = CNB.CovNB.fs C ; nodeE = CNB.CovNB.nodeE C ; nz = CNB.CovNB.nz C
+    { fG = CNB.CovNB.fG C ; kids = CNB.CovNB.kids C ; z = CNB.CovNB.z C ; c = CNB.CovNB.c C
+    ; sl = CNB.CovNB.sl C ; fs = CNB.CovNB.fs C ; nodeE = CNB.CovNB.nodeE C ; nz = CNB.CovNB.nz C
     ; ok = CNB.CovNB.ok C ; y = CNB.CovNB.y C ; cE = CNB.CovNB.cE C ; fsE = CNB.CovNB.fsE C ; p = CNB.CovNB.p C ; qs = CNB.CovNB.qs C
     ; tO = CNB.CovNB.tO C ; kE = CNB.CovNB.kE C ; wE = CNB.CovNB.wE C ; isP = CNB.CovNB.isP C ; kidV = CNB.CovNB.kidV C }
+
+  -- ★ (the other tree walks, drop D2) a lent copy's code: the copy's words' code at the cover's fields
+  record CopyCode {G : LF} {x : ℕ} (C : CovR G x) : Set where
+    field
+      is     : List (VIns ℕ)
+      fr     : ℕ
+      cpE    : TreeWrite.intoCopy x (wCT G) (CovR.p C) (CovR.qs C) (CovR.fs C) []
+                 (TreeWrite.words x (wCT G) (CovR.p C) (CovR.qs C) (CovR.fs C)) (TreeNames.flds x + wCT G) ≡ just (is , fr)
+
+  -- ★ a lent copy's cover: its node's read and its code (the lent map's, `ofNBc`; a tree's copy, at the identity fields)
+  record CovCp (G : LF) (x : ℕ) : Set where
+    field
+      rd     : CovR G x
+      cc     : CopyCode rd
+
+  ofNBc : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x} → CNB.CovNB U ncty ds′ G alg x → CovCp G x
+  ofNBc C = record { rd = ofNB C ; cc = record { is = CNB.CovNB.is C ; fr = CNB.CovNB.fr C ; cpE = CNB.CovNB.cpE C } }

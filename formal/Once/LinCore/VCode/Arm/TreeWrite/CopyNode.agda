@@ -55,7 +55,6 @@ open import Once.LinCore.VCode.Arm.Walk.CoreRun fmt ans bw using (NotFn)
 open import Once.LinCore.VCode.Arm.TreeWalk.Own fmt ans bw using (has-∈)
 open import Once.LinCore.VCode.Arm.TreeWalk.Fields fmt ans bw using (module FL)
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
-open import Once.LinCore.VCode.Arm.TreeWrite.CoverB fmt ans bw using (module CNB)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoverRead fmt ans bw using (module CR)
 open import Once.LinCore.VCode.Arm.TreeWrite.CellWords fmt ans bw using (module CW)
 open import Once.LinCore.VCode.Arm.TreeWrite.MapStatic fmt ans bw using (module MS)
@@ -115,10 +114,10 @@ private
 module CN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (P : List (VFun ℕ))
-          {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x : ℕ}
-          (CB : CNB.CovNB U ncty ds′ G alg x) {E′} {e : MV E′} (Mc : MapCore (CNB.CovNB.fG CB) e (CNB.CovNB.c CB))
+          {G : LF} {x : ℕ}
+          (CB : CR.CovCp U ncty G x) {E′} {e : MV E′} (Mc : MapCore (CR.CovR.fG (CR.CovCp.rd CB)) e (CR.CovR.c (CR.CovCp.rd CB)))
           (nA : NotFn (μt (Kone ⊕f G))) where
-  C = CR.ofNB U ncty CB
+  C = CR.CovCp.rd CB
   open CA U ncty C Mc nA using (T; wC; nE; LS; ansOf; module CoreAt; nth-fieldAt; module Cells; sb-word; sk-inj)
   open MapCore Mc using (yOf; slot-y)
   open CR.CovR C using (fG; fs; p; qs; kE; kidV)

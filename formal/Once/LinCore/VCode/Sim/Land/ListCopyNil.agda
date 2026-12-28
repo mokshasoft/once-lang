@@ -187,8 +187,9 @@ module LL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           ; θ′ = extC θ j 0 ; wt′ = SV-Tag 0
           ; ex = set-hit (set e (CopyAt.r₀ CA) (SV-Tag 0)) x (SV-Tag 0)
           ; vvc = vnil (extC-yes θ j 0)
-          ; K′ = 0 ; nx′ = refl ; lo = λ _ _ → refl ; hi = λ _ _ → refl
+          ; al₁ = Mem.alloc m ; L = []
           ; gr = record { g-next = ≤-refl ; g-size = λ _ _ → refl ; g-free = λ _ _ → refl }
+          ; fm = record { h-miss = λ _ _ → refl ; a-size = λ _ → refl ; a-next = refl ; a-free = λ _ _ → refl } ; wrt = []
           ; sl = refl ; sv = refl ; ctr = proj₁ fok ; hal = ru ; lg = refl
           ; agθ = λ i′ p → extC-no θ j 0 i′ (λ e′ → <⇒≢ (held-ser (InvI.i-h inv) i′ p) (cong serial e′))
           ; ij = extC-inj0 j (inj (InvI.i-h inv))

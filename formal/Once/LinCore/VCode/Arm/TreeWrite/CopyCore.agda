@@ -103,7 +103,7 @@ private
       by false _ h′ = let (c , e) = has-nth ys k h′ in suc c , e
 
 module CA (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
-          {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x : ℕ} (C : CR.CovR U ncty ds′ G alg x)
+          {G : LF} {x : ℕ} (C : CR.CovR U ncty G x)
           {E′} {e : MV E′} (M : MapCore (CR.CovR.fG C) e (CR.CovR.c C)) (nA : NotFn (μt (Kone ⊕f G))) where
   open CR.CovR C using (fG; fs; p; qs; kE; wE; kidV; ok; cE; fsE)
   open Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty C using (src; module RPm; mvs)

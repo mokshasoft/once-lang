@@ -24,7 +24,7 @@ open import Once.LinCore.Core.FlatTypes using (Base)
 
 module Once.LinCore.VCode.Shape.NoArm (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.Image.Machine fmt bw using (Key; BSig; kfree)
+open import Once.LinCore.Image.Machine fmt bw using (Key; BSig; kfree; kcopy)
 open import Once.LinCore.Core.Syntax fmt using (μt)
 open import Data.Maybe.Base using (is-just)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; allK)
@@ -87,23 +87,24 @@ listArms? : ∀ U → Dec (ListArms U)
 listArms? U = all? (λ x → listArm-by (recArm? (proj₂ x) (arm? (proj₂ x))) (listOn (proj₂ x) Data.Bool.Properties.≟ true)) (allK U)
 
 
--- (the other tree walks, drop D3) a tree's free (`Lowering.treeFreeOr`: `treeOf` reads the tree's fields), whose
--- call lands by `Shape.FreeLands`
-freeOn : ∀ {σ : BSig} → Key σ → Bool
-freeOn (kfree (μt F)) = is-just (treeOf F)
+-- (the other tree walks, drop D3, D2) a tree's free or copy, the lowering's own blocks (`Lowering.treeFreeOr`,
+-- `treeCopyOr`: `treeOf` reads the tree's fields), whose calls land by `Shape.FreeLands`, `Shape.CopyLands`
+treeOn : ∀ {σ : BSig} → Key σ → Bool
+treeOn (kfree (μt F)) = is-just (treeOf F)
+treeOn (kcopy (μt F)) = is-just (treeOf F)
 {-# CATCHALL #-}
-freeOn κ              = false
+treeOn κ              = false
 
 -- ★ (plan 0.159, the other tree walks W7) every arm key a list arm, a tree walk's (`walkOn`, whose call lands by
--- `Shape.WalkLands`) or a tree's free (`freeOn`, `Shape.FreeLands`); DECIDED, as `listArms?` (which it extends)
+-- `Shape.WalkLands`) or a tree's free or copy (`treeOn`); DECIDED, as `listArms?` (which it extends)
 WalkArm : ∀ {σ : BSig} → Key σ → Set
-WalkArm κ = ListArm κ ⊎ (walkOn κ ≡ true ⊎ freeOn κ ≡ true)
+WalkArm κ = ListArm κ ⊎ (walkOn κ ≡ true ⊎ treeOn κ ≡ true)
 
 WalkArms : Univ → Set
 WalkArms U = All (λ x → WalkArm (proj₂ x)) (allK U)
 
 private
-  walkArm-by : ∀ {σ : BSig} {κ : Key σ} → Dec (ListArm κ) → Dec (walkOn κ ≡ true) → Dec (freeOn κ ≡ true) → Dec (WalkArm κ)
+  walkArm-by : ∀ {σ : BSig} {κ : Key σ} → Dec (ListArm κ) → Dec (walkOn κ ≡ true) → Dec (treeOn κ ≡ true) → Dec (WalkArm κ)
   walkArm-by (yes l) w fo             = yes (inj₁ l)
   walkArm-by (no ¬l) (yes w) fo       = yes (inj₂ (inj₁ w))
   walkArm-by (no ¬l) (no ¬w) (yes fo) = yes (inj₂ (inj₂ fo))
@@ -111,4 +112,4 @@ private
 
 walkArms? : ∀ U → Dec (WalkArms U)
 walkArms? U = all? (λ x → walkArm-by (listArm-by (recArm? (proj₂ x) (arm? (proj₂ x))) (listOn (proj₂ x) Data.Bool.Properties.≟ true))
-                                     (walkOn (proj₂ x) Data.Bool.Properties.≟ true) (freeOn (proj₂ x) Data.Bool.Properties.≟ true)) (allK U)
+                                     (walkOn (proj₂ x) Data.Bool.Properties.≟ true) (treeOn (proj₂ x) Data.Bool.Properties.≟ true)) (allK U)
