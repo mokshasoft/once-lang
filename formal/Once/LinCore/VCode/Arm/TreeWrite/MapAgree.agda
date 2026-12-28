@@ -118,7 +118,7 @@ module MA {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (C : CR.CovR U ncty G x) (nilS : normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just (CR.CovR.z C))
           (nodeT : normal ds′ alg (envOf E) (sv-inr (proj₁ (layIn G 0))) ≡ just (CR.CovR.c C))
           (nA : NotFn (μt (Kone ⊕f G))) (e : MV E) where
-  open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nilS nodeT nA e using (T; module CoreAt; nth-fieldAt)
+  open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nilS nodeT nA e using (T; module CoreAt; nth-fieldAt; map-mt)
   open CR.CovR C using (fG; kids; fs; p; qs; kE; kidV; nz)
   open Lowering U ncty using (module TreeWrite; fieldAt)
   open MS U ncty x (wCT G) p qs fs G kE using (kid-has; kid-src)
@@ -143,13 +143,13 @@ module MA {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     in subst (λ w → AgP (mmu i (minl mone)) (er w)) (sym q) agp-nil
 
   -- the answer's child slot `j`: erased, the layer of answers' at the variable of its field, `src j`
-  mk : ∀ i pv n j q → nth (slots fG (CoreAt.p′ i pv n)) j ≡ just (sk q)
+  mk : ∀ i pv n j q → nth (slots fG (CoreAt.p′ i pv n (map-mt refl i pv n))) j ≡ just (sk q)
      → Σ ℕ λ j₁ → Σ (MV T) λ v₁ → (src j ≡ j₁) × (nth (slots fG (yOf fG pv n)) j₁ ≡ just (sk v₁)) × (er q ≡ er v₁)
   mk i pv n j q nb =
-    let lt = subst (j <_) (sym (fmts-len (CoreAt.FM i pv n))) (nth-len (slots fG (CoreAt.p′ i pv n)) nb)
-        kj = trans (kid-has j) (sk-kid fG 0 (CoreAt.p′ i pv n) nb)
+    let lt = subst (j <_) (sym (fmts-len (CoreAt.FM i pv n (map-mt refl i pv n)))) (nth-len (slots fG (CoreAt.p′ i pv n (map-mt refl i pv n))) nb)
+        kj = trans (kid-has j) (sk-kid fG 0 (CoreAt.p′ i pv n (map-mt refl i pv n)) nb)
         fv = kid-src kidV (has-∈ (p ∷ qs) j kj)
-        mem = mtvar (subst (λ e′ → Mt (CoreAt.σc i pv n) e′ T q) fv (fmts-nth (CoreAt.FM i pv n) (nth-fieldAt fs j lt) nb))
+        mem = mtvar (subst (λ e′ → Mt (CoreAt.σc i pv n (map-mt refl i pv n)) e′ T q) fv (fmts-nth (CoreAt.FM i pv n (map-mt refl i pv n)) (nth-fieldAt fs j lt) nb))
         (j₁ , e₁ , v₁ , ny₁ , dv₁) = kid-entry fG 0 (yOf fG pv n) mem
     in j₁ , v₁ , e₁ , ny₁ , dv₁
 
@@ -158,4 +158,4 @@ module MA {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
   -- ★★ the map's answer: of the walked tree's shape, its children moved
   run-agP : ∀ (v : MV T) n → AgP v (er (RecOutW.w (map-run v n)))
-  run-agP = ARm.Run.run-agP nil-ag (λ i pv n → proj₁ (CoreAt.NM i pv n)) CoreAt.p′ CoreAt.wEq mk
+  run-agP = ARm.Run.run-agP nil-ag (λ i pv n → proj₁ (CoreAt.NM i pv n (map-mt refl i pv n))) (λ i pv n → CoreAt.p′ i pv n (map-mt refl i pv n)) (λ i pv n → CoreAt.wEq i pv n (map-mt refl i pv n)) mk

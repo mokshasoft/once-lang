@@ -107,7 +107,7 @@ module MN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (C : CR.CovR U ncty G x) (nilS : normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just (CR.CovR.z C))
           (nodeT : normal ds′ alg (envOf E) (sv-inr (proj₁ (layIn G 0))) ≡ just (CR.CovR.c C))
           (nA : NotFn (μt (Kone ⊕f G))) (e : MV E) where
-  open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nilS nodeT nA e using (T; wC; nE; mapCode; ansOf; module CoreAt; nth-fieldAt; module At)
+  open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nilS nodeT nA e using (T; wC; nE; mapCode; ansOf; module CoreAt; nth-fieldAt; module At; map-mt)
   open Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty C using (src; module RPm; mvs; srcIn)
   open CR.CovR C using (fG; kids; fs; p; qs; kE; kidV)
   open Lowering U ncty using (module TreeWrite; module TreeNames; cellOff; fieldAt)
@@ -140,12 +140,12 @@ module MN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
     module NodeW {i} {pv : MV (LF∙ G T)} {wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : Rel.At {FS} U wordOf hp₀ (place θ i) 0 (ordW wp)) (nv : ℕ)
                  (h : HeapLocation → Maybe W) where
-      open CoreAt i pv nv using (σc; p′; wEq; FM; wslot)
+      open CoreAt i pv nv (map-mt refl i pv nv) using (σc; p′; wEq; FM; wslot)
       open NF i pv nv using (mtvar; notKid)
       open Once.LinCore.VCode.Arm.TreeWrite.MapCellFacts.MN.AtN fmt ans bw {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nilS nodeT nA e
              lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL waitL nodeC wcode c″ goE plW S θ hp₀ al₀ using (module NodeP)
       open NodeP vvp at nv using (wrs-mem)
-      wok = At.OkAt.wok lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL waitL nodeC wcode c″ goE plW S θ hp₀ al₀ vvp at nv
+      wok = At.OkAt.wok lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL waitL nodeC wcode c″ goE plW (map-mt refl) S θ hp₀ al₀ vvp at nv (map-mt refl i pv nv)
 
       ok₀ = wok changed (λ m → m)
       c = place θ i
@@ -242,5 +242,5 @@ module MN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         res = subst (λ w → VV R (RPm.relabP (mmu i (minr pv)) (er w)) (treeW θ (mmu i (minr pv)) ∷ [])) (sym wEq) cell
 
     -- ★★ the node's write: the answer's node
-    mnode : At.MNode lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL waitL nodeC wcode c″ goE plW S θ hp₀ al₀
+    mnode : At.MNode lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL waitL nodeC wcode c″ goE plW (map-mt refl) S θ hp₀ al₀
     mnode vvp at nv h tv hE kidsV = NodeW.Cell.res vvp at nv h tv hE kidsV

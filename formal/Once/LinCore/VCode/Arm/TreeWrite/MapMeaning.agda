@@ -56,7 +56,7 @@ open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minl; minr; mone; mbase; wsz)
 open import Once.LinCore.Events.Semantics fmt ans bw using (cnt; er)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-var; normal; envOf; sv-inl; sv-inr; sv-unit)
+open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-var; normal; envOf; sv-inl; sv-inr; sv-unit; sv-in)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layIn; kidsOf; own; module Node)
 open import Once.LinCore.VCode.Arm.TreeWalk.Own fmt ans bw using (has-∈)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; VCode; VIns)
@@ -122,9 +122,9 @@ module MM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (P : List (VFun ℕ))
           {Γ′} (ds′ : Defs Γ′) {E G} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))) (x : ℕ)
           (C : CR.CovR U ncty G x) (nilS : normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just (CR.CovR.z C))
-          (nodeT : normal ds′ alg (envOf E) (sv-inr (proj₁ (layIn G 0))) ≡ just (CR.CovR.c C))
+          {c₀ : SV} (nodeT : normal ds′ alg (envOf E) (sv-inr (proj₁ (layIn G 0))) ≡ just c₀)
           (nA : NotFn (μt (Kone ⊕f G))) (e : MV E) where
-  open CR.CovR C using (fG; kids; fs; p; qs; kE; wE; kidV; ok; nz; cE; fsE)
+  open CR.CovR C using (fG; kids; fs; p; qs; kE; wE; kidV; ok; nz; cE; fsE; y)
   open Lowering U ncty using (module TreeWrite; module TreeNames; cellOff)
   open TreeWrite x (wCT G) p qs fs using (changed; reads; goW; kid)
   open MS U ncty x (wCT G) p qs fs G kE using (rown-ch; mem-changed; word-split; uniq-ch; reads-sub; kid-has; module Placed)
@@ -143,13 +143,23 @@ module MM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   nth-fieldAt (v ∷ vs) zero    _        = refl
   nth-fieldAt (v ∷ vs) (suc j) (s≤s lt) = nth-fieldAt vs j lt
 
-  -- ★ the core's answer at a node: a node, its layer each field's term's (`MapRun.map-node-mt` at `cE`)
-  module CoreAt (i : Id) (pv : MV (LF∙ G (μt (Kone ⊕f G)))) (nv : ℕ) where
-    σc : Asg
-    σc = σT (layInT fG 0 (yOf fG pv nv))
+  -- ★ the symbols at a node, and what its kept node stands for there (a map: every node's, `map-mt`; a prune: a kept
+  -- node's, by its test)
+  σAt : MV (LF∙ G (μt (Kone ⊕f G))) → ℕ → Asg
+  σAt pv nv = σT (layInT fG 0 (yOf fG pv nv))
 
-    NM = Once.LinCore.VCode.Arm.TreeWrite.Shape.mt-node fmt ans bw
-           (subst (λ c′ → Mt σc c′ (μt (Kone ⊕f G)) (RecOutW.w (map-run (mmu i (minr pv)) nv))) cE (map-node-mt i pv nv))
+  KMt : Id → MV (LF∙ G (μt (Kone ⊕f G))) → ℕ → Set
+  KMt i pv nv = Mt (σAt pv nv) (sv-in (sv-inr y)) (μt (Kone ⊕f G)) (RecOutW.w (map-run (mmu i (minr pv)) nv))
+
+  map-mt : c₀ ≡ CR.CovR.c C → ∀ i pv nv → KMt i pv nv
+  map-mt refl i pv nv = subst (λ c′ → Mt (σAt pv nv) c′ (μt (Kone ⊕f G)) (RecOutW.w (map-run (mmu i (minr pv)) nv))) cE (map-node-mt i pv nv)
+
+  -- ★ the core's answer at a node: a node, its layer each field's term's (at `mK`, what its kept node stands for)
+  module CoreAt (i : Id) (pv : MV (LF∙ G (μt (Kone ⊕f G)))) (nv : ℕ) (mK : KMt i pv nv) where
+    σc : Asg
+    σc = σAt pv nv
+
+    NM = Once.LinCore.VCode.Arm.TreeWrite.Shape.mt-node fmt ans bw mK
 
 
     opaque
@@ -228,7 +238,7 @@ module MM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
   module At (lok : LitOK) (oV : OpC) (popL waitL : ℕ) (nodeC : VCode ℕ) (wcode : List (VIns ℕ)) (c″ : ℕ)
             (goE : goW changed (TreeNames.flds x + wC) ≡ just (wcode , c″))
-            (plW : all (λ w → plainE (proj₂ w)) changed ≡ true)
+            (plW : all (λ w → plainE (proj₂ w)) changed ≡ true) (mk : ∀ i pv nv → KMt i pv nv)
             {frm : ℕ} {bl : List (VBlock ℕ)} {st} (S : Setup (mapCode lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL waitL nodeC wcode c″ goE) frm bl st)
             (θ : Id → ℕ) (hp₀ : HeapLocation → Maybe (Rel.W {FS} U wordOf)) (al₀ : AllocState {FS}) where
     open Loop {mapCode lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL waitL nodeC wcode c″ goE} {frm} {bl} {st} S θ hp₀ al₀
@@ -236,9 +246,9 @@ module MM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG (layerSem fG cntM e) using (TV)
 
     -- ★ each changed word: the core's value of its term, at the node block's symbols
-    module OkAt {i} {pv : MV (LF∙ G T)} {wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : Rel.At {FS} U wordOf hp₀ (VRelW.place {FS} U wordOf θ i) 0 (ordW wp)) (nv : ℕ) where
+    module OkAt {i} {pv : MV (LF∙ G T)} {wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : Rel.At {FS} U wordOf hp₀ (VRelW.place {FS} U wordOf θ i) 0 (ordW wp)) (nv : ℕ) (mK : KMt i pv nv) where
       open NodeAt vvp at nv
-      open CoreAt i pv nv
+      open CoreAt i pv nv mK
 
       wok : ∀ (ws′ : List (ℕ × SV)) → (∀ {j e} → (j , e) ∈ ws′ → (j , e) ∈ changed) → WS.WOk ws′
       wok []              inc = WS.w[]
@@ -257,14 +267,14 @@ module MM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     MNode = ∀ {i pv wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : Rel.At {FS} U wordOf hp₀ (VRelW.place {FS} U wordOf θ i) 0 (ordW wp)) nv
               (h : HeapLocation → Maybe (Rel.W {FS} U wordOf)) → TV θ hp₀ al₀ (mmu i (minr pv) , nv)
           → (∀ k → h (Rel.cellLoc {FS} U wordOf (VRelW.place {FS} U wordOf θ i) k)
-                 ≡ NodeAt.WS.wrH vvp at nv hp₀ (NodeAt.WS.wrs vvp at nv (OkAt.wok vvp at nv changed (λ m → m)) ++ NodeAt.WS.mvW vvp at nv (NodeAt.WS.mvI vvp at nv)) (Rel.cellLoc {FS} U wordOf (VRelW.place {FS} U wordOf θ i) k))
+                 ≡ NodeAt.WS.wrH vvp at nv hp₀ (NodeAt.WS.wrs vvp at nv (OkAt.wok vvp at nv (mk i pv nv) changed (λ m → m)) ++ NodeAt.WS.mvW vvp at nv (NodeAt.WS.mvI vvp at nv)) (Rel.cellLoc {FS} U wordOf (VRelW.place {FS} U wordOf θ i) k))
           → All (λ kv → VV (θ , h , al₀) (ansOf kv) (Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ.treeW fmt ans bw {FS} U ncty wordOf ldConst fr P {G} θ (proj₁ kv) ∷ [])) (SM.LayerSem.kidsN (layerSem fG cntM e) pv nv)
           → VV (θ , h , al₀) (ansOf (mmu i (minr pv) , nv)) (Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ.treeW fmt ans bw {FS} U ncty wordOf ldConst fr P {G} θ (mmu i (minr pv)) ∷ [])
 
     -- ★★ what the node's writes mean
     meaning : MNode → Meaning θ ansOf (TV θ hp₀ al₀)
     meaning mnode = record
-      { m-ok    = λ vvp at nv → OkAt.wok vvp at nv changed (λ m → m)
+      { m-ok    = λ {i} {pv} vvp at nv → OkAt.wok vvp at nv (mk i pv nv) changed (λ m → m)
       ; m-bnd   = λ m → let (_ , _ , lt) = mem-changed m
                           in subst (λ w → cellOff wC _ < 1 ⊔ w) (sym (trans (sym (wsz-layIn {G} fG 0)) nE))
                                (off-in (subst (_ <_) (trans (sym (Once.LinCore.VCode.Arm.TreeWrite.MapFields.fields-len fmt ans bw fG 0 _ fsE)) nE) lt))
