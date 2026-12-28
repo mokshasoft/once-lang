@@ -2,12 +2,14 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VCode.Arm.TreeWrite.CopyCode — plan 0.159, the other tree walks, map B28: ★ THE LENT COPY'S FUNCTION
--- (`Lowering.TreeWrite.copyFun`), as `MapCode` for the owned map. The walked node is only read, so a copy slot's child is
--- loaded from its source field (`src`), moved or not: the waits are `CopyWaits.CW.Wait.wts`
--- (`waits-eq`), the first child's hole and load `stepC`; the blocks: the start (0), a node's copy cell and hole (1),
--- the node block (2), each waiting child's push block and the next test (from 3, `wb`), the pop block (the hole
--- filled, the next popped), the take block (the child from its hole), the end (`ret m`), the nil root's (`ret x`).
+-- Once.LinCore.VCode.Arm.TreeWrite.CopyCode — plan 0.159, the other tree walks, map B28 / lent prune L2: ★ THE LENT
+-- COPY'S FUNCTION (`Lowering.TreeWrite.copyMk`: the lent map's `copyFun`, no test; the lent prune's `PruneB.pruneBFun`,
+-- one), as `MapCode` for the owned map. The walked node is only read, so a copy slot's child is loaded from its source
+-- field (`src`), moved or not: the waits are `CopyWaits.CW.Wait.wts` (`waits-eq`), the first child's hole and load
+-- `stepC`; the blocks: the start (0), the tests (from 1; a node's visit `visitB` at 1), a node's copy cell and hole
+-- (`hL`), the node block (`nodeL`), each waiting child's push block and the next test (from `waitL`, `wb`), the pop block
+-- (the hole filled, the next popped), the take block (the child from its hole), the end (`ret m`), the nil root's
+-- (`ret x`), the blocks after (`bmore`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -40,24 +42,34 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr)
 import Once.LinCore.VCode.Arm.TreeWrite.CopyWaits
 
-module CC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (x wC p : ℕ) (qs : List ℕ) (fs : List SV) where
+module CC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (x wC p : ℕ) (qs : List ℕ) (fs : List SV)
+          (tests more : List (VCode ℕ)) where
   open Lowering U ncty using (cellOff; seqI; module TreeNames; module TreeWrite)
   open TreeNames x using (t)
   open TreeWrite x wC p qs fs using (src; off; module CopyD; copyStart; pushAt; pushAddr; m; h)
-  module W = CopyD 1
+  module W = CopyD (suc (length tests))
 
-  popL takeL endL afterL : ℕ
-  popL = W.popL ; takeL = W.takeL ; endL = W.endL ; afterL = W.afterL
+  popL takeL endL afterL nodeL waitL hL : ℕ
+  popL = W.popL ; takeL = W.takeL ; endL = W.endL ; afterL = W.afterL ; nodeL = W.nodeL ; waitL = W.waitL
+  hL = suc (length tests)
 
   -- the first child: its hole the copy's field, the child loaded, the branch
   stepC : VCode ℕ
   stepC = vaddr h m (off p) ⨾ vld x x (off (src p)) ⨾ brt x popL [] 1 []
 
   headC popC takeC endC : VCode ℕ
-  headC = vbumpt m wC ⨾ vst h 0 m ⨾ jmp 2 []
+  headC = vbumpt m wC ⨾ vst h 0 m ⨾ jmp nodeL []
   popC  = vst h 0 x ⨾ vpop h ⨾ brt h endL [] takeL []
   takeC = vld x h 0 ⨾ jmp 1 []
   endC  = vpop m ⨾ vfits ⨾ ret (m ∷ [])
+
+  -- the code a node is visited at: the first test's, else the head's
+  headOr : List (VCode ℕ) → VCode ℕ → VCode ℕ
+  headOr []      c = c
+  headOr (c ∷ _) _ = c
+
+  visitB : VCode ℕ
+  visitB = headOr tests headC
 
   step-eq : W.stepC ≡ stepC
   step-eq = refl
@@ -71,7 +83,7 @@ module CC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
 
   -- the function's blocks, at the node block's code `is`
   blsC : List (VIns ℕ) → List (VBlock ℕ)
-  blsC is = W.blocks copyStart (headC ∷ []) (seqI is W.nextC) endC ++ map (vblock []) (ret (x ∷ []) ∷ [])
+  blsC is = W.blocks copyStart (tests ++ headC ∷ []) (seqI is W.nextC) endC ++ map (vblock []) (ret (x ∷ []) ∷ more)
 
   -- (the load and the push of a waiting child)
   loadW : ℕ → VCode ℕ → VCode ℕ
@@ -102,17 +114,8 @@ module CC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     waits-eq n []        = step-eq
     waits-eq n (q ∷ qs′) = refl
 
-    next-eq : W.nextC ≡ wts 3 qs
-    next-eq = waits-eq 3 qs
-
-    b0 : blockAt bl 0 ≡ just (vblock [] (copyStart 2))
-    b0 = refl
-
-    b1 : blockAt bl 1 ≡ just (vblock [] headC)
-    b1 = refl
-
-    b2 : blockAt bl 2 ≡ just (vblock [] (seqI is W.nextC))
-    b2 = refl
+    next-eq : W.nextC ≡ wts waitL qs
+    next-eq = waits-eq waitL qs
 
     -- ★ each waiting child's push block and the next test, from block `n`
     wb : ∀ n qs′ (pre rest : List (VBlock ℕ))
@@ -132,31 +135,77 @@ module CC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
         Bn = map (vblock []) (W.Apart.blocks t loadW (pushAddr m) n (q ∷ qs′)) ++ rest
 
     private
+      Wt : List (VBlock ℕ)
+      Wt = map (vblock []) (W.Apart.blocks t loadW (pushAddr m) waitL qs)
+
+      hn : List (VBlock ℕ)
+      hn = vblock [] headC ∷ vblock [] (seqI is W.nextC) ∷ []
+
       pre : List (VBlock ℕ)
-      pre = vblock [] (copyStart 2) ∷ vblock [] headC ∷ vblock [] (seqI is W.nextC) ∷ map (vblock []) (W.Apart.blocks t loadW (pushAddr m) 3 qs)
+      pre = vblock [] (copyStart nodeL) ∷ map (vblock []) tests ++ hn
 
       tl : List (VBlock ℕ)
-      tl = vblock [] popC ∷ vblock [] takeC ∷ vblock [] endC ∷ vblock [] (ret (x ∷ [])) ∷ []
+      tl = vblock [] popC ∷ vblock [] takeC ∷ vblock [] endC ∷ vblock [] (ret (x ∷ [])) ∷ map (vblock []) more
 
-      bl-eq : bl ≡ pre ++ tl
-      bl-eq = cong (λ z → vblock [] (copyStart 2) ∷ vblock [] headC ∷ vblock [] (seqI is W.nextC) ∷ z)
-                   (Data.List.Properties.++-assoc (map (vblock []) (W.Apart.blocks t loadW (pushAddr m) 3 qs))
-                      (vblock [] popC ∷ vblock [] takeC ∷ vblock [] endC ∷ []) (vblock [] (ret (x ∷ [])) ∷ []))
+      T3 : List (VBlock ℕ)
+      T3 = vblock [] popC ∷ vblock [] takeC ∷ vblock [] endC ∷ []
 
-    wb3 : WB 3 qs
-    wb3 = wb 3 qs (vblock [] (copyStart 2) ∷ vblock [] headC ∷ vblock [] (seqI is W.nextC) ∷ []) tl bl-eq refl
+      as = Data.List.Properties.++-assoc
+
+      -- (the tests' blocks, then the head's, the node block, the waits, the rest)
+      mid : (map (vblock []) ((tests ++ headC ∷ []) ++ seqI is W.nextC ∷ W.Apart.blocks t loadW (pushAddr m) waitL qs) ++ T3) ++ map (vblock []) (ret (x ∷ []) ∷ more)
+          ≡ map (vblock []) tests ++ hn ++ Wt ++ tl
+      mid = trans (cong (λ z → (map (vblock []) z ++ T3) ++ map (vblock []) (ret (x ∷ []) ∷ more)) (as tests (headC ∷ []) (seqI is W.nextC ∷ W.Apart.blocks t loadW (pushAddr m) waitL qs)))
+           (trans (as (map (vblock []) (tests ++ _)) T3 _)
+              (trans (cong (_++ tl) (Data.List.Properties.map-++ (vblock []) tests (headC ∷ seqI is W.nextC ∷ W.Apart.blocks t loadW (pushAddr m) waitL qs)))
+                (trans (as (map (vblock []) tests) (hn ++ Wt) tl) (cong (map (vblock []) tests ++_) (as hn Wt tl)))))
+
+      bl-eq : bl ≡ pre ++ Wt ++ tl
+      bl-eq = cong (vblock [] (copyStart nodeL) ∷_) (trans mid (sym (as (map (vblock []) tests) hn (Wt ++ tl))))
+
+      pre-len : length pre ≡ waitL
+      pre-len = cong suc (trans (Data.List.Properties.length-++ (map (vblock []) tests))
+                           (trans (cong (_+ 2) (Data.List.Properties.length-map (vblock []) tests)) (Data.Nat.Properties.+-comm (length tests) 2)))
+
+      -- (the tests, then a block's place among the head, node block and waits)
+      at-hn : ∀ k → blockAt bl (suc (length tests + k)) ≡ blockAt (hn ++ Wt ++ tl) k
+      at-hn k = trans (cong (λ b → blockAt b (suc (length tests + k))) bl-eq)
+                  (trans (cong (λ b → blockAt (vblock [] (copyStart nodeL) ∷ b) (suc (length tests + k))) (as (map (vblock []) tests) hn (Wt ++ tl)))
+                    (trans (cong (λ z → blockAt (map (vblock []) tests ++ hn ++ Wt ++ tl) (z + k)) (sym (Data.List.Properties.length-map (vblock []) tests)))
+                      (blockAt-++ (map (vblock []) tests) (hn ++ Wt ++ tl) k)))
+
+      hd : ∀ (ts : List (VCode ℕ)) (rest : List (VBlock ℕ)) → blockAt (map (vblock []) ts ++ vblock [] headC ∷ rest) 0 ≡ just (vblock [] (headOr ts headC))
+      hd []      rest = refl
+      hd (c ∷ _) rest = refl
+
+    b0 : blockAt bl 0 ≡ just (vblock [] (copyStart nodeL))
+    b0 = refl
+
+    -- ★ a node's visit (block 1), its copy's head, the node block
+    b1 : blockAt bl 1 ≡ just (vblock [] visitB)
+    b1 = trans (cong (λ b → blockAt b 1) bl-eq)
+           (trans (cong (λ b → blockAt (vblock [] (copyStart nodeL) ∷ b) 1) (as (map (vblock []) tests) hn (Wt ++ tl))) (hd tests _))
+
+    bh : blockAt bl hL ≡ just (vblock [] headC)
+    bh = trans (cong (λ k → blockAt bl (suc k)) (sym (Data.Nat.Properties.+-identityʳ (length tests)))) (at-hn 0)
+
+    b2 : blockAt bl nodeL ≡ just (vblock [] (seqI is W.nextC))
+    b2 = trans (cong (λ k → blockAt bl (suc k)) (Data.Nat.Properties.+-comm 1 (length tests))) (at-hn 1)
+
+    wbW : WB waitL qs
+    wbW = wb waitL qs pre tl bl-eq pre-len
 
     private
-      pre-len : length pre ≡ 3 + 2 * length qs
-      pre-len = cong (λ z → suc (suc (suc z))) (trans (Data.List.Properties.length-map (vblock []) (W.Apart.blocks t loadW (pushAddr m) 3 qs)) (apart-len 3 qs))
-
-      at : ∀ k → popL + k ≡ length pre + k
-      at k = cong (_+ k) (trans (Data.Nat.Properties.+-identityʳ (3 + 2 * length qs)) (sym pre-len))
+      pw-len : length (pre ++ Wt) ≡ popL
+      pw-len = trans (Data.List.Properties.length-++ pre)
+                 (trans (cong₂ _+_ pre-len (trans (Data.List.Properties.length-map (vblock []) (W.Apart.blocks t loadW (pushAddr m) waitL qs)) (apart-len waitL qs)))
+                        (sym (Data.Nat.Properties.+-identityʳ (waitL + 2 * length qs))))
 
       at′ : ∀ k → blockAt bl (popL + k) ≡ blockAt tl k
-      at′ k = trans (cong (λ b → blockAt b (popL + k)) bl-eq) (trans (cong (blockAt (pre ++ tl)) (at k)) (blockAt-++ pre tl k))
+      at′ k = trans (cong (λ b → blockAt b (popL + k)) (trans bl-eq (sym (as pre Wt tl))))
+                (trans (cong (λ z → blockAt ((pre ++ Wt) ++ tl) (z + k)) (sym pw-len)) (blockAt-++ (pre ++ Wt) tl k))
 
-    -- ★ the pop block, the take block, the end, the nil root's
+    -- ★ the pop block, the take block, the end, the nil root's, the blocks after
     bp : blockAt bl popL ≡ just (vblock [] popC)
     bp = trans (cong (blockAt bl) (sym (Data.Nat.Properties.+-identityʳ popL))) (at′ 0)
 
@@ -168,3 +217,10 @@ module CC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
 
     ba : blockAt bl afterL ≡ just (vblock [] (ret (x ∷ [])))
     ba = trans (cong (blockAt bl) (trans (cong suc (sym (Data.Nat.Properties.+-suc popL 1))) (sym (Data.Nat.Properties.+-suc popL 2)))) (at′ 3)
+
+    bmore : ∀ k → blockAt bl (suc afterL + k) ≡ blockAt (map (vblock []) more) k
+    bmore k = trans (cong (blockAt bl) E) (at′ (4 + k))
+      where
+        E : suc afterL + k ≡ popL + (4 + k)
+        E = trans (cong (λ z → suc (suc (suc z)) + k) (Data.Nat.Properties.+-comm popL 1))
+              (trans (cong (_+ k) (Data.Nat.Properties.+-comm 4 popL)) (Data.Nat.Properties.+-assoc popL 4 k))
