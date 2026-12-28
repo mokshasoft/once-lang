@@ -116,7 +116,7 @@ module MA {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (P : List (VFun ℕ))
           {Γ′} (ds′ : Defs Γ′) {E G} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))) (x : ℕ)
           (C : CR.CovR U ncty G x) (nilS : normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just (CR.CovR.z C))
-          (nodeT : normal ds′ alg (envOf E) (sv-inr (proj₁ (layIn G 0))) ≡ just (CR.CovR.c C))
+          {c₀ : SV} (nodeT : normal ds′ alg (envOf E) (sv-inr (proj₁ (layIn G 0))) ≡ just c₀)
           (nA : NotFn (μt (Kone ⊕f G))) (e : MV E) where
   open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nilS nodeT nA e using (T; KMt; module CoreAt; nth-fieldAt; map-mt)
   open CR.CovR C using (fG; kids; fs; p; qs; kE; kidV; nz)
@@ -167,5 +167,5 @@ module MA {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     run-agC side = ARc.RunC.run-agP nil-ag (λ i pv n → nodeF i pv n (side i pv n))
 
   -- ★★ the map's answer: of the walked tree's shape, its children moved (every node kept)
-  run-agP : ∀ (v : MV T) n → Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP.AgP fmt ans bw fG src (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) v (er (RecOutW.w (map-run v n)))
-  run-agP = Cut.run-agC (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) (λ i pv n → inj₁ (map-mt refl i pv n))
+  run-agP : c₀ ≡ CR.CovR.c C → ∀ (v : MV T) n → Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP.AgP fmt ans bw fG src (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) v (er (RecOutW.w (map-run v n)))
+  run-agP ce = Cut.run-agC (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) (λ i pv n → inj₁ (map-mt ce i pv n))

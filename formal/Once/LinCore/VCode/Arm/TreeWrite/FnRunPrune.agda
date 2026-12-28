@@ -4,7 +4,8 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Arm.TreeWrite.FnRunPrune — plan 0.159, the other tree walks, prune B P1c: ★ THE OWNED PRUNE'S
 -- RUN AT ITS NAME, stated (`PruneFnRun`): a covered owned prune (`CoverPrune.CP.CovP`) whose writes and test are plain,
--- its name finding the prune's function (`Lowering.TreeWrite.Prune.pruneFun`), runs as the core does
+-- its first child's field the word after the tag (`offP`, decided at the land), its name finding the prune's function
+-- (`Lowering.TreeWrite.Prune.pruneFun`), runs as the core does
 -- (`Sim.Step.TreeCall.TCall.TreeFnRun` at `orunP`). The core's run is the map's (`TreeWrite.CoreRun.MapRun.map-run`:
 -- any node's normal form, here the test's `sv-cond`). The statement is the land's (`Shape.PruneLands`); its proof the
 -- loop's (prune B P2, P3).
@@ -72,6 +73,7 @@ module FRP {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   PruneFnRun =
     ∀ {Γ′} {ds′ : Defs Γ′} {E G} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))}
       (C : CovP ds′ G alg (wsz E)) (nA : NotFn (μt (Kone ⊕f G))) (j : ℕ) → PlP C
+    → Lowering.cellOff U ncty (wCT G) (CovP.p C) ≡ Data.Nat.suc (CovP.p C)
     → findFn Pv (e-fn (nameOf j))
       ≡ just (TreeWrite.Prune.pruneFun (wsz E) (wCT G) (CovP.p C) (CovP.qs C) (CovP.fs C) (CovP.t C) (CovP.inr C) j (upTo (wsz E) ++ wsz E ∷ [])
                 (CovP.rs C) (CovP.rg C) (CovP.ts C) (CovP.g C) (CovP.is C , CovP.fr C))

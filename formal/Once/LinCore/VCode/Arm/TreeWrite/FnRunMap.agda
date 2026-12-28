@@ -178,7 +178,7 @@ module FRM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         open TCs fG using (cs)
 
         w = RecOutW.w (orunT C nA e v n)
-        AG = Once.LinCore.VCode.Arm.TreeWrite.MapAgree.MA.run-agP fmt ans bw {FS} U ncty wordOf ldConst fr Pv ds′ pa alg (wsz E) (CR.ofN U ncty C) (CN.CovN.nilS C) (CN.CovN.nodeT C) nA e v n
+        AG = Once.LinCore.VCode.Arm.TreeWrite.MapAgree.MA.run-agP fmt ans bw {FS} U ncty wordOf ldConst fr Pv ds′ pa alg (wsz E) (CR.ofN U ncty C) (CN.CovN.nilS C) (CN.CovN.nodeT C) nA e refl v n
 
         -- ★ the walked tree at the answer's names: each child slot at the walked child it holds; its nodes the walked nodes, reordered
         u = RPm.relabP v (er w)
