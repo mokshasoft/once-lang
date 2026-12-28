@@ -136,6 +136,10 @@ module PC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     null : W
     null = SV-Tag nullTag
 
+    -- (the cut block, as the body names it and as the cut's run does)
+    cutE : cutB ≡ CC.cutC
+    cutE = refl
+
     hlt : h < flds
     hlt = s≤s (Data.Nat.Properties.≤-refl {5 + x})
 
@@ -302,7 +306,7 @@ module PC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                 (m-cut i pv nv gd sdc (hpOf m₃) (record al₀ { freed = Freed.f-M fd }))
         σ₀ σ₁ σ₂ σ₃ σ₄ : VState
         σ₀ = vstate frm bl testC e₀ m st
-        σ₁ = vstate frm bl cutB e₁ m₁ st
+        σ₁ = vstate frm bl CC.cutC e₁ m₁ st
         σ₂ = vstate frm bl FA′.startC e₂ m₂ st
         σ₃ = vstate frm bl (jmp popL []) e₃ m₃ st
         σ₄ = vstate frm bl popC e₃ m₃ st
@@ -310,18 +314,27 @@ module PC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         NS = KT.N T₁ + (3 + (FR.FOut.N FO + 1))
         T1 : Tr 1 σ₃
         T1 = tr-step (λ _ → Data.Unit.Base.tt) (subst (Tr 0) (sym J) (λ _ ()))
+        R1 : stepsS P (KT.N T₁) σ₀ ≡ σ₁
+        R1 = subst (λ c → stepsS P (KT.N T₁) σ₀ ≡ vstate frm bl c e₁ m₁ st) cutE (KT.run T₁)
+        R2 : stepsS P 3 σ₁ ≡ σ₂
+        R2 = CC.COut.run C₂
+        R3 : stepsS P (FR.FOut.N FO) σ₂ ≡ σ₃
+        R3 = FR.FOut.run FO
+        RUN : stepsS P NS σ₀ ≡ σ₄
+        RUN = steps-∘ (KT.N T₁) (3 + (FR.FOut.N FO + 1)) σ₀ σ₁ σ₄ R1 (steps-∘ 3 (FR.FOut.N FO + 1) σ₁ σ₂ σ₄ R2
+                (steps-∘ (FR.FOut.N FO) 1 σ₂ σ₃ σ₄ R3 (step+ 0 σ₃ σ₄ J refl)))
+        TRR : Tr NS σ₀
+        TRR = tr-∘ (KT.N T₁) (3 + (FR.FOut.N FO + 1)) σ₀ σ₁ R1 (KT.tr T₁) (tr-∘ 3 (FR.FOut.N FO + 1) σ₁ σ₂ R2 (CC.COut.tr C₂)
+                (tr-∘ (FR.FOut.N FO) 1 σ₂ σ₃ R3 (FR.FOut.tr FO) T1))
+        KE : ∀ y → y < flds → ¬ y ≡ t → ¬ y ≡ x → ¬ y ≡ h → ¬ y ≡ l → ¬ y ≡ r → e₃ y ≡ e₀ y
+        KE y lt nt nx nh nl nr = trans (FR.FOut.keep FO y nx nl nr) (trans (set-miss e₁ t null y nt) (KT.keepE T₁ y lt))
+        OFF : ∀ hl → ¬ hl ∈ (hl₀ ∷ []) → ¬ ref-of {FS} hl ∈ map θ (cs v) → hpOf m₃ hl ≡ hpOf m hl
+        OFF hl nh nr = trans (Freed.f-miss fd hl (apartT (ref-of {FS} hl) nr))
+                         (trans (CC.COut.heap C₂ hl) (trans (wh-miss (hpOf m₁) _ null hl (λ e → nh (here (sym (trans holeE e))))) (heap₁ hl)))
+        LOG : LocState.ev-log (Mem.loc m₃) ≡ LocState.ev-log (Mem.loc m)
+        LOG = trans (Freed.f-log fd) (trans (CC.COut.log C₂) (Kept.k-log (KT.kept T₁)))
         res : Out testC e₀ m M rs (hl₀ ∷ []) (cs v) (λ hp M′ → (hp hl₀ ≡ just (ansW vn)) × AnsV hp M′ vn)
         res = record
-          { N = NS ; e′ = e₃ ; m′ = m₃
-          ; run = steps-∘ (KT.N T₁) (3 + (FR.FOut.N FO + 1)) σ₀ σ₁ σ₄ (KT.run T₁) (steps-∘ 3 (FR.FOut.N FO + 1) σ₁ σ₂ σ₄ (CC.COut.run C₂)
-                    (steps-∘ (FR.FOut.N FO) 1 σ₂ σ₃ σ₄ (FR.FOut.run FO) (step+ 0 σ₃ σ₄ J refl)))
-          ; keepE = λ y lt nt nx nh nl nr → trans (FR.FOut.keep FO y nx nl nr) (trans (set-miss e₁ t null y nt) (KT.keepE T₁ y lt))
-          ; M′ = Freed.f-M fd
+          { N = NS ; e′ = e₃ ; m′ = m₃ ; run = RUN ; keepE = KE ; M′ = Freed.f-M fd
           ; mM = λ y ny → trans (Freed.f-M-miss fd y (apartT y ny)) (FZ y)
-          ; off = λ hl nh nr → trans (Freed.f-miss fd hl (apartT (ref-of {FS} hl) nr))
-                                 (trans (CC.COut.heap C₂ hl) (trans (wh-miss (hpOf m₁) _ null hl (λ e → nh (here (sym (trans holeE e))))) (heap₁ hl)))
-          ; got = GOT , ANS
-          ; stk = FR.FOut.stk FO
-          ; log = trans (Freed.f-log fd) (trans (CC.COut.log C₂) (Kept.k-log (KT.kept T₁)))
-          ; tr = tr-∘ (KT.N T₁) (3 + (FR.FOut.N FO + 1)) σ₀ σ₁ (KT.run T₁) (KT.tr T₁) (tr-∘ 3 (FR.FOut.N FO + 1) σ₁ σ₂ (CC.COut.run C₂) (CC.COut.tr C₂)
-                   (tr-∘ (FR.FOut.N FO) 1 σ₂ σ₃ (FR.FOut.run FO) (FR.FOut.tr FO) T1)) }
+          ; off = OFF ; got = GOT , ANS ; stk = FR.FOut.stk FO ; log = LOG ; tr = TRR }
