@@ -158,7 +158,7 @@ module FW {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
             (size : ∀ y → AllocState.block-size a₀ y ≡ AllocState.block-size al₀ y)
             (csK : ∀ pv nv → TCs.csL fG fG pv ≡ TCs.css fG (SM.SumSem.kidsN SS pv nv))
             (Ac : ⟦ int ⟧b → Env → Set) (ac-set : ∀ {A} e y w → ¬ y ≡ TreeNames.acc x → Ac A e → Ac A (set e y w))
-            (tsR : Once.LinCore.VCode.Arm.TreeWalk.LoopOwn.LO.TsRun fmt ans bw {FS} U ncty wordOf ldConst fr P {G} es x wC p qs (fr F) (VFun.blocks F) st nodeC Ac)
+            (tsR : Once.LinCore.VCode.Arm.TreeWalk.LoopOwn.LO.TsRun fmt ans bw {FS} U ncty wordOf ldConst fr P {G} es x wC p qs (fr F) (VFun.blocks F) st nodeC Ac 0)
             (entR : EntryRun F st x a₀ M₀ Ac (lit {int} (+ 0))) where
     open TreeNames x using (acc; t; l; r)
     open SM fG using (sz)
@@ -180,7 +180,7 @@ module FW {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     endC = vpop r ⨾ vfreec l r wC ⨾ ret rs
 
     open Once.LinCore.VCode.Arm.TreeWalk.LoopOwn.LO.Loop fmt ans bw {FS} U ncty wordOf ldConst fr P
-           fG SS x wC p qs kE nE wlen offP frm bl st nodeC endC b1 b2 b3 θ hp₀ al₀ a₀ M₀ live size csK Ac ac-set tsR
+           fG SS x wC p qs kE nE wlen offP frm bl st nodeC endC 0 b1 b2 b3 θ hp₀ al₀ a₀ M₀ live size csK Ac ac-set tsR
            using (run-tree; Out; module Out; popC)
 
     -- (the names apart)

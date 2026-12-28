@@ -162,7 +162,7 @@ module FO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     acc-set : ∀ {A} e y w → ¬ y ≡ acc → AccH A e → AccH A (set e y w)
     acc-set e y w ne h = trans (set-miss e y w acc (λ q → ne (sym q))) h
 
-    sum-terms : Once.LinCore.VCode.Arm.TreeWalk.LoopOwn.LO.TsRun fmt ans bw {FS} U ncty wordOf ldConst fr P {G} es x wC p qs frm bl st nodeC AccH
+    sum-terms : Once.LinCore.VCode.Arm.TreeWalk.LoopOwn.LO.TsRun fmt ans bw {FS} U ncty wordOf ldConst fr P {G} es x wC p qs frm bl st nodeC AccH 0
     sum-terms ci H ss sym-ok {ts} V e₀ m {A} ex ea hO hm =
       Once.LinCore.VCode.Arm.TreeWalk.TermsRun.TS.Terms.terms-run fmt ans bw {FS} U ncty wordOf ldConst fr P lok (λ {s′} {x′} {y₀} → oV {s′} {x′} {y₀})
         frm bl st true x wC p qs s addA (proj₂ (layIn G 0)) (kidsOf G 0) ci H ss sym-ok es {ts} V owns plE (TreeNames.flds x + wC)

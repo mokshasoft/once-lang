@@ -178,7 +178,7 @@ module FF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       wlen : wsz (LF∙ G (μt (Kone ⊕f G))) ≡ wC
       wlen = trans (sym (wsz-layIn {G} fG 0)) nE
       nodeC = TreeRead.nextC true 0 wC p qs [] noLeaf []
-      free-terms : Once.LinCore.VCode.Arm.TreeWalk.LoopOwn.LO.TsRun fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} [] 0 wC p qs (fr Fw) (VFun.blocks Fw) stF nodeC (λ _ _ → ⊤)
+      free-terms : Once.LinCore.VCode.Arm.TreeWalk.LoopOwn.LO.TsRun fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} [] 0 wC p qs (fr Fw) (VFun.blocks Fw) stF nodeC (λ _ _ → ⊤) 0
       free-terms ci H ss sym-ok v[] e₁ m ex ea hO hm′ = record
         { N = 0 ; e′ = e₁ ; m′ = m ; run = refl ; hold = tt ; keepE = λ _ _ _ → refl ; kept = kept-refl m hm′ ; stk = λ _ _ → refl ; tr = λ _ () }
       open Walk fG (freeSem fG) 0 wC p qs (CovF.kE C) nE wlen offP Fw nodeC [] refl refl refl refl refl

@@ -1472,7 +1472,9 @@ module Lowering (U : Univ)
     taken []       = nothing
     taken (c ∷ cs) = just (pops (c ∷ cs))
 
-    module D = TreeDown x 0 0 (waiting cs) (λ k → linkK own x wC (vld x x (cellOff wC p) ⨾ k)) asIs x (taken cs) qs leaf
+    -- (at a base label `b`: the prune's in-line free, `TreeWrite.Prune.F`, at its `freeL`)
+    module D′ (b : ℕ) = TreeDown x b 0 (waiting cs) (λ k → linkK own x wC (vld x x (cellOff wC p) ⨾ k)) asIs x (taken cs) qs leaf
+    module D = D′ 0
 
     -- (the null that ends the walk: owned, the link of the first node met, a null too)
     stopK : Bool → VCode ℕ → VCode ℕ
@@ -1645,7 +1647,7 @@ module Lowering (U : Univ)
                                   h (just (λ k → vld x h 0 ⨾ k)) qs noLeaf
       nullL′ rcutL cutL freeL : ℕ
       nullL′ = D.afterL 0 ; rcutL = suc nullL′ ; cutL = suc rcutL ; freeL = suc cutL
-      module F = TreeDown x freeL 0 (inLine wC) (λ k → vst x cellLink l ⨾ vmov l x ⨾ vld x x (off p) ⨾ k) asIs x nothing qs noLeaf
+      module F = TreeRead.D′ true x wC p qs [] noLeaf [] freeL
 
       -- the tests' loads, then the test's code
       tests : List (VIns ℕ) → List (VIns ℕ)
