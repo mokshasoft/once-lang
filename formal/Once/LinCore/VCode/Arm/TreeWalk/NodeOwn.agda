@@ -87,7 +87,8 @@ module NO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   module Node (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp)
               (x wC p : ℕ) (qs : List ℕ)
               -- the carried part (the sum's accumulator, `TermsRun.TS.Out.AccH`; none, a walk with no terms), kept off it
-              (Ac : ⟦ int ⟧b → Env → Set) (ac-set : ∀ {A} e y w → ¬ y ≡ TreeNames.acc x → Ac A e → Ac A (set e y w))
+              -- (kept by the walk's own writes: the node's word and the link)
+              (Ac : ⟦ int ⟧b → Env → Set) (ac-x : ∀ {A} e w → Ac A e → Ac A (set e x w)) (ac-l : ∀ {A} e w → Ac A e → Ac A (set e (TreeNames.l x) w))
               -- (the walk's base label: 0 for a function's walk, the prune's free its `freeL`)
               (b : ℕ) where
     open TreeNames x using (acc; flds; l)
@@ -236,7 +237,7 @@ module NO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         XE : e₅ x ≡ just (treeW θ vp)
         XE = set-hit e₄ x w
         ACC : Ac (accT ts A) e₅
-        ACC = ac-set e₄ x w x≢acc (ac-set e₁ l (cellPtr ci) l≢acc (TsOut.hold O1))
+        ACC = ac-x e₄ w (ac-l e₁ (cellPtr ci) (TsOut.hold O1))
         LE : e₅ l ≡ just (cellPtr ci)
         LE = trans (set-miss e₄ x w l l≢x) (set-hit e₁ l (cellPtr ci))
         KEEP : ∀ y → y < flds → ¬ y ≡ acc → ¬ y ≡ x → ¬ y ≡ l → e₅ y ≡ e₀ y

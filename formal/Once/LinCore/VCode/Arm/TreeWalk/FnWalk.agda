@@ -179,9 +179,6 @@ module FW {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     endC : VCode ℕ
     endC = vpop r ⨾ vfreec l r wC ⨾ ret rs
 
-    open Once.LinCore.VCode.Arm.TreeWalk.LoopOwn.LO.Loop fmt ans bw {FS} U ncty wordOf ldConst fr P
-           fG SS x wC p qs kE nE wlen offP frm bl st nodeC endC 0 b1 b2 b3 θ hp₀ al₀ a₀ M₀ live size csK Ac ac-set tsR
-           using (run-tree; Out; module Out; popC)
 
     -- (the names apart)
     acc≢x : ¬ acc ≡ x
@@ -201,6 +198,10 @@ module FW {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
     acc≢r : ¬ acc ≡ r
     acc≢r q = Data.Nat.Properties.<-irrefl (sym q) (Data.Nat.Properties.+-monoˡ-< x {2} {4} (Data.Nat.s≤s (Data.Nat.s≤s (Data.Nat.s≤s Data.Nat.z≤n))))
+
+    open Once.LinCore.VCode.Arm.TreeWalk.LoopOwn.LO.Loop fmt ans bw {FS} U ncty wordOf ldConst fr P
+           fG SS x wC p qs kE nE wlen offP frm bl st nodeC endC 0 b1 b2 b3 θ hp₀ al₀ a₀ M₀ live size csK Ac (λ e w → ac-set e x w (λ q → acc≢x (sym q))) (λ e w → ac-set e l w (λ q → acc≢l (sym q))) tsR
+           using (run-tree; Out; module Out; popC)
 
     -- the sum's start: the literal 0
     A₀ : Word

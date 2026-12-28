@@ -187,7 +187,7 @@ module LO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               (csK : ∀ pv nv → TCs.csL fG fG pv ≡ TCs.css fG (SM.SumSem.kidsN SS pv nv))
               -- the carried part (`NodeOwn.NO.Node`'s) and the node's terms' run at it (the sum's `TermsRun.terms-run`
               -- at the accumulator; a walk with no terms `terms-nil`)
-              (Ac : ⟦ int ⟧b → Env → Set) (ac-set : ∀ {A} e y w → ¬ y ≡ TreeNames.acc x → Ac A e → Ac A (set e y w))
+              (Ac : ⟦ int ⟧b → Env → Set) (ac-x : ∀ {A} e w → Ac A e → Ac A (set e x w)) (ac-l : ∀ {A} e w → Ac A e → Ac A (set e (TreeNames.l x) w))
               (tsR : TsRun {G} es x wC p qs frm bl st nodeC Ac b) where
     open TreeNames x using (acc; flds; l)
     open SM fG using (sz; szL; szs)
@@ -201,7 +201,7 @@ module LO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG (SM.layerOf fG SS) using (TV)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF.At fmt ans bw {FS} U ncty wordOf ldConst fr P fG (SM.layerOf fG SS) θ hp₀ al₀ wC nE using (module Node)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeOwn.NO.Node fmt ans bw {FS} U ncty wordOf ldConst fr P {G}
-           frm bl st x wC p qs Ac ac-set b using (NOut; module NOut; node-own)
+           frm bl st x wC p qs Ac ac-x ac-l b using (NOut; module NOut; node-own)
 
     popC : VCode ℕ
     popC = vpop x ⨾ brt x (eLo x wC p qs b) [] (hLo x wC p qs b) []
@@ -421,7 +421,7 @@ module LO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         U1 = uniq-sub θ (cs v ++ V) (css L) U0 (perm4 (cs v) (css L) V)
         IH1 : Out nodeC e₁ m₁ A (ansW (v , nv)) (stkW θ L ++ rs) V (cs v)
         IH1 = rt (v , nv) (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (sz v) (szs L)) le) tv e₁ m₁ A (stkW θ L ++ rs) V U1
-                (set-hit e₀ x w) (ac-set e₀ x w (λ q → acc≢x (sym q)) ea) nA (subst (LW θ V) (sym (set-miss e₀ x w l l≢x)) lw)
+                (set-hit e₀ x w) (ac-x e₀ w ea) nA (subst (LW θ V) (sym (set-miss e₀ x w l l≢x)) lw)
                 (λ hl a → trans (HS hl) (hv hl a)) (chain-eq θ V HS ch) (proj₁ (proj₂ PR))
         V₁ : List Id
         V₁ = Out.Wv IH1 ++ V
