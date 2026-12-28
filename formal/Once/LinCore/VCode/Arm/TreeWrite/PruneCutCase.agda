@@ -150,6 +150,109 @@ module PC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     cwE : cellW lay-null (wsz (LF∙ (Kone ⊕f G) T)) ≡ wC
     cwE = trans (cong (1 ⊔_) wlen) (Data.Nat.Properties.m≤n⇒m⊔n≡n wC≥1)
 
+    -- ★ A WHOLE TREE FREED IN LINE, from the free's first block to the pop: at a memory where the tree's blocks are as
+    -- the walk began and unmarked, its word in `x` (a cut node's, after its null; the root's cut, after `m`'s)
+    module FreeAt (a₀ : AllocState {FS}) (size : ∀ y → AllocState.block-size a₀ y ≡ AllocState.block-size al₀ y)
+                  (nxt : AllocState.next-heap-ref a₀ ≡ AllocState.next-heap-ref al₀) where
+      record FreeIn : Set where
+        field
+          i   : Id
+          pv  : MV (LF∙ G T)
+          nv  : ℕ
+          wp  : List W
+          vvp : VV (θ , hp₀ , al₀) pv wp
+          at  : At hp₀ (place θ i) 0 (ordW wp)
+          lb  : LiveB al₀ (θ i) (cellW lay-null (wsz (LF∙ (Kone ⊕f G) T)))
+          U0  : Unique (map θ (cs (mmu i (minr pv))))
+          M   : ℕ → Bool
+          mf  : All (λ b → M b ≡ false) (map θ (cs (mmu i (minr pv))))
+          rs  : List W
+          e₂  : Env
+          m₂  : Mem
+          al₂ : Mem.alloc m₂ ≡ record (enterN (length rs) a₀) { freed = M }
+          h₂-tree : ∀ hl → ref-of {FS} hl ∈ map θ (cs (mmu i (minr pv))) → hpOf m₂ hl ≡ hp₀ hl
+          ex₂ : e₂ x ≡ just (treeW θ (mmu i (minr pv)))
+          St₂ : Stk a₀ M rs m₂
+
+      module Free (I : FreeIn) where
+        open FreeIn I
+        v : MV T
+        v = mmu i (minr pv)
+        tv : TV θ hp₀ al₀ (v , nv)
+        tv = vcons vvp at lb
+        h₂ : Heap
+        h₂ = hpOf m₂
+        -- (the tree's placed ids its nodes)
+        inCs : ∀ j → 1 ≤ Once.LinCore.Events.Semantics.cnt fmt ans bw v j → 1 ≤ θ j → θ j ∈ map θ (cs v)
+        inCs j c1 t1 = MP.∈-map⁺ θ (subst (j ∈_) (sym (Once.LinCore.VCode.Arm.TreeWalk.ChainFree.CF.cs-tids fmt ans bw {FS} U ncty wordOf ldConst fr P fG v))
+                                     (Once.LinCore.VCode.Arm.Recursion.KidCells.KC.cnt-tids fmt ans bw {FS} U ncty wordOf ldConst fr P fG tv j c1 t1))
+        tidsCs : ∀ {b} → b ∈ map θ (tids v) → b ∈ map θ (cs v)
+        tidsCs {b} bm = subst (λ X → b ∈ map θ X) (sym (Once.LinCore.VCode.Arm.TreeWalk.ChainFree.CF.cs-tids fmt ans bw {FS} U ncty wordOf ldConst fr P fG v)) bm
+        -- ★ the tree at the heap and the marks the free finds
+        alc : AllocState {FS}
+        alc = record al₀ { freed = M }
+        tvc : TV θ h₂ alc (v , nv)
+        tvc = vv-at (λ j c1 t1 → let bm = inCs j c1 t1 in record
+                       { h-at = λ hl e → h₂-tree hl (subst (_∈ map θ (cs v)) (sym e) bm)
+                       ; s-at = refl
+                       ; f-at = λ _ → Data.List.Relation.Unary.All.lookup mf bm
+                       ; n-at = λ z → z }) tv
+        -- ★ its cells, live there
+        live₀ : All (λ j → LiveB al₀ (θ j) (cellW lay-null (wsz (LF∙ (Kone ⊕f G) T)))) (tids v)
+        live₀ = vv-tlive tv
+        SM′ : serials (map (place θ) (tids v)) ≡ map θ (tids v)
+        SM′ = Once.LinCore.VCode.Arm.TreeWalk.ChainFree.CF.ser-map fmt ans bw {FS} U ncty wordOf ldConst fr P θ (tids v)
+        NX : AllocState.next-heap-ref (Mem.alloc m₂) ≡ AllocState.next-heap-ref al₀
+        NX = trans (cong AllocState.next-heap-ref al₂) (trans (next-enterN (length rs) a₀) nxt)
+        BS : ∀ y → AllocState.block-size (Mem.alloc m₂) y ≡ AllocState.block-size al₀ y
+        BS y = trans (cong (λ a → AllocState.block-size a y) al₂) (trans (size-enterN {G} (length rs) a₀ y) (size y))
+        FZ : ∀ y → AllocState.freed (Mem.alloc m₂) y ≡ M y
+        FZ y = cong (λ a → AllocState.freed a y) al₂
+        cutCells : Cells wC (Mem.alloc m₂) (map (place θ) (tids v))
+        cutCells = record
+          { c-live  = subst (All _) (sym SM′) (Data.List.Relation.Unary.All.Properties.map⁺
+                        (Data.List.Relation.Unary.All.tabulate (λ {j} jm → let lv = Data.List.Relation.Unary.All.lookup live₀ jm in
+                           trans (BS (θ j)) (trans (proj₁ (proj₂ lv)) cwE)
+                         , trans (FZ (θ j)) (Data.List.Relation.Unary.All.lookup mf (tidsCs (MP.∈-map⁺ θ jm))))))
+          ; c-pos   = wC≥1
+          ; c-uniq  = subst Unique (sym SM′) (subst (λ X → Unique (map θ X)) (Once.LinCore.VCode.Arm.TreeWalk.ChainFree.CF.cs-tids fmt ans bw {FS} U ncty wordOf ldConst fr P fG v) U0)
+          ; c-below = subst (All _) (sym SM′) (Data.List.Relation.Unary.All.Properties.map⁺
+                        (Data.List.Relation.Unary.All.tabulate (λ {j} jm → subst (θ j <_) (sym NX) (proj₁ (proj₂ (proj₂ (Data.List.Relation.Unary.All.lookup live₀ jm)))))))
+          }
+        -- (a block apart from the tree's, as the free reads it)
+        apartT : ∀ (y : ℕ) → ¬ y ∈ map θ (cs v) → All (λ b → ¬ y ≡ b) (serials (map (place θ) (tids v)))
+        apartT y ny = subst (All _) (sym SM′) (Data.List.Relation.Unary.All.tabulate (λ {b} bm e → ny (tidsCs (subst (_∈ map θ (tids v)) (sym e) bm))))
+
+        -- ★ the free, in line, then the jump to the pop
+        module FR = FA′.Run θ h₂ alc a₀ M (λ y e → e) size (λ pv′ nv′ → KC.csL-kids fG noAns (λ _ _ n → n) mone fG pv′ nv′) e₂ (treeW θ v)
+        opaque
+          FO : FR.FOut rs m₂ v
+          FO = FR.free-at i pv nv tvc m₂ rs ex₂ refl (λ _ → refl) St₂ cutCells
+        m₃ : Mem
+        m₃ = FR.FOut.m′ FO
+        e₃ : Env
+        e₃ = FR.FOut.e′ FO
+        fd : Freed m₂ m₃ (map (place θ) (tids v))
+        fd = FR.FOut.fd FO
+        keep₃ : ∀ y → ¬ y ≡ x → ¬ y ≡ l → ¬ y ≡ r → e₃ y ≡ e₂ y
+        keep₃ = FR.FOut.keep FO
+        stk₃ : Stk a₀ (Freed.f-M fd) rs m₃
+        stk₃ = FR.FOut.stk FO
+        J : stepS P (vstate frm bl (jmp popL []) e₃ m₃ st) ≡ vstate frm bl popC e₃ m₃ st
+        J = jmp-step frm bl st popL [] e₃ m₃ bp refl (Freed.f-hlt fd)
+        σ₂ σ₃ σ₄ : VState
+        σ₂ = vstate frm bl FA′.startC e₂ m₂ st
+        σ₃ = vstate frm bl (jmp popL []) e₃ m₃ st
+        σ₄ = vstate frm bl popC e₃ m₃ st
+        T1 : Tr 1 σ₃
+        T1 = tr-step (λ _ → Data.Unit.Base.tt) (subst (Tr 0) (sym J) (λ _ ()))
+        NF : ℕ
+        NF = FR.FOut.N FO + 1
+        RUNF : stepsS P NF σ₂ ≡ σ₄
+        RUNF = steps-∘ (FR.FOut.N FO) 1 σ₂ σ₃ σ₄ (FR.FOut.run FO) (step+ 0 σ₃ σ₄ J refl)
+        TRF : Tr NF σ₂
+        TRF = tr-∘ (FR.FOut.N FO) 1 σ₂ σ₃ (FR.FOut.run FO) (FR.FOut.tr FO) T1
+
     module At (θ′ : Id → ℕ) {B : LTy} (ansOf : MV T × ℕ → MV B) (ansW : MV T × ℕ → W) (Good : MV T × ℕ → Set)
               (Mn : Once.LinCore.VCode.Arm.TreeWrite.PruneMean.PM.Mean.PMeaning fmt ans bw {FS} U ncty wordOf ldConst fr P
                       C frm bl st θ hp₀ al₀ tst inr θ′ ansOf ansW Good)
@@ -159,6 +262,7 @@ module PC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       open Once.LinCore.VCode.Arm.TreeWrite.PruneMean.PM.Mean.PMeaning Mn
       module OA = OR.At θ′ ansOf ansW Good Mn a₀ size csK
       open OA using (AnsV; HoleI; module HoleI; Out)
+      open FreeAt a₀ size nxt using (module Free)
 
       -- ★ a cut node at its hole
       record CutIn : Set where
@@ -197,12 +301,6 @@ module PC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         module NA = NodeAt vvp at nv
         tv : TV θ hp₀ al₀ vn
         tv = vcons vvp at lb
-        -- (the tree's placed ids its nodes)
-        inCs : ∀ j → 1 ≤ Once.LinCore.Events.Semantics.cnt fmt ans bw v j → 1 ≤ θ j → θ j ∈ map θ (cs v)
-        inCs j c1 t1 = MP.∈-map⁺ θ (subst (j ∈_) (sym (Once.LinCore.VCode.Arm.TreeWalk.ChainFree.CF.cs-tids fmt ans bw {FS} U ncty wordOf ldConst fr P fG v))
-                                     (Once.LinCore.VCode.Arm.Recursion.KidCells.KC.cnt-tids fmt ans bw {FS} U ncty wordOf ldConst fr P fG tv j c1 t1))
-        tidsCs : ∀ {b} → b ∈ map θ (tids v) → b ∈ map θ (cs v)
-        tidsCs {b} bm = subst (λ X → b ∈ map θ X) (sym (Once.LinCore.VCode.Arm.TreeWalk.ChainFree.CF.cs-tids fmt ans bw {FS} U ncty wordOf ldConst fr P fG v)) bm
         holeE : hl₀ ≡ cellLoc (HoleI.hi Hh) (HoleI.hk Hh)
         holeE = HoleI.he Hh
         -- (the hole is in no block of the tree)
@@ -242,57 +340,14 @@ module PC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         h₂-tree : ∀ hl → ref-of {FS} hl ∈ map θ (cs v) → h₂ hl ≡ hp₀ hl
         h₂-tree hl bm = trans (CC.COut.heap C₂ hl) (trans (wh-miss (hpOf m₁) _ null hl (offH bm)) (trans (heap₁ hl) (ag hl bm)))
 
-        -- ★ the tree at the heap and the marks the cut finds
-        alc : AllocState {FS}
-        alc = record al₀ { freed = M }
-        tvc : TV θ h₂ alc vn
-        tvc = vv-at (λ j c1 t1 → let bm = inCs j c1 t1 in record
-                       { h-at = λ hl e → h₂-tree hl (subst (_∈ map θ (cs v)) (sym e) bm)
-                       ; s-at = refl
-                       ; f-at = λ _ → Data.List.Relation.Unary.All.lookup mf bm
-                       ; n-at = λ z → z }) tv
-        -- ★ its cells, live at the cut
-        live₀ : All (λ j → LiveB al₀ (θ j) (cellW lay-null (wsz (LF∙ (Kone ⊕f G) T)))) (tids v)
-        live₀ = vv-tlive tv
-        SM′ : serials (map (place θ) (tids v)) ≡ map θ (tids v)
-        SM′ = Once.LinCore.VCode.Arm.TreeWalk.ChainFree.CF.ser-map fmt ans bw {FS} U ncty wordOf ldConst fr P θ (tids v)
-        NX : AllocState.next-heap-ref (Mem.alloc m₂) ≡ AllocState.next-heap-ref al₀
-        NX = trans (cong AllocState.next-heap-ref al₂) (trans (next-enterN (length rs) a₀) nxt)
-        BS : ∀ y → AllocState.block-size (Mem.alloc m₂) y ≡ AllocState.block-size al₀ y
-        BS y = trans (cong (λ a → AllocState.block-size a y) al₂) (trans (size-enterN {G} (length rs) a₀ y) (size y))
-        FZ : ∀ y → AllocState.freed (Mem.alloc m₂) y ≡ M y
-        FZ y = cong (λ a → AllocState.freed a y) al₂
-        cutCells : Cells wC (Mem.alloc m₂) (map (place θ) (tids v))
-        cutCells = record
-          { c-live  = subst (All _) (sym SM′) (Data.List.Relation.Unary.All.Properties.map⁺
-                        (Data.List.Relation.Unary.All.tabulate (λ {j} jm → let lv = Data.List.Relation.Unary.All.lookup live₀ jm in
-                           trans (BS (θ j)) (trans (proj₁ (proj₂ lv)) cwE)
-                         , trans (FZ (θ j)) (Data.List.Relation.Unary.All.lookup mf (tidsCs (MP.∈-map⁺ θ jm))))))
-          ; c-pos   = wC≥1
-          ; c-uniq  = subst Unique (sym SM′) (subst (λ X → Unique (map θ X)) (Once.LinCore.VCode.Arm.TreeWalk.ChainFree.CF.cs-tids fmt ans bw {FS} U ncty wordOf ldConst fr P fG v) U0)
-          ; c-below = subst (All _) (sym SM′) (Data.List.Relation.Unary.All.Properties.map⁺
-                        (Data.List.Relation.Unary.All.tabulate (λ {j} jm → subst (θ j <_) (sym NX) (proj₁ (proj₂ (proj₂ (Data.List.Relation.Unary.All.lookup live₀ jm)))))))
-          }
-        -- (a block apart from the tree's, as the free reads it)
-        apartT : ∀ (y : ℕ) → ¬ y ∈ map θ (cs v) → All (λ b → ¬ y ≡ b) (serials (map (place θ) (tids v)))
-        apartT y ny = subst (All _) (sym SM′) (Data.List.Relation.Unary.All.tabulate (λ {b} bm e → ny (tidsCs (subst (_∈ map θ (tids v)) (sym e) bm))))
-
-        -- ★ the free, in line
-        module FR = FA′.Run θ h₂ alc a₀ M (λ y e → e) size (λ pv′ nv′ → KC.csL-kids fG noAns (λ _ _ n → n) mone fG pv′ nv′) e₂ (treeW θ v)
-        opaque
-          FO : FR.FOut rs m₂ v
-          FO = FR.free-at i pv nv tvc m₂ rs
-                 (trans (set-miss e₁ t null x (λ e → Data.Nat.Properties.<-irrefl e (Data.Nat.Properties.m<n+m x (Data.Nat.Properties.0<1+n {2}))))
-                        (trans (KT.keepE T₁ x BR.xlt) ex))
-                 refl (λ _ → refl) (CC.COut.stk C₂) cutCells
-        m₃ : Mem
-        m₃ = FR.FOut.m′ FO
-        e₃ : Env
-        e₃ = FR.FOut.e′ FO
-        fd : Freed m₂ m₃ (map (place θ) (tids v))
-        fd = FR.FOut.fd FO
-        J : stepS P (vstate frm bl (jmp popL []) e₃ m₃ st) ≡ vstate frm bl popC e₃ m₃ st
-        J = jmp-step frm bl st popL [] e₃ m₃ bp refl (Freed.f-hlt fd)
+        -- ★ the tree freed in line
+        module FF = Free (record
+          { i = i ; pv = pv ; nv = nv ; wp = wp ; vvp = vvp ; at = at ; lb = lb ; U0 = U0 ; M = M ; mf = mf ; rs = rs
+          ; e₂ = e₂ ; m₂ = m₂ ; al₂ = al₂ ; h₂-tree = h₂-tree
+          ; ex₂ = trans (set-miss e₁ t null x (λ e → Data.Nat.Properties.<-irrefl e (Data.Nat.Properties.m<n+m x (Data.Nat.Properties.0<1+n {2}))))
+                        (trans (KT.keepE T₁ x BR.xlt) ex)
+          ; St₂ = CC.COut.stk C₂ })
+        open FF using (SM′; tidsCs; apartT; FZ; m₃; e₃; fd; NF; RUNF; TRF)
 
         -- ★ the result
         GOT : hpOf m₃ hl₀ ≡ just (ansW vn)
@@ -311,23 +366,17 @@ module PC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         σ₃ = vstate frm bl (jmp popL []) e₃ m₃ st
         σ₄ = vstate frm bl popC e₃ m₃ st
         NS : ℕ
-        NS = KT.N T₁ + (3 + (FR.FOut.N FO + 1))
-        T1 : Tr 1 σ₃
-        T1 = tr-step (λ _ → Data.Unit.Base.tt) (subst (Tr 0) (sym J) (λ _ ()))
+        NS = KT.N T₁ + (3 + NF)
         R1 : stepsS P (KT.N T₁) σ₀ ≡ σ₁
         R1 = subst (λ c → stepsS P (KT.N T₁) σ₀ ≡ vstate frm bl c e₁ m₁ st) cutE (KT.run T₁)
         R2 : stepsS P 3 σ₁ ≡ σ₂
         R2 = CC.COut.run C₂
-        R3 : stepsS P (FR.FOut.N FO) σ₂ ≡ σ₃
-        R3 = FR.FOut.run FO
         RUN : stepsS P NS σ₀ ≡ σ₄
-        RUN = steps-∘ (KT.N T₁) (3 + (FR.FOut.N FO + 1)) σ₀ σ₁ σ₄ R1 (steps-∘ 3 (FR.FOut.N FO + 1) σ₁ σ₂ σ₄ R2
-                (steps-∘ (FR.FOut.N FO) 1 σ₂ σ₃ σ₄ R3 (step+ 0 σ₃ σ₄ J refl)))
+        RUN = steps-∘ (KT.N T₁) (3 + NF) σ₀ σ₁ σ₄ R1 (steps-∘ 3 NF σ₁ σ₂ σ₄ R2 RUNF)
         TRR : Tr NS σ₀
-        TRR = tr-∘ (KT.N T₁) (3 + (FR.FOut.N FO + 1)) σ₀ σ₁ R1 (KT.tr T₁) (tr-∘ 3 (FR.FOut.N FO + 1) σ₁ σ₂ R2 (CC.COut.tr C₂)
-                (tr-∘ (FR.FOut.N FO) 1 σ₂ σ₃ R3 (FR.FOut.tr FO) T1))
+        TRR = tr-∘ (KT.N T₁) (3 + NF) σ₀ σ₁ R1 (KT.tr T₁) (tr-∘ 3 NF σ₁ σ₂ R2 (CC.COut.tr C₂) TRF)
         KE : ∀ y → y < flds → ¬ y ≡ t → ¬ y ≡ x → ¬ y ≡ h → ¬ y ≡ l → ¬ y ≡ r → e₃ y ≡ e₀ y
-        KE y lt nt nx nh nl nr = trans (FR.FOut.keep FO y nx nl nr) (trans (set-miss e₁ t null y nt) (KT.keepE T₁ y lt))
+        KE y lt nt nx nh nl nr = trans (FF.FR.FOut.keep FF.FO y nx nl nr) (trans (set-miss e₁ t null y nt) (KT.keepE T₁ y lt))
         OFF : ∀ hl → ¬ hl ∈ (hl₀ ∷ []) → ¬ ref-of {FS} hl ∈ map θ (cs v) → hpOf m₃ hl ≡ hpOf m hl
         OFF hl nh nr = trans (Freed.f-miss fd hl (apartT (ref-of {FS} hl) nr))
                          (trans (CC.COut.heap C₂ hl) (trans (wh-miss (hpOf m₁) _ null hl (λ e → nh (here (sym (trans holeE e))))) (heap₁ hl)))
@@ -337,4 +386,4 @@ module PC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         res = record
           { N = NS ; e′ = e₃ ; m′ = m₃ ; run = RUN ; keepE = KE ; M′ = Freed.f-M fd
           ; mM = λ y ny → trans (Freed.f-M-miss fd y (apartT y ny)) (FZ y)
-          ; off = OFF ; got = GOT , ANS ; stk = FR.FOut.stk FO ; log = LOG ; tr = TRR }
+          ; off = OFF ; got = GOT , ANS ; stk = FF.FR.FOut.stk FF.FO ; log = LOG ; tr = TRR }

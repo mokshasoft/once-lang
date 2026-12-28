@@ -130,7 +130,7 @@ module FRC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         M = subst (MapCore fG mone) (sym (CovCopy.c≡ C)) (Once.LinCore.VCode.Arm.TreeWrite.CopyRun.CPR.core fmt ans bw nA fG)
 
         -- ★ the view: the copy, of the walked tree's shape at its own names (`relabP` at the identity)
-        module RPI = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG (λ i → i)
+        module RPI = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG (λ i → i) (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw)
         module SI = RPI.Self MDb.kin (λ _ → refl)
         module MPi = Once.LinCore.VCode.Arm.TreeWrite.MapRen.MR.P fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG (λ i → i)
         AGI : RPI.AgP c′ (er v)

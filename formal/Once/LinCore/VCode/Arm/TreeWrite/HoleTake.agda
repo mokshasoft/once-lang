@@ -73,15 +73,19 @@ module HT {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     record TOut (e : Env) (mm : Mem) (a : AllocState {FS}) (M : ℕ → Data.Bool.Base.Bool) (rs : List W) (i : Id) (k : ℕ) (w : W) : Set where
       field
         m′   : Mem
-        run  : stepsS P 4 (vstate frm bl popT e mm st) ≡ vstate frm bl B1 (set (set e h (addrPtr i k)) x w) m′ st
+        -- (the count a field: met where the run is opaque, `stepsS` cannot run on it, so a caller's spelling of the
+        -- states meets this module's without the four steps run)
+        N    : ℕ
+        run  : stepsS P N (vstate frm bl popT e mm st) ≡ vstate frm bl B1 (set (set e h (addrPtr i k)) x w) m′ st
         same : Same mm m′
         stk  : Stk a M rs m′
-        tr   : Tr 4 (vstate frm bl popT e mm st)
+        tr   : Tr N (vstate frm bl popT e mm st)
 
     take-run : blockAt bl takeL ≡ just (vblock [] takeC) → blockAt bl 1 ≡ just (vblock [] B1)
              → ∀ (e : Env) mm {a M rs} i k → Stk a M (addrPtr i k ∷ rs) mm → ∀ {w} → hpOf mm (cellLoc i k) ≡ just w → TOut e mm a M rs i k w
     take-run bt b1 e mm {a} {M} {rs} i k S {w} hw = record
       { m′ = m₂
+      ; N = 4
       ; run = step+ 3 σ₀ σ₁ L1 (step+ 2 σ₁ σ₂ L2 (step+ 1 σ₂ σ₃ L3 (step+ 0 σ₃ σ₄ L4 refl)))
       ; same = record { s-heap = λ l → Same.s-heap SP l ; s-log = Same.s-log SP }
       ; stk = stk-same S₁ refl (λ _ _ → refl) (Stk.hlt S₁)

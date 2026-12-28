@@ -57,8 +57,8 @@ all-nth {xs = x ∷ xs} {zero}  (p ∷ ps) refl = p
 all-nth {xs = x ∷ xs} {suc j} (p ∷ ps) e    = all-nth ps e
 
 module RB {G : LF} (fG : Flat G) (g h : ℕ → ℕ) where
-  module Gm = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG g
-  module Hm = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG h
+  module Gm = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG g (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw)
+  module Hm = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG h (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw)
   open SlotsOf {G} using (Slot; sb; sk; slots)
 
   T : LTy
@@ -124,7 +124,7 @@ module RB {G : LF} (fG : Flat G) (g h : ℕ → ℕ) where
         E j (sb d) e = let (h0 , _ , nb) = Hm.rsP-wrd RSo e in nb
 
     back (mmu i (minl x)) b ag = refl
-    back (mmu i (minr p)) (mmu j (minl _)) ()
+    back (mmu i (minr p)) (mmu j (minl _)) (Gm.agp-cut ())
     back (mmu i (minr p)) (mmu j (minr bl)) (Gm.agp-node al) = cong (λ z → mmu i (minr z)) (node-eq p bl al (backS fG p))
 
     backS f-id x = back x ∷ []
@@ -146,7 +146,7 @@ module RB {G : LF} (fG : Flat G) (g h : ℕ → ℕ) where
 
       flip (mmu i (minl x)) (mmu j (minl y)) Gm.agp-nil = Hm.agp-nil
       flip (mmu i (minl x)) (mmu j (minr bl)) ()
-      flip (mmu i (minr p)) (mmu j (minl y)) ()
+      flip (mmu i (minr p)) (mmu j (minl y)) (Gm.agp-cut ())
       flip (mmu i (minr p)) (mmu j (minr bl)) (Gm.agp-node al) = Hm.agp-node (Hm.agPL-of fG (slots fG bl) 0 bl p H′)
         where
           FL = flipS fG p

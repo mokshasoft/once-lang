@@ -60,14 +60,16 @@ import Once.LinCore.VCode.Sim.Base.ListArm
 import Once.LinCore.VCode.Sim.Step.TreeCall
 import Once.LinCore.VCode.Arm.TreeWrite.CoverPrune
 import Once.LinCore.VCode.Arm.TreeWrite.FnRunPrune
+import Once.LinCore.VCode.Arm.TreeWrite.FnPrune
 open import Once.LinCore.VCode.Arm.TreeWrite.SameLayer (fs-numerics Mach) using (eqF?)
 
 
 module PL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
            (entry-frame : FrameSemantics.Frame Mach) (entry-regs : Registers Mach) (image : AbstractTrace)
-           (fnP : Once.LinCore.VCode.Arm.TreeWrite.FnRunPrune.FRP.PruneFnRun (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst
-                    (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf
-                    (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)) where
+           (oV : Once.LinCore.VCode.Arm.Recursion.Expr.EX.OpC (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f)
+                   (ProgramW.ncty ds f (univ ds f) refl) wordOf ldConst
+                   (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image)
+                   (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)) where
   private
     U = Program.U ds f
     NCTY = ProgramW.ncty ds f (univ ds f) refl
@@ -80,6 +82,8 @@ module PL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
     module LAM = Once.LinCore.VCode.Sim.Base.ListArm.LA (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI
     module TCm = Once.LinCore.VCode.Sim.Step.TreeCall.TCall (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI
     module FRPm = Once.LinCore.VCode.Arm.TreeWrite.FnRunPrune.FRP (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI
+    module FPrm = Once.LinCore.VCode.Arm.TreeWrite.FnPrune.FPr (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI
+    module OM = Once.LinCore.VCode.Apex.OwedMachine.M Mach bw (univ ds f) NCTY frI PvI
     module CPm = Once.LinCore.VCode.Arm.TreeWrite.CoverPrune.CP (fs-numerics Mach) (fs-ffi Mach) bw (univ ds f) NCTY
     module LW = Once.LinCore.VCode.Compile.Lower.Lowering (fs-numerics Mach) bw (univ ds f) NCTY
 
@@ -100,14 +104,15 @@ module PL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
   -- ★★ a covered prune's key: its landing's obligations, from its run
   prune-cov : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))}
             → walkOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true → (C : CPm.CovP ds′ G alg (wsz E)) → FRPm.PlP C
+            → LW.cellOff (wCT G) (CPm.CovP.p C) ≡ suc (CPm.CovP.p C)
             → LAM.ListOwed ds′ pa alg
-  prune-cov {ds′ = ds′} {G} {E} {pa} {alg} w C pl = record
+  prune-cov {ds′ = ds′} {G} {E} {pa} {alg} w C pl offP = record
     { o-run  = FRPm.orunP C tt
     ; o-call = λ V iv ij _ wv n″ inv″ → TCm.tree-callO (CPm.CovP.fG C) (FRPm.orunP C tt) fn V iv ij wv n″ inv″ }
     where
       fn : ∀ (q : (bsig (just E) (μt (Kone ⊕f G)) (μt (Kone ⊕f G)) , kfold {at = pa} ds′ (Kone ⊕f G) alg) ∈ allK U)
          → TCm.TreeFnRun ds′ (CPm.CovP.fG C) pa alg (FRPm.orunP C tt) (nameOf (idx q))
-      fn q = fnP C tt (idx q) pl (fPr q w C)
+      fn q = FPrm.Owned.fnRunPrune OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) {ds′ = ds′} {E} {G} {pa} {alg} C tt (idx q) pl offP (fPr q w C)
 
   -- ★ a walk key's call lands as the prune's where the cover reads it; elsewhere `fb`, the caller's
   module _ {Γ′} {ds′ : Defs Γ′} {E Es S U′} {pa : SrcPath} {r : Ret U′ VR.T₀} {os : Stk S} {n σ h k₀} where
@@ -123,9 +128,12 @@ module PL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
       byP (all (λ w′ → EXM.plainE (proj₂ w′)) (LW.TreeWrite.changed (wsz E) (wCT G) (CPm.CovP.p C) (CPm.CovP.qs C) (CPm.CovP.fs C))) refl
           (EXM.plainE (CPm.CovP.t C)) refl
       where
+        byO : FRPm.PlP C → Dec (LW.cellOff (wCT G) (CPm.CovP.p C) ≡ suc (CPm.CovP.p C)) → LandAt _ _ _ _
+        byO pl (yes offP) = LAM.land-list (prune-cov w C pl offP) StepI.i-call inv Ci b
+        byO pl (no _)     = fb
         byP : ∀ x → all (λ w′ → EXM.plainE (proj₂ w′)) (LW.TreeWrite.changed (wsz E) (wCT G) (CPm.CovP.p C) (CPm.CovP.qs C) (CPm.CovP.fs C)) ≡ x
             → ∀ y → EXM.plainE (CPm.CovP.t C) ≡ y → LandAt _ _ _ _
-        byP true  pl true pt = LAM.land-list (prune-cov w C (pl , pt)) StepI.i-call inv Ci b
+        byP true  pl true pt = byO (pl , pt) (Data.Nat._≟_ (LW.cellOff (wCT G) (CPm.CovP.p C)) (suc (CPm.CovP.p C)))
         {-# CATCHALL #-}
         byP x pl y pt = fb
     prune-landC w inv Ci b fb nothing = fb

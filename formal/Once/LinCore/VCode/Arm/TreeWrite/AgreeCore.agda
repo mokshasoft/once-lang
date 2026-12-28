@@ -63,7 +63,7 @@ module AGC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   open Once.LinCore.VCode.Arm.TreeWrite.MapFields.MF fmt ans bw {G} using (fmts-nth; fmts-len; sk-kid; kid-entry)
   src : ℕ → ℕ
   src = Lowering.TreeWrite.src U ncty x (wCT G) (CR.CovR.p C) qs fs
-  open Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG src using (AgP)
+  open Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG src (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) using (AgP)
 
   -- the answer's child slot `j`: erased, the layer of answers' at the variable of its field, `src j`
   mk : ∀ i pv n j q → nth (slots fG (CoreAt.p′ i pv n)) j ≡ just (sk q)
@@ -76,7 +76,7 @@ module AGC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
         (j₁ , e₁ , v₁ , ny₁ , dv₁) = kid-entry fG 0 (MapCore.yOf M pv n) mem
     in j₁ , v₁ , e₁ , subst (λ y → nth (slots fG y) j₁ ≡ just (sk v₁)) (yE pv n) ny₁ , dv₁
 
-  module ARm = Once.LinCore.VCode.Arm.TreeWrite.AgreeRun.AR fmt ans bw fG src (MapCore.run M) yOf nOf y-id y-b y-pair
+  module ARm = Once.LinCore.VCode.Arm.TreeWrite.AgreeRun.AR fmt ans bw fG src (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) (MapCore.run M) yOf nOf y-id y-b y-pair
 
   -- ★★ the core's answer: of the walked tree's shape, its children moved
   run-agP : (∀ i n → AgP (mmu i (minl mone)) (er (MapCore.run M (mmu i (minl mone)) n)))

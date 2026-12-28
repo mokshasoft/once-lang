@@ -71,7 +71,7 @@ module VB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   m∈ : ∀ {k} → k ∈ kidsOf G 0 → k ∈ map MDb.src (kidsOf G 0)
   m∈ = Data.List.Relation.Binary.Permutation.Propositional.Properties.∈-resp-↭ (↭-sym MDb.permK)
 
-  module RPi = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG IV.inv
+  module RPi = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG IV.inv (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw)
 
   mvsI : ∀ p′ → RPi.Moves (SlotsOf.slots {G} fG p′)
   mvsI = RPi.moves-of (λ m → IV.inv-in (m∈ m)) MDb.kin

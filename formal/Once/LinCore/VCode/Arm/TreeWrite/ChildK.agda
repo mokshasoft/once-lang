@@ -16,6 +16,8 @@ open import Data.List using (List; []; _∷_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 import Data.Nat.Properties
 import Data.Bool.Base
+import Data.Bool.ListAction
+import Data.List.Relation.Unary.Any
 open import Data.Unit.Base using (tt)
 open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.Spec.Numerics using (TargetNum)
@@ -57,3 +59,23 @@ module CK (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
 
   src-id : ∀ q → (src q ≡ᵇ q) ≡ true → src q ≡ q
   src-id q e = Data.Nat.Properties.≡ᵇ⇒≡ (src q) q (subst Data.Bool.Base.T (sym e) tt)
+
+  -- ★ the children's fields are kids
+  private
+    ≡ᵇ-refl : ∀ k → (k ≡ᵇ k) ≡ true
+    ≡ᵇ-refl Data.Nat.zero    = refl
+    ≡ᵇ-refl (Data.Nat.suc k) = ≡ᵇ-refl k
+
+    any-∈ : ∀ (ks : List ℕ) {k} → k ∈ ks → Data.Bool.ListAction.any (k ≡ᵇ_) ks ≡ true
+    any-∈ (y ∷ ys) {k} (Data.List.Relation.Unary.Any.here refl) = cong (Data.Bool.Base._∨ Data.Bool.ListAction.any (k ≡ᵇ_) ys) (≡ᵇ-refl k)
+    any-∈ (y ∷ ys) {k} (Data.List.Relation.Unary.Any.there m)   = by (k ≡ᵇ y)
+      where
+        by : ∀ b → b Data.Bool.Base.∨ Data.Bool.ListAction.any (k ≡ᵇ_) ys ≡ true
+        by true  = refl
+        by false = any-∈ ys m
+
+  kid-p : Lowering.TreeWrite.kid U ncty x wC p qs fs p ≡ true
+  kid-p = any-∈ (p ∷ qs) (Data.List.Relation.Unary.Any.here refl)
+
+  kid-q : ∀ {q} → q ∈ qs → Lowering.TreeWrite.kid U ncty x wC p qs fs q ≡ true
+  kid-q m = any-∈ (p ∷ qs) (Data.List.Relation.Unary.Any.there m)

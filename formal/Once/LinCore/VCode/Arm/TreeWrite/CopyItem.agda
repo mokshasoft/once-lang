@@ -99,7 +99,7 @@ module CI {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open Loop S θ hp₀ al₀
     open CO.Run {FS} U ncty wordOf ldConst fr P S θ hp₀ al₀
     open BK using (headC; popT; Hole; module Hole; head-run; module HOut; fill-run; module FOut)
-    open TK using (take-run; module TOut)
+    open TK using (take-run; TOut; module TOut)
     open SM fG using (sz; szL; szs)
     open SlotsOf {G} using (T)
     open TCs fG using (csL; css)
@@ -199,7 +199,9 @@ module CI {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         ap = addrPtr hi hk
         St′ : Stk a M (ap ∷ stkH L ++ rs) m
         St′ = subst (λ l → Stk a M (stkH ((((mmu j (minr pv) , nv) , l)) ∷ []) ++ stkH L ++ rs) m) he St
-        TO = take-run bt b1 e₀ m hi hk St′ (subst (λ l → hpOf m l ≡ just (treeW θ v)) he (HoleIt.hc HI))
+        opaque
+          TO : TOut e₀ m a M (stkH L ++ rs) hi hk (treeW θ v)
+          TO = take-run bt b1 e₀ m hi hk St′ (subst (λ l → hpOf m l ≡ just (treeW θ v)) he (HoleIt.hc HI))
         e₁ : Env
         e₁ = set (set e₀ d ap) x (treeW θ v)
         m₁ : Mem
@@ -285,7 +287,7 @@ module CI {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               ; log = trans (Out.log IH2) (trans (Out.log IH1) (Same.s-log (TOut.same TO)))
               ; tr = tr-∘ n (Out.N IH1 + Out.N IH2) σ₀ σ₁ R T (tr-∘ (Out.N IH1) (Out.N IH2) σ₁ σ₂ (Out.run IH1) (Out.tr IH1) (Out.tr IH2)) }
             res : ResT
-            res = mk 4 (TOut.run TO) (TOut.tr TO)
+            res = mk (TOut.N TO) (TOut.run TO) (TOut.tr TO)
           res : ResT
           res = M2.res (rl a₂ rs (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n+m (szs (map proj₁ L)) (sz v)) le) tvs gds nds
                   (subst (λ z → AOL φ z (map proj₁ L)) (sym N₂) AL) (Data.Nat.Properties.≤-trans n0 N≤₂)

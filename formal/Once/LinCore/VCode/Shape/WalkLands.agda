@@ -8,7 +8,8 @@
 -- its answer words (`Arm.Recursion.Words.width-cnt`), the core's run R3's (`CoreRun.rec-run`, `runB-at`), the machine's
 -- call R4a's (`Call.rec-call`, `CallB.rec-callB`) over the walk function's run at its name (`walk-fn-owed`,
 -- `walk-fn-owedB`, owed until the walk's loop is proved). A walk the reader does not read lands as the owned tree map's
--- where the cover reads it (`Shape.TreeMapLands.TML.map-land`), a lent one as the lent tree map's where the lent cover
+-- where the cover reads it (`Shape.TreeMapLands.TML.map-land`), else as the owned prune's where the prune's cover reads it
+-- (`Shape.PruneLands.PL.prune-land`), a lent one as the lent tree map's where the lent cover
 -- reads it (`Shape.TreeMapLandsB.TMLB.map-landB`). Elsewhere the caller's `owed` (`Shape.OwedArmLands`'s
 -- `arm-lands-owed`). (Its own module: `Shape.OwedArmLands` is past the module time cap.)
 ------------------------------------------------------------------------
@@ -67,6 +68,7 @@ import Once.LinCore.VCode.Arm.TreeWalk.FnRunLent
 import Once.LinCore.VCode.Arm.TreeWalk.FnRunOwn
 import Once.LinCore.VCode.Arm.TreeWalk.BlockWalk
 import Once.LinCore.VCode.Shape.TreeMapLands
+import Once.LinCore.VCode.Shape.PruneLands
 import Once.LinCore.VCode.Shape.TreeMapLandsB
 import Once.LinCore.VCode.Shape.ArmOwed
 import Once.LinCore.VCode.Compile.Lower
@@ -96,6 +98,7 @@ module WL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
     module FRLm = Once.LinCore.VCode.Arm.TreeWalk.FnRunLent.FRL (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI
     module FROm = Once.LinCore.VCode.Arm.TreeWalk.FnRunOwn.FRO (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI
     module TMLm = Once.LinCore.VCode.Shape.TreeMapLands.TML Mach bw ds f k ro entry-frame entry-regs image (λ {s} {x} {y₀} → oV {s} {x} {y₀})
+    module PLm = Once.LinCore.VCode.Shape.PruneLands.PL Mach bw ds f k ro entry-frame entry-regs image (λ {s} {x} {y₀} → oV {s} {x} {y₀})
     module TMLBm = Once.LinCore.VCode.Shape.TreeMapLandsB.TMLB Mach bw ds f k ro entry-frame entry-regs image (λ {s} {x} {y₀} → oV {s} {x} {y₀})
     module BWm = Once.LinCore.VCode.Arm.TreeWalk.BlockWalk.BW (fs-numerics Mach) (fs-ffi Mach) bw (univ ds f) NCTY
     module VR = Once.LinCore.VCode.Sim.Relation.R (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf
@@ -243,7 +246,7 @@ module WL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
               → BR.BaseR (call (kfold {at = pa} ds′ F alg) ⨾ kc) r (es ∥ v ∷ˢ os) n σ k₀
               → BR.L.Land (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (StepI.i-call {κ = kfold {at = pa} ds′ F alg} {k = kc} {r = r} {es = es} {a = v} {os = os} {n = n}) σ k₀
     walk-ownR {ds′ = ds′} {F = F} {alg = alg} w (just rc) er inv C b = walk-own w (walk-words {ds′ = ds′} {F = F} {alg = alg} er) (rec-inv ds′ F alg er) inv C b
-    walk-ownR w nothing er inv C b = TMLm.map-land w inv C b (arm-lands-owed (walk-key w) tt inv C b)
+    walk-ownR w nothing er inv C b = TMLm.map-land w inv C b (PLm.prune-land w inv C b (arm-lands-owed (walk-key w) tt inv C b))
 
     -- ★ a lent walk at the reader's node form: `land-rec` over the walk's lent run and call
     walk-lentM : ∀ {Γ′} {ds′ : Defs Γ′} {G E Es S U′} {pa : SrcPath} {p : lentOn ≡ true}
