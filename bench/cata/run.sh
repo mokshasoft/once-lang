@@ -14,11 +14,14 @@
 #             semantics compiled by gcc -O2; the "general cata" codegen in C)
 #   c-best    the specialised shape a codegen could emit per flavour: loops,
 #             destination passing, in place over owned data, an explicit stack
-# and checks that all four exit with the same code (a wrong answer prints FAIL).
+#   c-null    (list and bool rows) c-best with -DNULLNIL: nil the null pointer, a cons cell 2 words (payload, link),
+#             the layout Once's lowering uses — the fair C baseline for those rows (c-best keeps the old 3-word tagged cell)
+# and checks that all of them exit with the same code (a wrong answer prints FAIL).
 # Prints user-mode instructions retired (perf) and cycles, per program.
 # Env: LIST_N (default 50000 elements), TREE_D (default 14 levels), BOOL_AT (bool-* rows: the
 #      1-based position of the row's zero, default 0 = none), ONCE (compiler),
-#      CC (default gcc), OUT (work dir, default a temp dir).
+#      CC (default gcc), OUT (work dir, default a temp dir), ONCE_FLAGS (extra flags for both Once builds, e.g.
+#      --inline-alloc: the allocator in line, as c-best's pool).
 
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -26,6 +29,7 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 LIST_N=${LIST_N:-50000}
 TREE_D=${TREE_D:-14}
 BOOL_AT=${BOOL_AT:-0}
+ONCE_FLAGS=${ONCE_FLAGS:-}
 CC=${CC:-gcc}
 ONCE=${ONCE:-$(cd "$ROOT/compiler" && cabal list-bin once 2>/dev/null)}
 OUT=${OUT:-$(mktemp -d)}
@@ -66,8 +70,8 @@ if [ ${#rows[@]} -eq 0 ]; then
   for f in "$HERE"/list-*.once "$HERE"/bool-*.once "$HERE"/tree-*.once; do rows+=("$(basename "$f" .once)"); done
 fi
 
-printf '%-13s %-8s %4s %12s %12s %12s %12s  %8s %8s  %s\n' row mode exit \
-  once once-u c-rec c-best once/rec once/best "(instructions; cycles below)"
+printf '%-13s %-8s %4s %12s %12s %12s %12s %12s  %8s %8s %8s  %s\n' row mode exit \
+  once once-u c-rec c-best c-null once/rec once/best once/null "(instructions; cycles below)"
 for row in "${rows[@]}"; do
   kind=${row%%-*}
   case $kind in
@@ -80,23 +84,29 @@ for row in "${rows[@]}"; do
     assemble "$row" "$mode" "$b.once"
     declare -A st=() ins=() cyc=()
     ok=1
-    (cd "$ROOT" && "$ONCE" build --target x86_64 "$b.once" -o "$b.once.bin" >"$b.log" 2>&1) || ok=0
-    (cd "$ROOT" && "$ONCE" build --unchecked --target x86_64 "$b.once" -o "$b.once-u.bin" >>"$b.log" 2>&1) || ok=0
+    (cd "$ROOT" && "$ONCE" build $ONCE_FLAGS --target x86_64 "$b.once" -o "$b.once.bin" >"$b.log" 2>&1) || ok=0
+    (cd "$ROOT" && "$ONCE" build $ONCE_FLAGS --unchecked --target x86_64 "$b.once" -o "$b.once-u.bin" >>"$b.log" 2>&1) || ok=0
     m=$(echo "$mode" | tr a-z A-Z)
     $CC -O2 -fwrapv $cdef -D"$m" -DREC -I"$HERE/c" "$HERE/c/$row.c" -o "$b.c-rec.bin" 2>>"$b.log" || ok=0
     $CC -O2 -fwrapv $cdef -D"$m" -I"$HERE/c" "$HERE/c/$row.c" -o "$b.c-best.bin" 2>>"$b.log" || ok=0
+    vs="once once-u c-rec c-best"
+    if [ "$kind" != tree ]; then
+      $CC -O2 -fwrapv $cdef -D"$m" -DNULLNIL -I"$HERE/c" "$HERE/c/$row.c" -o "$b.c-null.bin" 2>>"$b.log" || ok=0
+      vs="$vs c-null"
+    fi
     if [ $ok = 0 ]; then printf '%-13s %-8s BUILD FAILED (%s)\n' "$row" "$mode" "$b.log"; continue; fi
-    for v in once once-u c-rec c-best; do
+    st[c-null]=NA; ins[c-null]=NA; cyc[c-null]=NA
+    for v in $vs; do
       read -r st[$v] ins[$v] cyc[$v] < <(measure "$b.$v.bin")
     done
     verdict=${st[once]}
-    for v in once-u c-rec c-best; do [ "${st[$v]}" = "${st[once]}" ] || verdict="FAIL:${st[once]}/${st[once-u]}/${st[c-rec]}/${st[c-best]}"; done
+    for v in $vs; do [ "${st[$v]}" = "${st[once]}" ] || verdict="FAIL:${st[once]}/${st[once-u]}/${st[c-rec]}/${st[c-best]}/${st[c-null]}"; done
     ratio() { awk -v a="$1" -v b="$2" 'BEGIN{ if (b+0>0) printf "%.1fx", a/b; else print "NA" }'; }
-    printf '%-13s %-8s %4s %12s %12s %12s %12s  %8s %8s\n' "$row" "$mode" "$verdict" \
-      "${ins[once]}" "${ins[once-u]}" "${ins[c-rec]}" "${ins[c-best]}" \
-      "$(ratio "${ins[once]}" "${ins[c-rec]}")" "$(ratio "${ins[once]}" "${ins[c-best]}")"
-    printf '%-13s %-8s %4s %12s %12s %12s %12s  %8s %8s\n' "" "cycles" "" \
-      "${cyc[once]}" "${cyc[once-u]}" "${cyc[c-rec]}" "${cyc[c-best]}" \
-      "$(ratio "${cyc[once]}" "${cyc[c-rec]}")" "$(ratio "${cyc[once]}" "${cyc[c-best]}")"
+    printf '%-13s %-8s %4s %12s %12s %12s %12s %12s  %8s %8s %8s\n' "$row" "$mode" "$verdict" \
+      "${ins[once]}" "${ins[once-u]}" "${ins[c-rec]}" "${ins[c-best]}" "${ins[c-null]}" \
+      "$(ratio "${ins[once]}" "${ins[c-rec]}")" "$(ratio "${ins[once]}" "${ins[c-best]}")" "$(ratio "${ins[once]}" "${ins[c-null]}")"
+    printf '%-13s %-8s %4s %12s %12s %12s %12s %12s  %8s %8s %8s\n' "" "cycles" "" \
+      "${cyc[once]}" "${cyc[once-u]}" "${cyc[c-rec]}" "${cyc[c-best]}" "${cyc[c-null]}" \
+      "$(ratio "${cyc[once]}" "${cyc[c-rec]}")" "$(ratio "${cyc[once]}" "${cyc[c-best]}")" "$(ratio "${cyc[once]}" "${cyc[c-null]}")"
   done
 done
