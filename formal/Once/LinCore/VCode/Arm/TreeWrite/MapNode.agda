@@ -106,7 +106,7 @@ module MN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (P : List (VFun ℕ))
           {Γ′} (ds′ : Defs Γ′) {E G} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))) (x : ℕ)
           (C : CR.CovR U ncty G x) (nilS : normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just (CR.CovR.z C))
-          (nodeT : normal ds′ alg (envOf E) (sv-inr (proj₁ (layIn G 0))) ≡ just (CR.CovR.c C))
+          {cN : SV} (nodeT : normal ds′ alg (envOf E) (sv-inr (proj₁ (layIn G 0))) ≡ just cN)
           (nA : NotFn (μt (Kone ⊕f G))) (e : MV E) where
   open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nilS nodeT nA e using (T; wC; nE; mapCode; ansOf; ansOfC; module CoreAt; nth-fieldAt; module At; map-mt; KMt)
   open Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty C using (src; module RPm; mvs; srcIn)
@@ -259,5 +259,5 @@ module MN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                 (λ {q} kq _ hs → trans (kidAt (has-∈ (p ∷ qs) q kq) kq) hs) kidsV
 
     -- ★★ the node's write: the answer's node
-    mnode : At.MNode lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL waitL nodeC wcode c₀ c″ goE flc plW {frm} {bl} {st} θ hp₀ al₀ (map-mt refl)
-    mnode {i} {pv} vvp at nv h tv hE kidsV = NodeW.Cell.res vvp at nv h (map-mt refl i pv nv) tv hE kidsV
+    mnode : (cE : cN ≡ CR.CovR.c C) → At.MNode lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL waitL nodeC wcode c₀ c″ goE flc plW {frm} {bl} {st} θ hp₀ al₀ (map-mt cE)
+    mnode cE {i} {pv} vvp at nv h tv hE kidsV = NodeW.Cell.res vvp at nv h (map-mt cE i pv nv) tv hE kidsV

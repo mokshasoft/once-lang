@@ -216,6 +216,16 @@ module MM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
   open Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty C using (src; module RPm; module CKm; perm; permK; mvs; srcIn)
 
+  -- ★ a child's field and a changed word's: in the cell
+  kidB : ∀ {q} → q ∈ p ∷ qs → cellOff wC q < cellW lay-null (wsz (LF∙ (Kone ⊕f G) T))
+  kidB {q} qm = subst (λ w → cellOff wC q < 1 ⊔ w) (sym (trans (sym (wsz-layIn {G} fG 0)) nE))
+                  (off-in (subst (q <_) nE (proj₂ (Once.LinCore.VCode.Arm.TreeWrite.CopyStatic.kids-in fmt ans bw G 0 (subst (q ∈_) kE qm)))))
+
+  bnd-ch : ∀ {j e} → (j , e) ∈ changed → cellOff wC j < cellW lay-null (wsz (LF∙ (Kone ⊕f G) T))
+  bnd-ch m = let (_ , _ , lt) = mem-changed m
+             in subst (λ w → cellOff wC _ < 1 ⊔ w) (sym (trans (sym (wsz-layIn {G} fG 0)) nE))
+                  (off-in (subst (_ <_) (trans (sym (Once.LinCore.VCode.Arm.TreeWrite.MapFields.fields-len fmt ans bw fG 0 _ fsE)) nE) lt))
+
   -- ★ the map's loop code, from the cover
   -- (the map's first free name: above the fields' and the cell's words)
   flc₀ : TreeNames.flds x + proj₂ (layIn G 0) ≤ TreeNames.flds x + wC
@@ -232,8 +242,7 @@ module MM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     ; perm = perm
     ; mvlt = λ {k} km → let (j , jm , ke) = Data.List.Membership.Propositional.Properties.∈-map⁻ src km
                          in subst (_< proj₂ (layIn G 0)) (sym ke) (proj₂ (Once.LinCore.VCode.Arm.TreeWrite.CopyStatic.kids-in fmt ans bw G 0 (subst (src j ∈_) kE (srcIn (mv-kid jm)))))
-    ; mvB  = λ {j} jm → subst (λ w → cellOff wC j < 1 ⊔ w) (sym (trans (sym (wsz-layIn {G} fG 0)) nE))
-                          (off-in (subst (j <_) nE (proj₂ (Once.LinCore.VCode.Arm.TreeWrite.CopyStatic.kids-in fmt ans bw G 0 (subst (j ∈_) kE (mv-kid jm)))))) 
+    ; mvB  = λ {j} jm → kidB (mv-kid jm)
     ; rown = rown-ch (∧-l ok) }
     where
       -- (a moved field: a child's)
@@ -276,6 +285,11 @@ module MM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           OW = subst (λ e′ → own (kidsOf G 0) (proj₂ (layIn G 0)) e′ ≡ true) (sym (proj₁ (proj₂ MC)))
                      (Placed.own-word (∧-l ok) (proj₂ (proj₂ MC)) (proj₁ MC))
 
+    -- ★ a node's children related, where it is
+    kidsTV : ∀ i pv nv → TV θ hp₀ al₀ (mmu i (minr pv) , nv) → All (TV θ hp₀ al₀) (SM.LayerSem.kidsN (layerSem fG cntM e) pv nv)
+    kidsTV i pv nv (vcons vvp at lb) = proj₂ (NodeAt.ND.kids-at vvp at nv p qs kE (SM.LayerSem.kids-len (layerSem fG cntM e) pv nv))
+    kidsTV i pv nv (vmuC () _ _ _)
+
     -- the node's write: the answer's node (`MapNode`)
     MNode : (mk : ∀ i pv nv → KMt i pv nv) → Set
     MNode mk = ∀ {i pv wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : Rel.At {FS} U wordOf hp₀ (VRelW.place {FS} U wordOf θ i) 0 (ordW wp)) nv
@@ -289,13 +303,10 @@ module MM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     meaning : (mk : ∀ i pv nv → KMt i pv nv) → MNode mk → Meaning θ ansOf (TV θ hp₀ al₀)
     meaning mk mnode = record
       { m-ok    = λ {i} {pv} vvp at nv → OkAt.wok vvp at nv (mk i pv nv) changed (λ m → m)
-      ; m-bnd   = λ m → let (_ , _ , lt) = mem-changed m
-                          in subst (λ w → cellOff wC _ < 1 ⊔ w) (sym (trans (sym (wsz-layIn {G} fG 0)) nE))
-                               (off-in (subst (_ <_) (trans (sym (Once.LinCore.VCode.Arm.TreeWrite.MapFields.fields-len fmt ans bw fG 0 _ fsE)) nE) lt))
+      ; m-bnd   = bnd-ch
       ; m-nil   = λ { j nv h (vnil q) → vnil q }
       ; m-node  = mnode
-      ; m-kids  = λ { i pv nv (vcons vvp at lb) → proj₂ (NodeAt.ND.kids-at vvp at nv p qs kE (SM.LayerSem.kids-len (layerSem fG cntM e) pv nv))
-                    ; i pv nv (vmuC () _ _ _) }
+      ; m-kids  = kidsTV
       ; m-cells = λ { (v , n′) tv j c1 t1 →
                       Data.List.Membership.Propositional.Properties.∈-map⁺ θ
                         (subst (j ∈_) (sym (Once.LinCore.VCode.Arm.TreeWalk.ChainFree.CF.cs-tids fmt ans bw {FS} U ncty wordOf ldConst fr P fG v))

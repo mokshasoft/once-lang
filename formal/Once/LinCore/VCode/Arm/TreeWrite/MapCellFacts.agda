@@ -114,7 +114,7 @@ module MN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (P : List (VFun ℕ))
           {Γ′} (ds′ : Defs Γ′) {E G} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))) (x : ℕ)
           (C : CR.CovR U ncty G x) (nilS : normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just (CR.CovR.z C))
-          (nodeT : normal ds′ alg (envOf E) (sv-inr (proj₁ (layIn G 0))) ≡ just (CR.CovR.c C))
+          {cN : SV} (nodeT : normal ds′ alg (envOf E) (sv-inr (proj₁ (layIn G 0))) ≡ just cN)
           (nA : NotFn (μt (Kone ⊕f G))) (e : MV E) where
   open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nilS nodeT nA e using (T; wC; nE; mapCode; ansOf; module CoreAt; nth-fieldAt; module At; σAt; KMt)
   open CR.CovR C using (fG; kids; fs; p; qs; kE; kidV)

@@ -200,7 +200,8 @@ module MR {FSe : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
 
   -- ★ the children moved (`RelabP`): the answer at the walked tree's names has the answer's shape and is its own relabelling
   module P (src : ℕ → ℕ) where
-    open Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG src (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) using (relabP; fillL; AgP; AgPL; agp-nil; agp-node; apl-id; apl-one; apl-b; apl-pair; kidAt; layF; Moves; module Ids)
+    open Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG src (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) using (relabP; fillL; AgP; AgPL; agp-nil; agp-node; apl-id; apl-one; apl-b; apl-pair; kidAt; Moves; module Ids)
+    open Once.LinCore.VCode.Arm.TreeWrite.RelabP fmt ans bw using (layF)
 
     ag-relabP : ∀ v d → AgP v d → Ag (relabP v d) d
     agL-fill  : ∀ {H} (fH : Flat H) ss k x d → AgPL fH ss k x d → AgL fH (fillL fH ss k x d) d

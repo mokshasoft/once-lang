@@ -61,6 +61,13 @@ keepN : ∀ {G : LF} → Id → MV (LF∙ G (μt (Kone ⊕f G))) → MV (μt (Ko
 keepN i p = mmu i (minr p)
 
 -- (`cut i p`: a walked node `mmu i (minr p)` whose answer is a nil, at the walked names; a prune's, a nil placed at 0)
+-- ★ a layer's ids: its children's, in field order (a walked layer's and an answer's alike)
+layF : ∀ {T : LTy} → (MV T → List Id) → ∀ {H} → Flat H → MV (LF∙ H T) → List Id
+layF F f-id v                     = F v
+layF F f-one v                    = []
+layF F f-b v                      = []
+layF F (f-pair fa fb) (mpair a b) = layF F fa a ++ layF F fb b
+
 module RP {G : LF} (fG : Flat G) (src : ℕ → ℕ) (cut : Id → MV (LF∙ G (μt (Kone ⊕f G))) → MV (μt (Kone ⊕f G))) where
   module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties
   T : LTy
@@ -201,11 +208,6 @@ module RP {G : LF} (fG : Flat G) (src : ℕ → ℕ) (cut : Id → MV (LF∙ G (
   moves-of srcK kin p n e = slot-kid fG (slots fG p) 0 p ([] , [] , sym (Data.List.Properties.++-identityʳ (slots fG p)) , refl) (srcK (kin p e))
 
   -- a layer's ids of one kind: its children's in field order
-  layF : (MV T → List Id) → ∀ {H} → Flat H → MV (LF∙ H T) → List Id
-  layF F f-id v                     = F v
-  layF F f-one v                    = []
-  layF F f-b v                      = []
-  layF F (f-pair fa fb) (mpair a b) = layF F fa a ++ layF F fb b
 
   -- ★★ THE ANSWER'S IDS ARE THE WALKED TREE'S, REORDERED. For `F` a tree's ids of one kind (its nodes' `tids`, its nils'
   -- `nids`): a layer's are its children's in field order (`layF`); the walked layer's are its children's at the kid fields

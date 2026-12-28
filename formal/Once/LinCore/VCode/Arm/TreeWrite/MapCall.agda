@@ -193,7 +193,7 @@ module MCl {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
         (Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF.TV fmt ans bw {FS} U ncty wordOf ldConst fr P fG (layerSem fG cntM e) θ hp₀ al₀)
         (At.meaning lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL 2 nodeC wcode (flds + wC) c′ goE flc₀ plW {fr F} {VFun.blocks F} {stF} θ hp₀ al₀ (map-mt refl)
           (Once.LinCore.VCode.Arm.TreeWrite.MapNode.MN.AtN.mnode fmt ans bw {FS} U ncty wordOf ldConst fr P ds′ pa alg x (CR.ofN U ncty C) (CN.CovN.nilS C) (CN.CovN.nodeT C) nA e
-             lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL 2 nodeC wcode (flds + wC) c′ goE flc₀ plW {fr F} {VFun.blocks F} {stF} θ hp₀ al₀))
+             lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL 2 nodeC wcode (flds + wC) c′ goE flc₀ plW {fr F} {VFun.blocks F} {stF} θ hp₀ al₀ refl))
         TVv (B.bp []) refl (B.be []) (B.wb2 stF)
         (cong (Data.Bool.Base._∨ Data.Bool.ListAction.any (p ≡ᵇ_) qs) (≡ᵇ-refl p))
         (λ {q} m → any-∈ (p ∷ qs) (there m))
