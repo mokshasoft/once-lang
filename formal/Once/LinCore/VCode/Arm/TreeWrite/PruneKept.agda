@@ -242,7 +242,7 @@ module PK {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
         -- ★ the test, on to the node block
         module TKI = TK ci NA.ND.H (syms pv nv) NA.ND.sym-ok
-        T₁ : KT e₀ m NA.ND.H
+        T₁ : KT nodeC e₀ m NA.ND.H
         T₁ = TKI.test-kept (m-tst i pv nv gd) sdk e₀ m ex (λ ow → trans (agI _) (NA.ND.hO ow)) (Stk.hlt St)
         e₁ : Env
         e₁ = KT.e′ T₁
@@ -392,7 +392,7 @@ module PK {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               { h-at = λ hl e → Out.off IH2 hl (λ lm → niA bm (trans (sym (refL lm)) e))
                                   (λ bl′ → sep (map θ A) UAB (subst (_∈ map θ A) (sym e) bm) (inBL bl′) refl)
               ; s-at = refl
-              ; f-at = Out.mM IH2 (θ′ j) (λ bl′ → sep (map θ A) UAB bm (inBL bl′) refl)
+              ; f-at = trans (Out.mM IH2 (θ′ j) (λ bl′ → sep (map θ A) UAB bm (inBL bl′) refl))
               ; n-at = λ z → z }
             a1 : AnsV h₄ M₂ kw
             a1 = vv-at (λ j c1 t1 → fra j (m-cells kw (Data.List.Relation.Unary.All.head GL) j c1 t1)) (proj₂ (Out.got IH1))

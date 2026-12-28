@@ -16,6 +16,7 @@ open import Data.List.Base using (List; []; _∷_)
 open import Data.Maybe.Base using (Maybe)
 open import Data.Unit.Base using (⊤; tt)
 open import Data.Product.Base using (_×_; _,_; proj₂)
+open import Data.Bool.Base using (false)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst)
 open import Data.Nat.Properties using (≤-trans; ≤-reflexive; m≤m+n; m≤n+m)
 open import Once.Spec.Numerics using (TargetNum)
@@ -42,12 +43,12 @@ module FA {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
   open Rel {FS} U wordOf using (W; At)
   open VRelW {FS} U wordOf
 
-  -- ★ block `b` as it was: its words, its mark, its size, and still counted
+  -- ★ block `b` as it was: its words, its size, still live if it was, and still counted
   record FrmAt (H H′ : HeapLocation → Maybe W) (al al′ : AllocState {FS}) (b : ℕ) : Set where
     field
       h-at : ∀ hl → ref-of {FS} hl ≡ b → H′ hl ≡ H hl
       s-at : AllocState.block-size al′ b ≡ AllocState.block-size al b
-      f-at : AllocState.freed al′ b ≡ AllocState.freed al b
+      f-at : AllocState.freed al b ≡ false → AllocState.freed al′ b ≡ false
       n-at : b < AllocState.next-heap-ref al → b < AllocState.next-heap-ref al′
 
   private
@@ -63,7 +64,7 @@ module FA {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
     at-at i o (w ∷ ws) fa (hw , at) = trans (FrmAt.h-at fa _ refl) hw , at-at i (Data.Nat.suc o) ws fa at
 
     live-at : ∀ i w → FrmAt H H′ al al′ (θ i) → LiveB al (θ i) w → LiveB al′ (θ i) w
-    live-at i w fa (f , s , b , o) = trans (FrmAt.f-at fa) f , trans (FrmAt.s-at fa) s , FrmAt.n-at fa b , o
+    live-at i w fa (f , s , b , o) = FrmAt.f-at fa f , trans (FrmAt.s-at fa) s , FrmAt.n-at fa b , o
 
     -- ★★ a value keeps its words where its blocks are as they were
     vv-at : ∀ {A} {v : MV A} {ws} → (∀ i → 1 ≤ cnt v i → 1 ≤ θ i → FrmAt H H′ al al′ (θ i))

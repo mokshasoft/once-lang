@@ -56,9 +56,9 @@ open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Syntax fmt using (LTy; LF∙; μt; Kone; _⊕f_)
 open import Once.LinCore.Core.Values fmt bw using (Id; MV; serial; mmu; minl; minr; mone; wsz)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; VCode; module Step; module Machine)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; VCode; vtag; vst; jmp; brt; _⨾_; module Step; module Machine)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW; ordW)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; lay-null)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; lay-null; nullTag)
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (module SlotsOf)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms; σS)
@@ -174,13 +174,17 @@ module PB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     xlt : x < flds
     xlt = Data.Nat.Properties.m<n+m x (Data.Nat.Properties.0<1+n {5})
 
-    -- ★ the test's run, on to the node block where the node is kept
-    record KT (e₀ : Env) (m₀ : Mem) (Hw : ℕ → W) : Set where
+    -- the cut block
+    cutB : VCode ℕ
+    cutB = vtag t nullTag ⨾ vst h 0 t ⨾ jmp freeL []
+
+    -- ★ the test's run, on to the block `Bt` of the node's side (kept: the node block; cut: the cut block)
+    record KT (Bt : VCode ℕ) (e₀ : Env) (m₀ : Mem) (Hw : ℕ → W) : Set where
       field
         N     : ℕ
         e′    : Env
         m′    : Mem
-        run   : stepsS P N (vstate frm bl testC e₀ m₀ st) ≡ vstate frm bl nodeC e′ m′ st
+        run   : stepsS P N (vstate frm bl testC e₀ m₀ st) ≡ vstate frm bl Bt e′ m′ st
         keepE : ∀ y → y < flds → e′ y ≡ e₀ y
         got   : ∀ {j} → j ∈ readsF tst [] → e′ (flds + j) ≡ just (Hw j)
         kept  : Kept m₀ m′
@@ -191,27 +195,43 @@ module PB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       module TS = Once.LinCore.VCode.Arm.TreeWrite.PruneTest.PT.Test fmt ans bw {FS} U ncty wordOf ldConst fr P
                     lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x flds wC n ks ci Hw xlt
 
-      -- (at either kept side)
-      go : ∀ (b : Bool) → blockAt bl 1 ≡ just (vblock [] (ldsC x flds wC (readsF tst []) (seqI ts (way b g 2 cutL))))
-         → ∀ {sd} → AtTag (σS ss) tst sd → sd ≡ b → ∀ (e₀ : Env) m₀ → e₀ x ≡ just (cellPtr ci) → TS.HeapO m₀ → LocState.halted (Mem.loc m₀) ≡ false
-         → Σ ℕ λ N → Σ Env λ e′ → Σ Mem λ m′
-             → (stepsS P N (vstate frm bl (ldsC x flds wC (readsF tst []) (seqI ts (way b g 2 cutL))) e₀ m₀ st)
-                  ≡ vstate frm bl nodeC e′ m′ st)
+      -- (a test's run to a block, as a tuple)
+      TT : VCode ℕ → VCode ℕ → Env → Mem → Set
+      TT cd Bt e₀ m₀ = Σ ℕ λ N → Σ Env λ e′ → Σ Mem λ m′
+             → (stepsS P N (vstate frm bl cd e₀ m₀ st) ≡ vstate frm bl Bt e′ m′ st)
              × (∀ y → y < flds → e′ y ≡ e₀ y) × (∀ {j} → j ∈ readsF tst [] → e′ (flds + j) ≡ just (Hw j)) × Kept m₀ m′
              × (∀ f j → LocState.stackMem (Mem.loc m′) f j ≡ LocState.stackMem (Mem.loc m₀) f j)
-             × Tr N (vstate frm bl (ldsC x flds wC (readsF tst []) (seqI ts (way b g 2 cutL))) e₀ m₀ st)
-      go true  b1′ (tag-inr mt) refl e₀ m₀ ex hO hm =
-        let O = TS.test-run ss sym-ok tst mt sr town tpl cT tsE tflc cutL 2 (sym bc) (sym b2) e₀ m₀ ex hO hm
-        in TS.TOut.N O , TS.TOut.e′ O , TS.TOut.m′ O , TS.TOut.run O , TS.TOut.keepE O , TS.TOut.got O , TS.TOut.kept O , TS.TOut.stk O , TS.TOut.tr O
-      go false b1′ (tag-inl mt) refl e₀ m₀ ex hO hm =
-        let O = TS.test-run ss sym-ok tst mt sl town tpl cT tsE tflc 2 cutL (sym b2) (sym bc) e₀ m₀ ex hO hm
-        in TS.TOut.N O , TS.TOut.e′ O , TS.TOut.m′ O , TS.TOut.run O , TS.TOut.keepE O , TS.TOut.got O , TS.TOut.kept O , TS.TOut.stk O , TS.TOut.tr O
+             × Tr N (vstate frm bl cd e₀ m₀ st)
+
+      testB : Bool → VCode ℕ
+      testB b = ldsC x flds wC (readsF tst []) (seqI ts (way b g 2 cutL))
+
+      tt-of : ∀ {e₀ m₀ l₀ l₁ B′ c c′} → TS.TOut (readsF tst []) ts g l₀ l₁ B′ e₀ m₀ c c′
+            → TT (ldsC x flds wC (readsF tst []) (seqI ts (brt g l₀ [] l₁ []))) B′ e₀ m₀
+      tt-of O = TS.TOut.N O , TS.TOut.e′ O , TS.TOut.m′ O , TS.TOut.run O , TS.TOut.keepE O , TS.TOut.got O , TS.TOut.kept O , TS.TOut.stk O , TS.TOut.tr O
+
+      -- (the kept side, either way round)
+      go-keep : ∀ (b : Bool) → ∀ {sd} → AtTag (σS ss) tst sd → sd ≡ b → ∀ (e₀ : Env) m₀ → e₀ x ≡ just (cellPtr ci) → TS.HeapO m₀
+              → LocState.halted (Mem.loc m₀) ≡ false → TT (testB b) nodeC e₀ m₀
+      go-keep true  (tag-inr mt) refl e₀ m₀ ex hO hm = tt-of (TS.test-run ss sym-ok tst mt sr town tpl cT tsE tflc cutL 2 (sym bc) (sym b2) e₀ m₀ ex hO hm)
+      go-keep false (tag-inl mt) refl e₀ m₀ ex hO hm = tt-of (TS.test-run ss sym-ok tst mt sl town tpl cT tsE tflc 2 cutL (sym b2) (sym bc) e₀ m₀ ex hO hm)
+
+      -- (the cut side, either way round)
+      go-cut : ∀ (b : Bool) → ∀ {sd} → AtTag (σS ss) tst sd → sd ≡ Data.Bool.Base.not b → ∀ (e₀ : Env) m₀ → e₀ x ≡ just (cellPtr ci) → TS.HeapO m₀
+             → LocState.halted (Mem.loc m₀) ≡ false → TT (testB b) cutB e₀ m₀
+      go-cut true  (tag-inl mt) refl e₀ m₀ ex hO hm = tt-of (TS.test-run ss sym-ok tst mt sl town tpl cT tsE tflc cutL 2 (sym bc) (sym b2) e₀ m₀ ex hO hm)
+      go-cut false (tag-inr mt) refl e₀ m₀ ex hO hm = tt-of (TS.test-run ss sym-ok tst mt sr town tpl cT tsE tflc 2 cutL (sym b2) (sym bc) e₀ m₀ ex hO hm)
+
+      kt-of : ∀ {Bt e₀ m₀} → TT testC Bt e₀ m₀ → KT Bt e₀ m₀ Hw
+      kt-of (N′ , e′′ , m′′ , run′ , ke , gt , kp′ , sk , tr′) = record { N = N′ ; e′ = e′′ ; m′ = m′′ ; run = run′ ; keepE = ke ; got = gt ; kept = kp′ ; stk = sk ; tr = tr′ }
 
       test-kept : ∀ {sd} → AtTag (σS ss) tst sd → sd ≡ inr → ∀ (e₀ : Env) m₀ → e₀ x ≡ just (cellPtr ci) → TS.HeapO m₀
-                → LocState.halted (Mem.loc m₀) ≡ false → KT e₀ m₀ Hw
-      test-kept at sdk e₀ m₀ ex hO hm =
-        let (N′ , e′′ , m′′ , run′ , ke , gt , kp′ , sk , tr′) = go inr b1 at sdk e₀ m₀ ex hO hm
-        in record { N = N′ ; e′ = e′′ ; m′ = m′′ ; run = run′ ; keepE = ke ; got = gt ; kept = kp′ ; stk = sk ; tr = tr′ }
+                → LocState.halted (Mem.loc m₀) ≡ false → KT nodeC e₀ m₀ Hw
+      test-kept at sdk e₀ m₀ ex hO hm = kt-of (go-keep inr at sdk e₀ m₀ ex hO hm)
+
+      test-cut : ∀ {sd} → AtTag (σS ss) tst sd → sd ≡ Data.Bool.Base.not inr → ∀ (e₀ : Env) m₀ → e₀ x ≡ just (cellPtr ci) → TS.HeapO m₀
+               → LocState.halted (Mem.loc m₀) ≡ false → KT cutB e₀ m₀ Hw
+      test-cut at sdc e₀ m₀ ex hO hm = kt-of (go-cut inr at sdc e₀ m₀ ex hO hm)
 
     -- (a child field after the node block: its source's word before it)
     ka-mv : ∀ {hp hp′ : Heap} {ci} qs′ ks′ → (∀ {q} → q ∈ qs′ → hp′ (cellLoc ci (cellOff wC q)) ≡ hp (cellLoc ci (cellOff wC (src q))))
