@@ -38,11 +38,11 @@ module Once.LinCore.VCode.Arm.TreeWrite.PruneRoot (fmt : TargetNum) (ans : FFIAn
 
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Syntax fmt using (LTy)
-open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minl; minr; mone)
+open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minl; minr; mone; wsz)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VCode; vld; vmov; vtag; vpush; vpop; brt; jmp; ret; _⨾_; vcall; module Step; module Machine)
-open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; nullTag)
+open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW; ordW)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; nullTag; cellW; lay-null)
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (module SlotsOf)
 open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs)
@@ -102,7 +102,7 @@ module PRt {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
            (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
            (P : List (VFun ℕ)) where
   open Rel {FS} U wordOf using (W; cellPtr)
-  open VRelW {FS} U wordOf using (VV; place)
+  open VRelW {FS} U wordOf using (VV; vcons; place; LiveB)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; set; sets; gets; popM; pushM)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; stepsS; blockAt; findFn; Susp; susp; ∅; enterM)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; tr-0; tr-step; tr-+)
@@ -111,7 +111,6 @@ module PRt {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (step+; mov-step; jmp-step; brt-step; jump-eq; Kept; module Kept)
   open Once.LinCore.VCode.Arm.Recursion.Push.PP fmt ans bw {FS} U ncty wordOf ldConst fr P using (Stk; module Stk; stk-push)
   open Once.LinCore.VCode.Arm.TreeWalk.Steps.TS fmt ans bw {FS} U ncty wordOf ldConst fr P using (push-step; stk-same)
-  open Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL fmt ans bw {FS} U ncty wordOf ldConst fr P using (steps-∘)
   open Lowering U ncty using (cellOff; seqI; readsF; module TreeNames)
   open Once.LinCore.VCode.Arm.TreeWalk.Loads.LD fmt ans bw {FS} U ncty wordOf ldConst fr P using (ldsC)
   open CP U ncty using (CovP; module CovP)
@@ -138,6 +137,8 @@ module PRt {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     module MI = Once.LinCore.VCode.Arm.TreeWrite.PruneMeaning.PMI fmt ans bw {FS} U ncty wordOf ldConst fr P ds′ pa alg x CP nA e
     LS = Once.LinCore.VCode.Arm.TreeWrite.MapSem.layerSem fmt ans bw fG cntM e
     open SM.LayerSem LS using (kidsN; syms; kids-len)
+    open SM fG using (szL)
+    open Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (steps-∘)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG LS using (TV)
     m h : ℕ
     m = acc
@@ -245,3 +246,72 @@ module PRt {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
         R3 = step+ 2 σ0 σ1 L1 (step+ 1 σ1 σ2 L2 (step+ 0 σ2 σ3 L3 refl))
         T3 : Tr 3 σ0
         T3 = tr-step (λ _ → tt) (subst (Tr 2) (sym L1) (tr-step (λ _ → tt) (subst (Tr 1) (sym L2) (tr-step (λ _ → tt) (subst (Tr 0) (sym L3) tr-0)))))
+
+        -- ★ kept: the root's test on to the node block, the node's run (no hole), `m` still its word
+        module KeptR (wp : List W) (vvp : VV (θ , hp₀ , al₀) pv wp) (at : Rel.At {FS} U wordOf hp₀ (place θ i) 0 (ordW wp))
+                    (lb : LiveB al₀ (θ i) (cellW lay-null (wsz (LF∙ (Kone ⊕f G) T))))
+                    (sdk : m-sd i pv nv (vcons vvp at lb) ≡ inr) (kp : MV T × ℕ) (kq : List (MV T × ℕ)) (kN : kidsN pv nv ≡ kp ∷ kq)
+                    (U0 : Unique (map θ (cs v))) (mf : All (λ b → M₀ b ≡ false) (map θ (cs v))) where
+          gd : Good (v , nv)
+          gd = vcons vvp at lb
+          module NA = NodeAt vvp at nv
+          module TKR = TK (place θ i) NA.ND.H (syms pv nv) NA.ND.sym-ok
+          module AR = TKR.At′ rs rg (flds + wCT G) fr₁ rsE S0.rflc A.rcutL (A.MB.brc {FS} ldConst fr)
+          T₁ = AR.go-keep inr (m-tst i pv nv gd) sdk e₂ m₃ ex₂ NA.ND.hO (Stk.hlt S₃)
+          N₁ : ℕ
+          N₁ = proj₁ T₁
+          e₄ : Env
+          e₄ = proj₁ (proj₂ T₁)
+          m₄ : Mem
+          m₄ = proj₁ (proj₂ (proj₂ T₁))
+          σ4 : VState
+          σ4 = vstate (fr F) bl nodeC e₄ m₄ stF
+          R₁ : stepsS P N₁ σ3 ≡ σ4
+          R₁ = proj₁ (proj₂ (proj₂ (proj₂ T₁)))
+          K₁ : ∀ y → y < flds → e₄ y ≡ e₂ y
+          K₁ = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ T₁))))
+          G₁ : ∀ {j} → j ∈ readsF tst [] → e₄ (flds + j) ≡ just (NA.ND.H j)
+          G₁ = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ T₁)))))
+          KP₁ : Kept m₃ m₄
+          KP₁ = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ T₁))))))
+          SK₁ : ∀ f j → LocState.stackMem (Mem.loc m₄) f j ≡ LocState.stackMem (Mem.loc m₃) f j
+          SK₁ = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ T₁)))))))
+          TR₁ : Tr N₁ σ3
+          TR₁ = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ T₁)))))))
+          ND : Out nodeC e₄ m₄ M₀ (null ∷ []) [] (cs v) (λ hp M′ → AnsV hp M′ (v , nv))
+          ND = Node.res (record
+                 { f = szL fG pv ; i = i ; pv = pv ; nv = nv ; wp = wp ; vvp = vvp ; at = at ; lb = lb ; le = Data.Nat.Properties.≤-refl
+                 ; gd = gd ; sdk = sdk ; kp = kp ; kq = kq ; kN = kN ; m = m₃ ; M = M₀ ; rs = null ∷ [] ; U0 = U0 ; ag = λ _ _ → refl ; mf = mf
+                 ; e₁ = e₄ ; m₁ = m₄ ; heap₁ = Kept.k-heap KP₁
+                 ; St₁ = stk-same S₃ (Kept.k-al KP₁) SK₁ (Kept.k-hlt KP₁)
+                 ; xE₁ = trans (K₁ x x<flds) ex₂ ; got₁ = G₁ ; rt = run-tree (szL fG pv) ; rl = run-list (szL fG pv) })
+          σ5 : VState
+          σ5 = vstate (fr F) bl popC (Out.e′ ND) (Out.m′ ND) stF
+          NR : ℕ
+          NR = 3 + (N₁ + Out.N ND)
+          RUN : stepsS P NR σ0 ≡ σ5
+          RUN = steps-∘ 3 (N₁ + Out.N ND) σ0 σ3 σ5 R3 (steps-∘ N₁ (Out.N ND) σ3 σ4 σ5 R₁ (Out.run ND))
+          OFF : ∀ hl → ¬ ref-of {FS} hl ∈ map θ (cs v) → LocState.heapMem (Mem.loc (Out.m′ ND)) hl ≡ hp₀ hl
+          OFF hl nr = trans (Out.off ND hl (λ ()) nr) (Kept.k-heap KP₁ hl)
+          EM : Out.e′ ND m ≡ just (ansW (v , nv))
+          EM = trans (Out.keepE ND m m<flds (λ q → t≢m (sym q)) m≢x m≢h m≢l m≢r)
+                 (trans (K₁ m m<flds) (trans (set-miss e₁ t null m (λ q → t≢m (sym q)))
+                   (trans (set-hit eP m xw) (cong just (sym (w-kept i pv nv gd sdk))))))
+          LOG : LocState.ev-log (Mem.loc (Out.m′ ND)) ≡ LocState.ev-log (Mem.loc m₀)
+          LOG = trans (Out.log ND) (Kept.k-log KP₁)
+          TRR : Tr NR σ0
+          TRR = tr-+ {3} {N₁ + Out.N ND} {σ0} T3 (subst (Tr (N₁ + Out.N ND)) (sym R3)
+                  (tr-+ {N₁} {Out.N ND} {σ3} TR₁ (subst (Tr (Out.N ND)) (sym R₁) (Out.tr ND))))
+          MM : ∀ y → ¬ y ∈ map θ (cs v) → Out.M′ ND y ≡ M₀ y
+          MM = Out.mM ND
+          GOT : AnsV (LocState.heapMem (Mem.loc (Out.m′ ND))) (Out.M′ ND) (v , nv)
+          GOT = Out.got ND
+          STK : Stk a₀ (Out.M′ ND) (null ∷ []) (Out.m′ ND)
+          STK = Out.stk ND
+          -- (the result at a variable count: no step computed in conversion)
+          fin : ∀ N′ → stepsS P N′ σ0 ≡ σ5 → Tr N′ σ0 → ROut A.rootC eP mE (v , nv)
+          fin N′ RN TR = record
+            { N = N′ ; e′ = Out.e′ ND ; m′ = Out.m′ ND ; run = RN ; M′ = Out.M′ ND ; mM = MM ; off = OFF ; got = GOT
+            ; em = EM ; stk = STK ; log = LOG ; tr = TR }
+          res : ROut A.rootC eP mE (v , nv)
+          res = fin NR RUN TRR
