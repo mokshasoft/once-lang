@@ -108,6 +108,38 @@ module TM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       own-T : ∀ b → b ∧ not (has ks k) ≡ true → Data.Bool.Base.T b
       own-T true _ = _
 
+  -- ★ the fields a term reads: its node's own
+  reads-ownF : ∀ {ks n} e → own ks n e ≡ true → ∀ {k} → k ∈ readsF e [] → OwnF ks n k
+  reads-ownF {ks} {n} e ow {k} q = sp (reads-own e [] k ow (subst (λ L → has L k ≡ true) (sym (reads-eq e [])) (in-has q)))
+    where
+      in-has : ∀ {L} → k ∈ L → has L k ≡ true
+      in-has {x ∷ xs} (here refl) = cong (λ z → Data.Bool.Base._∨_ z (has xs k)) (eqb k)
+        where
+          eqb : ∀ z → (z Data.Nat.≡ᵇ z) ≡ true
+          eqb ℕ.zero = refl
+          eqb (ℕ.suc z) = eqb z
+      in-has {x ∷ xs} (there q′) = or-r (k Data.Nat.≡ᵇ x) (in-has q′)
+        where
+          or-r : ∀ b {c} → c ≡ true → Data.Bool.Base._∨_ b c ≡ true
+          or-r true  _ = refl
+          or-r false q″ = q″
+      sp : (has [] k ≡ true) ⊎ OwnF ks n k → OwnF ks n k
+      sp (inj₁ ())
+      sp (inj₂ q′) = q′
+
+  -- ★ the fields read, at their names: the expression's symbols (`fl` the fields' names, `n` the node's fields, `ks` its children)
+  module FieldsAt (fl n : ℕ) (ks : List ℕ) (H : ℕ → W) where
+    envS-of : ∀ (ss : Syms) (sym-ok : ∀ {k b h} → (k , (b , h)) ∈ ss → OwnF ks n k → H k ≡ wordOf {b} h) R
+            → (∀ {k} → k ∈ R → OwnF ks n k) → ∀ (e₁ : Env) → (∀ {j} → j ∈ R → e₁ (fl + j) ≡ just (H j)) → EnvS (keepS R ss) (envB n fl) e₁
+    envS-of ss sym-ok R rown e₁ got {k} {b} {h} {x} q en = by (k <ᵇ n) refl en
+      where
+        ko = keep-out R ss q
+        kR : k ∈ R
+        kR = has-∈ R k (proj₂ ko)
+        by : ∀ z → (k <ᵇ n) ≡ z → (if z then just (fl + k) else nothing) ≡ just x → e₁ x ≡ just (wordOf h)
+        by true  _ refl = trans (got kR) (cong just (sym-ok (proj₁ ko) (rown kR)))
+        by false _ ()
+
   -- `xN` the node, `i` its cell, `fl` the fields' names, `n` the node's fields, `ks` its children, `acc` the sum, `H`
   -- the cell's words
   module Term (lok : LitOK) (oV : OpC)
@@ -157,24 +189,8 @@ module TM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         R = readsF e []
         Kc = vop add (v ∷ acc ∷ []) (acc ∷ []) ⨾ K
         σ₀ = vstate frm bl (ldsC xN fl wC R (seqI is Kc)) e₀ m st
-        -- the fields read: the node's own
         rown : ∀ {k} → k ∈ R → OwnF ks n k
-        rown {k} q = sp (reads-own e [] k ow (subst (λ L → has L k ≡ true) (sym (reads-eq e [])) (in-has q)))
-          where
-            in-has : ∀ {L} → k ∈ L → has L k ≡ true
-            in-has {x ∷ xs} (here refl) = cong (λ z → Data.Bool.Base._∨_ z (has xs k)) (eqb k)
-              where
-                eqb : ∀ z → (z Data.Nat.≡ᵇ z) ≡ true
-                eqb ℕ.zero = refl
-                eqb (ℕ.suc z) = eqb z
-            in-has {x ∷ xs} (there q′) = or-r (k Data.Nat.≡ᵇ x) (in-has q′)
-              where
-                or-r : ∀ b {c} → c ≡ true → Data.Bool.Base._∨_ b c ≡ true
-                or-r true  _ = refl
-                or-r false q″ = q″
-            sp : (has [] k ≡ true) ⊎ OwnF ks n k → OwnF ks n k
-            sp (inj₁ ())
-            sp (inj₂ q′) = q′
+        rown = reads-ownF e ow
         O : LOut R (seqI is Kc) e₀ m
         O = loads-run R (seqI is Kc) e₀ m ex (λ q → hO (rown q)) hm
         e₁ = LOut.e′ O
@@ -184,14 +200,7 @@ module TM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         lt-c lt = Data.Nat.Properties.<-≤-trans lt (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n fl n) flc)
         -- the fields read, at their names
         es : EnvS (keepS R ss) (envB n fl) e₁
-        es {k} {b} {h} {x} q en = by (k <ᵇ n) refl en
-          where
-            ko = keep-out R ss q
-            kR : k ∈ R
-            kR = has-∈ R k (proj₂ ko)
-            by : ∀ z → (k <ᵇ n) ≡ z → (if z then just (fl + k) else nothing) ≡ just x → e₁ x ≡ just (wordOf h)
-            by true  _ refl = trans (LOut.got O kR) (cong just (sym-ok (proj₁ ko) (rown kR)))
-            by false _ ()
+        es = FieldsAt.envS-of fl n ks H ss sym-ok R rown e₁ (LOut.got O)
         bel : BelowE (envB n fl) c
         bel en = Data.Nat.Properties.<-≤-trans (below-envB n fl en) flc
         mtK : Mt (σS (keepS R ss)) e (Bt int) (mbase {int} t)

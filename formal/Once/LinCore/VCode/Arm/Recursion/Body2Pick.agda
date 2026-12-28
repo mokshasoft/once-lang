@@ -55,6 +55,7 @@ import Once.LinCore.VCode.Arm.Recursion.Join
 import Once.LinCore.VCode.Arm.Recursion.Sunk
 import Once.LinCore.VCode.Arm.Recursion.SunkWords
 import Once.LinCore.VCode.Arm.Recursion.WordsAfter
+import Once.LinCore.VCode.Arm.Recursion.TagWord
 
 module B2P {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -67,30 +68,16 @@ module B2P {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (brt-step; jump-eq)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr; tr-step; tr-+; steps-+)
   open Once.LinCore.VCode.Arm.Recursion.Sunk.SL fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (VWs; RO; module RO; ro-trans)
+  open Once.LinCore.VCode.Arm.Recursion.TagWord.TG fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (hd-l; hd-r; get-hd)
   module JNM = Once.LinCore.VCode.Arm.Recursion.Join.JN fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (JoinV; module JoinV)
 
   private
-    hd : List W → W → W
-    hd []      d = d
-    hd (w ∷ _) d = w
-
-    -- (a test's word is its tag: `inl` 0, `inr` 1)
-    hd-l : ∀ {rd A B} {a : MV A} {ws w} → VW rd (minl {B = B} a) ws → ws ≡ w ∷ [] → w ≡ SV-Tag 0
-    hd-l (vinl p e) q = cong (λ ws → hd ws (SV-Tag 0)) (sym q)
-
-    hd-r : ∀ {rd A B} {b : MV B} {ws w} → VW rd (minr {A = A} b) ws → ws ≡ w ∷ [] → w ≡ SV-Tag 1
-    hd-r (vinr p e) q = cong (λ ws → hd ws (SV-Tag 1)) (sym q)
-
     tag-l : ∀ {C D} {u : MV C} {ws} → VWs (((C ⊕t D) , minl {B = D} u) ∷ []) ws → Σ W λ w → (ws ≡ w ∷ []) × (w ≡ SV-Tag 0)
     tag-l (q VWs.∷ VWs.[]) = _ , refl , hd-l (q {λ _ → nothing}) refl
 
     tag-r : ∀ {C D} {u : MV D} {ws} → VWs (((C ⊕t D) , minr {A = C} u) ∷ []) ws → Σ W λ w → (ws ≡ w ∷ []) × (w ≡ SV-Tag 1)
     tag-r (q VWs.∷ VWs.[]) = _ , refl , hd-r (q {λ _ → nothing}) refl
 
-    get-hd : ∀ (e : Env) r rs {w} → gets e (r ∷ rs) ≡ just (w ∷ []) → e r ≡ just w
-    get-hd e r rs {w} q =
-      let (w′ , ws′ , er , _ , eq) = gets-inv e r rs q in
-      trans er (cong just (sym (cong (λ l → hd l w′) eq)))
 
   module _ {G : LF} (fG : Flat G) {E : LTy} (FI : FoldI fG E) (own : Bool) (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (lok : LitOK) (oV : OpC)
            (k2 : kidsOf G 0 ≡ i ∷ l ∷ []) where
