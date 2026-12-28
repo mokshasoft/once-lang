@@ -40,7 +40,7 @@ module AR {G : LF} (fG : Flat G) (src : ℕ → ℕ)
           (y-b : ∀ {b} (h : ⟦ b ⟧b) n → Σ ⟦ b ⟧b λ h′ → yOf (f-b {b}) (mbase h) n ≡ mbase h′)
           (y-pair : ∀ {H₁ H₂} (fa : Flat H₁) (fb : Flat H₂) a b n → yOf (f-pair fa fb) (mpair a b) n ≡ mpair (yOf fa a n) (yOf fb b (nOf fa a n)))
           where
-  open Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG src using (T; AgP; agp-nil; agp-node; agPL-of; slots-wd; nth-++⁻)
+  open Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG src (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) using (T; AgP; agp-nil; agp-node; agPL-of; slots-wd; nth-++⁻)
   open SlotsOf {G} using (Slot; sb; sk; slots)
 
   SlotAg : ∀ {H} → Flat H → MV (LF∙ H T) → MV (LF∙ H T) → Set

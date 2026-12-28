@@ -200,7 +200,7 @@ module MR {FSe : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
 
   -- ★ the children moved (`RelabP`): the answer at the walked tree's names has the answer's shape and is its own relabelling
   module P (src : ℕ → ℕ) where
-    open Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG src using (relabP; fillL; AgP; AgPL; agp-nil; agp-node; apl-id; apl-one; apl-b; apl-pair; kidAt; layF; Moves; module Ids)
+    open Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG src (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) using (relabP; fillL; AgP; AgPL; agp-nil; agp-node; apl-id; apl-one; apl-b; apl-pair; kidAt; layF; Moves; module Ids)
 
     ag-relabP : ∀ v d → AgP v d → Ag (relabP v d) d
     agL-fill  : ∀ {H} (fH : Flat H) ss k x d → AgPL fH ss k x d → AgL fH (fillL fH ss k x d) d
@@ -236,8 +236,8 @@ module MR {FSe : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     -- ★★ where `src` permutes the kid fields (moving a child onto a child): the answer at the walked names has the walked
     -- tree's nodes and nils, reordered, so each name as often
     module Perm (mv : ∀ p → Moves (slots fG p)) (permK : map src (kidsOf G 0) ↭ kidsOf G 0) where
-      module IT = Ids tids (λ i xs → i ∷ xs) (λ i p → cong (i ∷_) (tidsL-layF fG p)) (λ i q → Data.List.Relation.Binary.Permutation.Propositional.prep i q) mv permK
-      module IN = Ids nids (λ i xs → xs) (λ i p → nidsL-layF fG p) (λ i q → q) mv permK
+      module IT = Ids tids (λ i xs → i ∷ xs) (λ i p → cong (i ∷_) (tidsL-layF fG p)) (λ i q → Data.List.Relation.Binary.Permutation.Propositional.prep i q) mv permK (λ _ _ → Data.List.Relation.Binary.Permutation.Propositional.↭-refl)
+      module IN = Ids nids (λ i xs → xs) (λ i p → nidsL-layF fG p) (λ i q → q) mv permK (λ _ _ → Data.List.Relation.Binary.Permutation.Propositional.↭-refl)
 
       tids-relabP : ∀ v d → tids (relabP v d) ↭ tids v
       tids-relabP = IT.F-relabP

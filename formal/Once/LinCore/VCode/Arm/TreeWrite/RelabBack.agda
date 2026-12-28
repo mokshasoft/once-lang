@@ -57,8 +57,8 @@ all-nth {xs = x ∷ xs} {zero}  (p ∷ ps) refl = p
 all-nth {xs = x ∷ xs} {suc j} (p ∷ ps) e    = all-nth ps e
 
 module RB {G : LF} (fG : Flat G) (g h : ℕ → ℕ) where
-  module Gm = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG g
-  module Hm = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG h
+  module Gm = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG g (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw)
+  module Hm = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG h (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw)
   open SlotsOf {G} using (Slot; sb; sk; slots)
 
   T : LTy

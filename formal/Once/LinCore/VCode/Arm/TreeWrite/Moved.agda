@@ -48,7 +48,7 @@ module MD (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   src = Lowering.TreeWrite.src U ncty x (wCT G) p qs fs
 
   module CKm = Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK fmt bw U ncty x (wCT G) p qs fs
-  module RPm = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG src
+  module RPm = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG src (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw)
 
   -- ★ the children permute (a map's: each its own)
   perm : map src (p ∷ qs) ↭ p ∷ qs

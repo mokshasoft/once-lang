@@ -56,7 +56,12 @@ off-r f-b k            = sym (Data.Nat.Properties.+-comm k 1)
 off-r {G ⊗f H} (f-pair fa fb) k =
   trans (off-r fb (proj₂ (layIn G k))) (trans (cong (_+ wd fb) (off-r fa k)) (Data.Nat.Properties.+-assoc k (wd fa) (wd fb)))
 
-module RP {G : LF} (fG : Flat G) (src : ℕ → ℕ) where
+-- ★ a walked node whose answer is a nil, kept as it is (a map's, a mirror's, a copy's: their answers never cut)
+keepN : ∀ {G : LF} → Id → MV (LF∙ G (μt (Kone ⊕f G))) → MV (μt (Kone ⊕f G))
+keepN i p = mmu i (minr p)
+
+-- (`cut i p`: a walked node `mmu i (minr p)` whose answer is a nil, at the walked names; a prune's, a nil placed at 0)
+module RP {G : LF} (fG : Flat G) (src : ℕ → ℕ) (cut : Id → MV (LF∙ G (μt (Kone ⊕f G))) → MV (μt (Kone ⊕f G))) where
   module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties
   T : LTy
   T = μt (Kone ⊕f G)
@@ -83,7 +88,7 @@ module RP {G : LF} (fG : Flat G) (src : ℕ → ℕ) where
   relabP : MV T → Mu (Kone ⊕f G) → MV T
   fillL  : ∀ {H} → Flat H → List Slot → ℕ → MV (LF∙ H T) → FS H (Mu (Kone ⊕f G)) → MV (LF∙ H T)
   relabP (mmu i (minl a)) d              = mmu i (minl a)
-  relabP (mmu i (minr p)) (inμ (inj₁ _)) = mmu i (minr p)
+  relabP (mmu i (minr p)) (inμ (inj₁ _)) = cut i p
   relabP (mmu i (minr p)) (inμ (inj₂ d)) = mmu i (minr (fillL fG (slots fG p) 0 p d))
   fillL f-id ss k v d                       = relabP (kidAt ss (src k) v) d
   fillL f-one ss k v d                      = v
@@ -208,7 +213,8 @@ module RP {G : LF} (fG : Flat G) (src : ℕ → ℕ) where
   -- fields and moves a child onto a child in every layer the two are one list reordered (`F-relabP`).
   module Ids (F : MV T → List Id) (Fn : Id → List Id → List Id)
              (Feq : ∀ i p → F (mmu i (minr p)) ≡ Fn i (layF F fG p)) (Fresp : ∀ i {xs ys} → xs ↭ ys → Fn i xs ↭ Fn i ys)
-             (mv : ∀ p → Moves (slots fG p)) (permK : map src (kidsOf G 0) ↭ kidsOf G 0) where
+             (mv : ∀ p → Moves (slots fG p)) (permK : map src (kidsOf G 0) ↭ kidsOf G 0)
+             (Fcut : ∀ i p → F (cut i p) ↭ F (mmu i (minr p))) where
 
     FS′ : Maybe Slot → List Id
     FS′ (just (sk w)) = F w
@@ -249,7 +255,7 @@ module RP {G : LF} (fG : Flat G) (src : ℕ → ℕ) where
       -- ★★ the answer's ids, the walked tree's reordered
       F-relabP : ∀ v d → F (relabP v d) ↭ F v
       F-relabP (mmu i (minl a)) d              = ↭-refl
-      F-relabP (mmu i (minr p)) (inμ (inj₁ _)) = ↭-refl
+      F-relabP (mmu i (minr p)) (inμ (inj₁ _)) = Fcut i p
       F-relabP (mmu i (minr p)) (inμ (inj₂ d)) =
         ↭-trans (↭-reflexive (Feq i _))
           (↭-trans (Fresp i (fill-ids fG (slots fG p) 0 p d ([] , [] , sym (Data.List.Properties.++-identityʳ (slots fG p)) , refl) (mv p)))

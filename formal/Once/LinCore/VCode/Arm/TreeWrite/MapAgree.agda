@@ -134,7 +134,7 @@ module MA {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   src : ℕ → ℕ
   src = TreeWrite.src x (wCT G) p qs fs
 
-  open Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG src using (AgP; agp-nil)
+  open Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG src (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) using (AgP; agp-nil)
 
   -- a nil's answer: a nil
   nil-ag : ∀ i n → AgP (mmu i (minl mone)) (er (RecOutW.w (map-run (mmu i (minl mone)) n)))

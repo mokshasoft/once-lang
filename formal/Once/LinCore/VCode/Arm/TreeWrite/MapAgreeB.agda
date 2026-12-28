@@ -60,7 +60,7 @@ module MAB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   open CA U ncty (CR.ofNB U ncty CB) core nA using (T)
   src : ℕ → ℕ
   src = Lowering.TreeWrite.src U ncty x (wCT G) (CNB.CovNB.p CB) qs fs
-  open Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG src using (AgP; agp-nil)
+  open Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG src (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) using (AgP; agp-nil)
 
   -- a nil's answer: a nil
   nil-ag : ∀ i n → AgP (mmu i (minl mone)) (er (run (mmu i (minl mone)) n))
