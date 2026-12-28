@@ -54,7 +54,7 @@ open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat)
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (module SlotsOf)
-open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs)
+open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs; sep; uniqR)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyAlloc fmt ans bw using (rng; rng-in; in-rng)
 import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Arm.Recursion.Expr
@@ -197,6 +197,11 @@ module CSU {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
       kin-cut {nv = nv} k (kin-here k′)    = f≢t (trans (sym k) k′)
       kin-cut           k (kin-kid k′ _ _) = f≢t (trans (sym k) k′)
 
+    -- (a child's size within its siblings')
+    szs-mem : ∀ ks {kv} → kv ∈ ks → sz (proj₁ kv) ≤ szs ks
+    szs-mem (kv ∷ ks) (here refl) = Data.Nat.Properties.m≤m+n (sz (proj₁ kv)) (szs ks)
+    szs-mem (kv ∷ ks) (there m)   = Data.Nat.Properties.≤-trans (szs-mem ks m) (Data.Nat.Properties.m≤n+m (szs ks) (sz (proj₁ kv)))
+
     -- (every node kept: the copied nodes a tree's ids, the answer word the tree's)
     module AllKept (aK : ∀ i pv nv → keep i pv nv ≡ true) (csK : ∀ pv nv → csL fG pv ≡ css (kidsN pv nv)) where
       private
@@ -207,9 +212,6 @@ module CSU {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
             by (inj₁ jm) = kv , here refl , jm
             by (inj₂ jm) = let (kv′ , km , jm′) = css-mem ks jm in kv′ , there km , jm′
 
-        szs-mem : ∀ ks {kv} → kv ∈ ks → sz (proj₁ kv) ≤ szs ks
-        szs-mem (kv ∷ ks) (here refl) = Data.Nat.Properties.m≤m+n (sz (proj₁ kv)) (szs ks)
-        szs-mem (kv ∷ ks) (there m)   = Data.Nat.Properties.≤-trans (szs-mem ks m) (Data.Nat.Properties.m≤n+m (szs ks) (sz (proj₁ kv)))
 
       kin-all : ∀ f vn → sz (proj₁ vn) ≤ f → ∀ {j} → j ∈ cs (proj₁ vn) → KIn j vn
       kin-all f       (mmu i (minl _) , nv)  le      ()
@@ -257,6 +259,22 @@ module CSU {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     ansW-all : (∀ i pv nv → keep i pv nv ≡ true) → ∀ φ vn → ansW φ vn ≡ treeW φ (proj₁ vn)
     ansW-all aK φ (mmu i (minr pv) , nv) = ansW-keep φ (aK i pv nv)
     ansW-all aK φ (mmu j (minl o) , nv)  = refl
+
+    -- ★ two children of one tree, its cells apart, have one answer word (a nil's word its own, a node's cells its own)
+    ansW-ident : ∀ φ {K kv kv′} → kv ∈ K → kv′ ∈ K → Unique (css K) → proj₁ kv ≡ proj₁ kv′ → ansW φ kv ≡ ansW φ kv′
+    ansW-ident φ {K} {kv} {kv′} m m′ un e = go m m′ un
+      where
+        cs-in : ∀ {L k j} → k ∈ L → j ∈ cs (proj₁ k) → j ∈ css L
+        cs-in {k ∷ L} (here refl) jm = Data.List.Membership.Propositional.Properties.∈-++⁺ˡ jm
+        cs-in {k ∷ L} (there km)  jm = Data.List.Membership.Propositional.Properties.∈-++⁺ʳ (cs (proj₁ k)) (cs-in km jm)
+        apart : ∀ (a b : MV T × ℕ) → (∀ {j j′} → j ∈ cs (proj₁ a) → j′ ∈ cs (proj₁ b) → ¬ j ≡ j′) → proj₁ a ≡ proj₁ b → ansW φ a ≡ ansW φ b
+        apart (mmu j (minl o) , n) (_ , n′) dj refl = refl
+        apart (mmu j (minr pv) , n) (_ , n′) dj refl = Data.Empty.⊥-elim (dj (here refl) (here refl) refl)
+        go : ∀ {L} → kv ∈ L → kv′ ∈ L → Unique (css L) → ansW φ kv ≡ ansW φ kv′
+        go (here refl) (here refl) u = refl
+        go {k ∷ L} (here refl) (there m₂) u = apart kv kv′ (λ jm jm′ → sep (cs (proj₁ k)) u jm (cs-in m₂ jm′)) e
+        go {k ∷ L} (there m₁) (here refl) u = sym (apart kv′ kv (λ jm jm′ → sep (cs (proj₁ k)) u jm (cs-in m₁ jm′)) (sym e))
+        go {k ∷ L} (there m₁) (there m₂) u = go m₁ m₂ (uniqR (cs (proj₁ k)) u)
 
     -- ★ what a node's copy means (`CopyNode` proves it), at subtrees `Good`, the answer's cells placed by `φ`, live at `alF`
     record CMeaning {B : LTy} (φ : Id → ℕ) (ansOf : MV T × ℕ → MV B) (Good : MV T × ℕ → Set) (alF : AllocState {FS}) : Set where

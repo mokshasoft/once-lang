@@ -82,16 +82,6 @@ import Once.LinCore.VCode.Trace.Residue
 private
   module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties
 
--- (the blocks apart: generic)
-sep : ∀ (xs : List ℕ) {ys : List ℕ} {a b} → Unique (xs ++ ys) → a ∈ xs → b ∈ ys → ¬ a ≡ b
-sep (y ∷ xs) (px Data.List.Relation.Unary.AllPairs.∷ u) (here refl) bm =
-  Data.List.Relation.Unary.All.lookup px (Data.List.Membership.Propositional.Properties.∈-++⁺ʳ xs bm)
-sep (y ∷ xs) (px Data.List.Relation.Unary.AllPairs.∷ u) (there am) bm = sep xs u am bm
-
-uniqR : ∀ (xs : List ℕ) {ys} → Unique (xs ++ ys) → Unique ys
-uniqR []        u = u
-uniqR (y ∷ xs) (_ Data.List.Relation.Unary.AllPairs.∷ u) = uniqR xs u
-
 mp : ∀ (θ : Id → ℕ) (X Y : List Id) → Unique (map θ (X ++ Y)) → Unique (map θ X ++ map θ Y)
 mp θ X Y = subst Unique (Data.List.Properties.map-++ θ X Y)
 

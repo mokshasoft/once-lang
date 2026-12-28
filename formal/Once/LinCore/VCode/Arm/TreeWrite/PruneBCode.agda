@@ -99,11 +99,16 @@ module PBC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
 
     module K = Once.LinCore.VCode.Arm.TreeWrite.CopyCode.CC fmt ans bw U ncty x wC p qs fs (testC ∷ []) (PB.more rs rg)
 
+    -- ★ the copy's choices: the visit the test, its fields loaded before the node block, kept nodes the test's kept side
+    A : Once.LinCore.VCode.Arm.TreeWrite.CopyRd.RD.At.CcArgs fmt ans bw U ncty C wordOf ldConst fr P
+    A = record
+      { popL = K.popL ; takeL = K.takeL ; endL = K.endL ; have = readsF tst []
+      ; hvO = Once.LinCore.VCode.Arm.TreeWalk.TermRun.TM.reads-ownF fmt ans bw {FS} U ncty wordOf ldConst fr P tst tOwn
+      ; is = is ; cc = fr₂ ; c″ = u ; cpE = isE ; flc = flc ; keep = keep ; visitC = testC ; headL = 2 ; nodeL = 3 ; waitL = 4 }
+
     Cd : CCode
-    Cd = Once.LinCore.VCode.Arm.TreeWrite.CopyRd.RD.At.ccOf fmt ans bw U ncty C wordOf ldConst fr P
-           lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) PMm.LS K.popL K.takeL K.endL
-           (readsF tst []) (Once.LinCore.VCode.Arm.TreeWalk.TermRun.TM.reads-ownF fmt ans bw {FS} U ncty wordOf ldConst fr P tst tOwn)
-           is fr₂ u isE flc keep testC 2 3 4
+    Cd = Once.LinCore.VCode.Arm.TreeWrite.CopyRd.RD.At.ccA fmt ans bw U ncty C wordOf ldConst fr P
+           lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) PMm.LS A
 
     module B (st : List Susp) = K.MB {FS} wordOf ldConst fr P {G} (fr F) st is
 
