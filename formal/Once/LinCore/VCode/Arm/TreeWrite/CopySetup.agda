@@ -15,7 +15,8 @@
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; z≤n; s≤s)
 import Data.Nat
 import Data.Nat.Properties
-open import Data.Bool.Base using (Bool; true; false)
+import Data.Empty
+open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; length; map)
 import Data.List.Properties
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
@@ -61,6 +62,7 @@ import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
 import Once.LinCore.VCode.Arm.TreeWrite.PushFacts
 import Once.LinCore.VCode.Arm.TreeWrite.CopyWaits
+import Once.LinCore.VCode.Arm.TreeWrite.HoleFill
 import Once.LinCore.VCode.Arm.TreeWrite.CopyWord
 
 private
@@ -104,6 +106,11 @@ module CSU {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
       perm  : map (TreeWrite.src x wC p qs fs) (p ∷ qs) ↭ p ∷ qs
       kB    : ∀ {q} → q ∈ p ∷ qs → cellOff wC q < wC
       wB    : ∀ {j e} → (j , e) ∈ ws → cellOff wC j < wC
+      -- the nodes copied (a prune's kept ones; the map's every node), the code a node is visited at (block 1: the map's
+      -- head, a prune's test), the head's block, the node block's, the first waiting child's
+      keep  : Id → MV (LF∙ G (μt (Kone ⊕f G))) → ℕ → Bool
+      visitC : VCode ℕ
+      headL nodeL waitL : ℕ
 
   -- the node block's last part: the first child's hole and word, the branch on it
   stepOf : CCode → VCode ℕ
@@ -117,10 +124,11 @@ module CSU {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     field
       bp : blockAt bl popL ≡ just (vblock [] (vst d 0 x ⨾ vpop d ⨾ brt d endL [] takeL []))
       bt : blockAt bl takeL ≡ just (vblock [] (vld x d 0 ⨾ jmp 1 []))
-      b1 : blockAt bl 1 ≡ just (vblock [] (vbumpt acc wC ⨾ vst d 0 acc ⨾ jmp 2 []))
-      b2 : blockAt bl 2 ≡ just (vblock [] (seqI is (Once.LinCore.VCode.Arm.TreeWrite.CopyWaits.CW.Wait.wts fmt ans bw {FS} U ncty wordOf ldConst fr P {G}
-                                                    frm bl st x acc t wC (stepOf C) (TreeWrite.src x wC p qs fs) 3 qs)))
-      wb : Once.LinCore.VCode.Arm.TreeWrite.CopyWaits.CW.Wait.WB fmt ans bw {FS} U ncty wordOf ldConst fr P {G} frm bl st x acc t wC (stepOf C) (TreeWrite.src x wC p qs fs) 3 qs
+      b1 : blockAt bl 1 ≡ just (vblock [] visitC)
+      bh : blockAt bl headL ≡ just (vblock [] (vbumpt acc wC ⨾ vst d 0 acc ⨾ jmp nodeL []))
+      b2 : blockAt bl nodeL ≡ just (vblock [] (seqI is (Once.LinCore.VCode.Arm.TreeWrite.CopyWaits.CW.Wait.wts fmt ans bw {FS} U ncty wordOf ldConst fr P {G}
+                                                    frm bl st x acc t wC (stepOf C) (TreeWrite.src x wC p qs fs) waitL qs)))
+      wb : Once.LinCore.VCode.Arm.TreeWrite.CopyWaits.CW.Wait.WB fmt ans bw {FS} U ncty wordOf ldConst fr P {G} frm bl st x acc t wC (stepOf C) (TreeWrite.src x wC p qs fs) waitL qs
 
   module Loop {C : CCode} {frm : ℕ} {bl : List (VBlock ℕ)} {st : List Susp} (S : CSetup C frm bl st)
               (θ : Id → ℕ) (hp₀ : HeapLocation → Maybe W) (al₀ : AllocState {FS}) where
@@ -143,7 +151,8 @@ module CSU {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW; isNil; pushK; KidsAt)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG LS using (TV; n; ks)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF.At fmt ans bw {FS} U ncty wordOf ldConst fr P fG LS θ hp₀ al₀ wC nE using (module Node)
-    open Once.LinCore.VCode.Arm.TreeWrite.PushFacts.PF fmt ans bw {FS} U ncty wordOf ldConst fr P fG using (css-pushK; szs-pushK)
+    open Once.LinCore.VCode.Arm.TreeWrite.PushFacts.PF fmt ans bw {FS} U ncty wordOf ldConst fr P fG using (css-pushK; szs-pushK; pushK-mem)
+    open Once.LinCore.VCode.Arm.TreeWrite.HoleFill.HF fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (KidsW)
 
     -- ★ a node's words, and its copy's writes at the copy's cell `c`
     module NodeAt {i} {pv : MV (LF∙ G T)} {wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp)) (nv : ℕ) (c : Id) where
@@ -151,66 +160,113 @@ module CSU {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
       module CO = Once.LinCore.VCode.Arm.TreeWrite.CopyWord.CR.Copy fmt ans bw {FS} U ncty wordOf ldConst fr P
                     lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x wC p qs fs n ks ND.ci ND.H (syms pv nv) ND.sym-ok c
 
-    -- ★ the order the copies are allocated in, from block `N`: a node, its first child's tree, the pushed children's
-    data AOT (φ : Id → ℕ) : ℕ → MV T × ℕ → Set
-    data AOL (φ : Id → ℕ) : ℕ → List (MV T × ℕ) → Set
+    -- ★ the order the copies are allocated in, from block `N`, `K` of them: a kept node, its first child's tree, the
+    -- pushed children's; a cut node none
+    data AOT (φ : Id → ℕ) : ℕ → MV T × ℕ → ℕ → Set
+    data AOL (φ : Id → ℕ) : ℕ → List (MV T × ℕ) → ℕ → Set
 
     data AOT φ where
-      ao-nil  : ∀ {N j nv} → AOT φ N (mmu j (minl mone) , nv)
-      ao-node : ∀ {N i pv nv kp kq} → φ i ≡ N → wk (kidsN pv nv) ≡ kp ∷ kq → AOT φ (suc N) kp → AOL φ (suc N + sz (proj₁ kp)) (pushK kq [])
-              → AOT φ N (mmu i (minr pv) , nv)
+      ao-nil  : ∀ {N j nv} → AOT φ N (mmu j (minl mone) , nv) 0
+      ao-node : ∀ {N i pv nv kp kq K₁ K₂} → keep i pv nv ≡ true → φ i ≡ N → wk (kidsN pv nv) ≡ kp ∷ kq → AOT φ (suc N) kp K₁
+              → AOL φ (suc N + K₁) (pushK kq []) K₂ → AOT φ N (mmu i (minr pv) , nv) (suc (K₁ + K₂))
+      ao-cut  : ∀ {N i pv nv} → keep i pv nv ≡ false → AOT φ N (mmu i (minr pv) , nv) 0
 
     data AOL φ where
-      ao[] : ∀ {N} → AOL φ N []
-      ao∷  : ∀ {N vn L} → AOT φ N vn → AOL φ (N + sz (proj₁ vn)) L → AOL φ N (vn ∷ L)
+      ao[] : ∀ {N} → AOL φ N [] 0
+      ao∷  : ∀ {N vn L K₁ K₂} → AOT φ N vn K₁ → AOL φ (N + K₁) L K₂ → AOL φ N (vn ∷ L) (K₁ + K₂)
+
+    -- ★ the nodes a tree's run copies: kept ones, below kept ones
+    data KIn (j : Id) : MV T × ℕ → Set where
+      kin-here : ∀ {pv nv} → keep j pv nv ≡ true → KIn j (mmu j (minr pv) , nv)
+      kin-kid  : ∀ {i pv nv kv} → keep i pv nv ≡ true → kv ∈ kidsN pv nv → KIn j kv → KIn j (mmu i (minr pv) , nv)
+
+    private
+      f≢t : false ≡ true → Data.Empty.⊥
+      f≢t ()
+
+      kin-nd : ∀ {j kv} → KIn j kv → isNil (proj₁ kv) ≡ false
+      kin-nd (kin-here _)    = refl
+      kin-nd (kin-kid _ _ _) = refl
+
+      kin-cut : ∀ {j i pv nv} → keep i pv nv ≡ false → KIn j (mmu i (minr pv) , nv) → Data.Empty.⊥
+      kin-cut {nv = nv} k (kin-here k′)    = f≢t (trans (sym k) k′)
+      kin-cut           k (kin-kid k′ _ _) = f≢t (trans (sym k) k′)
+
+    -- (every node kept: the copied nodes a tree's ids, the answer word the tree's)
+    module AllKept (aK : ∀ i pv nv → keep i pv nv ≡ true) (csK : ∀ pv nv → csL fG pv ≡ css (kidsN pv nv)) where
+      private
+        css-mem : ∀ ks {j} → j ∈ css ks → Σ (MV T × ℕ) λ kv → kv ∈ ks × j ∈ cs (proj₁ kv)
+        css-mem (kv ∷ ks) {j} m = by (Data.List.Membership.Propositional.Properties.∈-++⁻ (cs (proj₁ kv)) m)
+          where
+            by : j ∈ cs (proj₁ kv) ⊎ j ∈ css ks → Σ (MV T × ℕ) λ kv′ → kv′ ∈ kv ∷ ks × j ∈ cs (proj₁ kv′)
+            by (inj₁ jm) = kv , here refl , jm
+            by (inj₂ jm) = let (kv′ , km , jm′) = css-mem ks jm in kv′ , there km , jm′
+
+        szs-mem : ∀ ks {kv} → kv ∈ ks → sz (proj₁ kv) ≤ szs ks
+        szs-mem (kv ∷ ks) (here refl) = Data.Nat.Properties.m≤m+n (sz (proj₁ kv)) (szs ks)
+        szs-mem (kv ∷ ks) (there m)   = Data.Nat.Properties.≤-trans (szs-mem ks m) (Data.Nat.Properties.m≤n+m (szs ks) (sz (proj₁ kv)))
+
+      kin-all : ∀ f vn → sz (proj₁ vn) ≤ f → ∀ {j} → j ∈ cs (proj₁ vn) → KIn j vn
+      kin-all f       (mmu i (minl _) , nv)  le      ()
+      kin-all zero    (mmu i (minr pv) , nv) ()      m
+      kin-all (suc f) (mmu i (minr pv) , nv) (s≤s le) (here refl) = kin-here (aK i pv nv)
+      kin-all (suc f) (mmu i (minr pv) , nv) (s≤s le) (there m)   =
+        let (kv , km , jm) = css-mem (kidsN pv nv) (subst (_ ∈_) (csK pv nv) m)
+        in kin-kid (aK i pv nv) km (kin-all f kv (Data.Nat.Properties.≤-trans (szs-mem (kidsN pv nv) km) (subst (_≤ f) (sz-kids pv nv) le)) jm)
 
     -- ★ so a tree's copies are the blocks of its run
-    module Range (csK : ∀ pv nv → csL fG pv ≡ css (kidsN pv nv)) (φ : Id → ℕ) where
-      ao-rng : ∀ {N vn j} → AOT φ N vn → j ∈ cs (proj₁ vn) → φ j ∈ rng N (sz (proj₁ vn))
-      aoL-rng : ∀ {N L j} → AOL φ N L → j ∈ css L → φ j ∈ rng N (szs L)
+    module Range (φ : Id → ℕ) where
+      ao-rng : ∀ {N vn K j} → AOT φ N vn K → KIn j vn → φ j ∈ rng N K
+      aoL-rng : ∀ {N L K j kv} → AOL φ N L K → kv ∈ L → KIn j kv → φ j ∈ rng N K
 
       ao-rng ao-nil ()
-      ao-rng {N} {mmu i (minr pv) , nv} (ao-node {kp = kp} {kq} e kN A AL) (here refl) = subst (λ z → z ∈ rng N (suc (szL fG pv))) (sym e) (here refl)
-      ao-rng {N} {mmu i (minr pv) , nv} {j} (ao-node {kp = kp} {kq} e kN A AL) (there m) = by (Data.List.Membership.Propositional.Properties.∈-++⁻ (cs (proj₁ kp)) m′)
+      ao-rng (ao-cut k) ki = Data.Empty.⊥-elim (kin-cut k ki)
+      ao-rng {N} (ao-node {K₁ = K₁} {K₂} k e kN A AL) (kin-here _) = subst (λ z → z ∈ rng N (suc (K₁ + K₂))) (sym e) (here refl)
+      ao-rng {N} {mmu i (minr pv) , nv} (ao-node {kp = kp} {kq} {K₁} {K₂} k e kN A AL) (kin-kid _ km ki) =
+        by (subst (_ ∈_) kN (PP′.∈-resp-↭ (↭-sym (wk-↭ pv nv)) km))
         where
-          SZ : szL fG pv ≡ sz (proj₁ kp) + szs kq
-          SZ = trans (sz-kids pv nv) (trans (szs-↭ (↭-sym (wk-↭ pv nv))) (cong szs kN))
-          m′ : j ∈ cs (proj₁ kp) ++ css kq
-          m′ = PP′.∈-resp-↭ (↭-trans (↭-reflexive (csK pv nv)) (↭-trans (css-↭ (↭-sym (wk-↭ pv nv))) (↭-reflexive (cong css kN)))) m
-          by : (j ∈ cs (proj₁ kp)) ⊎ (j ∈ css kq) → φ j ∈ rng N (suc (szL fG pv))
-          by (inj₁ a) = rng-sub (Data.Nat.Properties.n≤1+n N)
-                          (subst (_≤ N + suc (szL fG pv)) refl
-                            (Data.Nat.Properties.≤-trans (s≤s (Data.Nat.Properties.+-monoʳ-≤ N (subst (sz (proj₁ kp) ≤_) (sym SZ) (Data.Nat.Properties.m≤m+n (sz (proj₁ kp)) (szs kq)))))
-                               (Data.Nat.Properties.≤-reflexive (sym (Data.Nat.Properties.+-suc N (szL fG pv))))))
-                          (ao-rng A a)
-          by (inj₂ b) = rng-sub (Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n N) (Data.Nat.Properties.m≤m+n (suc N) (sz (proj₁ kp))))
-                          (Data.Nat.Properties.≤-reflexive EQ)
-                          (aoL-rng AL (PP′.∈-resp-↭ (↭-sym (↭-trans (css-pushK kq []) (↭-reflexive (Data.List.Properties.++-identityʳ (css kq))))) b))
-            where
-              EQ : suc N + sz (proj₁ kp) + szs (pushK kq []) ≡ N + suc (szL fG pv)
-              EQ = trans (cong (λ z → suc N + sz (proj₁ kp) + z) (trans (szs-pushK kq []) (Data.Nat.Properties.+-identityʳ (szs kq))))
-                     (trans (cong suc (Data.Nat.Properties.+-assoc N (sz (proj₁ kp)) (szs kq)))
-                            (trans (cong (λ z → suc (N + z)) (sym SZ)) (sym (Data.Nat.Properties.+-suc N (szL fG pv)))))
+          by : _ ∈ kp ∷ kq → _ ∈ rng N (suc (K₁ + K₂))
+          by (here refl) = rng-sub (Data.Nat.Properties.n≤1+n N)
+                             (Data.Nat.Properties.≤-trans (s≤s (Data.Nat.Properties.+-monoʳ-≤ N (Data.Nat.Properties.m≤m+n K₁ K₂)))
+                                                          (Data.Nat.Properties.≤-reflexive (sym (Data.Nat.Properties.+-suc N (K₁ + K₂)))))
+                             (ao-rng A ki)
+          by (there m) = rng-sub (Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n N) (Data.Nat.Properties.m≤m+n (suc N) K₁))
+                           (Data.Nat.Properties.≤-reflexive (trans (cong suc (Data.Nat.Properties.+-assoc N K₁ K₂)) (sym (Data.Nat.Properties.+-suc N (K₁ + K₂)))))
+                           (aoL-rng AL (pushK-mem kq [] m (kin-nd ki)) ki)
 
-      aoL-rng ao[] ()
-      aoL-rng {N} {vn ∷ L} {j} (ao∷ A AL) m = by (Data.List.Membership.Propositional.Properties.∈-++⁻ (cs (proj₁ vn)) m)
-        where
-          by : (j ∈ cs (proj₁ vn)) ⊎ (j ∈ css L) → φ j ∈ rng N (sz (proj₁ vn) + szs L)
-          by (inj₁ a) = rng-sub Data.Nat.Properties.≤-refl (Data.Nat.Properties.+-monoʳ-≤ N (Data.Nat.Properties.m≤m+n (sz (proj₁ vn)) (szs L))) (ao-rng A a)
-          by (inj₂ b) = rng-sub (Data.Nat.Properties.m≤m+n N (sz (proj₁ vn))) (Data.Nat.Properties.≤-reflexive (Data.Nat.Properties.+-assoc N (sz (proj₁ vn)) (szs L))) (aoL-rng AL b)
+      aoL-rng ao[] () ki
+      aoL-rng {N} (ao∷ {K₁ = K₁} {K₂} A AL) (here refl) ki = rng-sub Data.Nat.Properties.≤-refl (Data.Nat.Properties.+-monoʳ-≤ N (Data.Nat.Properties.m≤m+n K₁ K₂)) (ao-rng A ki)
+      aoL-rng {N} (ao∷ {K₁ = K₁} {K₂} A AL) (there m)   ki = rng-sub (Data.Nat.Properties.m≤m+n N K₁) (Data.Nat.Properties.≤-reflexive (Data.Nat.Properties.+-assoc N K₁ K₂)) (aoL-rng AL m ki)
+
+    -- ★ a tree's answer word: a cut node's the null
+    ansW : (Id → ℕ) → MV T × ℕ → W
+    ansW φ (mmu i (minr pv) , nv) = if keep i pv nv then treeW φ (mmu i (minr pv)) else treeW φ (mmu i (minl mone))
+    ansW φ (mmu j (minl a) , nv) = treeW φ (mmu j (minl a))
+
+    ansW-keep : ∀ φ {i pv nv} → keep i pv nv ≡ true → ansW φ (mmu i (minr pv) , nv) ≡ treeW φ (mmu i (minr pv))
+    ansW-keep φ {i} {pv} k = cong (λ b → if b then treeW φ (mmu i (minr pv)) else treeW φ (mmu i (minl mone))) k
+
+    ansW-cut : ∀ φ {i pv nv} → keep i pv nv ≡ false → ansW φ (mmu i (minr pv) , nv) ≡ treeW φ (mmu i (minl mone))
+    ansW-cut φ {i} {pv} k = cong (λ b → if b then treeW φ (mmu i (minr pv)) else treeW φ (mmu i (minl mone))) k
+
+    ansW-all : (∀ i pv nv → keep i pv nv ≡ true) → ∀ φ vn → ansW φ vn ≡ treeW φ (proj₁ vn)
+    ansW-all aK φ (mmu i (minr pv) , nv) = ansW-keep φ (aK i pv nv)
+    ansW-all aK φ (mmu j (minl o) , nv)  = refl
 
     -- ★ what a node's copy means (`CopyNode` proves it), at subtrees `Good`, the answer's cells placed by `φ`, live at `alF`
     record CMeaning {B : LTy} (φ : Id → ℕ) (ansOf : MV T × ℕ → MV B) (Good : MV T × ℕ → Set) (alF : AllocState {FS}) : Set where
       field
         mc-ok    : ∀ {i pv wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp)) nv c → NodeAt.CO.CWOk vvp at nv c ws
         mc-nil   : ∀ j nv h → Good (mmu j (minl mone) , nv) → VV (φ , h , alF) (ansOf (mmu j (minl mone) , nv)) (treeW φ (mmu j (minl mone)) ∷ [])
+        mc-cut   : ∀ i pv nv h → keep i pv nv ≡ false → Good (mmu i (minr pv) , nv)
+                 → VV (φ , h , alF) (ansOf (mmu i (minr pv) , nv)) (treeW φ (mmu i (minl mone)) ∷ [])
         mc-node  : ∀ {i pv wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp)) nv (h H₀ : HeapLocation → Maybe W)
-                 → Good (mmu i (minr pv) , nv)
+                 → keep i pv nv ≡ true → Good (mmu i (minr pv) , nv)
                  → (∀ k → (∀ {q} → q ∈ p ∷ qs → ¬ k ≡ cellOff wC q)
                         → h (cellLoc (place φ i) k) ≡ NodeAt.CO.wrC vvp at nv (place φ i) H₀ (NodeAt.CO.cwrs vvp at nv (place φ i) (mc-ok vvp at nv (place φ i))) (cellLoc (place φ i) k))
-                 → KidsAt h (place φ i) φ wC (p ∷ qs) (wk (kidsN pv nv))
-                 → All (λ kv → VV (φ , h , alF) (ansOf kv) (treeW φ (proj₁ kv) ∷ [])) (kidsN pv nv)
+                 → KidsW h (place φ i) wC (ansW φ) (p ∷ qs) (wk (kidsN pv nv))
+                 → All (λ kv → VV (φ , h , alF) (ansOf kv) (ansW φ kv ∷ [])) (kidsN pv nv)
                  → LiveB alF (φ i) wC
                  → VV (φ , h , alF) (ansOf (mmu i (minr pv) , nv)) (treeW φ (mmu i (minr pv)) ∷ [])
-        mc-kids  : ∀ i pv nv → Good (mmu i (minr pv) , nv) → All Good (kidsN pv nv)
-        mc-cells : ∀ vn → Good vn → ∀ j → 1 ≤ cnt (ansOf vn) j → 1 ≤ φ j → φ j ∈ map φ (cs (proj₁ vn))
+        mc-kids  : ∀ i pv nv → keep i pv nv ≡ true → Good (mmu i (minr pv) , nv) → All Good (kidsN pv nv)
+        mc-cells : ∀ vn → Good vn → ∀ j → 1 ≤ cnt (ansOf vn) j → 1 ≤ φ j → KIn j vn

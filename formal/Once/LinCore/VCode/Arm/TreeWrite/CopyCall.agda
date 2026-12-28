@@ -16,6 +16,7 @@
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_)
 import Data.Nat
 import Data.Nat.Properties
+import Data.Empty
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; map)
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -43,7 +44,7 @@ open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Syntax fmt using (LTy)
 open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minl; minr; mone)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VCode; vbumpt; vfits; vtag; vpush; vpop; brt; jmp; ret; _⨾_; vcall; module Step; module Machine)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VCode; vbumpt; vst; vfits; vtag; vpush; vpop; brt; jmp; ret; _⨾_; vcall; module Step; module Machine)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; nullTag)
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
@@ -95,10 +96,12 @@ module CC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   module Call (C : CCode) (F : VFun ℕ) (g : CanonicalName) (fF : findFn P (e-fn g) ≡ just F) (afterL : ℕ)
               (eF : VFun.entry F ≡ brt (CCode.x C) afterL [] 0 [])
               (b0 : blockAt (VFun.blocks F) 0 ≡ just (vblock [] (vbumpt (TreeNames.acc (CCode.x C)) (CCode.wC C) ⨾ vpush (TreeNames.acc (CCode.x C))
-                                                                 ⨾ vtag (TreeNames.t (CCode.x C)) nullTag ⨾ vpush (TreeNames.t (CCode.x C)) ⨾ jmp 2 [])))
+                                                                 ⨾ vtag (TreeNames.t (CCode.x C)) nullTag ⨾ vpush (TreeNames.t (CCode.x C)) ⨾ jmp (CCode.nodeL C) [])))
               (ba : blockAt (VFun.blocks F) afterL ≡ just (vblock [] (ret (CCode.x C ∷ []))))
               (be : blockAt (VFun.blocks F) (CCode.endL C) ≡ just (vblock [] (vpop (TreeNames.acc (CCode.x C)) ⨾ vfits ⨾ ret (TreeNames.acc (CCode.x C) ∷ []))))
-              (SC : ∀ st → CSetup C (fr F) (VFun.blocks F) st) where
+              (SC : ∀ st → CSetup C (fr F) (VFun.blocks F) st)
+              (aK : ∀ i pv nv → CCode.keep C i pv nv ≡ true)
+              (vh : CCode.visitC C ≡ vbumpt (TreeNames.acc (CCode.x C)) (CCode.wC C) ⨾ vst (TreeNames.d (CCode.x C)) 0 (TreeNames.acc (CCode.x C)) ⨾ jmp (CCode.nodeL C) []) where
     open CCode C
     open TreeNames x using (t; acc; d)
     open SM fG using (sz; szL)
@@ -147,7 +150,7 @@ module CC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                   alF = bumpN wC (sz (proj₁ vn)) al₀ in
               ∀ {B : LTy} (φ : Id → ℕ) (ansOf : MV T × ℕ → MV B) (Good : MV T × ℕ → Set)
               (Mn : Loop.CMeaning (SC stF) θ hp₀ al₀ φ ansOf Good alF) → Good vn
-            → Loop.AOT (SC stF) θ hp₀ al₀ φ (AllocState.next-heap-ref al₀) vn
+            → Loop.AOT (SC stF) θ hp₀ al₀ φ (AllocState.next-heap-ref al₀) vn (sz (proj₁ vn))
             → (csK : ∀ pv nv → csL fG pv ≡ css (SM.LayerSem.kidsN LS pv nv))
             → Res frm₀ bl₀ cK st₀ e₀ m₀ g as r₀ (treeW φ (proj₁ vn)) wC (sz (proj₁ vn))
                   (λ h → VV (φ , h , alF) (ansOf vn) (treeW φ (proj₁ vn) ∷ []))
@@ -190,10 +193,10 @@ module CC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         N₀ = AllocState.next-heap-ref a₀
         open CO.Run {FS} U ncty wordOf ldConst fr P S θ hp₀ al₀ using (nodeB; module BK; module At)
         open BK using (popT)
-        open At φ ansOf Good alF Mn csK M₀ N₀ (N₀ + k) using (Out; module Out)
+        open At φ ansOf Good alF Mn csK M₀ N₀ (N₀ + k) using (Out; module Out; vrun-head)
         open CL.Run {FS} U ncty wordOf ldConst fr P S θ hp₀ al₀ using (tv-node; module NodeV; module Lp)
         LF = liveF m₀ k c1 cf
-        open Lp φ ansOf Good alF Mn csK M₀ N₀ (N₀ + k) Data.Nat.Properties.≤-refl cf LF using (run-tree; run-list)
+        open Lp φ ansOf Good alF Mn csK M₀ N₀ (N₀ + k) Data.Nat.Properties.≤-refl cf LF (vrun-head aK vh) using (run-tree; run-list; out-q)
         open CB.Run {FS} U ncty wordOf ldConst fr P S θ hp₀ al₀ using (module At′)
         open At′ φ ansOf Good alF Mn csK M₀ N₀ (N₀ + k) Data.Nat.Properties.≤-refl cf LF using (node-body)
         NV = tv-node tv
@@ -222,39 +225,42 @@ module CC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         φI : φ i ≡ N₀
         φI = φi A
           where
-            φi : Loop.AOT S θ hp₀ al₀ φ N₀ (v , nv) → φ i ≡ N₀
-            φi (Loop.ao-node e _ _ _) = e
+            f≢t : false ≡ true → Data.Empty.⊥
+            f≢t ()
+            φi : ∀ {K} → Loop.AOT S θ hp₀ al₀ φ N₀ (v , nv) K → φ i ≡ N₀
+            φi (Loop.ao-node _ e _ _ _) = e
+            φi (Loop.ao-cut kc)         = Data.Empty.⊥-elim (f≢t (trans (sym kc) (aK i pv nv)))
         cφ : c ≡ treeW φ v
         cφ = cong (λ n → cellPtr (0 , n)) (sym φI)
         ea₃ : e₃ acc ≡ just (cellPtr (0 , φ i))
         ea₃ = trans (set-miss e₁ t nul acc (λ q → t≢acc (sym q))) (trans (set-hit eP acc c) (cong just cφ))
         O : Out nodeB e₃ m₄ a₀ (nul ∷ c ∷ []) [] k (λ h → VV (φ , h , alF) (ansOf (v , nv)) (treeW φ v ∷ []))
-        O = node-body (szL fG pv) i pv nv (NodeV.vvp NV) (NodeV.at NV) (NodeV.ilt NV) Data.Nat.Properties.≤-refl gd a₀ A
+        O = out-q (λ {h} a → subst (λ w → VV (φ , h , alF) (ansOf (v , nv)) (w ∷ [])) (Loop.ansW-keep S θ hp₀ al₀ φ (aK i pv nv)) a) (node-body (szL fG pv) i pv nv (NodeV.vvp NV) (NodeV.at NV) (NodeV.ilt NV) Data.Nat.Properties.≤-refl gd (aK i pv nv) a₀ k A
               Data.Nat.Properties.≤-refl Data.Nat.Properties.≤-refl e₃ m₄ (nul ∷ c ∷ []) ex₃ ea₃ (λ _ _ → refl) S₄
-              (run-tree (szL fG pv)) (run-list (szL fG pv))
+              (run-tree (szL fG pv)) (run-list (szL fG pv)))
         σE σb σ0 σ1 σ2 σ3 σ4 σ5 : VState
         σE = vstate (fr F) (VFun.blocks F) (VFun.entry F) eP mE stF
         σb = vstate (fr F) (VFun.blocks F) (brt x afterL [] 0 []) eP mE stF
-        σ0 = vstate (fr F) (VFun.blocks F) (vbumpt acc wC ⨾ vpush acc ⨾ vtag t nullTag ⨾ vpush t ⨾ jmp 2 []) eP mE stF
-        σ1 = vstate (fr F) (VFun.blocks F) (vpush acc ⨾ vtag t nullTag ⨾ vpush t ⨾ jmp 2 []) e₁ m₁ stF
-        σ2 = vstate (fr F) (VFun.blocks F) (vtag t nullTag ⨾ vpush t ⨾ jmp 2 []) e₁ m₂ stF
-        σ3 = vstate (fr F) (VFun.blocks F) (vpush t ⨾ jmp 2 []) e₃ m₃ stF
-        σ4 = vstate (fr F) (VFun.blocks F) (jmp 2 []) e₃ m₄ stF
+        σ0 = vstate (fr F) (VFun.blocks F) (vbumpt acc wC ⨾ vpush acc ⨾ vtag t nullTag ⨾ vpush t ⨾ jmp nodeL []) eP mE stF
+        σ1 = vstate (fr F) (VFun.blocks F) (vpush acc ⨾ vtag t nullTag ⨾ vpush t ⨾ jmp nodeL []) e₁ m₁ stF
+        σ2 = vstate (fr F) (VFun.blocks F) (vtag t nullTag ⨾ vpush t ⨾ jmp nodeL []) e₁ m₂ stF
+        σ3 = vstate (fr F) (VFun.blocks F) (vpush t ⨾ jmp nodeL []) e₃ m₃ stF
+        σ4 = vstate (fr F) (VFun.blocks F) (jmp nodeL []) e₃ m₄ stF
         σ5 = vstate (fr F) (VFun.blocks F) nodeB e₃ m₄ stF
         Bb : stepS P σb ≡ σ0
         Bb = trans (brt-step (fr F) (VFun.blocks F) stF x afterL [] 0 [] eP mE ex (tag-tree θ v) hm) (jump-eq σb 0 [] b0 refl)
         B : stepS P σE ≡ σ0
         B = trans (cong (λ cd → stepS P (vstate (fr F) (VFun.blocks F) cd eP mE stF)) {x = VFun.entry F} {y = brt x afterL [] 0 []} eF) Bb
         L1 : stepS P σ0 ≡ σ1
-        L1 = bumpt-step (fr F) (VFun.blocks F) (vpush acc ⨾ vtag t nullTag ⨾ vpush t ⨾ jmp 2 []) stF acc wC eP mE hm
+        L1 = bumpt-step (fr F) (VFun.blocks F) (vpush acc ⨾ vtag t nullTag ⨾ vpush t ⨾ jmp nodeL []) stF acc wC eP mE hm
         L2 : stepS P σ1 ≡ σ2
-        L2 = push-step (fr F) (VFun.blocks F) (vtag t nullTag ⨾ vpush t ⨾ jmp 2 []) stF acc e₁ m₁ (set-hit eP acc c) hm
+        L2 = push-step (fr F) (VFun.blocks F) (vtag t nullTag ⨾ vpush t ⨾ jmp nodeL []) stF acc e₁ m₁ (set-hit eP acc c) hm
         L3 : stepS P σ2 ≡ σ3
-        L3 = tag-step (fr F) (VFun.blocks F) (vpush t ⨾ jmp 2 []) stF t nullTag e₁ m₂ hm
+        L3 = tag-step (fr F) (VFun.blocks F) (vpush t ⨾ jmp nodeL []) stF t nullTag e₁ m₂ hm
         L4 : stepS P σ3 ≡ σ4
-        L4 = push-step (fr F) (VFun.blocks F) (jmp 2 []) stF t e₃ m₃ (set-hit e₁ t nul) hm
+        L4 = push-step (fr F) (VFun.blocks F) (jmp nodeL []) stF t e₃ m₃ (set-hit e₁ t nul) hm
         L5 : stepS P σ4 ≡ σ5
-        L5 = jmp-step (fr F) (VFun.blocks F) stF 2 [] e₃ m₄ (CSetup.b2 S) refl hm
+        L5 = jmp-step (fr F) (VFun.blocks F) stF nodeL [] e₃ m₄ (CSetup.b2 S) refl hm
         R6 : stepsS P 6 σE ≡ σ5
         R6 = step+ 5 σE σ0 B (step+ 4 σ0 σ1 L1 (step+ 3 σ1 σ2 L2 (step+ 2 σ2 σ3 L3 (step+ 1 σ3 σ4 L4 (step+ 0 σ4 σ5 L5 refl)))))
         T6 : Tr 6 σE

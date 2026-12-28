@@ -104,7 +104,7 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open TreeNames x using (t; acc; d; flds)
     open Wait frm bl st x acc t wC (stepOf C) src using (pushH; wrQ; ldC)
     module NN = Once.LinCore.VCode.Arm.TreeWrite.NodeCopy.NC.Node fmt ans bw {FS} U ncty wordOf ldConst fr P {G}
-                  lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x wC p qs fs n ks popL 1 3
+                  lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x wC p qs fs n ks popL 1 waitL
 
     private
       tr-∘ : ∀ a b (σ τ : VState) → stepsS P a σ ≡ τ → Tr a σ → Tr b τ → Tr (a + b) σ
@@ -145,7 +145,7 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                (oldIn : AllocState.next-heap-ref al₀ ≤ N₀) (frz : ∀ b → N₀ ≤ b → M b ≡ false)
                (aF : ∀ b → N₀ ≤ b → b < NF → LiveB alF b wC) where
       open CMeaning Mn
-      open Range csK φ
+      open Range φ
       open At φ ansOf Good alF Mn csK M N₀ NF
 
       -- ★★ A NODE'S RUN, from its block, its copy's cell the next block: its block's run `O`, its first child's `IH1`, its pushed
@@ -162,15 +162,17 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           ilt : θ i < AllocState.next-heap-ref al₀
           le  : szL fG pv ≤ f
           gd  : Good (mmu i (minr pv) , nv)
+          kk  : keep i pv nv ≡ true
           a   : AllocState {FS}
           kp  : MV T × ℕ
           kq  : List (MV T × ℕ)
+          K₁ K₂ : ℕ
           φi  : φ i ≡ AllocState.next-heap-ref a
           kN  : wk (kidsN pv nv) ≡ kp ∷ kq
-          A   : AOT φ (suc (AllocState.next-heap-ref a)) kp
-          AL  : AOL φ (suc (AllocState.next-heap-ref a) + sz (proj₁ kp)) (pushK kq [])
+          A   : AOT φ (suc (AllocState.next-heap-ref a)) kp K₁
+          AL  : AOL φ (suc (AllocState.next-heap-ref a) + K₁) (pushK kq []) K₂
           n0  : N₀ ≤ AllocState.next-heap-ref a
-          nf  : AllocState.next-heap-ref a + sz (mmu i (minr pv)) ≤ NF
+          nf  : AllocState.next-heap-ref a + suc (K₁ + K₂) ≤ NF
           e₀  : Env
           m   : Mem
           rs  : List W
@@ -185,7 +187,7 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         open BodyIn I
         open NN using (NOut; module NOut)
         ResT : Set
-        ResT = Out nodeB e₀ m a rs [] (sz (mmu i (minr pv))) (λ h → AnsV h (mmu i (minr pv) , nv))
+        ResT = Out nodeB e₀ m a rs [] (suc (K₁ + K₂)) (λ h → AnsV h (mmu i (minr pv) , nv))
         N : ℕ
         N = AllocState.next-heap-ref a
         a₁ = bump wC a
@@ -215,7 +217,7 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         TVs : All (TV θ hp₀ al₀) (kp ∷ kq)
         TVs = subst (All (TV θ hp₀ al₀)) kN (Data.List.Relation.Binary.Permutation.Propositional.Properties.All-resp-↭ (↭-sym WK) (proj₂ KAll))
         GL : All Good (kp ∷ kq)
-        GL = subst (All Good) kN (Data.List.Relation.Binary.Permutation.Propositional.Properties.All-resp-↭ (↭-sym WK) (mc-kids i pv nv gd))
+        GL = subst (All Good) kN (Data.List.Relation.Binary.Permutation.Propositional.Properties.All-resp-↭ (↭-sym WK) (mc-kids i pv nv kk gd))
         agI : ∀ k → hpOf m (cellLoc ci k) ≡ hp₀ (cellLoc ci k)
         agI k = ag _ θlt
         KAm : KidsAt (hpOf m) ci θ wC (map src (p ∷ qs)) (kp ∷ kq)
@@ -236,14 +238,13 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         holeP : Hole a₁ M c (cellOff wC p)
         holeP = record { lt = subst (cellOff wC p <_) (sym bsC) (kB (here refl)) ; fz = live
                        ; old = subst (_< suc N) (sym φi) (Data.Nat.Properties.n<1+n N) }
-        ALL : N + suc (szL fG pv) ≡ suc N + szL fG pv
-        ALL = Data.Nat.Properties.+-suc N (szL fG pv)
-        nf1 : suc N + sz (proj₁ kp) ≤ NF
-        nf1 = Data.Nat.Properties.≤-trans (Data.Nat.Properties.+-monoʳ-≤ (suc N) (subst (sz (proj₁ kp) ≤_) (sym SZ) (Data.Nat.Properties.m≤m+n _ _)))
-                (subst (_≤ NF) ALL nf)
-        a₂ = bumpN wC (sz (proj₁ kp)) a₁
-        N₂ : AllocState.next-heap-ref a₂ ≡ suc N + sz (proj₁ kp)
-        N₂ = next-bumpN wC (sz (proj₁ kp)) a₁
+        ALL : N + suc (K₁ + K₂) ≡ suc N + (K₁ + K₂)
+        ALL = Data.Nat.Properties.+-suc N (K₁ + K₂)
+        nf1 : suc N + K₁ ≤ NF
+        nf1 = Data.Nat.Properties.≤-trans (Data.Nat.Properties.+-monoʳ-≤ (suc N) (Data.Nat.Properties.m≤m+n K₁ K₂)) (subst (_≤ NF) ALL nf)
+        a₂ = bumpN wC K₁ a₁
+        N₂ : AllocState.next-heap-ref a₂ ≡ suc N + K₁
+        N₂ = next-bumpN wC K₁ a₁
         HL : ∀ {l} → l ∈ map proj₂ L → Σ ℕ λ q → q ∈ qs × (l ≡ cellLoc c (cellOff wC q))
         HL lm = by (HL′.holes-pushH qs kq [] lm)
           where
@@ -252,43 +253,40 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
             by (inj₂ ())
         notP : ∀ {l} → l ∈ map proj₂ L → ¬ l ≡ cellLoc c (cellOff wC p)
         notP lm e = let (q , qm , e′) = HL lm in p∉ qm (off-inj {U} {ncty} wC p q (cong HeapLocation.heap-offset (trans (sym e) e′)))
-        N∉1 : ¬ N ∈ rng (suc N) (sz (proj₁ kp))
+        N∉1 : ¬ N ∈ rng (suc N) K₁
         N∉1 = below (Data.Nat.Properties.n<1+n N)
         N∉2 : ∀ {k} → ¬ N ∈ rng (AllocState.next-heap-ref a₂) k
         N∉2 = below (subst (N <_) (sym N₂) (Data.Nat.Properties.≤-trans (Data.Nat.Properties.n<1+n N) (Data.Nat.Properties.m≤m+n (suc N) _)))
         refc : ∀ k → ref-of {FS} (cellLoc c k) ≡ N
         refc k = φi
-        c∉1 : ¬ φ i ∈ rng (suc N) (sz (proj₁ kp))
-        c∉1 rm = N∉1 (subst (_∈ rng (suc N) (sz (proj₁ kp))) φi rm)
+        c∉1 : ¬ φ i ∈ rng (suc N) K₁
+        c∉1 rm = N∉1 (subst (_∈ rng (suc N) K₁) φi rm)
         c∉2 : ∀ {k′} → ¬ φ i ∈ rng (AllocState.next-heap-ref a₂) k′
         c∉2 {k′} rm = N∉2 (subst (_∈ rng (AllocState.next-heap-ref a₂) k′) φi rm)
         lt₂ : ∀ {q} → q ∈ qs → cellOff wC q < AllocState.block-size a₂ (φ i)
-        lt₂ qm = subst (cellOff wC _ <_) (sym (trans (size-old wC (sz (proj₁ kp)) a₁ (φ i) (subst (_< suc N) (sym φi) (Data.Nat.Properties.n<1+n N))) bsC)) (kB (there qm))
+        lt₂ qm = subst (cellOff wC _ <_) (sym (trans (size-old wC K₁ a₁ (φ i) (subst (_< suc N) (sym φi) (Data.Nat.Properties.n<1+n N))) bsC)) (kB (there qm))
         UL : Unique (map proj₂ L)
         UL = HL′.uniq-pushH qs kq [] UQ [] Data.List.Relation.Unary.AllPairs.[]
-        AL₂ : AOL φ (AllocState.next-heap-ref a₂) (map proj₁ L)
-        AL₂ = subst₂ (AOL φ) (sym N₂) (sym FST) AL
+        AL₂ : AOL φ (AllocState.next-heap-ref a₂) (map proj₁ L) K₂
+        AL₂ = subst₂ (λ z l → AOL φ z l K₂) (sym N₂) (sym FST) AL
         allL : ∀ {Q : MV T × ℕ → Set} → All Q kq → All (λ pd → Q (proj₁ pd)) L
         allL {Q} aq = Data.List.Relation.Unary.All.Properties.map⁻ (subst (All Q) (sym FST) (pushK-all kq [] aq []))
-        EQ2 : AllocState.next-heap-ref a₂ + szs (map proj₁ L) ≡ N + suc (szL fG pv)
-        EQ2 = trans (cong₂′ N₂ SZL) (trans (Data.Nat.Properties.+-assoc (suc N) (sz (proj₁ kp)) (szs kq)) (trans (cong (suc N +_) (sym SZ)) (sym ALL)))
-          where
-            cong₂′ : ∀ {a′ b′ c′ d′ : ℕ} → a′ ≡ b′ → c′ ≡ d′ → a′ + c′ ≡ b′ + d′
-            cong₂′ refl refl = refl
-        Nin : N ∈ rng N (suc (szL fG pv))
+        EQ2 : AllocState.next-heap-ref a₂ + K₂ ≡ N + suc (K₁ + K₂)
+        EQ2 = trans (cong (_+ K₂) N₂) (trans (Data.Nat.Properties.+-assoc (suc N) K₁ K₂) (sym ALL))
+        Nin : N ∈ rng N (suc (K₁ + K₂))
         Nin = here refl
-        sub1 : ∀ {b} → b ∈ rng (suc N) (sz (proj₁ kp)) → b ∈ rng N (suc (szL fG pv))
-        sub1 bm = let (lo , hi) = rng-in (suc N) (sz (proj₁ kp)) bm
-                  in in-rng N (suc (szL fG pv)) (Data.Nat.Properties.<⇒≤ lo) (Data.Nat.Properties.<-≤-trans hi (subst (suc N + sz (proj₁ kp) ≤_) (sym ALL)
-                       (Data.Nat.Properties.+-monoʳ-≤ (suc N) (subst (sz (proj₁ kp) ≤_) (sym SZ) (Data.Nat.Properties.m≤m+n _ _)))))
-        sub2 : ∀ {b} → b ∈ rng (AllocState.next-heap-ref a₂) (szs (map proj₁ L)) → b ∈ rng N (suc (szL fG pv))
+        sub1 : ∀ {b} → b ∈ rng (suc N) K₁ → b ∈ rng N (suc (K₁ + K₂))
+        sub1 bm = let (lo , hi) = rng-in (suc N) K₁ bm
+                  in in-rng N (suc (K₁ + K₂)) (Data.Nat.Properties.<⇒≤ lo) (Data.Nat.Properties.<-≤-trans hi (subst (suc N + K₁ ≤_) (sym ALL)
+                       (Data.Nat.Properties.+-monoʳ-≤ (suc N) (Data.Nat.Properties.m≤m+n K₁ K₂))))
+        sub2 : ∀ {b} → b ∈ rng (AllocState.next-heap-ref a₂) K₂ → b ∈ rng N (suc (K₁ + K₂))
         sub2 {b} bm = let (lo , hi) = rng-in _ _ bm
-                  in in-rng N (suc (szL fG pv)) (Data.Nat.Properties.≤-trans (subst (N ≤_) (sym N₂) (Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n N) (Data.Nat.Properties.m≤m+n (suc N) _))) lo)
+                  in in-rng N (suc (K₁ + K₂)) (Data.Nat.Properties.≤-trans (subst (N ≤_) (sym N₂) (Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n N) (Data.Nat.Properties.m≤m+n (suc N) _))) lo)
                        (subst (b <_) EQ2 hi)
         Lb : List ℕ
-        Lb = map (ref-of {FS}) (map proj₂ L) ++ rng (AllocState.next-heap-ref a₂) (szs (map proj₁ L))
+        Lb = map (ref-of {FS}) (map proj₂ L) ++ rng (AllocState.next-heap-ref a₂) K₂
         OT : Set
-        OT = NOut nodeB e₀ m popC headC (proj₁ kp) θ c a₁ M (stkH L ++ rs) (wrQ c θ qs kq (NA.CO.wrC (hpOf m) cw))
+        OT = NOut nodeB e₀ m popC visitC (proj₁ kp) θ c a₁ M (stkH L ++ rs) (wrQ c θ qs kq (NA.CO.wrC (hpOf m) cw))
         module M1 (O : OT) where
           m₁ = NOut.m′ O
           wmiss : ∀ hl → ¬ ref-of {FS} hl ≡ N → hpOf m₁ hl ≡ hpOf m hl
@@ -302,13 +300,13 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           HC₁ : All (HF.HCw {FS} U ncty wordOf ldConst fr P {G} (λ kv → treeW θ (proj₁ kv)) (hpOf m₁)) L
           HC₁ = HL′.hc-pushH θ qs kq [] KA₁ []
           IH1T : Set
-          IH1T = Out (if isNil (proj₁ kp) then popC else headC) (NOut.e′ O) m₁ a₁ (stkH L ++ rs) (cellLoc c (cellOff wC p) ∷ []) (sz (proj₁ kp))
-                    (λ h → (h (cellLoc c (cellOff wC p)) ≡ just (treeW φ (proj₁ kp))) × AnsV h kp)
+          IH1T = Out (if isNil (proj₁ kp) then popC else visitC) (NOut.e′ O) m₁ a₁ (stkH L ++ rs) (cellLoc c (cellOff wC p) ∷ []) K₁
+                    (λ h → (h (cellLoc c (cellOff wC p)) ≡ just (ansW φ kp)) × AnsV h kp)
           module M2 (IH1 : IH1T) where
             m₂ = Out.m′ IH1
-            off₁ : ∀ hl → ¬ hl ∈ (cellLoc c (cellOff wC p) ∷ []) → ¬ ref-of {FS} hl ∈ rng (suc N) (sz (proj₁ kp)) → hpOf m₂ hl ≡ hpOf m₁ hl
+            off₁ : ∀ hl → ¬ hl ∈ (cellLoc c (cellOff wC p) ∷ []) → ¬ ref-of {FS} hl ∈ rng (suc N) K₁ → hpOf m₂ hl ≡ hpOf m₁ hl
             off₁ = Out.off IH1
-            got₁ : (hpOf m₂ (cellLoc c (cellOff wC p)) ≡ just (treeW φ (proj₁ kp))) × AnsV (hpOf m₂) kp
+            got₁ : (hpOf m₂ (cellLoc c (cellOff wC p)) ≡ just (ansW φ kp)) × AnsV (hpOf m₂) kp
             got₁ = Out.got IH1
             ag₂ : Agr m₂
             ag₂ hl lt = trans (off₁ hl (not1 (λ e → n0<N lt (trans (cong (ref-of {FS}) e) φi)))
@@ -322,62 +320,61 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                   { hi = c ; hk = cellOff wC q ; he = e
                   ; hl = record { lt = lt₂ qm ; fz = live ; old = subst (_< AllocState.next-heap-ref a₂) (sym φi) (subst (N <_) (sym N₂) (Data.Nat.Properties.≤-trans (Data.Nat.Properties.n<1+n N) (Data.Nat.Properties.m≤m+n (suc N) _))) }
                   ; lo = n0c
-                  ; hc = trans (off₁ (proj₂ pd) (not1 (notP lm)) (λ rm → N∉1 (subst (_∈ rng (suc N) (sz (proj₁ kp))) (trans (cong (ref-of {FS}) e) φi) rm)))
+                  ; hc = trans (off₁ (proj₂ pd) (not1 (notP lm)) (λ rm → N∉1 (subst (_∈ rng (suc N) K₁) (trans (cong (ref-of {FS}) e) φi) rm)))
                                (Data.List.Relation.Unary.All.lookup HC₁ pm) }
             IH2T : Set
-            IH2T = Out popT (Out.e′ IH1) m₂ a₂ rs (map proj₂ L) (szs (map proj₁ L))
-                      (λ h → All (λ pd → (h (proj₂ pd) ≡ just (treeW φ (proj₁ (proj₁ pd))))) L × All (λ pd → AnsV h (proj₁ pd)) L)
+            IH2T = Out popT (Out.e′ IH1) m₂ a₂ rs (map proj₂ L) K₂
+                      (λ h → All (λ pd → (h (proj₂ pd) ≡ just (ansW φ (proj₁ pd)))) L × All (λ pd → AnsV h (proj₁ pd)) L)
             module M3 (IH2 : IH2T) where
               m₃ = Out.m′ IH2
               h₃ : Heap
               h₃ = hpOf m₃
-              off₂ : ∀ hl → ¬ hl ∈ map proj₂ L → ¬ ref-of {FS} hl ∈ rng (AllocState.next-heap-ref a₂) (szs (map proj₁ L)) → h₃ hl ≡ hpOf m₂ hl
+              off₂ : ∀ hl → ¬ hl ∈ map proj₂ L → ¬ ref-of {FS} hl ∈ rng (AllocState.next-heap-ref a₂) K₂ → h₃ hl ≡ hpOf m₂ hl
               off₂ = Out.off IH2
-              got₂ : All (λ pd → (h₃ (proj₂ pd) ≡ just (treeW φ (proj₁ (proj₁ pd))))) L × All (λ pd → AnsV h₃ (proj₁ pd)) L
+              got₂ : All (λ pd → (h₃ (proj₂ pd) ≡ just (ansW φ (proj₁ pd)))) L × All (λ pd → AnsV h₃ (proj₁ pd)) L
               got₂ = Out.got IH2
-              STK : Stk (bumpN wC (sz (mmu i (minr pv))) a) M rs m₃
-              STK = subst (λ z → Stk z M rs m₃)
-                      (trans (bumpN-+ wC (sz (proj₁ kp)) (szs (map proj₁ L)) a₁) (cong (λ z → bumpN wC z a₁) (trans (cong (sz (proj₁ kp) +_) SZL) (sym SZ))))
-                      (Out.stk IH2)
+              STK : Stk (bumpN wC (suc (K₁ + K₂)) a) M rs m₃
+              STK = subst (λ z → Stk z M rs m₃) (bumpN-+ wC K₁ K₂ a₁) (Out.stk IH2)
               module CH′ = Once.LinCore.VCode.Arm.TreeWrite.CopyChain.Chain {FS} {W} {hpOf m} {hpOf m₁} {hpOf m₂} {h₃} N (cellLoc c (cellOff wC p)) (map proj₂ L)
-                             (rng (suc N) (sz (proj₁ kp))) (rng (AllocState.next-heap-ref a₂) (szs (map proj₁ L))) wmiss off₁ off₂ φi
+                             (rng (suc N) K₁) (rng (AllocState.next-heap-ref a₂) K₂) wmiss off₁ off₂ φi
                              (λ lm → let (q , qm , e) = HL lm in trans (cong (ref-of {FS}) e) φi) N∉1 N∉2
-              OFF : ∀ hl → ¬ hl ∈ [] → ¬ ref-of {FS} hl ∈ rng N (suc (szL fG pv)) → h₃ hl ≡ hpOf m hl
-              OFF hl _ nr = CH′.off-all (rng N (suc (szL fG pv))) Nin sub1 sub2 hl nr
+              OFF : ∀ hl → ¬ hl ∈ [] → ¬ ref-of {FS} hl ∈ rng N (suc (K₁ + K₂)) → h₃ hl ≡ hpOf m hl
+              OFF hl _ nr = CH′.off-all (rng N (suc (K₁ + K₂))) Nin sub1 sub2 hl nr
               WORDS : ∀ k → (∀ {q} → q ∈ p ∷ qs → ¬ k ≡ cellOff wC q) → h₃ (cellLoc c k) ≡ NA.CO.wrC (hpOf m) cw (cellLoc c k)
               WORDS k nk = trans (CH′.keep-cell (cellLoc c k) φi (λ e → nk (here refl) (cong HeapLocation.heap-offset e))
                                     (λ lm → let (q , qm , e) = HL lm in nk (there qm) (cong HeapLocation.heap-offset e)))
                              (trans (NOut.heap O _) (HH.wrQ-missL θ qs kq _ _ (λ qm e → nk (there qm) (sym (cong HeapLocation.heap-offset e)))))
-              HP : h₃ (cellLoc c (cellOff wC p)) ≡ just (treeW φ (proj₁ kp))
+              HP : h₃ (cellLoc c (cellOff wC p)) ≡ just (ansW φ kp)
               HP = trans (CH′.keep-p (λ lm → notP lm refl)) (proj₁ got₁)
               KEEP : ∀ {q} → q ∈ qs → ¬ cellLoc c (cellOff wC q) ∈ map proj₂ L → h₃ (cellLoc c (cellOff wC q)) ≡ hpOf m₁ (cellLoc c (cellOff wC q))
               KEEP {q} qm nm = CH′.keep-cell _ φi (λ e → p∉ qm (sym (off-inj {U} {ncty} wC q p (cong HeapLocation.heap-offset e)))) nm
-              KIDS : KidsAt h₃ c φ wC (p ∷ qs) (kp ∷ kq)
-              KIDS = ka∷ HP (HF.kw-at {FS} U ncty wordOf ldConst fr P {G} φ (proj₁ (HL′.upd θ (λ kv → treeW φ (proj₁ kv)) (λ _ _ _ → refl) qs kq [] UQ [] KA₁ KEEP (proj₁ (got₂)))))
+              KIDS : HF.KidsW {FS} U ncty wordOf ldConst fr P {G} h₃ c wC (ansW φ) (p ∷ qs) (kp ∷ kq)
+              KIDS = HF.kw∷ HP (proj₁ (HL′.upd θ (ansW φ) (λ _ _ _ → refl) qs kq [] UQ [] KA₁ KEEP (proj₁ (got₂))))
               a1 : AnsV h₃ kp
               a1 = ans-frame A (Data.List.Relation.Unary.All.head GL) Lb dj
                      (λ hl nm → off₂ hl (λ lm → nm (Data.List.Membership.Propositional.Properties.∈-++⁺ˡ (Data.List.Membership.Propositional.Properties.∈-map⁺ (ref-of {FS}) lm)))
                                               (λ rm → nm (Data.List.Membership.Propositional.Properties.∈-++⁺ʳ _ rm)))
                      (proj₂ (got₁))
                 where
-                  dj : ∀ {b} → b ∈ rng (suc N) (sz (proj₁ kp)) → ¬ b ∈ Lb
+                  dj : ∀ {b} → b ∈ rng (suc N) K₁ → ¬ b ∈ Lb
                   dj {b} bm lm = by (Data.List.Membership.Propositional.Properties.∈-++⁻ (map (ref-of {FS}) (map proj₂ L)) lm)
                     where
                       by : _ → Data.Empty.⊥
                       by (inj₁ hm) = let (l , l∈ , e) = Data.List.Membership.Propositional.Properties.∈-map⁻ (ref-of {FS}) hm
                                          (q , qm , e′) = HL l∈
-                                     in N∉1 (subst (_∈ rng (suc N) (sz (proj₁ kp))) (trans e (trans (cong (ref-of {FS}) e′) φi)) bm)
+                                     in N∉1 (subst (_∈ rng (suc N) K₁) (trans e (trans (cong (ref-of {FS}) e′) φi)) bm)
                       by (inj₂ rm) = above (Data.Nat.Properties.≤-trans (Data.Nat.Properties.≤-reflexive (sym N₂)) (proj₁ (rng-in _ _ rm))) bm
               aq : All (AnsV h₃) kq
               aq = proj₁ (pushK-back (λ j nv′ g → mc-nil j nv′ h₃ g) kq [] (Data.List.Relation.Unary.All.tail GL)
                             (subst (All (AnsV h₃)) FST (Data.List.Relation.Unary.All.Properties.map⁺ (proj₂ (got₂)))))
               ANS : AnsV h₃ (mmu i (minr pv) , nv)
-              ANS = mc-node vvp at nv h₃ (hpOf m) gd WORDS (subst (KidsAt h₃ c φ wC (p ∷ qs)) (sym kN) KIDS)
-                      (Data.List.Relation.Binary.Permutation.Propositional.Properties.All-resp-↭ WK (subst (All (AnsV h₃)) (sym kN) (a1 ∷ aq)))
-                      (aF (φ i) n0c (subst (_< NF) (sym φi) (Data.Nat.Properties.<-≤-trans (Data.Nat.Properties.m<m+n N (Data.Nat.Properties.0<1+n {szL fG pv})) nf)))
+              ANS = subst (λ w → VV (φ , h₃ , alF) (ansOf (mmu i (minr pv) , nv)) (w ∷ [])) (sym (ansW-keep φ kk))
+                      (mc-node vvp at nv h₃ (hpOf m) kk gd WORDS (subst (HF.KidsW {FS} U ncty wordOf ldConst fr P {G} h₃ c wC (ansW φ) (p ∷ qs)) (sym kN) KIDS)
+                        (Data.List.Relation.Binary.Permutation.Propositional.Properties.All-resp-↭ WK (subst (All (AnsV h₃)) (sym kN) (a1 ∷ aq)))
+                        (aF (φ i) n0c (subst (_< NF) (sym φi) (Data.Nat.Properties.<-≤-trans (Data.Nat.Properties.m<m+n N (Data.Nat.Properties.0<1+n {K₁ + K₂})) nf))))
               σ₀ σ₁ σ₂ σ₃ : VState
               σ₀ = vstate frm bl nodeB e₀ m st
-              σ₁ = vstate frm bl (if isNil (proj₁ kp) then popC else headC) (NOut.e′ O) m₁ st
+              σ₁ = vstate frm bl (if isNil (proj₁ kp) then popC else visitC) (NOut.e′ O) m₁ st
               σ₂ = vstate frm bl popT (Out.e′ IH1) m₂ st
               σ₃ = vstate frm bl popT (Out.e′ IH2) m₃ st
               RUN : stepsS P (NOut.N O + (Out.N IH1 + Out.N IH2)) σ₀ ≡ σ₃
@@ -393,27 +390,31 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
             res = M3.res (rl L a₂ rs (subst (_≤ f) (sym SZL) (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n+m (szs kq) (sz (proj₁ kp))) (subst (_≤ f) SZ le)))
                     (allL (Data.List.Relation.Unary.All.tail TVs)) (allL (Data.List.Relation.Unary.All.tail GL))
                     (Data.List.Relation.Unary.All.Properties.map⁻ (subst (All _) (sym FST) (pushK-nd kq [] [])))
-                    AL₂ (subst (N₀ ≤_) (sym N₂) (Data.Nat.Properties.≤-trans n0 (Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n N) (Data.Nat.Properties.m≤m+n (suc N) _))))
+                    K₂ AL₂ (subst (N₀ ≤_) (sym N₂) (Data.Nat.Properties.≤-trans n0 (Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n N) (Data.Nat.Properties.m≤m+n (suc N) _))))
                     (subst (_≤ NF) (sym EQ2) nf) UL (Out.e′ IH1) m₂ HIt ag₂ (Out.stk IH1))
           res : ResT
           res = M2.res (rt kp (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n _ _) (subst (_≤ f) SZ le)) (Data.List.Relation.Unary.All.head TVs)
-                  (Data.List.Relation.Unary.All.head GL) a₁ A (Data.Nat.Properties.≤-trans n0 (Data.Nat.Properties.n≤1+n N)) nf1
+                  (Data.List.Relation.Unary.All.head GL) a₁ K₁ A (Data.Nat.Properties.≤-trans n0 (Data.Nat.Properties.n≤1+n N)) nf1
                   (NOut.e′ O) m₁ (stkH L ++ rs) c (cellOff wC p) holeP n0c (NOut.hE O) (NOut.xE O) ag₁ (NOut.stk O))
         res : ResT
-        res = M1.res (NN.node-copy ci NA.ND.H (syms pv nv) NA.ND.sym-ok c ws ok cc cpE flc wb popC headC bp b1 e₀ m θ {a₁} {M} rs kq (proj₁ kp)
+        res = M1.res (NN.node-copy ci NA.ND.H (syms pv nv) NA.ND.sym-ok c ws ok cc cpE flc wb popC visitC bp b1 e₀ m θ {a₁} {M} rs kq (proj₁ kp)
               ex em nc (λ ow → trans (agI _) (NA.ND.hO ow)) live
               (λ mem → subst (cellOff wC _ <_) (sym bsC) (wB mem)) (λ qm → subst (cellOff wC _ <_) (sym bsC) (kB (there qm)))
               (subst (cellOff wC p <_) (sym bsC) (kB (here refl))) (ka-tl KAm) (ka-hd KAm) St)
 
       node-body : ∀ f i (pv : MV (LF∙ G T)) nv {wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp))
-                → θ i < AllocState.next-heap-ref al₀ → szL fG pv ≤ f → Good (mmu i (minr pv) , nv) → ∀ (a : AllocState {FS})
-                → AOT φ (AllocState.next-heap-ref a) (mmu i (minr pv) , nv) → N₀ ≤ AllocState.next-heap-ref a
-                → AllocState.next-heap-ref a + sz (mmu i (minr pv)) ≤ NF
+                → θ i < AllocState.next-heap-ref al₀ → szL fG pv ≤ f → Good (mmu i (minr pv) , nv) → keep i pv nv ≡ true → ∀ (a : AllocState {FS}) K
+                → AOT φ (AllocState.next-heap-ref a) (mmu i (minr pv) , nv) K → N₀ ≤ AllocState.next-heap-ref a
+                → AllocState.next-heap-ref a + K ≤ NF
                 → ∀ (e₀ : Env) m rs → e₀ x ≡ just (cellPtr (place θ i)) → e₀ acc ≡ just (cellPtr (place φ i)) → Agr m → Stk (bump wC a) M rs m
                 → RT f → (∀ L → RL f L)
-                → Out nodeB e₀ m a rs [] (sz (mmu i (minr pv))) (λ h → AnsV h (mmu i (minr pv) , nv))
+                → Out nodeB e₀ m a rs [] K (λ h → AnsV h (mmu i (minr pv) , nv))
 
-      node-body f i pv nv {wp} vvp at ilt le gd a (ao-node {kp = kp} {kq} φi kN A AL) n0 nf e₀ m rs ex em ag St rt rl =
-        Body.res (record { f = f ; i = i ; pv = pv ; nv = nv ; wp = wp ; vvp = vvp ; at = at ; ilt = ilt ; le = le ; gd = gd ; a = a ; kp = kp ; kq = kq
-                         ; φi = φi ; kN = kN ; A = A ; AL = AL ; n0 = n0 ; nf = nf ; e₀ = e₀ ; m = m ; rs = rs ; ex = ex ; em = em ; ag = ag ; St = St
+      node-body f i pv nv {wp} vvp at ilt le gd kk a _ (ao-node {kp = kp} {kq} {K₁} {K₂} _ φi kN A AL) n0 nf e₀ m rs ex em ag St rt rl =
+        Body.res (record { f = f ; i = i ; pv = pv ; nv = nv ; wp = wp ; vvp = vvp ; at = at ; ilt = ilt ; le = le ; gd = gd ; kk = kk ; a = a ; kp = kp ; kq = kq
+                         ; K₁ = K₁ ; K₂ = K₂ ; φi = φi ; kN = kN ; A = A ; AL = AL ; n0 = n0 ; nf = nf ; e₀ = e₀ ; m = m ; rs = rs ; ex = ex ; em = em ; ag = ag ; St = St
                          ; rt = rt ; rl = rl })
+      node-body f i pv nv vvp at ilt le gd kk a _ (ao-cut k) n0 nf e₀ m rs ex em ag St rt rl = Data.Empty.⊥-elim (f≢t (trans (sym k) kk))
+        where
+          f≢t : false ≡ true → Data.Empty.⊥
+          f≢t ()

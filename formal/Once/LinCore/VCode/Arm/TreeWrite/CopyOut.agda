@@ -38,8 +38,8 @@ open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; LocState;
 module Once.LinCore.VCode.Arm.TreeWrite.CopyOut (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
-open import Once.LinCore.Core.Syntax fmt using (LTy)
-open import Once.LinCore.Core.Values fmt bw using (Id; MV; serial)
+open import Once.LinCore.Core.Syntax fmt using (LTy; LF∙)
+open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minr; serial)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; VCode; vst; _⨾_; module Step; module Machine)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
@@ -61,19 +61,21 @@ import Once.LinCore.VCode.Arm.TreeWrite.CopySteps
 import Once.LinCore.VCode.Arm.TreeWrite.HoleTake
 import Once.LinCore.VCode.Sim.FreeKeepsWords
 import Once.LinCore.VCode.Trace.Residue
+import Once.LinCore.VCode.Arm.Monoid.Loop
 
 module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (P : List (VFun ℕ)) where
-  open Rel {FS} U wordOf using (W; cellLoc)
-  open VRelW {FS} U wordOf using (VV; LiveB)
+  open Rel {FS} U wordOf using (W; cellLoc; cellPtr)
+  open VRelW {FS} U wordOf using (VV; LiveB; place)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; module Mem)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepsS; Susp)
   open Once.LinCore.VCode.Machine.AddrCell.AC fmt ans bw {FS} U ncty wordOf ldConst fr P using (addrPtr)
   open Once.LinCore.VCode.Arm.Recursion.Push.PP fmt ans bw {FS} U ncty wordOf ldConst fr P using (Stk)
   open Once.LinCore.VCode.Arm.TreeWrite.CopyAlloc.CA fmt ans bw {FS} U ncty wordOf ldConst fr P using (bumpN)
   open Once.LinCore.VCode.Sim.FreeKeepsWords.F fmt ans bw {FS} U wordOf using (Frm; Off; vv-frame)
-  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr)
+  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; tr-0)
+  open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (Kept; kept-refl)
   open CSU {FS} U ncty wordOf ldConst fr P using (CCode; CSetup; stepOf; module Loop)
   open Lowering U ncty using (seqI; module TreeNames)
 
@@ -94,7 +96,7 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open Wait frm bl st x acc t wC (stepOf C) src using (wts)
 
     nodeB : VCode ℕ
-    nodeB = seqI is (wts 3 qs)
+    nodeB = seqI is (wts waitL qs)
 
     d≢acc : ¬ d ≡ acc
     d≢acc q = Data.Nat.Properties.m≢1+n+m (4 + x) {0} (sym q)
@@ -102,8 +104,8 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     x≢d = Data.Nat.Properties.m≢1+n+m x {4}
 
     open Once.LinCore.VCode.Arm.TreeWrite.CopySteps.CS fmt ans bw {FS} U ncty wordOf ldConst fr P using (module Blocks)
-    module BK = Blocks frm bl st x acc d wC endL takeL nodeB d≢acc x≢d
-    module TK = Once.LinCore.VCode.Arm.TreeWrite.HoleTake.HT.Take fmt ans bw {FS} U ncty wordOf ldConst fr P frm bl st x d endL takeL BK.headC
+    module BK = Blocks frm bl st x acc d wC endL takeL nodeL nodeB d≢acc x≢d
+    module TK = Once.LinCore.VCode.Arm.TreeWrite.HoleTake.HT.Take fmt ans bw {FS} U ncty wordOf ldConst fr P frm bl st x d endL takeL visitC
     open BK using (headC; popT; Hole)
 
     popC : VCode ℕ
@@ -113,11 +115,11 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               (Mn : CMeaning φ ansOf Good alF) (csK : ∀ pv nv → csL fG pv ≡ css (SM.LayerSem.kidsN LS pv nv))
               (M : ℕ → Bool) (N₀ NF : ℕ) where
       open CMeaning Mn
-      open Range csK φ
+      open Range φ
 
       -- the answer at a heap
       AnsV : Heap → MV T × ℕ → Set
-      AnsV h vn = VV (φ , h , alF) (ansOf vn) (treeW φ (proj₁ vn) ∷ [])
+      AnsV h vn = VV (φ , h , alF) (ansOf vn) (ansW φ vn ∷ [])
 
       -- the walked tree read as the walk began (below the fresh blocks)
       Agr : Mem → Set
@@ -147,23 +149,48 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           log : LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc m)
           tr  : Tr N (vstate frm bl cd e₀ m st)
 
+      -- ★ the visit's run, from block 1's code: a node on to the head (kept) or to the pop, the null in `x` (cut); the
+      -- heap, the stack's words and the hole's address as they were (the map's none: its visit the head)
+      record VOut (i : Id) (pv : MV (LF∙ G T)) (nv : ℕ) (e₀ : Env) (m : Mem) : Set where
+        field
+          N    : ℕ
+          e′   : Env
+          m′   : Mem
+          run  : stepsS P N (vstate frm bl visitC e₀ m st) ≡ vstate frm bl (if keep i pv nv then headC else popC) e′ m′ st
+          dE   : e′ d ≡ e₀ d
+          xE   : e′ x ≡ just (ansW θ (mmu i (minr pv) , nv))
+          kept : Kept m m′
+          stk  : ∀ f j → LocState.stackMem (Mem.loc m′) f j ≡ LocState.stackMem (Mem.loc m) f j
+          tr   : Tr N (vstate frm bl visitC e₀ m st)
+
+      VRun : Set
+      VRun = ∀ i pv nv → TV θ hp₀ al₀ (mmu i (minr pv) , nv) → Good (mmu i (minr pv) , nv) → ∀ (e₀ : Env) m
+           → e₀ x ≡ just (cellPtr (place θ i)) → Agr m → LocState.halted (Mem.loc m) ≡ false → VOut i pv nv e₀ m
+
+      -- (every node kept, the visit the head: the visit's run none)
+      vrun-head : (∀ i pv nv → keep i pv nv ≡ true) → visitC ≡ headC → VRun
+      vrun-head aK vh i pv nv tv gd e₀ m ex ag hm = record
+        { N = 0 ; e′ = e₀ ; m′ = m
+        ; run = cong (λ c → vstate frm bl c e₀ m st) (trans vh (cong (λ b → if b then headC else popC) (sym (aK i pv nv))))
+        ; dE = refl ; xE = trans ex (cong just (sym (ansW-keep θ (aK i pv nv)))) ; kept = kept-refl m hm ; stk = λ _ _ → refl ; tr = tr-0 }
+
       -- ★ a tree's run, from the branch on it, its hole in `h`
       RT : ℕ → Set
-      RT f = ∀ (vn : MV T × ℕ) → sz (proj₁ vn) ≤ f → TV θ hp₀ al₀ vn → Good vn → ∀ (a : AllocState {FS})
-           → AOT φ (AllocState.next-heap-ref a) vn → N₀ ≤ AllocState.next-heap-ref a → AllocState.next-heap-ref a + sz (proj₁ vn) ≤ NF
+      RT f = ∀ (vn : MV T × ℕ) → sz (proj₁ vn) ≤ f → TV θ hp₀ al₀ vn → Good vn → ∀ (a : AllocState {FS}) K
+           → AOT φ (AllocState.next-heap-ref a) vn K → N₀ ≤ AllocState.next-heap-ref a → AllocState.next-heap-ref a + K ≤ NF
            → ∀ (e₀ : Env) m rs i k → Hole a M i k → N₀ ≤ serial i → e₀ d ≡ just (addrPtr i k) → e₀ x ≡ just (treeW θ (proj₁ vn))
            → Agr m → Stk a M rs m
-           → Out (if isNil (proj₁ vn) then popC else headC) e₀ m a rs (cellLoc i k ∷ []) (sz (proj₁ vn))
-                 (λ h → (h (cellLoc i k) ≡ just (treeW φ (proj₁ vn))) × AnsV h vn)
+           → Out (if isNil (proj₁ vn) then popC else visitC) e₀ m a rs (cellLoc i k ∷ []) K
+                 (λ h → (h (cellLoc i k) ≡ just (ansW φ vn)) × AnsV h vn)
 
       -- ★ the pending trees' runs, from the pop
       RL : ℕ → List Pend → Set
       RL f L = ∀ (a : AllocState {FS}) rs → szs (map proj₁ L) ≤ f → All (λ pd → TV θ hp₀ al₀ (proj₁ pd)) L → All (λ pd → Good (proj₁ pd)) L
-             → All (λ pd → Nd (proj₁ pd)) L → AOL φ (AllocState.next-heap-ref a) (map proj₁ L)
-             → N₀ ≤ AllocState.next-heap-ref a → AllocState.next-heap-ref a + szs (map proj₁ L) ≤ NF
+             → All (λ pd → Nd (proj₁ pd)) L → ∀ K → AOL φ (AllocState.next-heap-ref a) (map proj₁ L) K
+             → N₀ ≤ AllocState.next-heap-ref a → AllocState.next-heap-ref a + K ≤ NF
              → Unique (map proj₂ L) → ∀ (e₀ : Env) m → All (HoleIt a m) L → Agr m → Stk a M (stkH L ++ rs) m
-             → Out popT e₀ m a rs (map proj₂ L) (szs (map proj₁ L))
-                   (λ h → All (λ pd → (h (proj₂ pd) ≡ just (treeW φ (proj₁ (proj₁ pd))))) L × All (λ pd → AnsV h (proj₁ pd)) L)
+             → Out popT e₀ m a rs (map proj₂ L) K
+                   (λ h → All (λ pd → (h (proj₂ pd) ≡ just (ansW φ (proj₁ pd)))) L × All (λ pd → AnsV h (proj₁ pd)) L)
 
       -- (a frame over blocks a run did not write)
       frmF : ∀ {h h′ : Heap} (L : List ℕ) → (∀ hl → ¬ ref-of {FS} hl ∈ L → h′ hl ≡ h hl) → Frm h h′ alF alF L
@@ -171,12 +198,9 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                         ; a-size = λ _ → refl ; a-next = refl ; a-free = λ _ _ → refl }
 
       -- ★ an answer's cells are its run's blocks, so a run writing none of them keeps it
-      ans-frame : ∀ {Nv vn h h′} → AOT φ Nv vn → Good vn → (L : List ℕ) → (∀ {b} → b ∈ rng Nv (sz (proj₁ vn)) → ¬ b ∈ L)
+      ans-frame : ∀ {Nv vn K h h′} → AOT φ Nv vn K → Good vn → (L : List ℕ) → (∀ {b} → b ∈ rng Nv K → ¬ b ∈ L)
                 → (∀ hl → ¬ ref-of {FS} hl ∈ L → h′ hl ≡ h hl) → AnsV h vn → AnsV h′ vn
       ans-frame {Nv} {vn} A gd L dj q av = vv-frame {φ} (frmF L q) of av
         where
           of : Off φ (ansOf vn) L
-          of j c1 t1 = Data.List.Relation.Unary.All.tabulate (λ {b} bm eq → dj (inR (mc-cells vn gd j c1 t1)) (subst (_∈ L) (sym eq) bm))
-            where
-              inR : φ j ∈ map φ (cs (proj₁ vn)) → φ j ∈ rng Nv (sz (proj₁ vn))
-              inR m = let (j′ , jm , e) = Data.List.Membership.Propositional.Properties.∈-map⁻ φ m in subst (_∈ rng Nv (sz (proj₁ vn))) (sym e) (ao-rng A jm)
+          of j c1 t1 = Data.List.Relation.Unary.All.tabulate (λ {b} bm eq → dj (ao-rng A (mc-cells vn gd j c1 t1)) (subst (_∈ L) (sym eq) bm))

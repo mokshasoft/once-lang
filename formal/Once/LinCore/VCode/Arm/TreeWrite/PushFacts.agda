@@ -28,6 +28,7 @@ open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr)
 open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Unary.Any using (here; there)
 
 module Once.LinCore.VCode.Arm.TreeWrite.PushFacts (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
@@ -83,6 +84,18 @@ module PF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   pushK-nd []                            pend qp = qp
   pushK-nd ((mmu j (minl _) , k) ∷ ks′)  pend qp = pushK-nd ks′ pend qp
   pushK-nd ((mmu j (minr pv) , k) ∷ ks′) pend qp = pushK-nd ks′ _ (refl ∷ qp)
+
+  -- a node among the children: pushed
+  pushK-pend : ∀ ks′ pend {kv} → kv ∈ pend → kv ∈ pushK ks′ pend
+  pushK-pend []                            pend m = m
+  pushK-pend ((mmu j (minl _) , k) ∷ ks′)  pend m = pushK-pend ks′ pend m
+  pushK-pend ((mmu j (minr pv) , k) ∷ ks′) pend m = pushK-pend ks′ _ (there m)
+
+  pushK-mem : ∀ ks′ pend {kv} → kv ∈ ks′ → Nd kv → kv ∈ pushK ks′ pend
+  pushK-mem ((mmu j (minl _) , k) ∷ ks′)  pend (here refl) ()
+  pushK-mem ((mmu j (minr pv) , k) ∷ ks′) pend (here refl) nd = pushK-pend ks′ _ (here refl)
+  pushK-mem ((mmu j (minl _) , k) ∷ ks′)  pend (there m)   nd = pushK-mem ks′ pend m nd
+  pushK-mem ((mmu j (minr pv) , k) ∷ ks′) pend (there m)   nd = pushK-mem ks′ _ m nd
 
   -- (back: the answers of the pushed, nil's of the rest)
   pushK-back : ∀ {Q R : MV T × ℕ → Set} → (∀ j nv → R (mmu j (minl mone) , nv) → Q (mmu j (minl mone) , nv)) → ∀ ks′ pend

@@ -12,6 +12,7 @@
 
 {-# OPTIONS --guardedness #-}
 
+open import Data.Bool.Base using (true)
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; z≤n; s≤s)
 import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; _++_; length; map)
@@ -89,7 +90,7 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (P : List (VFun ℕ)) {C : CSU.CCode {FS} U ncty wordOf ldConst fr P} {frm : ℕ} {bl : List (VBlock ℕ)}
           {st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr)} (S : CSU.CSetup {FS} U ncty wordOf ldConst fr P C frm bl st)
           (θ : Id → ℕ) (hp₀ : HeapLocation → Maybe (Rel.W {FS} U wordOf)) (al₀ : AllocState {FS}) where
-  open CSU.CCode C using (G; fG; LS)
+  open CSU.CCode C using (G; fG; LS; keep)
   open CSU.Loop {FS} U ncty wordOf ldConst fr P S θ hp₀ al₀ using (AOT; AOL; ao-nil; ao-node; ao[]; ao∷; wk; wk-↭)
   open SM fG using (sz; szL; szs; szs-↭)
   open SlotsOf {G} using (T)
@@ -153,7 +154,7 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     lenL f []       _        = refl
     lenL f (vn ∷ L) (a ∷ as) = trans (Data.List.Properties.length-++ (ordF f vn)) (cong₂ _+_ (lenF f vn a) (lenL f L as))
 
-  module Ord (csK : ∀ pv nv → csL fG pv ≡ css (kidsN pv nv)) (kc : ∀ pv nv → ¬ (kidsN pv nv ≡ [])) where
+  module Ord (csK : ∀ pv nv → csL fG pv ≡ css (kidsN pv nv)) (kc : ∀ pv nv → ¬ (kidsN pv nv ≡ [])) (allK : ∀ i pv nv → keep i pv nv ≡ true) where
     -- ★ the tree's ids, reordered
     mutual
       permF : ∀ f vn → Fu f vn → ordF f vn ↭ cs (proj₁ vn)
@@ -176,25 +177,27 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
     -- ★ placed on a run of blocks in that order: the copies' order
     mutual
-      aotF : ∀ φ f N vn → Fu f vn → map φ (ordF f vn) ≡ rng N (sz (proj₁ vn)) → AOT φ N vn
+      aotF : ∀ φ f N vn → Fu f vn → map φ (ordF f vn) ≡ rng N (sz (proj₁ vn)) → AOT φ N vn (sz (proj₁ vn))
       aotF φ zero    N vn                         () e
       aotF φ (suc f) N (mmu j (minl mone) , nv)   _  e = ao-nil
       aotF φ (suc f) N (mmu i (minr pv) , nv)     lt e =
-        aotN φ f N i pv nv (wk (kidsN pv nv)) refl (fuelK f pv nv lt) (trans e (cong (λ k → N ∷ rng (suc N) k) (szW pv nv)))
+        subst (AOT φ N (mmu i (minr pv) , nv)) (cong suc (sym (szW pv nv)))
+          (aotN φ f N i pv nv (wk (kidsN pv nv)) refl (fuelK f pv nv lt) (trans e (cong (λ k → N ∷ rng (suc N) k) (szW pv nv))))
 
       aotN : ∀ φ f N i pv nv ks → wk (kidsN pv nv) ≡ ks → All (Fu f) ks → map φ (i ∷ ordK f ks) ≡ N ∷ rng (suc N) (szs ks)
-           → AOT φ N (mmu i (minr pv) , nv)
+           → AOT φ N (mmu i (minr pv) , nv) (suc (szs ks))
       aotN φ f N i pv nv []        kN _        e = ⊥-elim (kc pv nv (wk-nil (kidsN pv nv) kN))
       aotN φ f N i pv nv (kp ∷ kq) kN (a ∷ as) e =
-        ao-node (Data.List.Properties.∷-injectiveˡ e) kN (aotF φ f (suc N) kp a (proj₁ SP))
-                (aotL φ f (suc N + sz (proj₁ kp)) (pushK kq []) (pushK-all kq [] as []) (proj₂ SP))
+        subst (AOT φ N (mmu i (minr pv) , nv)) (cong (λ k → suc (sz (proj₁ kp) + k)) (pushS kq))
+          (ao-node (allK i pv nv) (Data.List.Properties.∷-injectiveˡ e) kN (aotF φ f (suc N) kp a (proj₁ SP))
+                   (aotL φ f (suc N + sz (proj₁ kp)) (pushK kq []) (pushK-all kq [] as []) (proj₂ SP)))
         where
           TL : map φ (ordF f kp ++ ordL f (pushK kq [])) ≡ rng (suc N) (sz (proj₁ kp)) ++ rng (suc N + sz (proj₁ kp)) (szs (pushK kq []))
           TL = trans (Data.List.Properties.∷-injectiveʳ e)
                  (trans (cong (λ k → rng (suc N) (sz (proj₁ kp) + k)) (sym (pushS kq))) (rng-++ (suc N) (sz (proj₁ kp)) (szs (pushK kq []))))
           SP = map-split φ (ordF f kp) (ordL f (pushK kq [])) _ _ (trans (lenF f kp a) (sym (rng-len (suc N) (sz (proj₁ kp))))) TL
 
-      aotL : ∀ φ f N L → All (Fu f) L → map φ (ordL f L) ≡ rng N (szs L) → AOL φ N L
+      aotL : ∀ φ f N L → All (Fu f) L → map φ (ordL f L) ≡ rng N (szs L) → AOL φ N L (szs L)
       aotL φ f N []       _        e = ao[]
       aotL φ f N (vn ∷ L) (a ∷ as) e = ao∷ (aotF φ f N vn a (proj₁ SP)) (aotL φ f (N + sz (proj₁ vn)) L as (proj₂ SP))
         where
@@ -218,7 +221,7 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     len-ord vn N = trans (lenF (suc (sz (proj₁ vn))) vn (fu vn)) (sym (rng-len N (sz (proj₁ vn))))
 
     -- over a tree whose ids are held once: the copies' order
-    aoT : ∀ d N vn → (∀ i → occ i (cs (proj₁ vn)) ≤ 1) → AOT (φOf d N vn) N vn
+    aoT : ∀ d N vn → (∀ i → occ i (cs (proj₁ vn)) ≤ 1) → AOT (φOf d N vn) N vn (sz (proj₁ vn))
     aoT d N vn u =
       aotF (φOf d N vn) (suc (sz (proj₁ vn))) N vn (fu vn)
         (assign-map (ord vn) (rng N (sz (proj₁ vn))) d (λ i → subst (_≤ 1) (sym (occ-ord vn i)) (u i)) (len-ord vn N))
