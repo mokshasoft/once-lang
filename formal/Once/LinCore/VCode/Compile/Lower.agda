@@ -1718,25 +1718,30 @@ module Lowering (U : Univ)
     copyFun : ℕ → Nm → List (VIns ℕ) × ℕ → VFun ℕ
     copyFun j ps = copyMk j ps [] 0 []
 
+    -- ★ BORROWED, under a test (tree-prune.s at CHAIN, borrowed): the test before a node's copy (block 1, its kept side
+    -- the copy's head block), a cut node's hole nulled (`cutL`: the null to the pop block, which stores it); the root's
+    -- test before its copy (`rtestL`, its kept side the start block), a cut root the null returned (`rcutL`)
+    -- (its blocks, named, so that a proof inverts them: the other tree walks, lent prune B)
+    module PruneB (c : SV) (inr : Bool) where
+      module W = CopyD 2
+      rtestL cutL rcutL : ℕ
+      rtestL = suc W.afterL ; cutL = suc rtestL ; rcutL = suc cutL
+      test : List (VIns ℕ) → ℕ → ℕ → ℕ → VCode ℕ
+      test ts g keepL cL = seqI (loads (readsF c []) ++ ts) (way inr g keepL cL)
+      more : List (VIns ℕ) → ℕ → List (VCode ℕ)
+      more rs rg = test rs rg 0 rcutL ∷ (vtag x nullTag ⨾ jmp W.popL []) ∷ (vtag x nullTag ⨾ ret (x ∷ [])) ∷ []
+      pruneBFun : ℕ → Nm → List (VIns ℕ) → ℕ → List (VIns ℕ) → ℕ → List (VIns ℕ) × ℕ → VFun ℕ
+      pruneBFun j ps rs rg ts g = copyMk j ps (test ts g 2 cutL ∷ []) rtestL (more rs rg)
+
+    prunedCopy : ℕ → Nm → SV → Bool → Maybe (VFun ℕ)
+    prunedCopy j ps c inr =
+      code1 (svCE c (envF flds) (flds + wC)) λ rs rg fr →
+      code1 (svCE c (envF flds) fr) λ ts g fr′ →
+      Data.Maybe.map (PruneB.pruneBFun c inr j ps rs rg ts g) (intoCopy (readsF c []) words fr′)
+
     copied : ℕ → Nm → Maybe (SV × Bool) → Maybe (VFun ℕ)
-    copied j ps keep = by keep
-      where
-        tested : SV → Bool → Maybe (VFun ℕ)
-        tested c inr =
-          code1 (svCE c (envF flds) (flds + wC)) λ rs rg fr →
-          code1 (svCE c (envF flds) fr) λ ts g fr′ →
-          Data.Maybe.map (copyMk j ps (test ts g 2 cutL ∷ []) rtestL (more rs rg)) (intoCopy (readsF c []) words fr′)
-          where
-            module W = CopyD 2
-            rtestL cutL rcutL : ℕ
-            rtestL = suc W.afterL ; cutL = suc rtestL ; rcutL = suc cutL
-            test : List (VIns ℕ) → ℕ → ℕ → ℕ → VCode ℕ
-            test ts g keepL cutL = seqI (loads (readsF c []) ++ ts) (way inr g keepL cutL)
-            more : List (VIns ℕ) → ℕ → List (VCode ℕ)
-            more rs rg = test rs rg 0 rcutL ∷ (vtag x nullTag ⨾ jmp W.popL []) ∷ (vtag x nullTag ⨾ ret (x ∷ [])) ∷ []
-        by : Maybe (SV × Bool) → Maybe (VFun ℕ)
-        by nothing          = Data.Maybe.map (copyFun j ps) (intoCopy [] words (flds + wC))
-        by (just (c , inr)) = tested c inr
+    copied j ps nothing          = Data.Maybe.map (copyFun j ps) (intoCopy [] words (flds + wC))
+    copied j ps (just (c , inr)) = prunedCopy j ps c inr
 
     written : Bool → ℕ → Nm → Maybe (SV × Bool) → Maybe (VFun ℕ)
     written true  j ps nothing          = mapOwned j ps

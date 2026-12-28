@@ -135,26 +135,25 @@ module CNB (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
                  ; fs = proj₁ N ; nodeE = node-at G (proj₂ (layIn G 0)) NZ (proj₂ Y) (proj₂ N) OK ; nz = NZ ; ok = OK ; y = proj₁ Y ; cE = proj₂ Y ; fsE = proj₂ N ; p = proj₁ (proj₁ T) ; qs = proj₂ (proj₁ T) ; tO = proj₂ T ; kE = K ; wE = Wd ; isP = IPl ; kidV = KV
                  ; is = proj₁ (proj₁ IP) ; fr = proj₂ (proj₁ IP) ; cpE = proj₂ IP })
 
-  -- ★★ a covered lent map's block is the copy's function
-  block-mapB : ∀ j {Γ′} {ds′ : Defs Γ′} {E G} {pa : SrcPath} {p : lentOn ≡ true}
+  -- ★★ a lent walk key's block is its walk's function, where the reader reads its node (`tf`) and the walk is `F′`
+  block-lent : ∀ j {Γ′} {ds′ : Defs Γ′} {E G} {pa : SrcPath} {p : lentOn ≡ true}
                  {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))}
-                 (ev : CIn (blockᴵ (kbfold {at = pa} ds′ (Kone ⊕f G) p alg))) (C : CovNB ds′ G alg (wsz E))
+                 (ev : CIn (blockᴵ (kbfold {at = pa} ds′ (Kone ⊕f G) p alg))) {tf : TreeFold} {F′ : VFun ℕ}
+             → treeFold? ds′ (Kone ⊕f G) alg ≡ just tf
+             → treeFoldLoop false j (wsz E) (wsz E ∷ upTo (wsz E)) (Kone ⊕f G) (treeFold? ds′ (Kone ⊕f G) alg) ≡ just F′
+             → named j F′ ≡ F′
              → walkOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true
-             → blockFun j (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ev
-               ≡ TreeWrite.copyFun (wsz E) (wCT G) (CovNB.p C) (CovNB.qs C) (CovNB.fs C) j (wsz E ∷ upTo (wsz E)) (CovNB.is C , CovNB.fr C)
-  block-mapB j {ds′ = ds′} {E} {G} {pa} {p} {alg} ev C w = go (verdictOf κ) refl (∧-l (genOf (verdictOf κ)) w)
+             → blockFun j (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ev ≡ F′
+  block-lent j {ds′ = ds′} {E} {G} {pa} {p} {alg} ev {F′ = F′} TF LP NM w = go (verdictOf κ) refl (∧-l (genOf (verdictOf κ)) w)
     where
       κ = kbfold {at = pa} ds′ (Kone ⊕f G) p alg
       ps = wsz E ∷ upTo (wsz E)
-      F′ = TreeWrite.copyFun (wsz E) (wCT G) (CovNB.p C) (CovNB.qs C) (CovNB.fs C) j ps (CovNB.is C , CovNB.fr C)
-      TF : treeFold? ds′ (Kone ⊕f G) alg ≡ just (tnode nothing (CovNB.fs C))
-      TF = tf-node {E = LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E} {G = G} {ds = ds′} {alg = alg} (CovNB.fG C) (CovNB.kids C) (CovNB.nilS C) (CovNB.nodeT C) (CovNB.sl C) (CovNB.nodeE C)
       shut : recGate ds′ (Kone ⊕f G) alg ≡ false
       shut = cong (λ t → is-nothing t ∧ (is-nothing (listWrite? ds′ (Kone ⊕f G) alg) ∧ is-just (recursion? ds′ (Kone ⊕f G) alg))) TF
       WA : lentWalkArm? ds′ j (Kone ⊕f G) alg ≡ just F′
       WA = trans (cong (λ b → if b then map (named j) (treeFoldLoop false j (wsz E) ps (Kone ⊕f G) (treeFold? ds′ (Kone ⊕f G) alg)) else nothing)
                        (cong is-just TF))
-                 (cong (map (named j)) (loop-mapB C j ps))
+                 (trans (cong (map (named j)) LP) (cong just NM))
       go : ∀ m → verdictOf κ ≡ m → genOf m ≡ true → lentArmOr ds′ j (Kone ⊕f G) {pa = pa} p alg ev (verdictOf κ) ≡ F′
       go (just (general r)) q _ =
         trans (cong (lentArmOr ds′ j (Kone ⊕f G) {pa = pa} p alg ev) q)
@@ -163,3 +162,14 @@ module CNB (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
       go (just (forward-monoid r)) q ()
       go (just (store-map r))      q ()
       go nothing                   q ()
+
+  -- ★★ a covered lent map's block is the copy's function
+  block-mapB : ∀ j {Γ′} {ds′ : Defs Γ′} {E G} {pa : SrcPath} {p : lentOn ≡ true}
+                 {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))}
+                 (ev : CIn (blockᴵ (kbfold {at = pa} ds′ (Kone ⊕f G) p alg))) (C : CovNB ds′ G alg (wsz E))
+             → walkOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true
+             → blockFun j (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ev
+               ≡ TreeWrite.copyFun (wsz E) (wCT G) (CovNB.p C) (CovNB.qs C) (CovNB.fs C) j (wsz E ∷ upTo (wsz E)) (CovNB.is C , CovNB.fr C)
+  block-mapB j {ds′ = ds′} {E} {G} {pa} {p} {alg} ev C w =
+    block-lent j ev (tf-node {E = LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E} {G = G} {ds = ds′} {alg = alg} (CovNB.fG C) (CovNB.kids C) (CovNB.nilS C) (CovNB.nodeT C) (CovNB.sl C) (CovNB.nodeE C))
+               (loop-mapB C j (wsz E ∷ upTo (wsz E))) refl w

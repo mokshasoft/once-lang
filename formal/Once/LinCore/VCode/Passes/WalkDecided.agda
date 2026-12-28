@@ -99,7 +99,7 @@ module _ {Γ} (ds : Defs Γ) (f : LTm Γ One One) where
 
     -- ★ else down `Shape.PruneLands.PL.prune-land`: the answer's layer the tree's, flat, with children, the prune's
     -- cover, its writes and test plain, its first child's field the word after the tag
-    pruneC : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} → Maybe (CP.CovP V NCTY ds′ G alg (wsz E)) → Bool
+    pruneC : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} → Maybe (CP.CovP V NCTY ds′ G alg (wsz E) true) → Bool
     pruneC {E = E} {G = G} (just C) =
       all (λ w → plainE (proj₂ w)) (Lowering.TreeWrite.changed V NCTY (wsz E) (wCT G) (CP.CovP.p C) (CP.CovP.qs C) (CP.CovP.fs C))
       ∧ (plainE (CP.CovP.t C) ∧ does (cellOff (wCT G) (CP.CovP.p C) Data.Nat.≟ suc (CP.CovP.p C)))
@@ -107,7 +107,7 @@ module _ {Γ} (ds : Defs Γ) (f : LTm Γ One One) where
 
     pruneF : ∀ {Γ′} (ds′ : Defs Γ′) {E G} (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G)))
            → ∀ a → flatL G ≡ a → ∀ c → (1 <ᵇ length (kidsOf G 0)) ≡ c → Bool
-    pruneF ds′ {E} {G} alg true fl true kd = pruneC (CP.covP? V NCTY ds′ G alg (wsz E) (flat-of G fl) kd)
+    pruneF ds′ {E} {G} alg true fl true kd = pruneC (CP.covP? V NCTY ds′ G alg (wsz E) true (flat-of G fl) kd)
     {-# CATCHALL #-}
     pruneF ds′ alg a fl c kd = false
 

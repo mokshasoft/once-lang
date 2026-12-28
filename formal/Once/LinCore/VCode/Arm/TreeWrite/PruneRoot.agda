@@ -117,7 +117,7 @@ module PRt {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   open CP U ncty using (CovP; module CovP)
 
   module Run {Γ′} (ds′ : Defs Γ′) {E G} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))) (x : ℕ)
-             (CP : CovP ds′ G alg x) (nA : NotFn (μt (Kone ⊕f G))) (e : MV E)
+             (CP : CovP ds′ G alg x true) (nA : NotFn (μt (Kone ⊕f G))) (e : MV E)
              (lok : Once.LinCore.VCode.Machine.LoadCell.L.LitOK fmt ans bw {FS} U ncty wordOf ldConst fr P)
              (oV : Once.LinCore.VCode.Arm.Recursion.Expr.EX.OpC fmt ans bw {FS} U ncty wordOf ldConst fr P)
              (j : ℕ) (ps : List ℕ)
