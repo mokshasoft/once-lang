@@ -395,3 +395,14 @@ module PRt {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
             ; em = EM ; stk = STK ; log = LOG ; tr = TR }
           res : ROut A.rootC eP mE (v , nv)
           res = fin NR RUN TRR
+
+        -- ★★ A NODE ROOT'S RUN: by the test's side (kept, its children one at least: `kE`)
+        sideR : Unique (map θ (cs v)) → All (λ b → M₀ b ≡ false) (map θ (cs v)) → Dec (m-sd i pv nv gd ≡ inr)
+              → ∀ ks′ → kidsN pv nv ≡ ks′ → ROut A.rootC eP mE (v , nv)
+        sideR U0 mf (no sdc) _ _ = CutR.res sdc U0 mf
+        sideR U0 mf (yes sdk) [] kN =
+          Data.Empty.⊥-elim (Data.Nat.Properties.0≢1+n (trans (sym (cong Data.List.length kN)) (trans (sym (kids-len pv nv)) (sym (cong Data.List.length kE)))))
+        sideR U0 mf (yes sdk) (kp ∷ kq) kN = KeptR.res sdk kp kq kN U0 mf
+
+        rootRun : Unique (map θ (cs v)) → All (λ b → M₀ b ≡ false) (map θ (cs v)) → ROut A.rootC eP mE (v , nv)
+        rootRun U0 mf = sideR U0 mf (Data.Bool.Properties._≟_ (m-sd i pv nv gd) inr) (kidsN pv nv) refl
