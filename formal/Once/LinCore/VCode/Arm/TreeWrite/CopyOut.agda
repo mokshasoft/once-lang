@@ -173,7 +173,8 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       VRun : Set
       VRun = ∀ i (pv : MV (LF∙ G T)) nv {wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp))
            → Good (mmu i (minr pv) , nv) → ∀ (e₀ : Env) m
-           → e₀ x ≡ just (cellPtr (place θ i)) → Agr m → LocState.halted (Mem.loc m) ≡ false → VOut vvp at nv e₀ m
+           → e₀ x ≡ just (cellPtr (place θ i)) → (∀ k → hpOf m (cellLoc (place θ i) k) ≡ hp₀ (cellLoc (place θ i) k))
+           → LocState.halted (Mem.loc m) ≡ false → VOut vvp at nv e₀ m
 
       -- (no field in registers)
       have-0 : ∀ {i} {pv : MV (LF∙ G T)} {wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp)) nv e → have ≡ [] → HaveAt vvp at nv e

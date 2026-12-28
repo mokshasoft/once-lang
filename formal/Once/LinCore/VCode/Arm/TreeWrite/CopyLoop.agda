@@ -245,7 +245,10 @@ module CL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         ResT : Set
         ResT = Out visitC e₀ m a rs (cellLoc j k ∷ []) K
                  (λ h → (h (cellLoc j k) ≡ just (ansW φ (mmu i (minr pv) , nv))) × AnsV h (mmu i (minr pv) , nv))
-        VO = vr i pv nv (NodeV.vvp (tv-node tv)) (NodeV.at (tv-node tv)) gd e₀ m ex ag (Stk.hlt St)
+        -- (the node's cell below the fresh blocks: as the walk began)
+        nodeI : ∀ k → hpOf m (cellLoc (place θ i) k) ≡ hp₀ (cellLoc (place θ i) k)
+        nodeI k = ag _ (Data.Nat.Properties.<-≤-trans (NodeV.ilt (tv-node tv)) oldIn)
+        VO = vr i pv nv (NodeV.vvp (tv-node tv)) (NodeV.at (tv-node tv)) gd e₀ m ex nodeI (Stk.hlt St)
         e′ = VOut.e′ VO
         m′ = VOut.m′ VO
         nV = tv-node tv
