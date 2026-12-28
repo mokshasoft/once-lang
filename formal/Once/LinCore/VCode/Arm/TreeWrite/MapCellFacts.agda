@@ -116,7 +116,7 @@ module MN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (C : CR.CovR U ncty G x) (nilS : normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just (CR.CovR.z C))
           (nodeT : normal ds′ alg (envOf E) (sv-inr (proj₁ (layIn G 0))) ≡ just (CR.CovR.c C))
           (nA : NotFn (μt (Kone ⊕f G))) (e : MV E) where
-  open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nilS nodeT nA e using (T; wC; nE; mapCode; ansOf; module CoreAt; nth-fieldAt; module At; map-mt)
+  open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nilS nodeT nA e using (T; wC; nE; mapCode; ansOf; module CoreAt; nth-fieldAt; module At; σAt; KMt)
   open CR.CovR C using (fG; kids; fs; p; qs; kE; kidV)
   open Lowering U ncty using (module TreeWrite; module TreeNames; cellOff; fieldAt)
   open TreeWrite x wC p qs fs using (changed; goW; kid)
@@ -125,7 +125,7 @@ module MN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open MapRun ds′ pa alg nA fG kids nilS nodeT e using (map-run)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (LitOK; wh-hit)
   open Once.LinCore.VCode.Arm.Recursion.Expr.EX fmt ans bw {FS} U ncty wordOf ldConst fr P using (OpC; plainE)
-  open LM {FS} U ncty wordOf ldConst fr P using (Setup; module Loop)
+  open LM {FS} U ncty wordOf ldConst fr P using (module Loop)
   open SlotsOf {G} using (Slot; sb; sk; slots)
   open Once.LinCore.VCode.Arm.TreeWrite.MapFields.MF fmt ans bw {G} using (fmts-nth; fmts-len; sk-kid; kid-entry; own-entry)
   open VRelW {FS} U wordOf using (VV; Rd; vcons; vmuC; LiveB; place)
@@ -161,7 +161,7 @@ module MN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
   -- the node's core facts: a symbol's place, a word's slot no child's
   module NF (i : Id) (pv : MV (LF∙ G T)) (nv : ℕ) where
-    open CoreAt i pv nv (map-mt refl i pv nv) using (σc)
+    σc = σAt pv nv
 
     mtvar : ∀ {k A q} → Mt σc (sv-var k) A q → (k , (A , er q)) ∈ layInT fG 0 (yOf fG pv nv)
     mtvar (m-var (_ , m)) = m
@@ -180,17 +180,18 @@ module MN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               (j₁ , e₁ , ns) = SM.LayerSem.kid-slot LS pv nv {v = proj₁ vn} {nc = proj₂ vn} ncn′ nk
           in Data.Empty.⊥-elim (sb≢sk (trans (sym na) (subst (λ z → nth (slots fG pv) z ≡ just (sk (proj₁ vn))) (sym e₁) ns)))
 
-  module AtN (lok : LitOK) (oV : OpC) (popL waitL : ℕ) (nodeC : VCode ℕ) (wcode : List (VIns ℕ)) (c″ : ℕ)
-             (goE : goW changed (TreeNames.flds x + wC) ≡ just (wcode , c″))
+  module AtN (lok : LitOK) (oV : OpC) (popL waitL : ℕ) (nodeC : VCode ℕ) (wcode : List (VIns ℕ)) (c₀ c″ : ℕ)
+             (goE : goW changed c₀ ≡ just (wcode , c″)) (flc : TreeNames.flds x + proj₂ (layIn G 0) ≤ c₀)
              (plW : all (λ w → plainE (proj₂ w)) changed ≡ true)
-             {frm : ℕ} {bl : List (VBlock ℕ)} {st} (S : Setup (mapCode lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL waitL nodeC wcode c″ goE) frm bl st)
+             {frm : ℕ} {bl : List (VBlock ℕ)} {st}
              (θ : Id → ℕ) (hp₀ : HeapLocation → Maybe (Rel.W {FS} U wordOf)) (al₀ : AllocState {FS}) where
-    open Loop (mapCode lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL waitL nodeC wcode c″ goE) frm bl st θ hp₀ al₀ using (module NodeAt)
+    open Loop (mapCode lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL waitL nodeC wcode c₀ c″ goE flc) frm bl st θ hp₀ al₀ using (module NodeAt)
     open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW; kid-word)
 
-    module NodeP {i} {pv : MV (LF∙ G T)} {wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : Rel.At {FS} U wordOf hp₀ (place θ i) 0 (ordW wp)) (nv : ℕ) where
-      open CoreAt i pv nv (map-mt refl i pv nv) using (p′; wslot)
-      wok = At.OkAt.wok lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL waitL nodeC wcode c″ goE plW (map-mt refl) S θ hp₀ al₀ vvp at nv (map-mt refl i pv nv)
+    module NodeP {i} {pv : MV (LF∙ G T)} {wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : Rel.At {FS} U wordOf hp₀ (place θ i) 0 (ordW wp)) (nv : ℕ)
+                 (mK : KMt i pv nv) where
+      open CoreAt i pv nv mK using (p′; wslot)
+      wok = At.OkAt.wok lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL waitL nodeC wcode c₀ c″ goE flc plW {frm} {bl} {st} θ hp₀ al₀ vvp at nv mK
 
       ok₀ = wok changed (λ m → m)
 
