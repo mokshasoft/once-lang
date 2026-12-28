@@ -86,7 +86,7 @@ module FLs {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
         pick2 : (Cv : FFm.CovF G)
               → Dec (Once.LinCore.VCode.Compile.Lower.Lowering.cellOff (fs-numerics Mach) bw U NCTY (wCT G) (FFm.CovF.p Cv) ≡ suc (FFm.CovF.p Cv))
               → BR.L.Land PvI _ _ _
-        pick2 Cv (yes offP) = FLm.land-tfree (Cv , offP , fF Cv) refl inv C b
+        pick2 Cv (yes offP) = FLm.land-tfree (FFm.CovF.fG Cv , λ q → FFm.free-run Cv offP (idx q) (fF Cv q)) refl inv C b
         pick2 Cv (no _)     = arm-lands-owed (tree-key t) tt inv C b
         pick : Maybe (FFm.CovF G) → BR.L.Land PvI _ _ _
         pick (just Cv) = pick2 Cv (Once.LinCore.VCode.Compile.Lower.Lowering.cellOff (fs-numerics Mach) bw U NCTY (wCT G) (FFm.CovF.p Cv) Data.Nat.≟ suc (FFm.CovF.p Cv))

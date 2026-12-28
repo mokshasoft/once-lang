@@ -28,7 +28,7 @@ open import Once.LinCore.Image.Machine fmt bw using (Key; BSig; kfree; kcopy)
 open import Once.LinCore.Core.Syntax fmt using (μt)
 open import Data.Maybe.Base using (is-just)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; allK)
-open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (ArmKey; NotArm; arm?)
+open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (ArmKey; NotArm; arm?; LFree; lfree?)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (recOn; listOn; walkOn; treeOf)
 open import Data.Bool.Base using (Bool; true; false)
 import Data.Bool.Properties
@@ -51,19 +51,21 @@ no-arm na p = lookup na p
 
 -- ★ every arm key of the universe is a rec key (`recOn`: the tree recursion, whose ops `Arm.Recursion.Ops` proves);
 -- DECIDED, as `noArm?` (which it extends: a universe with no arm key has none other)
+-- (the drop of an owned list) …or a list's free (`LFree`: its call lands by `Shape.ListFreeLands`)
 RecArm : ∀ {σ : BSig} → Key σ → Set
-RecArm κ = NotArm κ ⊎ recOn κ ≡ true
+RecArm κ = NotArm κ ⊎ (recOn κ ≡ true ⊎ LFree κ)
 
 RecArms : Univ → Set
 RecArms U = All (λ x → RecArm (proj₂ x)) (allK U)
 
 private
-  recArm-by : ∀ {σ : BSig} {κ : Key σ} → ArmKey κ → Dec (recOn κ ≡ true) → Dec (RecArm κ)
-  recArm-by a (yes r) = yes (inj₂ r)
-  recArm-by a (no ¬r) = no λ { (inj₁ na) → na a ; (inj₂ r) → ¬r r }
+  recArm-by : ∀ {σ : BSig} {κ : Key σ} → ArmKey κ → Dec (recOn κ ≡ true) → Dec (LFree κ) → Dec (RecArm κ)
+  recArm-by a (yes r) l       = yes (inj₂ (inj₁ r))
+  recArm-by a (no ¬r) (yes l) = yes (inj₂ (inj₂ l))
+  recArm-by a (no ¬r) (no ¬l) = no λ { (inj₁ na) → na a ; (inj₂ (inj₁ r)) → ¬r r ; (inj₂ (inj₂ l)) → ¬l l }
 
   recArm? : ∀ {σ : BSig} (κ : Key σ) → ArmKey κ ⊎ NotArm κ → Dec (RecArm κ)
-  recArm? κ (inj₁ a)  = recArm-by a (recOn κ Data.Bool.Properties.≟ true)
+  recArm? κ (inj₁ a)  = recArm-by a (recOn κ Data.Bool.Properties.≟ true) (lfree? κ)
   recArm? κ (inj₂ na) = yes (inj₁ na)
 
 recArms? : ∀ U → Dec (RecArms U)

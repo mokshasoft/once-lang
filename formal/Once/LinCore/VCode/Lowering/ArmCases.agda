@@ -35,7 +35,7 @@ open import Once.LinCore.Image.Machine fmt bw using (Key; blockᴵ; kbody1; kbod
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty; module Univ; module In)
 open import Once.LinCore.Lower fmt bw using (nameOf)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; needC; needB; cellW; muLay; verdictOf; treeOf; listGate; walkGate)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; needC; needB; cellW; muLay; verdictOf; treeOf; listOf; listGate; walkGate)
 open import Once.LinCore.CoreOpt.Recognise.ListWrite fmt using (listWrite?)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (treeFold?)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (mfold; mcase)
@@ -45,7 +45,7 @@ open import Once.SourcePath using (SrcPath)
 
 module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
   open In U using (CIn)
-  open Lowering U ncty using (lowBlock; armOr; recWrap; listOr; listArm?; lentListArm?; walkArm?; lentWalkArm?; treeFoldLoop; named; listLoop; svCE; module WalkBack; backStep; oneWord; backCode; restored; ownedAfter; lentArmOr; lentBackOr; treeFreeOr; treeCopyOr; treeCopy?; blockFun)
+  open Lowering U ncty using (lowBlock; listFreeOr; listFree; armOr; recWrap; listOr; listArm?; lentListArm?; walkArm?; lentWalkArm?; treeFoldLoop; named; listLoop; svCE; module WalkBack; backStep; oneWord; backCode; restored; ownedAfter; lentArmOr; lentBackOr; treeFreeOr; treeCopyOr; treeCopy?; blockFun)
 
   -- a property of every function block `j`'s schemas make (`mkFun (e-fn (nameOf j))`, unfolded)
   Named : ℕ → (VFun ℕ → Set) → Set
@@ -132,6 +132,14 @@ module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
   treeCopyOr-p : ∀ {P} j F m d → Named j P → P d → P (treeCopyOr j F m d)
   treeCopyOr-p {P} j F m d n h = listOr-p {P} j true (treeCopy? j F m) d n h
 
+  -- (the drop of an owned list) a list's free, the tree free's fallback, under the block's name
+  listFreeOr-p : ∀ {P} j F d → Named j P → P d → P (listFreeOr j F d)
+  listFreeOr-p {P} j F d n h = go (listOf F)
+    where
+      go : ∀ b → P (if b then listFree j F else d)
+      go true  = n _ _ _
+      go false = h
+
   -- the types whose copy may be a loop's
   kcopy-p : ∀ {P} j T (e : CIn (blockᴵ (kcopy T))) → Named j P → P (lowBlock j (kcopy T) e) → P (blockFun j (kcopy T) e)
   kcopy-p {P} j (μt F)   e n h = treeCopyOr-p {P} j F (treeOf F) (lowBlock j (kcopy (μt F)) e) n h
@@ -146,7 +154,7 @@ module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
 
   -- the types whose free may be a loop's
   kfree-p : ∀ {P} j T (e : CIn (blockᴵ (kfree T))) → Named j P → P (lowBlock j (kfree T) e) → P (blockFun j (kfree T) e)
-  kfree-p {P} j (μt F)   e n h = treeFreeOr-p {P} j F (treeOf F) (lowBlock j (kfree (μt F)) e) n h
+  kfree-p {P} j (μt F)   e n h = treeFreeOr-p {P} j F (treeOf F) (listFreeOr j F (lowBlock j (kfree (μt F)) e)) n (listFreeOr-p {P} j F _ n h)
   kfree-p j One        e n h = h
   kfree-p j Zero       e n h = h
   kfree-p j (A ⊗t B)   e n h = h

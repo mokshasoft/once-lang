@@ -22,6 +22,7 @@ open import Data.Bool.Base using (Bool; true; false)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (_×_; _,_)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+import Relation.Nullary.Decidable.Core
 open import Data.Empty using (⊥; ⊥-elim)
 import Data.Unit
 open import Function.Base using (case_of_)
@@ -43,7 +44,7 @@ open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen)
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; BLIST; BOOL; NAT; monoidFold-inv; monoid-inv; monoid-case; monoid-nat)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead; store-map; forward-monoid; general)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (verdictOf; treeOf; recOn; genOf; listOn; walkOn)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (verdictOf; treeOf; listOf; recOn; genOf; listOn; walkOn)
 open import Once.LinCore.CoreOpt.Recognise.ListWrite fmt using (listWrite?)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (treeFold?)
 import Data.Maybe
@@ -78,6 +79,8 @@ NotSum κ = SumKey κ → ⊥
 private
   just≢nothing : ∀ {X : Set} {x : X} → just x ≡ nothing → ⊥
   just≢nothing ()
+  t≢f : true ≡ false → ⊥
+  t≢f ()
 
   -- the fold's reading, with its equation
   fold? : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) (m : Maybe MonoidFold)
@@ -125,6 +128,8 @@ data ArmKey : ∀ {σ : BSig} → Key σ → Set where
   store-key : ∀ {σ : BSig} {κ : Key σ} {m} → verdictOf κ ≡ just (store-map m) → ArmKey κ
   rec-key   : ∀ {σ : BSig} {κ : Key σ} → recOn κ ≡ true → ArmKey κ
   tree-key  : ∀ {F pq} → treeOf F ≡ just pq → ArmKey (kfree (μt F))
+  -- (the drop of an owned list) a list's free (`Lowering.listFreeOr`: the hand's freeL), no tree's
+  lfree-key : ∀ {F} → treeOf F ≡ nothing → listOf F ≡ true → ArmKey (kfree (μt F))
   -- (the other tree walks, drop D1) a tree's copy (`Lowering.treeCopyOr`: the lent tree map's copy at the identity)
   copy-key  : ∀ {F pq} → treeOf F ≡ just pq → ArmKey (kcopy (μt F))
   -- (plan 0.159 arm 5 B0) a fold the list write takes (`listOn`, `Lowering.listArm?`)
@@ -137,6 +142,7 @@ NonRec : ∀ {σ : BSig} {κ : Key σ} → ArmKey κ → Set
 NonRec (store-key _) = Data.Unit.⊤
 NonRec (tree-key _)  = Data.Unit.⊤
 NonRec (copy-key _)  = Data.Unit.⊤
+NonRec (lfree-key _ _) = ⊥
 NonRec (rec-key _)   = ⊥
 NonRec (list-key _)  = Data.Unit.⊤
 NonRec (walk-key _)  = Data.Unit.⊤
@@ -158,14 +164,20 @@ private
   verdict? κ (just (general w))        q false r no = inj₂ (no q r λ ())
   verdict? κ nothing                   q false r no = inj₂ (no q r λ ())
 
-  tree? : ∀ F m → treeOf F ≡ m → ArmKey (kfree (μt F)) ⊎ NotArm (kfree (μt F))
-  tree? F (just pq) q = inj₁ (tree-key q)
-  tree? F nothing   q = inj₂ λ where
+  -- (a list's free, the tree's fallback)
+  list? : ∀ F → treeOf F ≡ nothing → ∀ b → listOf F ≡ b → ArmKey (kfree (μt F)) ⊎ NotArm (kfree (μt F))
+  list? F q true  r = inj₁ (lfree-key q r)
+  list? F q false r = inj₂ λ where
     (store-key ())
     (rec-key ())
     (list-key ())
     (walk-key ())
     (tree-key q′) → just≢nothing (trans (sym q′) q)
+    (lfree-key _ r′) → t≢f (trans (sym r′) r)
+
+  tree? : ∀ F m → treeOf F ≡ m → ArmKey (kfree (μt F)) ⊎ NotArm (kfree (μt F))
+  tree? F (just pq) q = inj₁ (tree-key q)
+  tree? F nothing   q = list? F q (listOf F) refl
 
   -- (drop D1) a tree's copy, as its free
   treeC? : ∀ F m → treeOf F ≡ m → ArmKey (kcopy (μt F)) ⊎ NotArm (kcopy (μt F))
@@ -322,5 +334,51 @@ nonrec-rec : ∀ {σ : BSig} {κ : Key σ} (ak : ArmKey κ) → NonRec ak → re
 nonrec-rec (store-key q) _ r  = store-rec q r
 nonrec-rec (tree-key q)  _ ()
 nonrec-rec (rec-key _)   () r
+nonrec-rec (lfree-key _ _) () r
 nonrec-rec {κ = κ} (list-key l)  _ r  = list-rec {κ = κ} l r
 nonrec-rec {κ = κ} (walk-key w)  _ r  = walk-rec {κ = κ} w r
+
+-- ★ (the drop of an owned list) a list's free: the key whose call lands by its own proof (`Shape.ListFreeLands`), so a
+-- universe's decisions (`Shape.NoArm.RecArm`) take it beside the recursion's
+data LFree : ∀ {σ : BSig} → Key σ → Set where
+  lf : ∀ {F} → treeOf F ≡ nothing → listOf F ≡ true → LFree (kfree (μt F))
+
+private
+  lfreeF? : ∀ F m → treeOf F ≡ m → ∀ b → listOf F ≡ b → Relation.Nullary.Decidable.Core.Dec (LFree (kfree (μt F)))
+  lfreeF? F nothing   q true  r = Relation.Nullary.Decidable.Core.yes (lf q r)
+  lfreeF? F nothing   q false r = Relation.Nullary.Decidable.Core.no λ { (lf q′ r′) → t≢f (trans (sym r′) r) }
+  lfreeF? F (just pq) q b     r = Relation.Nullary.Decidable.Core.no λ { (lf q′ r′) → just≢nothing (trans (sym q) q′) }
+
+  lfreeT? : ∀ T → Relation.Nullary.Decidable.Core.Dec (LFree (kfree T))
+  lfreeT? (μt F)       = lfreeF? F (treeOf F) refl (listOf F) refl
+  lfreeT? One          = Relation.Nullary.Decidable.Core.no λ ()
+  lfreeT? Zero         = Relation.Nullary.Decidable.Core.no λ ()
+  lfreeT? (A ⊗t B)     = Relation.Nullary.Decidable.Core.no λ ()
+  lfreeT? (A ⊕t B)     = Relation.Nullary.Decidable.Core.no λ ()
+  lfreeT? (Ct l X)     = Relation.Nullary.Decidable.Core.no λ ()
+  lfreeT? (Fn m g A B) = Relation.Nullary.Decidable.Core.no λ ()
+  lfreeT? (Nu F)       = Relation.Nullary.Decidable.Core.no λ ()
+  lfreeT? (Bt b)       = Relation.Nullary.Decidable.Core.no λ ()
+
+lfree? : ∀ {σ : BSig} (κ : Key σ) → Relation.Nullary.Decidable.Core.Dec (LFree κ)
+lfree? (kfree T)          = lfreeT? T
+lfree? (kbody1 _ _ _)     = Relation.Nullary.Decidable.Core.no λ ()
+lfree? (kbodyω _ _ _)     = Relation.Nullary.Decidable.Core.no λ ()
+lfree? (kfold _ _ _)      = Relation.Nullary.Decidable.Core.no λ ()
+lfree? (kbfold _ _ _ _)   = Relation.Nullary.Decidable.Core.no λ ()
+lfree? (kobs _ _ _)       = Relation.Nullary.Decidable.Core.no λ ()
+lfree? (kcopy _)          = Relation.Nullary.Decidable.Core.no λ ()
+lfree? (ktr1 _ _ _)       = Relation.Nullary.Decidable.Core.no λ ()
+lfree? (ktrω _ _ _)       = Relation.Nullary.Decidable.Core.no λ ()
+lfree? (ktro _ _ _)       = Relation.Nullary.Decidable.Core.no λ ()
+lfree? (ktrc _ _)         = Relation.Nullary.Decidable.Core.no λ ()
+lfree? (ktrf _ _)         = Relation.Nullary.Decidable.Core.no λ ()
+
+-- ★ no other arm key's block is a list's free
+nonrec-lf : ∀ {σ : BSig} {κ : Key σ} (ak : ArmKey κ) → NonRec ak → LFree κ → ⊥
+nonrec-lf (store-key ()) _ (lf q r)
+nonrec-lf (tree-key q′)  _ (lf q r) = just≢nothing (trans (sym q′) q)
+nonrec-lf (rec-key _)    () _
+nonrec-lf (list-key ())  _ (lf q r)
+nonrec-lf (walk-key ())  _ (lf q r)
+nonrec-lf (lfree-key _ _) () _

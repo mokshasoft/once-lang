@@ -63,7 +63,7 @@ open import Once.LinCore.VCode.Lowering.PointLowering fmt bw using (module At)
 open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw using (Fin; bAt; module G)
 open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (held-drop)
 open import Once.LinCore.VCode.Arm.Recursion.Cells fmt ans bw using (module TC)
-open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum fmt ans bw using (wCT)
+open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat)
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Sim.Step.Case
@@ -119,9 +119,8 @@ module FL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.FreeKeepsReturnStack.K fmt ans bw {FS} ds f ldConst fr wordOf using (OffR; kr-frame)
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (Freed; module Freed; Cells; module Cells; serials; jmp-step)
   open Once.LinCore.VCode.Arm.Monoid.Segment.S fmt ans bw {FS} U ncty wordOf ldConst fr P using (freed-frm)
-  open Once.LinCore.VCode.Arm.TreeWalk.FnFree.FF fmt ans bw {FS} ds f ldConst fr wordOf P using (CovF; module CovF; freeF; free-run)
+  open Once.LinCore.VCode.Arm.TreeWalk.FnFree.FF fmt ans bw {FS} ds f ldConst fr wordOf P using (FreeRunAt)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; tr-1; tr-step; tr-+; res-code; steps-+)
-  open Lowering U ncty using (cellOff)
 
   private
     blk : ∀ {F} bl → bl ≡ St.blks F → ∀ l {b} → bAt (St.blks F) l ≡ just b → blockAt bl l ≡ just b
@@ -153,11 +152,11 @@ module FL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   cellF : ∀ {G Es S U′} {k : Codeᴵ (Es ∣ One ∷ S) U′} {r : Ret U′ T₀} {es : Slots Es} {os : Stk S} {n h k₀} {i : Id}
             {q : MV (LF∙ G (μt (Kone ⊕f G)))} {F} {kk : Kont U′} {fb₀ bl₀ cd} {e : Env} {s al sk} {wsV}
-        → (C : CovF G) → cellOff (wCT G) (CovF.p C) ≡ suc (CovF.p C)
+        → (fG : Flat G)
         → (θ : Id → ℕ) (ρ : Root F)
           (p : (bsig nothing (μt (Kone ⊕f G)) One , kfree (μt (Kone ⊕f G))) ∈ allK U)
           (ec : CIn k) (kg : KG kk)
-        → findFn P (e-fn (nameOf (idx p))) ≡ just (freeF (idx p) (Kone ⊕f G) (CovF.p C) (CovF.qs C))
+        → FreeRunAt fG (nameOf (idx p))
         → (en : All (λ _ → Nm) Es) (nV : Nm) (nOs : All (λ _ → Nm) S) (σL : St)
         → ∀ l₀ l₁ J (σJ : St) (js : Nm) → js ≡ []
         → cd ≡ brt (hd nV) l₀ [] l₁ []
@@ -177,13 +176,12 @@ module FL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         → Land (StepI.i-call {κ = kfree (μt (Kone ⊕f G))} {k = k} {r = r} {es = es} {a = mmu {F = Kone ⊕f G} i (minr q)} {os = os} {n = n})
                (vstate fb₀ bl₀ cd e (mem s al) sk) k₀
   cellF {G} {Es} {S} {U′} {k} {r} {es} {os} {n} {h} {k₀} {i} {q} {F} {kk} {fb₀} {bl₀} {cd} {e} {s} {al} {sk}
-        Cv offP θ ρ p ec kg fF en nV nOs σL l₀ l₁ J σJ _ refl hcode b₁ bJ finJ upJ hb hf pe gV vvV pOs be bOs kr ru
+        fG θ ρ p ec kg fR en nV nOs σL l₀ l₁ J σJ _ refl hcode b₁ bJ finJ upJ hb hf pe gV vvV pOs be bOs kr ru
         C hfk inj hfr fok inv =
     case FR of λ where
       (N , m′ , RUN , FD , T) → LANDS N m′ RUN FD T
     where
       v = mmu {F = Kone ⊕f G} i (minr q)
-      fG = CovF.fG Cv
       open TC {FS} U ncty wordOf ldConst fr P fG using (tids; tids-cnt; tcells-of)
       σ = vstate fb₀ bl₀ cd e (mem s al) sk
       g = nameOf (idx p)
@@ -199,7 +197,7 @@ module FL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       injH = inj invH
       is = map (place θ) (tids v)
       CL = tcells-of h injH (top-le es v os r invH) (InvH.i-le1 invH) vvX
-      FR = free-run Cv offP (idx p) fF fb₀ bl₀ cK sk e (mem s al) nV xw θ v (trans gV (cong just CW)) vvX CL ru
+      FR = fR fb₀ bl₀ cK sk e (mem s al) nV xw θ v (trans gV (cong just CW)) vvX CL ru
       SP = serials-place θ (tids v)
       OFF = off-top θ es v os r invH injH (tids v) (tabulate (tids-cnt v))
       L′ = vlow (en ∥ₙ ([] ∷ nOs)) ec kk kg σJ finJ
@@ -253,11 +251,11 @@ module FL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- ★★ THE LAND: the relation read, the join read off the lowering (`callNNull`), the leaf's side NullCall's
   ----------------------------------------------------------------------
 
-  -- the free's facts at its key: its code's facts, its function the universe's block's
+  -- the free's facts at its key: the layer flat, and the function its name finds runs as a free
+  -- (`FnFree.FF.FreeRunAt`: a tree's, `FnFree.FF.free-run`; a list's, `ListFree…`)
   FreeAt : LF → Set
-  FreeAt G = Σ (CovF G) λ Cv → cellOff (wCT G) (CovF.p Cv) ≡ suc (CovF.p Cv)
-           × (∀ (p : (bsig nothing (μt (Kone ⊕f G)) One , kfree (μt (Kone ⊕f G))) ∈ allK U)
-                → findFn P (e-fn (nameOf (idx p))) ≡ just (freeF (idx p) (Kone ⊕f G) (CovF.p Cv) (CovF.qs Cv)))
+  FreeAt G = Σ (Flat G) λ fG
+           → ∀ (p : (bsig nothing (μt (Kone ⊕f G)) One , kfree (μt (Kone ⊕f G))) ∈ allK U) → FreeRunAt fG (nameOf (idx p))
 
   land-tfree1 : ∀ {G Es S U′} {k : Codeᴵ (Es ∣ One ∷ S) U′} {r : Ret U′ T₀} {es : Slots Es} {os : Stk S} {n σ h k₀} {i : Id}
                   {q : MV (LF∙ G (μt (Kone ⊕f G)))}
@@ -265,12 +263,12 @@ module FL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → InvI (es ∥ mmu {F = Kone ⊕f G} i (minr q) ∷ˢ os) r n h → CIn (call (kfree (μt (Kone ⊕f G))) ⨾ k)
               → BaseR (call (kfree (μt (Kone ⊕f G))) ⨾ k) r (es ∥ mmu {F = Kone ⊕f G} i (minr q) ∷ˢ os) n σ k₀
               → Land (StepI.i-call {κ = kfree (μt (Kone ⊕f G))} {k = k} {r = r} {es = es} {a = mmu {F = Kone ⊕f G} i (minr q)} {os = os} {n = n}) σ k₀
-  land-tfree1 {G} {k = k} {σ = vstate fb₀ bl₀ cd e (mem s al) sk} (Cv , offP , fF) nf inv C
+  land-tfree1 {G} {k = k} {σ = vstate fb₀ bl₀ cd e (mem s al) sk} (fG , fR) nf inv C
     (base record { v-θ = θ ; v-pt = vp-low {F} ρ (vlow (en ∥ₙ (nV ∷ nOs)) (p , ec) kk kg σL fi)
                  ; v-here = (hc , hb , hf , (pe , ((wsV , gV , vvV) , pOs)) , (be , (bV , bOs)))
                  ; v-kr = kr ; v-run = ru }
           (ntr , hfk) inj hfr fok) =
-    cellF Cv offP θ ρ p ec kg (fF p) en nV nOs σL (JoinAt.l₀ JA) (JoinAt.l₁ JA) (bjJ F σL) (JoinAt.σJ JA) (JoinAt.js JA) (JoinAt.js≡ JA)
+    cellF fG θ ρ p ec kg (fR p) en nV nOs σL (JoinAt.l₀ JA) (JoinAt.l₁ JA) (bjJ F σL) (JoinAt.σJ JA) (JoinAt.js JA) (JoinAt.js≡ JA)
           (trans hc (trans (cong (λ q′ → proj₁ (callN nm κ (idx p) K σL q′)) nf) (JoinAt.at JA)))
           (JoinAt.blk₁ JA) (JoinAt.blkJ JA) (JoinAt.finJ JA) (Data.Nat.Properties.≤-trans (frZ JA) (JoinAt.frJ JA))
           hb hf pe gV vvV pOs be bOs kr ru C hfk inj hfr fok inv

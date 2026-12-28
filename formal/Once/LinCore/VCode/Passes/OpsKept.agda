@@ -55,6 +55,9 @@ import Once.LinCore.VCode.Arm.TreeWrite.Ops
 import Once.LinCore.VCode.Arm.TreeWrite.OpsB
 import Once.LinCore.VCode.Arm.TreeWrite.CoverB
 import Once.LinCore.VCode.Arm.TreeWrite.SameLayer
+import Once.LinCore.VCode.Lowering.BlockChoice
+import Data.Unit.Base
+import Relation.Binary.PropositionalEquality.Core
 open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Data.Bool.Base using (false)
 open import Data.Empty using (⊥-elim)
@@ -82,7 +85,13 @@ module _ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
     one : ∀ {σ} (κ : Once.LinCore.Image.Machine.Key (fs-numerics FS) bw σ) → Once.LinCore.VCode.Shape.NoArm.RecArm (fs-numerics FS) (fs-ffi FS) bw κ
         → I.BAIn (σ , κ) → PO.ArmOps (σ , κ)
     one κ (inj₁ na) ba a      = ⊥-elim (na a)
-    one κ (inj₂ ro) ba a j ev = S.rec-arm κ ro (proj₂ ba) (PO.low-ops κ) j ev
+    one κ (inj₂ (inj₁ ro)) ba a j ev = S.rec-arm κ ro (proj₂ ba) (PO.low-ops κ) j ev
+    -- (the drop of an owned list) a list's free: no op at all
+    one _ (inj₂ (inj₂ (Once.LinCore.VCode.Sim.Base.WhichCall.lf {F} q r))) ba a j ev =
+      Relation.Binary.PropositionalEquality.Core.subst (Once.LinCore.VCode.Image.EveryInstruction.AllF (fs-numerics FS) {FS} (Once.LinCore.VCode.Image.Ops.OpIn (fs-numerics FS) bw {FS} V))
+        (Relation.Binary.PropositionalEquality.Core.sym (Once.LinCore.VCode.Lowering.BlockChoice.Choice.block-list (fs-numerics FS) (fs-ffi FS) bw V W.ncty j F ev q r))
+        (Data.Unit.Base.tt , ((Data.Unit.Base.tt , Data.Unit.Base.tt , Data.Unit.Base.tt) ∷ (Data.Unit.Base.tt , Data.Unit.Base.tt) ∷ Data.Unit.Base.tt ∷ []))
+      , []
 
     go : ∀ {xs} → All (λ x → Once.LinCore.VCode.Shape.NoArm.RecArm (fs-numerics FS) (fs-ffi FS) bw (proj₂ x)) xs → All I.BAIn xs → All PO.ArmOps xs
     go {[]}            []       []       = []
@@ -252,8 +261,12 @@ module _ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
         byA (inj₁ a)  = byR (Once.LinCore.VCode.Compile.Lower.recOn (fs-numerics FS) bw κ Data.Bool.Properties.≟ Data.Bool.Base.true)
           where
             byR : Relation.Nullary.Dec (Once.LinCore.VCode.Compile.Lower.recOn (fs-numerics FS) bw κ ≡ Data.Bool.Base.true) → Data.Maybe.Base.Maybe (MapArm κ)
-            byR (yes r) = Data.Maybe.Base.just (inj₁ (inj₂ r))
-            byR (no _)  = byC (Once.LinCore.VCode.Compile.Lower.listOn (fs-numerics FS) bw κ Data.Bool.Properties.≟ Data.Bool.Base.true)
+            byR (yes r) = Data.Maybe.Base.just (inj₁ (inj₂ (inj₁ r)))
+            byR (no _)  = byF (Once.LinCore.VCode.Sim.Base.WhichCall.lfree? (fs-numerics FS) (fs-ffi FS) bw κ)
+              where
+                byF : Relation.Nullary.Dec (Once.LinCore.VCode.Sim.Base.WhichCall.LFree (fs-numerics FS) (fs-ffi FS) bw κ) → Data.Maybe.Base.Maybe (MapArm κ)
+                byF (yes l) = Data.Maybe.Base.just (inj₁ (inj₂ (inj₂ l)))
+                byF (no _)  = byC (Once.LinCore.VCode.Compile.Lower.listOn (fs-numerics FS) bw κ Data.Bool.Properties.≟ Data.Bool.Base.true)
 
     allM : ∀ {X : Set} {P : X → Set} → (∀ x → Data.Maybe.Base.Maybe (P x)) → ∀ xs → Data.Maybe.Base.Maybe (All P xs)
     allM d []       = Data.Maybe.Base.just []
