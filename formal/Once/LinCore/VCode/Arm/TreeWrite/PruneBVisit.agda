@@ -204,11 +204,11 @@ module PBV {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     -- (a cut run's jump on to its block)
     jmpOn : ∀ {i} {pv : MV (LF∙ G (μt (Kone ⊕f G)))} {wp} {vvp} {at} {nv} {e₀ : Env} {m} {cd kC} l {cC}
           → blockAt bl l ≡ just (vblock [] cC) → VOutAt {i} {pv} {wp} vvp at nv e₀ m cd kC (jmp l []) → VOutAt vvp at nv e₀ m cd kC cC
-    jmpOn {i} {pv} {nv = nv} {e₀} {m} {cd} {kC} l {cC} bl′ O = by (keep i pv nv) refl
+    jmpOn {i} {pv} {wp} {vvp} {at} {nv} {e₀} {m} {cd} {kC} l {cC} bl′ O = by (keep i pv nv) refl
       where
         RN : ∀ {b} → keep i pv nv ≡ b → stepsS P (VOutAt.N O) (vstate frm bl cd e₀ m st) ≡ vstate frm bl (if b then kC else jmp l []) (VOutAt.e′ O) (VOutAt.m′ O) st
         RN q = subst (λ b → stepsS P (VOutAt.N O) (vstate frm bl cd e₀ m st) ≡ vstate frm bl (if b then kC else jmp l []) (VOutAt.e′ O) (VOutAt.m′ O) st) q (VOutAt.run O)
-        by : ∀ b → keep i pv nv ≡ b → VOutAt _ _ nv e₀ m cd kC cC
+        by : ∀ b → keep i pv nv ≡ b → VOutAt {i} {pv} {wp} vvp at nv e₀ m cd kC cC
         by true kk = record
           { N = VOutAt.N O ; e′ = VOutAt.e′ O ; m′ = VOutAt.m′ O
           ; run = trans (RN kk) (cong (λ b → vstate frm bl (if b then kC else cC) (VOutAt.e′ O) (VOutAt.m′ O) st) (sym kk))
