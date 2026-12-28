@@ -92,7 +92,8 @@ module CL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open CSetup S
     open Loop S θ hp₀ al₀
     open CO.Run {FS} U ncty wordOf ldConst fr P S θ hp₀ al₀
-    open BK using (headC; popT; Hole; module Hole; head-run; module HOut; fill-run; module FOut; take-run; module TOut)
+    open BK using (headC; popT; Hole; module Hole; head-run; module HOut; fill-run; module FOut)
+    open TK using (take-run; module TOut)
     open SM fG using (sz; szL; szs)
     open SlotsOf {G} using (T)
     open TCs fG using (csL; css)

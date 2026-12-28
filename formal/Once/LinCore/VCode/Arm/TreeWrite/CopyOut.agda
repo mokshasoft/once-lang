@@ -58,6 +58,7 @@ import Once.LinCore.VCode.Arm.TreeWrite.CopyAlloc
 import Once.LinCore.VCode.Arm.TreeWrite.CopyWaits
 import Once.LinCore.VCode.Arm.TreeWrite.HoleWaits
 import Once.LinCore.VCode.Arm.TreeWrite.CopySteps
+import Once.LinCore.VCode.Arm.TreeWrite.HoleTake
 import Once.LinCore.VCode.Sim.FreeKeepsWords
 import Once.LinCore.VCode.Trace.Residue
 
@@ -102,6 +103,7 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
     open Once.LinCore.VCode.Arm.TreeWrite.CopySteps.CS fmt ans bw {FS} U ncty wordOf ldConst fr P using (module Blocks)
     module BK = Blocks frm bl st x acc d wC endL takeL nodeB d≢acc x≢d
+    module TK = Once.LinCore.VCode.Arm.TreeWrite.HoleTake.HT.Take fmt ans bw {FS} U ncty wordOf ldConst fr P frm bl st x d endL takeL BK.headC
     open BK using (headC; popT; Hole)
 
     popC : VCode ℕ

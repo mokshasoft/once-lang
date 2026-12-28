@@ -6,7 +6,7 @@
 -- run. The head (`vbumpt m wC ⨾ vst h 0 m ⨾ jmp 2`, D833 option a): a fresh cell, its pointer into the hole, to the node block
 -- (`head-run`); a nil child's fill (`vst h 0 x`, the pop block's first: `fill-run`); the pop and the take (`vpop h ⨾
 -- brt h endL takeL`, `vld x h 0 ⨾ jmp 1`): the next hole off the stack, its walked child (the word the waits left in
--- it) into `x`, to the head (`take-run`).
+-- it) into `x`, to the head (`HoleTake.HT.Take.take-run`, block 1 the head).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -74,10 +74,9 @@ module CS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   -- `x` the walked node, `m` the copy, `h` the hole; the blocks at `takeL`, `endL`, the node block's code `nodeB`
   module Blocks (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (x m h wC endL takeL : ℕ) (nodeB : VCode ℕ)
                 (h≢m : ¬ h ≡ m) (x≢h : ¬ x ≡ h) where
-    headC popT takeC : VCode ℕ
+    headC popT : VCode ℕ
     headC = vbumpt m wC ⨾ vst h 0 m ⨾ jmp 2 []
     popT  = vpop h ⨾ brt h endL [] takeL []
-    takeC = vld x h 0 ⨾ jmp 1 []
 
     -- a hole: a word of a cell met before, live
     record Hole (a : AllocState {FS}) (M : ℕ → Bool) (i : Id) (k : ℕ) : Set where
@@ -150,46 +149,3 @@ module CS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       ; stk = stk-same S refl (λ _ _ → refl) (Stk.hlt S)
       ; log = refl }
 
-    -- ★ the pop and the take: the next hole into `h`, the walked child it holds into `x`, to the head
-    record TOut (e : Env) (mm : Mem) (a : AllocState {FS}) (M : ℕ → Bool) (rs : List W) (i : Id) (k : ℕ) (w : W) : Set where
-      field
-        m′   : Mem
-        run  : stepsS P 4 (vstate frm bl popT e mm st) ≡ vstate frm bl headC (set (set e h (addrPtr i k)) x w) m′ st
-        same : Same mm m′
-        stk  : Stk a M rs m′
-        tr   : Tr 4 (vstate frm bl popT e mm st)
-
-    take-run : blockAt bl takeL ≡ just (vblock [] takeC) → blockAt bl 1 ≡ just (vblock [] headC)
-             → ∀ (e : Env) mm {a M rs} i k → Stk a M (addrPtr i k ∷ rs) mm → ∀ {w} → hpOf mm (cellLoc i k) ≡ just w → TOut e mm a M rs i k w
-    take-run bt b1 e mm {a} {M} {rs} i k S {w} hw = record
-      { m′ = m₂
-      ; run = step+ 3 σ₀ σ₁ L1 (step+ 2 σ₁ σ₂ L2 (step+ 1 σ₂ σ₃ L3 (step+ 0 σ₃ σ₄ L4 refl)))
-      ; same = record { s-heap = λ l → Same.s-heap SP l ; s-log = Same.s-log SP }
-      ; stk = stk-same S₁ refl (λ _ _ → refl) (Stk.hlt S₁)
-      ; tr = tr-then L1 (λ _ → Data.Unit.Base.tt) (tr-then L2 (λ _ → Data.Unit.Base.tt) (tr-then L3 (λ _ → Data.Unit.Base.tt) (tr-then L4 (λ _ → Data.Unit.Base.tt) (λ _ ())))) }
-      where
-        ap = addrPtr i k
-        m₁ = popM mm
-        e₁ = set e h ap
-        e₂ = set e₁ x w
-        m₂ = ldM m₁ ap w
-        S₁ : Stk a M rs m₁
-        S₁ = stk-pop mm S
-        SP : Same mm m₁
-        SP = same-pop mm S
-        σ₀ σ₁ σ₂ σ₃ σ₄ : VState
-        σ₀ = vstate frm bl popT e mm st
-        σ₁ = vstate frm bl (brt h endL [] takeL []) e₁ m₁ st
-        σ₂ = vstate frm bl takeC e₁ m₁ st
-        σ₃ = vstate frm bl (jmp 1 []) e₂ m₂ st
-        σ₄ = vstate frm bl headC e₂ m₂ st
-        L1 : stepS P σ₀ ≡ σ₁
-        L1 = trans (pop-step frm bl (brt h endL [] takeL []) st h e mm (Stk.hlt S)) (cong (λ v → vstate frm bl (brt h endL [] takeL []) (set e h v) m₁ st) (out-pop mm S))
-        L2 : stepS P σ₁ ≡ σ₂
-        L2 = trans (brt-step frm bl st h endL [] takeL [] e₁ m₁ (set-hit e h ap) refl (Stk.hlt S₁)) (jump-eq σ₁ takeL [] bt refl)
-        hw₁ : hpOf m₁ (cellLoc i k) ≡ just w
-        hw₁ = trans (Same.s-heap SP (cellLoc i k)) hw
-        L3 : stepS P σ₂ ≡ σ₃
-        L3 = ld-addr-step frm bl (jmp 1 []) st x h i k e₁ m₁ (set-hit e h ap) hw₁ (Stk.hlt S₁)
-        L4 : stepS P σ₃ ≡ σ₄
-        L4 = jmp-step frm bl st 1 [] e₂ m₂ b1 refl (Stk.hlt S₁)
