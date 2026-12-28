@@ -13,7 +13,8 @@
 open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_)
 import Data.Nat
 import Data.Nat.Properties
-open import Data.List using (List; []; _∷_)
+open import Data.List using (List; []; _∷_; _++_)
+import Data.List.Properties
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Bool.Base using (false)
@@ -33,7 +34,8 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Values fmt bw using (Id)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; VCode; vld; _⨾_; module Step; module Machine)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; VCode; VIns; vld; _⨾_; module Step; module Machine)
+open import Once.LinCore.CoreOpt.Normalise fmt using (SV)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Arm.Monoid.Loop
@@ -54,12 +56,41 @@ module LD {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; tr-step; res-at)
   open Once.LinCore.VCode.Arm.Monoid.Trace.T fmt ans bw {FS} U ncty wordOf ldConst fr P using (load-ok)
   open Once.LinCore.VCode.Arm.Recursion.Sunk.SL fmt ans bw {FS} U ncty wordOf ldConst fr P using (resL)
-  open Lowering U ncty using (cellOff)
+  open Lowering U ncty using (cellOff; seqI)
 
   -- ★ the loads of the fields `js` of the cell at `xN`, into the names from `fl`
   ldsC : ℕ → ℕ → ℕ → List ℕ → VCode ℕ → VCode ℕ
   ldsC xN fl wC []       k = k
   ldsC xN fl wC (j ∷ js) k = vld (fl + j) xN (cellOff wC j) ⨾ ldsC xN fl wC js k
+
+  -- ★ an in-place write's code (`Lowering.TreeWrite.inPlace`, the reads `have` already loaded): the fields read loaded,
+  -- the moved children's too, then the changed words written
+  module InPlace (x wC p : ℕ) (qs : List ℕ) (fs : List SV) where
+    open Lowering.TreeWrite U ncty x wC p qs fs using (loads; changed; moved; reads; missing; goW; inPlace)
+    open Lowering.TreeNames U ncty x using (flds)
+
+    seqI-++ : ∀ xs ys k → seqI (xs ++ ys) k ≡ seqI xs (seqI ys k)
+    seqI-++ []       ys k = refl
+    seqI-++ (i ∷ xs) ys k = cong (i ⨾_) (seqI-++ xs ys k)
+
+    loads-eq : ∀ R k → seqI (loads R) k ≡ ldsC x flds wC R k
+    loads-eq []      k = refl
+    loads-eq (j ∷ R) k = cong (vld (flds + j) x (cellOff wC j) ⨾_) (loads-eq R k)
+
+    inPlace-eq : ∀ have c {is c′} → inPlace have c ≡ just (is , c′)
+               → Σ (List (VIns ℕ)) λ wcode → (goW changed c ≡ just (wcode , c′))
+                                            × (∀ K → seqI is K ≡ ldsC x flds wC (missing have (reads changed) ++ moved) (seqI wcode K))
+    inPlace-eq have c {is} {c′} q = by (goW changed c) refl q
+      where
+        by : ∀ r → goW changed c ≡ r → Data.Maybe.Base.map (λ q′ → loads (missing have (reads changed)) ++ loads moved ++ proj₁ q′ , proj₂ q′) r ≡ just (is , c′)
+           → Σ (List (VIns ℕ)) λ wcode → (goW changed c ≡ just (wcode , c′))
+                                        × (∀ K → seqI is K ≡ ldsC x flds wC (missing have (reads changed) ++ moved) (seqI wcode K))
+        by (just (wcode , c″)) e refl = wcode , e , λ K →
+          trans (cong (λ z → seqI z K)
+                      (trans (sym (Data.List.Properties.++-assoc (loads (missing have (reads changed))) (loads moved) wcode))
+                             (cong (_++ wcode) (sym (Data.List.Properties.map-++ (λ i → vld (flds + i) x (cellOff wC i)) (missing have (reads changed)) moved)))))
+                (trans (seqI-++ (loads (missing have (reads changed) ++ moved)) wcode K) (loads-eq (missing have (reads changed) ++ moved) (seqI wcode K)))
+        by nothing e ()
 
   module Loads (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (xN fl wC : ℕ) (i : Id) (H : ℕ → W) (xlt : xN < fl) where
 

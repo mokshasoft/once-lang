@@ -154,28 +154,13 @@ module MC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
                       (blockAt-++ pre tl 2))
 
     -- ★ the node block's code: the fields read loaded, the changed words written, then the waits
-    loads-eq : ∀ R k → seqI (loads R) k ≡ ldsC x (TreeNames.flds x) wC R k
-    loads-eq []      k = refl
-    loads-eq (j ∷ R) k = cong (vld (TreeNames.flds x + j) x (off j) ⨾_) (loads-eq R k)
-
     is-eq : ∀ c {c′} → inPlace [] c ≡ just (is , c′)
           → Σ (List (VIns ℕ)) λ wcode → (goW changed c ≡ just (wcode , c′))
                                        × (seqI is (wts 2 qs) ≡ ldsC x (TreeNames.flds x) wC (reads changed ++ moved) (seqI wcode (wts 2 qs)))
-    is-eq c {c′} q = by (goW changed c) refl q
+    is-eq c {c′} q = let (wcode , e , k) = IP.inPlace-eq [] c q in
+      wcode , e , trans (k (wts 2 qs)) (cong (λ R → ldsC x (TreeNames.flds x) wC (R ++ moved) (seqI wcode (wts 2 qs))) (ms (reads changed)))
       where
+        module IP = Once.LinCore.VCode.Arm.TreeWalk.Loads.LD.InPlace fmt ans bw {FS} U ncty wordOf ldConst fr P x wC p qs fs
         ms : ∀ R → missing [] R ≡ R
         ms R = Data.List.Properties.filter-all (λ i → Relation.Nullary.Decidable.Core.T? (Data.Bool.Base.not (Data.Bool.ListAction.any (i ≡ᵇ_) [])))
                  (Data.List.Relation.Unary.All.tabulate (λ _ → tt))
-        seqI-++′ : ∀ xs ys k → seqI (xs ++ ys) k ≡ seqI xs (seqI ys k)
-        seqI-++′ []       ys k = refl
-        seqI-++′ (i ∷ xs) ys k = cong (i ⨾_) (seqI-++′ xs ys k)
-        by : ∀ r → goW changed c ≡ r → Data.Maybe.Base.map (λ q′ → loads (missing [] (reads changed)) ++ loads moved ++ proj₁ q′ , proj₂ q′) r ≡ just (is , c′)
-           → Σ (List (VIns ℕ)) λ wcode → (goW changed c ≡ just (wcode , c′))
-                                        × (seqI is (wts 2 qs) ≡ ldsC x (TreeNames.flds x) wC (reads changed ++ moved) (seqI wcode (wts 2 qs)))
-        by (just (wcode , c″)) e refl = wcode , e
-          , trans (cong (λ R → seqI (loads R ++ loads moved ++ wcode) (wts 2 qs)) (ms (reads changed)))
-             (trans (cong (λ z → seqI z (wts 2 qs))
-                          (trans (sym (Data.List.Properties.++-assoc (loads (reads changed)) (loads moved) wcode))
-                                 (cong (_++ wcode) (sym (Data.List.Properties.map-++ (λ i → vld (TreeNames.flds x + i) x (off i)) (reads changed) moved)))))
-              (trans (seqI-++′ (loads (reads changed ++ moved)) wcode (wts 2 qs)) (loads-eq (reads changed ++ moved) (seqI wcode (wts 2 qs)))))
-        by nothing e ()

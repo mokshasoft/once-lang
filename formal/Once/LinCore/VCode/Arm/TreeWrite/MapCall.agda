@@ -86,6 +86,7 @@ import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Arm.TreeWrite.MapCellFacts
 import Once.LinCore.VCode.Arm.TreeWrite.MapNode
 import Once.LinCore.VCode.Arm.TreeWrite.MapCode
+import Once.LinCore.VCode.Arm.TreeWrite.ChildK
 import Once.LinCore.VCode.Arm.TreeWrite.FnMap
 import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Sim.Names
@@ -108,19 +109,6 @@ open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (m-var)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (has)
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (nth-len; module View)
 open import Once.LinCore.VCode.Arm.TreeWalk.Own fmt ans bw using (has-∈)
-
-private
-  ≡ᵇ-refl : ∀ k → (k ≡ᵇ k) ≡ true
-  ≡ᵇ-refl zero    = refl
-  ≡ᵇ-refl (suc k) = ≡ᵇ-refl k
-
-  any-∈ : ∀ (ks : List ℕ) {k} → k ∈ ks → Data.Bool.ListAction.any (k ≡ᵇ_) ks ≡ true
-  any-∈ (y ∷ ys) {k} (here refl) = cong (Data.Bool.Base._∨ Data.Bool.ListAction.any (k ≡ᵇ_) ys) (≡ᵇ-refl k)
-  any-∈ (y ∷ ys) {k} (there m)   = by (k ≡ᵇ y)
-    where
-      by : ∀ b → b Data.Bool.Base.∨ Data.Bool.ListAction.any (k ≡ᵇ_) ys ≡ true
-      by true  = refl
-      by false = any-∈ ys m
 
 module MCl {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
            (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -195,8 +183,8 @@ module MCl {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
           (Once.LinCore.VCode.Arm.TreeWrite.MapNode.MN.AtN.mnode fmt ans bw {FS} U ncty wordOf ldConst fr P ds′ pa alg x (CR.ofN U ncty C) (CN.CovN.nilS C) (CN.CovN.nodeT C) nA e
              lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL 2 nodeC wcode (flds + wC) c′ goE flc₀ plW {fr F} {VFun.blocks F} {stF} θ hp₀ al₀ refl))
         TVv (B.bp []) refl (B.be []) (B.wb2 stF)
-        (cong (Data.Bool.Base._∨ Data.Bool.ListAction.any (p ≡ᵇ_) qs) (≡ᵇ-refl p))
-        (λ {q} m → any-∈ (p ∷ qs) (there m))
+        (Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK.kid-p fmt bw U ncty x wC p qs fs)
+        (Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK.kid-q fmt bw U ncty x wC p qs fs)
         (λ pv nv → KC.csL-kids fG (Once.LinCore.VCode.Arm.TreeWrite.MapSem.noAns fmt ans bw) cntM e fG pv nv)
       where
         hp₀ = LocState.heapMem (Mem.loc m₀)
