@@ -15,7 +15,11 @@ import Data.Nat
 open import Data.List using (List; []; _∷_; _++_; map)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
-open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; ↭-sym)
+open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; ↭-sym; ↭-trans; ↭-reflexive)
+import Data.List.Properties
+import Data.List.Relation.Unary.All
+open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
+open import Once.Memory.HeapAddress using (heap-loc; mkHeapRef)
 import Data.List.Relation.Binary.Permutation.Propositional.Properties
 open import Data.Product.Base using (_,_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
@@ -86,3 +90,20 @@ module CF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     ; f-M-miss = λ x nis → trans (Freed.f-M-miss FD x (PP′.All-resp-↭ (↭-sym p) nis)) (cong (λ a → AllocState.freed a x) ae)
     ; f-hlt = Freed.f-hlt FD
     ; f-log = trans (Freed.f-log FD) le }
+
+  -- ★ the walk's cells, read back as the tree's: in its order (`perm-w`), their blocks apart (`uniq-w`), off them (`off-w`)
+  module Walked {G : LF} (fG : Flat G) (θ : Id → ℕ) where
+    open TCs fG using (cs)
+    open TC {FS} U ncty wordOf ldConst fr P fG using (tids)
+
+    perm-w : ∀ v (Wv : List Id) → Wv ↭ cs v → Wv ++ [] ↭ tids v
+    perm-w v Wv p = ↭-trans (↭-reflexive (Data.List.Properties.++-identityʳ Wv)) (↭-trans p (↭-reflexive (cs-tids fG v)))
+
+    uniq-w : ∀ v → Unique (serials (map (place θ) (tids v))) → Unique (map θ (cs v ++ []))
+    uniq-w v u = subst Unique (trans (ser-map θ (tids v)) (cong (map θ) (trans (sym (cs-tids fG v)) (sym (Data.List.Properties.++-identityʳ (cs v)))))) u
+
+    off-w : ∀ v (Wv : List Id) → Wv ↭ cs v → ∀ hl → All (λ b → ¬ ref-of {FS} hl ≡ b) (serials (map (place θ) (tids v)))
+          → All (λ b → ¬ hl ≡ heap-loc (mkHeapRef b) 0) (map θ (Wv ++ []))
+    off-w v Wv p hl a =
+      Data.List.Relation.Unary.All.map (λ n q → n (cong (ref-of {FS}) q))
+        (PP′.All-resp-↭ (PP′.map⁺ θ (↭-sym (perm-w v Wv p))) (subst (All (λ b → ¬ ref-of {FS} hl ≡ b)) (ser-map θ (tids v)) a))

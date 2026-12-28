@@ -65,7 +65,7 @@ open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; monoidWhy; lent-no-arm)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-var; sv-lit; sv-unit; sv-pair; sv-op)
 open import Once.LinCore.CoreOpt.Recognise.Store fmt using (StoreMap; walk-back)
-open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (TreeFold; tsum; tnode; treeFold?; layIn)
+open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (TreeFold; tsum; tnode; treeFold?; layIn; kidsOf; flatL)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd; isMul)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Recursion; recursion; recursion?; Answer; rets; pick)
 open import Once.LinCore.CoreOpt.Recognise.ListWrite fmt using (ListWrite; lwrite; lwork; Work; write; branch; listWrite?; headOf; headT)
@@ -373,6 +373,22 @@ treeOf : LF → Maybe (ℕ × List ℕ)
 treeOf (Kone ⊕f G) = treeKids (recWords (μt (Kone ⊕f G)) G 0)
 {-# CATCHALL #-}
 treeOf F           = nothing
+
+-- ★ (plan 0.159, the drop of an owned list) a LIST: a null-nil layer `1 + G` of words (`flatL`) whose one child is its
+-- payload's last word (so its cell's word 0, `cellOrd`: the allocator's link), the layer's words the cell's
+-- (`listAt`): exactly the facts the list free's run reads (`Arm.TreeWalk.FnListFree.LFF.covL`)
+lastK : List ℕ → ℕ → Bool
+lastK (p ∷ []) w = suc p ≡ᵇ w
+{-# CATCHALL #-}
+lastK ks       w = Data.Bool.false
+
+listAt : LF → ℕ → Bool
+listAt G w = flatL G Data.Bool.∧ (lastK (kidsOf G 0) w Data.Bool.∧ (proj₂ (layIn G 0) ≡ᵇ w))
+
+listOf : LF → Bool
+listOf (Kone ⊕f G) = listAt G (cellW (muLay (Kone ⊕f G)) (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))))
+{-# CATCHALL #-}
+listOf F           = Data.Bool.false
 
 module Lowering (U : Univ)
                 (ncty : ∀ {F S} → (F , S) ∈ nus U → cty (F , S) ∈ cts U) where
@@ -1472,7 +1488,9 @@ module Lowering (U : Univ)
     taken []       = nothing
     taken (c ∷ cs) = just (pops (c ∷ cs))
 
-    module D = TreeDown x 0 0 (waiting cs) (λ k → linkK own x wC (vld x x (cellOff wC p) ⨾ k)) asIs x (taken cs) qs leaf
+    -- (at a base label `b`: the prune's in-line free, `TreeWrite.Prune.F`, at its `freeL`)
+    module D′ (b : ℕ) = TreeDown x b 0 (waiting cs) (λ k → linkK own x wC (vld x x (cellOff wC p) ⨾ k)) asIs x (taken cs) qs leaf
+    module D = D′ 0
 
     -- (the null that ends the walk: owned, the link of the first node met, a null too)
     stopK : Bool → VCode ℕ → VCode ℕ
@@ -1639,32 +1657,37 @@ module Lowering (U : Univ)
     -- is nulled there. A cut tree is freed by the walk again (`F`), in line, over a null of its own. The root has no link:
     -- it is tested before the loop. The waiting child is tested in a name of its own (the function's first free), used
     -- there alone: the emitter tests the word where it lies (the hand's `cmpq $0, R(%rdi)`)
+    -- (its blocks, named, so that a proof inverts them: the other tree walks, prune B)
+    module Prune (c : SV) (inr : Bool) where
+      module D (u : ℕ) = TreeDown x 0 1 (apart u (childK u) (pushAddr x)) (λ k → vaddr h x (off p) ⨾ childK x p k) asIs
+                                  h (just (λ k → vld x h 0 ⨾ k)) qs noLeaf
+      nullL′ rcutL cutL freeL : ℕ
+      nullL′ = D.afterL 0 ; rcutL = suc nullL′ ; cutL = suc rcutL ; freeL = suc cutL
+      module F = TreeRead.D′ true x wC p qs [] noLeaf [] freeL
+
+      -- the tests' loads, then the test's code
+      tests : List (VIns ℕ) → List (VIns ℕ)
+      tests ts = loads (readsF c []) ++ ts
+
+      -- (the root's test `rs`, the loop's again under names of its own: an op takes a literal in line where the
+      -- literal's name is used once)
+      pruneFun : ℕ → Nm → List (VIns ℕ) → ℕ → List (VIns ℕ) → ℕ → List (VIns ℕ) × ℕ → VFun ℕ
+      pruneFun j ps rs rg ts g (is , fr) = fun j ps (brt x nullL′ [] 0 []) (suc fr)
+        (Du.blocks (λ n → vmov m x ⨾ vtag t nullTag ⨾ vpush t ⨾ seqI (tests rs) (way inr rg n rcutL))
+                  (seqI (tests ts) (way inr g Du.nodeL cutL) ∷ [])
+                  (seqI is Du.nextC) (ret (m ∷ []))
+         ++ bs ( ret (x ∷ [])
+               ∷ (vtag m nullTag ⨾ jmp freeL [])
+               ∷ (vtag t nullTag ⨾ vst h 0 t ⨾ jmp freeL []) ∷ [])
+         ++ F.blocks (λ n → vmov r x ⨾ vtag l nullTag ⨾ vpush l ⨾ jmp n []) [] F.nextC (vfreec l r wC ⨾ jmp Du.popL []))
+        where
+          module Du = D fr
+
     pruneOwned : ℕ → Nm → SV → Bool → Maybe (VFun ℕ)
     pruneOwned j ps c inr =
       code1 (svCE c (envF flds) (flds + wC)) λ rs rg fr →
       code1 (svCE c (envF flds) fr) λ ts g fr′ →
-      Data.Maybe.map (mk rs rg ts g) (inPlace (readsF c []) fr′)
-      where
-        module D (u : ℕ) = TreeDown x 0 1 (apart u (childK u) (pushAddr x)) (λ k → vaddr h x (off p) ⨾ childK x p k) asIs
-                                    h (just (λ k → vld x h 0 ⨾ k)) qs noLeaf
-        nullL′ rcutL cutL freeL : ℕ
-        nullL′ = D.afterL 0 ; rcutL = suc nullL′ ; cutL = suc rcutL ; freeL = suc cutL
-        module F = TreeDown x freeL 0 (inLine wC) (λ k → vst x cellLink l ⨾ vmov l x ⨾ vld x x (off p) ⨾ k) asIs x nothing qs noLeaf
-        -- (the root's test `rs`, the loop's again under names of its own: an op takes a literal in line where the
-        -- literal's name is used once)
-        mk : List (VIns ℕ) → ℕ → List (VIns ℕ) → ℕ → List (VIns ℕ) × ℕ → VFun ℕ
-        mk rs rg ts g (is , fr) = fun j ps (brt x nullL′ [] 0 []) (suc fr)
-          (Du.blocks (λ n → vmov m x ⨾ vtag t nullTag ⨾ vpush t ⨾ seqI (tests rs) (way inr rg n rcutL))
-                    (seqI (tests ts) (way inr g Du.nodeL cutL) ∷ [])
-                    (seqI is Du.nextC) (ret (m ∷ []))
-           ++ bs ( ret (x ∷ [])
-                 ∷ (vtag m nullTag ⨾ jmp freeL [])
-                 ∷ (vtag t nullTag ⨾ vst h 0 t ⨾ jmp freeL []) ∷ [])
-           ++ F.blocks (λ n → vmov r x ⨾ vtag l nullTag ⨾ vpush l ⨾ jmp n []) [] F.nextC (vfreec l r wC ⨾ jmp Du.popL []))
-          where
-            module Du = D fr
-            tests : List (VIns ℕ) → List (VIns ℕ)
-            tests ts = loads (readsF c []) ++ ts
+      Data.Maybe.map (Prune.pruneFun c inr j ps rs rg ts g) (inPlace (readsF c []) fr′)
 
     -- ★ BORROWED (tree-common.s `copyT` at COPYLOOP; tree-map.s, tree-mirror.s, tree-prune.s at CHAIN): a node's copy is
     -- written into the hole `h` its parent left. A child that waits does so in the copy's own word for it, whose address
@@ -2960,12 +2983,31 @@ module Lowering (U : Univ)
     in mkFun (e-fn (nameOf j)) (0 ∷ []) (D.entryC , st 3 (D.blocks asIs D.nextC))
   treeFreeOr j F nothing         dflt = dflt
 
+  -- ★ (plan 0.159, the drop of an owned list) a list's free (`listOf`): its cells are already a free chain (D633), so
+  -- it is the hand's `freeL` — walked to its last cell (the cell kept as the previous before its link is loaded, so
+  -- the back edge moves nothing), then spliced whole (`vfreec`); the null list frees nothing
+  listFree : ℕ → LF → VFun ℕ
+  listFree j F =
+    let wC = cellW (muLay F) (wsz (LF∙ F (μt F)))
+        x = 0 ; c = 1 ; p = 2 ; n = 3 ; l = 4
+    in mkFun (e-fn (nameOf j)) (x ∷ [])
+         (brt x 2 [] 0 (x ∷ [])
+         , st 5 (vblock (c ∷ []) (vmov p c ⨾ vld n c cellLink ⨾ brt n 1 (p ∷ []) 0 (n ∷ []))
+                 ∷ vblock (l ∷ []) (vfreec x l wC ⨾ ret [])
+                 ∷ vblock [] (ret [])
+                 ∷ []))
+
+  -- (a list is no tree: `treeOf` wants two recursive words, `listOf` one; so a tree's free is untouched, a list's is
+  -- in its fallback)
+  listFreeOr : ℕ → LF → VFun ℕ → VFun ℕ
+  listFreeOr j F dflt = if listOf F then listFree j F else dflt
+
   -- ★ block `j`'s function: a schema where its fold's verdict is an arm (T1 c), else the image's code.
   -- It cases on `verdictOf κ`, the value `Compile.Report` prints: the report is this choice
   blockFun : ∀ {σ} (j : ℕ) (κ : Key σ) → CIn (blockᴵ κ) → VFun ℕ
   blockFun j κ@(kfold ds F alg) ev = armOr ds j F alg ev (verdictOf κ)
   blockFun j κ@(kbfold ds F p alg) ev = lentArmOr ds j F p alg ev (verdictOf κ)
-  blockFun j κ@(kfree (μt F)) ev = treeFreeOr j F (treeOf F) (lowBlock j κ ev)
+  blockFun j κ@(kfree (μt F)) ev = treeFreeOr j F (treeOf F) (listFreeOr j F (lowBlock j κ ev))
   blockFun j κ@(kcopy (μt F)) ev = treeCopyOr j F (treeOf F) (lowBlock j κ ev)
   {-# CATCHALL #-}
   blockFun j κ ev = lowBlock j κ ev

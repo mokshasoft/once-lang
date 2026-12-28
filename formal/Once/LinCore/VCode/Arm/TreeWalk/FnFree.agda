@@ -102,7 +102,7 @@ module FF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Arm.TreeWalk.Call.TWC fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (callNone)
   open Once.LinCore.VCode.Arm.TreeWalk.FnWalk.FW fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (EntryRun; module Walk)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr; tr-0)
-  open Lowering U ncty using (module TreeRead; module TreeNames; noLeaf; asIs; cellOff; mkFun; blockFun; lowBlock; treeFreeOr)
+  open Lowering U ncty using (module TreeRead; module TreeNames; noLeaf; asIs; cellOff; mkFun; blockFun; lowBlock; treeFreeOr; listFreeOr)
   open In U using (CIn)
 
   -- ★ the free's function at block `j` (`Lowering.treeFreeOr` at a tree's fields)
@@ -138,7 +138,7 @@ module FF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- ★ a covered free's block is the free's function (`Lowering.blockFun` at `treeFreeOr`)
   block-free : ∀ j {G} (ev : CIn (blockᴵ (kfree (μt (Kone ⊕f G))))) (Cv : CovF G)
              → blockFun j (kfree (μt (Kone ⊕f G))) ev ≡ freeF j (Kone ⊕f G) (CovF.p Cv) (CovF.qs Cv)
-  block-free j {G} ev Cv = cong (λ m → treeFreeOr j (Kone ⊕f G) m (lowBlock j (kfree (μt (Kone ⊕f G))) ev)) (CovF.tO Cv)
+  block-free j {G} ev Cv = cong (λ m → treeFreeOr j (Kone ⊕f G) m (listFreeOr j (Kone ⊕f G) (lowBlock j (kfree (μt (Kone ⊕f G))) ev))) (CovF.tO Cv)
 
   -- ★★ THE FREE'S RUN at the name `g`: called with the tree's word, it returns nothing, the tree's cells freed, every
   -- other word (the caller's names among them) as the call found it
@@ -178,7 +178,7 @@ module FF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       wlen : wsz (LF∙ G (μt (Kone ⊕f G))) ≡ wC
       wlen = trans (sym (wsz-layIn {G} fG 0)) nE
       nodeC = TreeRead.nextC true 0 wC p qs [] noLeaf []
-      free-terms : Once.LinCore.VCode.Arm.TreeWalk.LoopOwn.LO.TsRun fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} [] 0 wC p qs (fr Fw) (VFun.blocks Fw) stF nodeC (λ _ _ → ⊤)
+      free-terms : Once.LinCore.VCode.Arm.TreeWalk.LoopOwn.LO.TsRun fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} [] 0 wC p qs (fr Fw) (VFun.blocks Fw) stF nodeC (λ _ _ → ⊤) 0
       free-terms ci H ss sym-ok v[] e₁ m ex ea hO hm′ = record
         { N = 0 ; e′ = e₁ ; m′ = m ; run = refl ; hold = tt ; keepE = λ _ _ _ → refl ; kept = kept-refl m hm′ ; stk = λ _ _ → refl ; tr = λ _ () }
       open Walk fG (freeSem fG) 0 wC p qs (CovF.kE C) nE wlen offP Fw nodeC [] refl refl refl refl refl

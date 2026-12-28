@@ -127,7 +127,7 @@ module MCl {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
            (P : List (VFun ℕ))
            {Γ′} (ds′ : Defs Γ′) {E G} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G)))
            (C : CN.CovN U ncty ds′ G alg (wsz E)) (nA : NotFn (μt (Kone ⊕f G))) (e : MV E) where
-  open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg (wsz E) (CR.ofN U ncty C) (CN.CovN.nilS C) (CN.CovN.nodeT C) nA e using (T; wC; mapCode; ansOf; module At)
+  open MM {FS} U ncty wordOf ldConst fr P ds′ pa alg (wsz E) (CR.ofN U ncty C) (CN.CovN.nilS C) (CN.CovN.nodeT C) nA e using (T; wC; mapCode; ansOf; module At; map-mt)
   open CN.CovN C using (fG; kids; nilS; nodeT; fs; p; qs; kE)
   open Lowering U ncty using (module TreeWrite; module TreeNames; seqI)
   open TreeNames (wsz E) using (flds; t; acc)
@@ -191,7 +191,7 @@ module MCl {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     mapRun frm₀ bl₀ cK st₀ e₀ m₀ as r₀ wsE xw θ v n eg vE vX CL hm =
       CL.callRun frm₀ bl₀ cK st₀ e₀ m₀ as r₀ (wsE ++ xw ∷ []) θ (v , n) eg EX TVv UQ hm θ (ansOf)
         (Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF.TV fmt ans bw {FS} U ncty wordOf ldConst fr P fG (layerSem fG cntM e) θ hp₀ al₀)
-        (At.meaning lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL 2 nodeC wcode c′ goE plW (setup stF) θ hp₀ al₀
+        (At.meaning lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL 2 nodeC wcode c′ goE plW (map-mt refl) (setup stF) θ hp₀ al₀
           (Once.LinCore.VCode.Arm.TreeWrite.MapNode.MN.AtN.mnode fmt ans bw {FS} U ncty wordOf ldConst fr P ds′ pa alg x (CR.ofN U ncty C) (CN.CovN.nilS C) (CN.CovN.nodeT C) nA e
              lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL 2 nodeC wcode c′ goE plW (setup stF) θ hp₀ al₀))
         TVv (B.bp []) refl (B.be []) (B.wb2 stF)

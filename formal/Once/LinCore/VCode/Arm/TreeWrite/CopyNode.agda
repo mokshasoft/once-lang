@@ -66,7 +66,7 @@ import Data.List.Membership.Propositional.Properties
 open import Once.LinCore.VCode.Arm.TreeWrite.CopySetup fmt ans bw using (module CSU)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyStatic fmt ans bw using (module CS)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyMeaning fmt ans bw using (module CM)
-open import Once.LinCore.VCode.Arm.TreeWrite.CopyHoles fmt ans bw using (off-inj)
+open import Once.LinCore.VCode.Arm.TreeWrite.HoleFill fmt ans bw using (off-inj)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyStores fmt ans bw using (module WL)
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (nth; nth-len; module SlotsOf; module View)
 open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt)

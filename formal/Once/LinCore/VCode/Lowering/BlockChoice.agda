@@ -20,7 +20,7 @@ open import Once.LinCore.Core.FlatTypes using (Base)
 
 module Once.LinCore.VCode.Lowering.BlockChoice (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Data.Bool.Base using (true; false; _∧_)
+open import Data.Bool.Base using (true; false; _∧_; if_then_else_)
 open import Data.Empty using (⊥-elim)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -31,13 +31,13 @@ open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF∙; One; Zero; _⊗
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.Image.Machine fmt bw using (Key; blockᴵ; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; cty; module In)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; muLay; treeOf; recGate; genOf; listGate; walkGate)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; muLay; treeOf; listOf; recGate; genOf; listGate; walkGate)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; monoidWhy; lent-no-arm)
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (MonoidInv; monoid-inv; monoid-case; monoid-nat; monoidFold-inv)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead; lentBack; lent?; forward-monoid; storeOr; monoidVerdict)
 open import Once.LinCore.CoreOpt.Recognise.Store fmt using (StoreMap; storeFold?)
 open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (LentInv; lent-case; lent-op; lent-nat; lentRead-inv)
-open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (SumKey; NotSum; NotArm; store-key; tree-key; copy-key; rec-key; list-key; walk-key; sk; ck; sn; lk; lo; ln)
+open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (SumKey; NotSum; NotArm; store-key; tree-key; copy-key; lfree-key; rec-key; list-key; walk-key; sk; ck; sn; lk; lo; ln)
 
 private
   -- the monoid arm is read before a store arm
@@ -60,7 +60,7 @@ private
   lentKey ds′ F p alg q (lent-nat _ _)  = ln q
 
 module Choice (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
-  open Lowering U ncty using (blockFun; armOr; lentArmOr; treeFreeOr; treeCopyOr; lowBlock; monoidFoldFun; lentFoldFun; recWrap; recForm; recForm-off; listOr; listArm?; listArm-off; lentListArm-off; walkArm?; lentWalkArm?; walkArm-off; lentWalkArm-off)
+  open Lowering U ncty using (blockFun; armOr; lentArmOr; treeFreeOr; treeCopyOr; listFreeOr; listFree; lowBlock; monoidFoldFun; lentFoldFun; recWrap; recForm; recForm-off; listOr; listArm?; listArm-off; lentListArm-off; walkArm?; lentWalkArm?; walkArm-off; lentWalkArm-off)
   open In U using (CIn)
 
   -- ★ a recognised fold's block function is the arm's
@@ -143,8 +143,12 @@ module Choice (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F
   free-rest : ∀ j T e → NotArm (kfree T) → blockFun j (kfree T) e ≡ lowBlock j (kfree T) e
   free-rest j (μt F) e na = go (treeOf F) refl
     where
-      go : ∀ m → treeOf F ≡ m → treeFreeOr j F m (lowBlock j (kfree (μt F)) e) ≡ lowBlock j (kfree (μt F)) e
-      go nothing   q = refl
+      go : ∀ m → treeOf F ≡ m → treeFreeOr j F m (listFreeOr j F (lowBlock j (kfree (μt F)) e)) ≡ lowBlock j (kfree (μt F)) e
+      go nothing   q = goL (listOf F) refl
+        where
+          goL : ∀ b → listOf F ≡ b → listFreeOr j F (lowBlock j (kfree (μt F)) e) ≡ lowBlock j (kfree (μt F)) e
+          goL false r = cong (λ c → if c then listFree j F else lowBlock j (kfree (μt F)) e) r
+          goL true  r = ⊥-elim (na (lfree-key q r))
       go (just pq) q = ⊥-elim (na (tree-key q))
   free-rest j One          e na = refl
   free-rest j Zero         e na = refl
@@ -154,6 +158,11 @@ module Choice (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F
   free-rest j (Fn m g A B) e na = refl
   free-rest j (Nu F)       e na = refl
   free-rest j (Bt b)       e na = refl
+
+  -- ★ (the drop of an owned list) a list's free block is the list's free (`listFree`)
+  block-list : ∀ j F e → treeOf F ≡ nothing → listOf F ≡ true → blockFun j (kfree (μt F)) e ≡ listFree j F
+  block-list j F e q r = trans (cong (λ m → treeFreeOr j F m (listFreeOr j F (lowBlock j (kfree (μt F)) e))) q)
+                               (cong (λ c → if c then listFree j F else lowBlock j (kfree (μt F)) e) r)
 
   -- ★ (drop D1) a type's copy that is no tree's loop
   copy-rest : ∀ j T e → NotArm (kcopy T) → blockFun j (kcopy T) e ≡ lowBlock j (kcopy T) e

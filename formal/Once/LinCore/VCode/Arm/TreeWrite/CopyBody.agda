@@ -7,7 +7,7 @@
 -- children's words in the copy's fields and their holes pushed, the first child's hole and word), its first child's run
 -- into the first hole, the pushed children's runs (`node-body`). Its writes are its fresh blocks' (the copy's cell
 -- first, `CopySetup.Range`), so the walked tree is only read and the children's answers are kept; the copy's cell
--- then holds the words, the children's copies (`CopyHoles.upd`): the answer's node (`CopySetup.CMeaning.mc-node`).
+-- then holds the words, the children's copies (`HoleFill.HF.H.upd`): the answer's node (`CopySetup.CMeaning.mc-node`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -57,7 +57,8 @@ open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyAlloc fmt ans bw using (rng; rng-in; in-rng)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopySetup fmt ans bw using (module CSU)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyOut fmt ans bw using (module CO)
-open import Once.LinCore.VCode.Arm.TreeWrite.CopyHoles fmt ans bw using (off-inj; module CH)
+open import Once.LinCore.VCode.Arm.TreeWrite.CopyHoles fmt ans bw using (module CH)
+open import Once.LinCore.VCode.Arm.TreeWrite.HoleFill fmt ans bw using (off-inj; module HF)
 import Once.LinCore.VCode.Arm.Recursion.Push
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
@@ -65,6 +66,7 @@ import Once.LinCore.VCode.Arm.TreeWalk.NodeLent
 import Once.LinCore.VCode.Arm.TreeWrite.PushFacts
 import Once.LinCore.VCode.Arm.TreeWrite.CopyAlloc
 import Once.LinCore.VCode.Arm.TreeWrite.CopyWaits
+import Once.LinCore.VCode.Arm.TreeWrite.HoleWaits
 import Once.LinCore.VCode.Arm.TreeWrite.NodeCopy
 import Once.LinCore.VCode.Trace.Residue
 import Once.LinCore.VCode.Arm.TreeWrite.CopyChain
@@ -97,9 +99,10 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG LS using (TV; n; ks; ka-eq)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (steps-∘)
     open Once.LinCore.VCode.Arm.TreeWrite.PushFacts.PF fmt ans bw {FS} U ncty wordOf ldConst fr P fG using (szs-pushK; pushK-all; pushK-nd; pushK-back)
-    open Once.LinCore.VCode.Arm.TreeWrite.CopyWaits.CW fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (Heap; hpOf; stkH; Pend; module Wait)
+    open Once.LinCore.VCode.Arm.TreeWrite.HoleWaits.HW fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (Heap; hpOf; stkH; Pend)
+    open Once.LinCore.VCode.Arm.TreeWrite.CopyWaits.CW fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (module Wait)
     open TreeNames x using (t; acc; d; flds)
-    open Wait frm bl st x acc t wC (stepOf C) src using (pushH; wrQ)
+    open Wait frm bl st x acc t wC (stepOf C) src using (pushH; wrQ; ldC)
     module NN = Once.LinCore.VCode.Arm.TreeWrite.NodeCopy.NC.Node fmt ans bw {FS} U ncty wordOf ldConst fr P {G}
                   lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x wC p qs fs n ks popL 1 3
 
@@ -191,6 +194,7 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         ci = place θ i
         module NA = NodeAt vvp at nv c
         module HH = CH.H {FS} U ncty wordOf ldConst fr P {G} frm bl st x acc t wC (stepOf C) src c
+        module HL′ = HF.H {FS} U ncty wordOf ldConst fr P {G} frm bl st x acc t t wC (stepOf C) ldC c
         ok = mc-ok vvp at nv c
         cw = NA.CO.cwrs ok
         n0c : N₀ ≤ φ i
@@ -224,7 +228,7 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         UQ : Unique qs
         UQ = utl kU
         FST : map proj₁ L ≡ pushK kq []
-        FST = HH.fst-pushH qs kq [] lenQ
+        FST = HL′.fst-pushH qs kq [] lenQ
         SZ : szL fG pv ≡ sz (proj₁ kp) + szs kq
         SZ = trans (sz-kids pv nv) (trans (szs-↭ (↭-sym WK)) (cong szs kN))
         SZL : szs (map proj₁ L) ≡ szs kq
@@ -241,7 +245,7 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         N₂ : AllocState.next-heap-ref a₂ ≡ suc N + sz (proj₁ kp)
         N₂ = next-bumpN wC (sz (proj₁ kp)) a₁
         HL : ∀ {l} → l ∈ map proj₂ L → Σ ℕ λ q → q ∈ qs × (l ≡ cellLoc c (cellOff wC q))
-        HL lm = by (HH.holes-pushH qs kq [] lm)
+        HL lm = by (HL′.holes-pushH qs kq [] lm)
           where
             by : _ → Σ ℕ λ q → q ∈ qs × (_ ≡ cellLoc c (cellOff wC q))
             by (inj₁ r) = r
@@ -261,7 +265,7 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         lt₂ : ∀ {q} → q ∈ qs → cellOff wC q < AllocState.block-size a₂ (φ i)
         lt₂ qm = subst (cellOff wC _ <_) (sym (trans (size-old wC (sz (proj₁ kp)) a₁ (φ i) (subst (_< suc N) (sym φi) (Data.Nat.Properties.n<1+n N))) bsC)) (kB (there qm))
         UL : Unique (map proj₂ L)
-        UL = HH.uniq-pushH qs kq [] UQ [] Data.List.Relation.Unary.AllPairs.[]
+        UL = HL′.uniq-pushH qs kq [] UQ [] Data.List.Relation.Unary.AllPairs.[]
         AL₂ : AOL φ (AllocState.next-heap-ref a₂) (map proj₁ L)
         AL₂ = subst₂ (AOL φ) (sym N₂) (sym FST) AL
         allL : ∀ {Q : MV T × ℕ → Set} → All Q kq → All (λ pd → Q (proj₁ pd)) L
@@ -295,8 +299,8 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           ag₁ hl lt = trans (wmiss hl (n0<N lt)) (ag hl lt)
           KA₁ : KidsAt (hpOf m₁) c θ wC qs kq
           KA₁ = ka-eq (NOut.heap O) (HH.ka-wrQ θ qs kq _ UQ lenQ)
-          HC₁ : All (HH.HC θ (hpOf m₁)) L
-          HC₁ = HH.hc-pushH θ qs kq [] KA₁ []
+          HC₁ : All (HF.HCw {FS} U ncty wordOf ldConst fr P {G} (λ kv → treeW θ (proj₁ kv)) (hpOf m₁)) L
+          HC₁ = HL′.hc-pushH θ qs kq [] KA₁ []
           IH1T : Set
           IH1T = Out (if isNil (proj₁ kp) then popC else headC) (NOut.e′ O) m₁ a₁ (stkH L ++ rs) (cellLoc c (cellOff wC p) ∷ []) (sz (proj₁ kp))
                     (λ h → (h (cellLoc c (cellOff wC p)) ≡ just (treeW φ (proj₁ kp))) × AnsV h kp)
@@ -349,7 +353,7 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               KEEP : ∀ {q} → q ∈ qs → ¬ cellLoc c (cellOff wC q) ∈ map proj₂ L → h₃ (cellLoc c (cellOff wC q)) ≡ hpOf m₁ (cellLoc c (cellOff wC q))
               KEEP {q} qm nm = CH′.keep-cell _ φi (λ e → p∉ qm (sym (off-inj {U} {ncty} wC q p (cong HeapLocation.heap-offset e)))) nm
               KIDS : KidsAt h₃ c φ wC (p ∷ qs) (kp ∷ kq)
-              KIDS = ka∷ HP (proj₁ (HH.upd θ φ qs kq [] UQ [] KA₁ KEEP (proj₁ (got₂))))
+              KIDS = ka∷ HP (HF.kw-at {FS} U ncty wordOf ldConst fr P {G} φ (proj₁ (HL′.upd θ (λ kv → treeW φ (proj₁ kv)) (λ _ _ _ → refl) qs kq [] UQ [] KA₁ KEEP (proj₁ (got₂)))))
               a1 : AnsV h₃ kp
               a1 = ans-frame A (Data.List.Relation.Unary.All.head GL) Lb dj
                      (λ hl nm → off₂ hl (λ lm → nm (Data.List.Membership.Propositional.Properties.∈-++⁺ˡ (Data.List.Membership.Propositional.Properties.∈-map⁺ (ref-of {FS}) lm)))

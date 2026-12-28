@@ -151,7 +151,7 @@ module FM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
             → gets e₀ as ≡ just ws → sets ∅ (VFun.params F) ws x ≡ just (treeW θ (proj₁ vn))
             → let hp₀ = LocState.heapMem (Mem.loc m₀) ; al₀ = Mem.alloc m₀ ; stF = susp frm₀ bl₀ e₀ cK (r₀ ∷ []) ∷ st₀ in
               TV θ hp₀ al₀ vn → Unique (map θ (cs (proj₁ vn))) → LocState.halted (Mem.loc m₀) ≡ false
-            → ∀ {B : LTy} (θ′ : Id → ℕ) (ansOf : MV T × ℕ → MV B) (Good : MV T × ℕ → Set) (Mn : Loop.Meaning (SC stF) θ hp₀ al₀ θ′ ansOf Good) → Good vn
+            → ∀ {B : LTy} (θ′ : Id → ℕ) (ansOf : MV T × ℕ → MV B) (Good : MV T × ℕ → Set) (Mn : Loop.Meaning C (fr F) (VFun.blocks F) stF θ hp₀ al₀ θ′ ansOf Good) → Good vn
             → (bp : blockAt (VFun.blocks F) popL ≡ just (vblock [] (vpop x ⨾ brt x endL [] 1 [])))
             → (bh : blockAt (VFun.blocks F) 1 ≡ just (vblock [] nodeC))
             → (be : blockAt (VFun.blocks F) endL ≡ just (vblock [] (ret (acc ∷ []))))

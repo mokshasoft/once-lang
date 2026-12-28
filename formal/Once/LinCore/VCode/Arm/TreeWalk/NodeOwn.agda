@@ -87,16 +87,25 @@ module NO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   module Node (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp)
               (x wC p : ℕ) (qs : List ℕ)
               -- the carried part (the sum's accumulator, `TermsRun.TS.Out.AccH`; none, a walk with no terms), kept off it
-              (Ac : ⟦ int ⟧b → Env → Set) (ac-set : ∀ {A} e y w → ¬ y ≡ TreeNames.acc x → Ac A e → Ac A (set e y w)) where
+              -- (kept by the walk's own writes: the node's word and the link)
+              (Ac : ⟦ int ⟧b → Env → Set) (ac-x : ∀ {A} e w → Ac A e → Ac A (set e x w)) (ac-l : ∀ {A} e w → Ac A e → Ac A (set e (TreeNames.l x) w))
+              -- (the walk's base label: 0 for a function's walk, the prune's free its `freeL`)
+              (b : ℕ) where
     open TreeNames x using (acc; flds; l)
     module R = TreeRead true x wC p qs [] noLeaf (acc ∷ [])
+    module RD = R.D′ b
+
+    -- the walk's node and pop labels
+    hL pL : ℕ
+    hL = RD.headL
+    pL = RD.popL
     open Out frm bl st x using (TsOut; module TsOut)
 
     -- the node block's tail: the waiting children's pushes, then the link, the first child's load and the branch
     stepO : VCode ℕ
-    stepO = vst x cellLink l ⨾ vmov l x ⨾ vld x x (cellOff wC p) ⨾ brt x 2 [] 1 []
+    stepO = vst x cellLink l ⨾ vmov l x ⨾ vld x x (cellOff wC p) ⨾ brt x pL [] hL []
 
-    tail-eq : ∀ qs′ → R.D.inLines wC qs′ ≡ pzC x wC qs′ stepO
+    tail-eq : ∀ qs′ → RD.inLines wC qs′ ≡ pzC x wC qs′ stepO
     tail-eq []        = refl
     tail-eq (q ∷ qs′) = cong (vpushz x (cellOff wC q) ⨾_) (tail-eq qs′)
 
@@ -137,8 +146,8 @@ module NO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     -- ★★ THE OWNED NODE BLOCK'S RUN
     -- (over the node's terms' run `O1`: the sum's `TermsRun.terms-run`, a walk with no terms `terms-nil`)
     node-own : ∀ (ci : Id) {cd : VCode ℕ}
-             → ∀ (popC nodeC : VCode ℕ) → blockAt bl 1 ≡ just (vblock [] nodeC) → blockAt bl 2 ≡ just (vblock [] popC)
-             → ∀ (e₀ : Env) m {ts A} θ {a₀ M} pend base kidsQ vp {lw} → TsOut cd R.D.nextC e₀ m (Ac (accT ts A))
+             → ∀ (popC nodeC : VCode ℕ) → blockAt bl hL ≡ just (vblock [] nodeC) → blockAt bl pL ≡ just (vblock [] popC)
+             → ∀ (e₀ : Env) m {ts A} θ {a₀ M} pend base kidsQ vp {lw} → TsOut cd RD.nextC e₀ m (Ac (accT ts A))
              → e₀ x ≡ just (cellPtr ci) → e₀ l ≡ just lw
              → KidsAt (LocState.heapMem (Mem.loc m)) ci θ wC qs kidsQ
              → LocState.heapMem (Mem.loc m) (cellLoc ci (cellOff wC p)) ≡ just (treeW θ vp)
@@ -197,21 +206,21 @@ module NO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         σ₀ = vstate frm bl cd e₀ m st
         σ₁ = vstate frm bl (pzC x wC qs stepO) e₁ m₁ st
         σ₂ = vstate frm bl stepO e₁ m₂ st
-        σ₃ = vstate frm bl (vmov l x ⨾ vld x x (cellOff wC p) ⨾ brt x 2 [] 1 []) e₁ m₃ st
-        σ₄ = vstate frm bl (vld x x (cellOff wC p) ⨾ brt x 2 [] 1 []) e₄ m₃ st
-        σ₅ = vstate frm bl (brt x 2 [] 1 []) e₅ m₅ st
+        σ₃ = vstate frm bl (vmov l x ⨾ vld x x (cellOff wC p) ⨾ brt x pL [] hL []) e₁ m₃ st
+        σ₄ = vstate frm bl (vld x x (cellOff wC p) ⨾ brt x pL [] hL []) e₄ m₃ st
+        σ₅ = vstate frm bl (brt x pL [] hL []) e₅ m₅ st
         σ₆ = vstate frm bl (if isNil vp then popC else nodeC) e₅ m₅ st
         L3 : stepS P σ₂ ≡ σ₃
-        L3 = st-step frm bl (vmov l x ⨾ vld x x (cellOff wC p) ⨾ brt x 2 [] 1 []) st x cellLink l ci e₁ m₂ ex₁ el₁ IB hm₂
+        L3 = st-step frm bl (vmov l x ⨾ vld x x (cellOff wC p) ⨾ brt x pL [] hL []) st x cellLink l ci e₁ m₂ ex₁ el₁ IB hm₂
         L4 : stepS P σ₃ ≡ σ₄
-        L4 = mov-step frm bl (vld x x (cellOff wC p) ⨾ brt x 2 [] 1 []) st l x e₁ m₃ ex₁ hm₂
+        L4 = mov-step frm bl (vld x x (cellOff wC p) ⨾ brt x pL [] hL []) st l x e₁ m₃ ex₁ hm₂
         L5 : stepS P σ₄ ≡ σ₅
-        L5 = ld-step frm bl (brt x 2 [] 1 []) st x x (cellOff wC p) ci e₄ m₃ ex₄ hp₃ hm₂
-        jmp-if : ∀ b → (if b then jumpS σ₅ 2 [] else jumpS σ₅ 1 []) ≡ vstate frm bl (if b then popC else nodeC) e₅ m₅ st
-        jmp-if true  = jump-eq σ₅ 2 [] b2 refl
-        jmp-if false = jump-eq σ₅ 1 [] b1 refl
+        L5 = ld-step frm bl (brt x pL [] hL []) st x x (cellOff wC p) ci e₄ m₃ ex₄ hp₃ hm₂
+        jmp-if : ∀ b → (if b then jumpS σ₅ pL [] else jumpS σ₅ hL []) ≡ vstate frm bl (if b then popC else nodeC) e₅ m₅ st
+        jmp-if true  = jump-eq σ₅ pL [] b2 refl
+        jmp-if false = jump-eq σ₅ hL [] b1 refl
         L6 : stepS P σ₅ ≡ σ₆
-        L6 = trans (brt-step frm bl st x 2 [] 1 [] e₅ m₅ (set-hit e₄ x w) (tag-tree θ vp) hm₂) (jmp-if (isNil vp))
+        L6 = trans (brt-step frm bl st x pL [] hL [] e₅ m₅ (set-hit e₄ x w) (tag-tree θ vp) hm₂) (jmp-if (isNil vp))
         R1 : stepsS P (TsOut.N O1) σ₀ ≡ σ₁
         R1 = trans (TsOut.run O1) (cong (λ cd₀ → vstate frm bl cd₀ e₁ m₁ st) (tail-eq qs))
         R3 : stepsS P 4 σ₂ ≡ σ₆
@@ -219,7 +228,7 @@ module NO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         T3 : Tr 4 σ₂
         T3 = tr-step (λ _ → Data.Unit.Base.tt) (subst (Tr 3) (sym L3)
                (tr-step (λ _ → Data.Unit.Base.tt) (subst (Tr 2) (sym L4)
-                 (tr-step (λ _ → res-at σ₄ refl (resL {e₄} {m₃} {x} {cellOff wC p} (brt x 2 [] 1 []) (load-ok e₄ m₃ x ci (cellOff wC p) ex₄ hp₃)))
+                 (tr-step (λ _ → res-at σ₄ refl (resL {e₄} {m₃} {x} {cellOff wC p} (brt x pL [] hL []) (load-ok e₄ m₃ x ci (cellOff wC p) ex₄ hp₃)))
                    (subst (Tr 1) (sym L5) (tr-step (λ _ → Data.Unit.Base.tt) (λ _ ())))))))
         NN : ℕ
         NN = TsOut.N O1 + (PzOut.N O2 + 4)
@@ -228,7 +237,7 @@ module NO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         XE : e₅ x ≡ just (treeW θ vp)
         XE = set-hit e₄ x w
         ACC : Ac (accT ts A) e₅
-        ACC = ac-set e₄ x w x≢acc (ac-set e₁ l (cellPtr ci) l≢acc (TsOut.hold O1))
+        ACC = ac-x e₄ w (ac-l e₁ (cellPtr ci) (TsOut.hold O1))
         LE : e₅ l ≡ just (cellPtr ci)
         LE = trans (set-miss e₄ x w l l≢x) (set-hit e₁ l (cellPtr ci))
         KEEP : ∀ y → y < flds → ¬ y ≡ acc → ¬ y ≡ x → ¬ y ≡ l → e₅ y ≡ e₀ y

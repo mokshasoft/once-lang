@@ -3,7 +3,7 @@
 
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Arm.TreeWrite.CopyItem — plan 0.159, the other tree walks, map B37: ★ THE LENT COPY'S PENDING
--- TREE, from the pop: its hole popped, the tree it holds taken (`CopySteps.CS.Blocks.take-run`), its run (a tree's,
+-- TREE, from the pop: its hole popped, the tree it holds taken (`HoleTake.HT.Take.take-run`), its run (a tree's,
 -- `RT`), the rest's (`RL`) (`CI.Run.Lp′.LB.res`, its inputs one record `LIn`). Each run writes its holes and its fresh
 -- blocks only, so the holes still to fill keep their trees (`mv`) and the answer made keeps its own (`ans-frame`).
 -- With the composition lemmas the loop (`CopyLoop`) shares.
@@ -64,7 +64,7 @@ import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
 import Once.LinCore.VCode.Arm.TreeWalk.NodeLent
 import Once.LinCore.VCode.Arm.TreeWrite.PushFacts
 import Once.LinCore.VCode.Arm.TreeWrite.CopyAlloc
-import Once.LinCore.VCode.Arm.TreeWrite.CopyWaits
+import Once.LinCore.VCode.Arm.TreeWrite.HoleWaits
 import Once.LinCore.VCode.Trace.Residue
 
 -- (a run of blocks inside a longer one)
@@ -98,7 +98,8 @@ module CI {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open CSetup S
     open Loop S θ hp₀ al₀
     open CO.Run {FS} U ncty wordOf ldConst fr P S θ hp₀ al₀
-    open BK using (headC; popT; Hole; module Hole; head-run; module HOut; fill-run; module FOut; take-run; module TOut)
+    open BK using (headC; popT; Hole; module Hole; head-run; module HOut; fill-run; module FOut)
+    open TK using (take-run; module TOut)
     open SM fG using (sz; szL; szs)
     open SlotsOf {G} using (T)
     open TCs fG using (csL; css)
@@ -106,7 +107,7 @@ module CI {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG LS using (TV)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (steps-∘)
     open Once.LinCore.VCode.Arm.TreeWrite.PushFacts.PF fmt ans bw {FS} U ncty wordOf ldConst fr P fG using (Nd)
-    open Once.LinCore.VCode.Arm.TreeWrite.CopyWaits.CW fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (Heap; hpOf; Pend; stkH)
+    open Once.LinCore.VCode.Arm.TreeWrite.HoleWaits.HW fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (Heap; hpOf; Pend; stkH)
     open TreeNames x using (acc; d)
 
     tr-∘ : ∀ a b (σ τ : VState) → stepsS P a σ ≡ τ → Tr a σ → Tr b τ → Tr (a + b) σ
