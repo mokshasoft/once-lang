@@ -96,6 +96,34 @@ module TB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       log  : LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc mE)
       tr   : Tr N (vstate frm bl (brt x 4 [] 0 []) eP mE st)
 
+  -- the node blocks in the walk's order, at θ alone
+  NBo : (Id → ℕ) → MV T → List ℕ
+  NBo θ (mmu i (minl _))                      = []
+  NBo θ (mmu i (minr (mpair l (mpair _ r)))) = NBo θ r ++ θ i ∷ NBo θ l
+
+  -- the tree's cells' blocks in the order of its ids (`Recursion.Cells.TC.tids`: a node, its left, its right)
+  STo : (Id → ℕ) → MV T → List ℕ
+  STo θ (mmu i (minl _))                      = []
+  STo θ (mmu i (minr (mpair l (mpair _ r)))) = θ i ∷ STo θ l ++ STo θ r
+
+  nb-st : ∀ θ v {b} → b Data.List.Membership.Propositional.∈ NBo θ v → b Data.List.Membership.Propositional.∈ STo θ v
+  nb-st θ (mmu i (minl _)) ()
+  nb-st θ (mmu i (minr (mpair l (mpair _ r)))) {b} q = go (Data.List.Membership.Propositional.Properties.∈-++⁻ (NBo θ r) q)
+    where
+      go : b Data.List.Membership.Propositional.∈ NBo θ r Data.Sum.Base.⊎ b Data.List.Membership.Propositional.∈ θ i ∷ NBo θ l
+         → b Data.List.Membership.Propositional.∈ θ i ∷ STo θ l ++ STo θ r
+      go (Data.Sum.Base.inj₁ q′)         = there (Data.List.Membership.Propositional.Properties.∈-++⁺ʳ (STo θ l) (nb-st θ r q′))
+      go (Data.Sum.Base.inj₂ (here e))   = here e
+      go (Data.Sum.Base.inj₂ (there q′)) = there (Data.List.Membership.Propositional.Properties.∈-++⁺ˡ (nb-st θ l q′))
+
+  -- a list apart split: both halves apart, and each of the first off the second
+  uniq-++ : ∀ (xs : List ℕ) {ys} → Unique (xs ++ ys) → Unique xs × Unique ys × All (λ a → All (λ b → ¬ a ≡ b) ys) xs
+  uniq-++ []       u = Data.List.Relation.Unary.AllPairs.[] , u , []
+  uniq-++ (a ∷ xs) (ha Data.List.Relation.Unary.AllPairs.∷ u) =
+    let (ux , uy , d) = uniq-++ xs u
+        (h1 , h2) = Data.List.Relation.Unary.All.Properties.++⁻ xs ha
+    in (h1 Data.List.Relation.Unary.AllPairs.∷ ux) , uy , (h2 Data.List.Relation.Unary.All.∷ d)
+
   module Body (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (x t m h acc : ℕ)
               (d-xm : ¬ x ≡ m) (d-mh : ¬ m ≡ h) (d-ah : ¬ acc ≡ h) (d-am : ¬ acc ≡ m) (d-xa : ¬ x ≡ acc) (d-xh : ¬ x ≡ h)
               (d-ax : ¬ acc ≡ x) (d-at : ¬ acc ≡ t) (d-xt : ¬ x ≡ t)
@@ -281,11 +309,6 @@ module TB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     takeO θ hp al =
       Blocks.TakeO.take-runO frm bl st x t m h acc d-xm d-mh d-ah d-am d-xa d-xh d-ax d-at b1 b2 θ wT pw d-xt b3
 
-    -- the node blocks in the walk's order, at θ alone
-    NBo : (Id → ℕ) → MV T → List ℕ
-    NBo θ (mmu i (minl _))                      = []
-    NBo θ (mmu i (minr (mpair l (mpair _ r)))) = NBo θ r ++ θ i ∷ NBo θ l
-
     -- the loop's node blocks
     NBL : (Id → ℕ) → Heap → AllocState {FS} → MV T → List ℕ
     NBL θ hp al = Once.LinCore.VCode.Arm.Walk.TreeLoop.TL.Loop.NB fmt ans bw {FS} U ncty wordOf ldConst fr P
@@ -295,35 +318,16 @@ module TB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     nb-eq θ hp al (mmu i (minl _))                      = refl
     nb-eq θ hp al (mmu i (minr (mpair l (mpair _ r)))) = cong₂ (λ a c → a ++ θ i ∷ c) (nb-eq θ hp al r) (nb-eq θ hp al l)
 
-    -- the tree's cells' blocks in the order of its ids (`Recursion.Cells.TC.tids`: a node, its left, its right)
-    STo : (Id → ℕ) → MV T → List ℕ
-    STo θ (mmu i (minl _))                      = []
-    STo θ (mmu i (minr (mpair l (mpair _ r)))) = θ i ∷ STo θ l ++ STo θ r
-
-    nb-st : ∀ θ v {b} → b Data.List.Membership.Propositional.∈ NBo θ v → b Data.List.Membership.Propositional.∈ STo θ v
-    nb-st θ (mmu i (minl _)) ()
-    nb-st θ (mmu i (minr (mpair l (mpair _ r)))) {b} q = go (Data.List.Membership.Propositional.Properties.∈-++⁻ (NBo θ r) q)
-      where
-        go : b Data.List.Membership.Propositional.∈ NBo θ r Data.Sum.Base.⊎ b Data.List.Membership.Propositional.∈ θ i ∷ NBo θ l
-           → b Data.List.Membership.Propositional.∈ θ i ∷ STo θ l ++ STo θ r
-        go (Data.Sum.Base.inj₁ q′)         = there (Data.List.Membership.Propositional.Properties.∈-++⁺ʳ (STo θ l) (nb-st θ r q′))
-        go (Data.Sum.Base.inj₂ (here e))   = here e
-        go (Data.Sum.Base.inj₂ (there q′)) = there (Data.List.Membership.Propositional.Properties.∈-++⁺ˡ (nb-st θ l q′))
-
     SpO : (Id → ℕ) → MV T → Set
     SpO θ v = Unique (STo θ v)
-
-    -- a list apart split: both halves apart, and each of the first off the second
-    uniq-++ : ∀ (xs : List ℕ) {ys} → Unique (xs ++ ys) → Unique xs × Unique ys × All (λ a → All (λ b → ¬ a ≡ b) ys) xs
-    uniq-++ []       u = Data.List.Relation.Unary.AllPairs.[] , u , []
-    uniq-++ (a ∷ xs) (ha Data.List.Relation.Unary.AllPairs.∷ u) =
-      let (ux , uy , d) = uniq-++ xs u
-          (h1 , h2) = Data.List.Relation.Unary.All.Properties.++⁻ xs ha
-      in (h1 Data.List.Relation.Unary.AllPairs.∷ ux) , uy , (h2 Data.List.Relation.Unary.All.∷ d)
 
     module LPO (θ : Id → ℕ) (hp : Heap) (al : AllocState {FS}) =
       Once.LinCore.VCode.Arm.Walk.TreeLoop.TL.Loop.Run fmt ans bw {FS} U ncty wordOf ldConst fr P frm bl st x t m h acc
         d-xm d-mh d-ah d-am d-xa d-xh d-ax d-at (vfits ⨾ ret (acc ∷ [])) b1 b2 b4 θ hp al _ C9 b3 FNo fn-subO (takeO θ hp al)
+
+    -- a block the walk frees, one of the tree's cells
+    fb-in : ∀ θ hp al v b → b Data.List.Membership.Propositional.∈ LPO.FB θ hp al v → b Data.List.Membership.Propositional.∈ STo θ v
+    fb-in θ hp al v b mb = nb-st θ v (subst (b Data.List.Membership.Propositional.∈_) (nb-eq θ hp al v) (LPO.fb-sub θ hp al v b mb))
 
     sepO : ∀ θ hp al → LPO.SepNode θ hp al (SpO θ)
     sepO θ hp al i l w r u = ur , ul

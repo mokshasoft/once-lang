@@ -119,6 +119,16 @@ module CT (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   accT {E = E} {g} C =
     cong (accOf (nameA 0) true (wsz E) (upTo (wsz E) ++ wsz E ∷ []) (TREE int) (Fn many g (μt (LIST int)) (μt (LIST int)))) (accum-pushT (CovT.R C))
 
+  -- the owned walk's function, by computation
+  walkTO : ℕ → VFun ℕ
+  walkTO xN = Data.Maybe.from-just (CodeT.walkT true xN (upTo xN ++ xN ∷ []))
+
+  accTO′ : ∀ {Γ′} {ds′ : Defs Γ′} {E g} {pa : SrcPath}
+             {alg : Tm Γ′ E (LF∙ (TREE int) (Fn many g (μt (LIST int)) (μt (LIST int)))) (Fn many g (μt (LIST int)) (μt (LIST int)))}
+             (C : CovT ds′ alg)
+         → accFn₀ (kfold {at = pa} ds′ (TREE int) alg) ≡ just (walkTO (wsz E))
+  accTO′ {ds′ = ds′} {E = E} {g = g} {pa = pa} {alg = alg} C = accT {ds′ = ds′} {E = E} {g = g} {pa = pa} {alg = alg} C
+
   -- ★ …and lent
   accTB : ∀ {Γ′} {ds′ : Defs Γ′} {E g} {pa : SrcPath} {p : lentOn ≡ true}
             {alg : Tm Γ′ (LF∙ (TREE int) (μt (TREE int)) ⊗t E) (LF∙ (shapeF (TREE int)) (Fn many g (μt (LIST int)) (μt (LIST int)))) (Fn many g (μt (LIST int)) (μt (LIST int)))}

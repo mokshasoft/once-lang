@@ -91,6 +91,13 @@ The patterns and their fixes:
     b2 = trans … }` is eta-expanded field by field wherever two spellings of it meet (the callee's and the
     caller's), and the proof terms are compared. Make the builder `opaque`: the users read only the fields'
     types. (PruneBCode.SC, CopyFn.SC: PruneRunAt 137 s → 81 s.)
+14. **An implicit left unsolved in a module application.** `open M (f-pair f-id (f-pair f-b f-id))` with `f-b`'s
+    base implicit leaves one meta, and every later comparison through `M`'s definitions (`tids v` against
+    `map θ (tids v)`) blocks on it. Agda does not report it until the end, and the check looks like a hang,
+    even with the dependent parts stubbed out. Give such implicits explicitly (`f-b {int}`). If a module hangs
+    after a new `open … (args)`, read those arguments' implicits first. Typing the `where` bindings
+    (`O : COut …`) turns the hang into an `UnsolvedMetaVariables` error that names the line. (FnRunFlat: hang
+    over 300 s, then 118 s under load.)
 
 Write new code in these forms from the start. A new module of a known kind (a call, a loop, a land) starts from
 the shape of an existing fast one (`CallFresh`, `FnMap`, `CopyRunAt`, …), not from a blank page.

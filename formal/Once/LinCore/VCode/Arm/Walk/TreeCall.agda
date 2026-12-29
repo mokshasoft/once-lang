@@ -75,7 +75,7 @@ module TC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Arm.Walk.LoopLent.LL fmt ans bw {FS} U ncty wordOf ldConst fr P using (hd; pushH; lastF; alK; alK-slots; alK-marks; alK-upd)
   open Once.LinCore.VCode.Arm.Walk.TreeTake.TT fmt ans bw {FS} U ncty wordOf ldConst fr P using (T; cellLink; wordsT; C8)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; tr-0)
-  open Once.LinCore.VCode.Arm.Walk.TreeBody.TB fmt ans bw {FS} U ncty wordOf ldConst fr P using (BOut; module BOut; module Body; module Lent; module Owned)
+  open Once.LinCore.VCode.Arm.Walk.TreeBody.TB fmt ans bw {FS} U ncty wordOf ldConst fr P using (BOut; module BOut; module Body; module Lent; module Owned; STo)
   open Once.LinCore.VCode.Arm.Walk.TreeLoop.TL fmt ans bw {FS} U ncty wordOf ldConst fr P using (wT)
 
   -- (the frame left, the marks moved by the body kept)
@@ -110,13 +110,13 @@ module TC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         log  : LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc m₀)
         tr   : Tr N (vstate frm₀ bl₀ (vcall g as (r ∷ []) ⨾ cK) e₀ m₀ st₀)
 
-    callRunG : ∀ (θ : Id → ℕ) frm₀ bl₀ cK st₀ (e₀ : Env) m₀ as r ws (v : MV T) {wsv y}
+    callRunG₀ : ∀ (θ : Id → ℕ) frm₀ bl₀ cK st₀ (e₀ : Env) m₀ as r ws (v : MV T) {wsv y}
              → gets e₀ as ≡ just ws → sets ∅ (VFun.params F) ws x ≡ just (treeW θ v) → sets ∅ (VFun.params F) ws acc ≡ just y
              → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) v wsv → Spc θ v
              → (∀ b → AllocState.next-heap-ref (Mem.alloc m₀) ≤ b → AllocState.freed (Mem.alloc m₀) b ≡ false)
              → LocState.halted (Mem.loc m₀) ≡ false
              → COut θ frm₀ bl₀ cK st₀ e₀ m₀ as r y v
-    callRunG θ frm₀ bl₀ cK st₀ e₀ m₀ as r ws v {wsv} {y} eg ex ea vv sp fz hm = record
+    callRunG₀ θ frm₀ bl₀ cK st₀ e₀ m₀ as r ws v {wsv} {y} eg ex ea vv sp fz hm = record
       { N = suc (BOut.N B + 1) ; m′ = mem (Mem.loc (BOut.m′ B)) (FlatMachine.leave-frame {FS} (Mem.alloc (BOut.m′ B))) ; run = proj₁ WR
       ; heap = BOut.heap B ; M′ = BOut.M′ B ; mOff = BOut.mOff B ; mNo = BOut.mNo B
       ; al = trans (cong (FlatMachine.leave-frame {FS}) (BOut.al B)) (alK-leaveF (wordsT v) (Mem.alloc mE) (BOut.M′ B) refl)
@@ -132,6 +132,16 @@ module TC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                (trans (cong AllocState.frame-slots (BOut.al B)) (alK-slots (wordsT v) (Mem.alloc mE)))
                (trans (cong (λ a → FlatMachine.by-call {FS} (AllocState.marks a)) (BOut.al B)) (cong (FlatMachine.by-call {FS}) (alK-marks (wordsT v) (Mem.alloc mE))))
                (subst (λ cd → Tr (BOut.N B) (vstate (fr F) (VFun.blocks F) cd eP mE stF)) (sym eF) (BOut.tr B))
+
+    -- (opaque: a caller reads the fields, never the body's construction)
+    opaque
+      callRunG : ∀ (θ : Id → ℕ) frm₀ bl₀ cK st₀ (e₀ : Env) m₀ as r ws (v : MV T) {wsv y}
+               → gets e₀ as ≡ just ws → sets ∅ (VFun.params F) ws x ≡ just (treeW θ v) → sets ∅ (VFun.params F) ws acc ≡ just y
+               → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) v wsv → Spc θ v
+               → (∀ b → AllocState.next-heap-ref (Mem.alloc m₀) ≤ b → AllocState.freed (Mem.alloc m₀) b ≡ false)
+               → LocState.halted (Mem.loc m₀) ≡ false
+               → COut θ frm₀ bl₀ cK st₀ e₀ m₀ as r y v
+      callRunG = callRunG₀
 
   -- ★★ THE CALL OF THE LENT TREE ACCUMULATOR WALK
   module CallT (F : VFun ℕ) (g : CanonicalName) (x t m h acc : ℕ)
@@ -193,6 +203,11 @@ module TC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
     SpO : (Id → ℕ) → MV T → Set
     SpO = Owned.SpO (fr F) (VFun.blocks F) [] x t m h acc d-xm d-mh d-ah d-am d-xa d-xh d-ax d-at d-xt pw b0 b1 b2 b3 b4
+
+    -- a block the walk frees, one of the tree's cells
+    fb-inO : ∀ st θ (m₀ : Mem) v b → b ∈ FBO st θ m₀ v → b ∈ STo θ v
+    fb-inO st θ m₀ v b = Owned.fb-in (fr F) (VFun.blocks F) st x t m h acc d-xm d-mh d-ah d-am d-xa d-xh d-ax d-at d-xt pw b0 b1 b2 b3 b4
+                           θ (LocState.heapMem (Mem.loc m₀)) (Mem.alloc m₀) v b
 
     module CGO = CallG F g x acc fF eF FBO SpO
       (λ st → Owned.BO.body (fr F) (VFun.blocks F) st x t m h acc d-xm d-mh d-ah d-am d-xa d-xh d-ax d-at d-xt pw b0 b1 b2 b3 b4)
