@@ -3,7 +3,10 @@
 
 -- Plan 0.159, the other tree walks: tree-flatten's B program: the arm's fold, owned (in order to a list, a cata into a
 -- function type applied at once to the empty list; each tree cell freed), and the list sum's (proved) to see it. The
--- tree is grown one node a round, each node's right child a leaf; flattened, then summed: 1 + 2 + … + 12 = 78.
+-- tree is grown one node a round, each node's right child a leaf, and handed out of the ana whole (in the ana's
+-- `stop` it would be lent: its state is captured by both `next` and `stop`); flattened, then summed:
+-- 1 + 2 + … + 12 = 78. (An operation on the sum, `% 256` or `+ 0`, makes the flatten lent today: noted in plan 0.159,
+-- FLATTEN B.)
 -- Expected: exit 78
 
 import I.Linux.Syscalls as S
@@ -38,17 +41,20 @@ flNode t acc = fst t (In (inr (fst (snd t), snd (snd t) acc)))
 flattenT : Mu (K Unit + Id * (K Int * Id)) -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
 flattenT = cata (case flLeaf flNode)
 
-stop : Int * Mu (K Unit + Id * (K Int * Id)) -> Unit -> Int + Void
-stop p _ = inl (sumL (flattenT (snd p) (nilL unit)) % 256)
+stop : Int * Mu (K Unit + Id * (K Int * Id)) -> Unit -> (Mu (K Unit + Id * (K Int * Id))) + Void
+stop p _ = inl (snd p)
+
+fin : Mu (K Unit + Id * (K Int * Id)) -> Int
+fin t = sumL (flattenT t (nilL unit))
 
 next : Int * Mu (K Unit + Id * (K Int * Id)) -> Unit -> Void + Int * Mu (K Unit + Id * (K Int * Id))
 next p _ = inr (fst p + 1, In (inr (snd p, (fst p, In (inl unit)))))
 
-step : Int * Mu (K Unit + Id * (K Int * Id)) -> Int + Int * Mu (K Unit + Id * (K Int * Id))
+step : Int * Mu (K Unit + Id * (K Int * Id)) -> (Mu (K Unit + Id * (K Int * Id))) + Int * Mu (K Unit + Id * (K Int * Id))
 step p = case (next p) (stop p) (fst p == 13)
 
-build : Eff (Int * Mu (K Unit + Id * (K Int * Id))) Int
+build : Eff (Int * Mu (K Unit + Id * (K Int * Id))) (Mu (K Unit + Id * (K Int * Id)))
 build = ana step
 
 main : Eff Unit Void
-main = exit@S . (build . (\_ -> (1, In (inl unit))))
+main = exit@S . (fin . (build . (\_ -> (1, In (inl unit)))))

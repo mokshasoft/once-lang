@@ -61,7 +61,7 @@ open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs
 open import Once.LinCore.VCode.Arm.TreeWrite.LoopSetup fmt ans bw using (module LM; mp; inL; inR)
 import Once.LinCore.VCode.Arm.Recursion.Push
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
-import Once.LinCore.VCode.Arm.TreeWalk.NodeLent
+import Once.LinCore.VCode.Arm.TreeWalk.Steps
 import Once.LinCore.VCode.Arm.TreeWalk.NodeOwn
 import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
 import Once.LinCore.VCode.Arm.TreeWrite.ChildK
@@ -102,7 +102,8 @@ module LR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open TCs fG using (cs; csL; css; css-↭)
     open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW; isNil; pushK; stkW; KidsAt; ka∷; ka[]; ka-walk)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG LS using (TV; n; ks)
-    open Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (tag-tree; steps-∘; pop-runL)
+    open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (tag-tree)
+    open Once.LinCore.VCode.Arm.TreeWalk.Steps.TS fmt ans bw {FS} U ncty wordOf ldConst fr P using (steps-∘; pop-runL)
     module NMN = Once.LinCore.VCode.Arm.TreeWrite.NodeMap.NM.Node fmt ans bw {FS} U ncty wordOf ldConst fr P {G} lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀})
                    frm bl st x wC p qs fs n ks popL 1 waitL
     open NMN using (NOut; module NOut; node-mapG)

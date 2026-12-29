@@ -51,7 +51,6 @@ open import Once.LinCore.VCode.Arm.TreeWrite.LoopSetup fmt ans bw using (module 
 import Once.LinCore.VCode.Arm.Recursion.Push
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Arm.TreeWalk.Steps
-import Once.LinCore.VCode.Arm.TreeWalk.NodeLent
 import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
 import Once.LinCore.VCode.Arm.TreeWrite.ChildK
 import Once.LinCore.VCode.Arm.TreeWrite.Waits
@@ -147,7 +146,7 @@ module PCl {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     open Once.LinCore.VCode.Arm.TreeWrite.PruneCallSetup.PCS fmt ans bw {FS} U ncty wordOf ldConst fr P ds′ pa alg x CP nA e using (module At)
     open At lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j ps using (F; bl; module A)
     open TreeNames x using (t; l; r; flds; acc)
-    open Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (steps-∘)
+    open Once.LinCore.VCode.Arm.TreeWalk.Steps.TS fmt ans bw {FS} U ncty wordOf ldConst fr P using (steps-∘)
     open SlotsOf {G} using (T)
     open TCs (CovP.fG CP) using (cs)
     open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW)
@@ -175,7 +174,7 @@ module PCl {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
         σE = vstate (fr F) bl (VFun.entry F) eP mE stF
         σR = vstate (fr F) bl (ret (x ∷ [])) eP mE stF
         B : stepS P σE ≡ σR
-        B = trans (brt-step (fr F) bl stF x A.nullL [] 0 [] eP mE ex (Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL.tag-tree fmt ans bw {FS} U ncty wordOf ldConst fr P {G} θ (mmu i₀ (minl mone))) hm)
+        B = trans (brt-step (fr F) bl stF x A.nullL [] 0 [] eP mE ex (Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ.tag-tree fmt ans bw {FS} U ncty wordOf ldConst fr P {G} θ (mmu i₀ (minl mone))) hm)
                   (jump-eq (vstate (fr F) bl (VFun.entry F) eP mE stF) A.nullL [] (A.MB.bn {FS} ldConst fr) refl)
         WRp = WR.wrap frm₀ bl₀ cK st₀ e₀ m₀ as r₀ ws eg hm 1 eP mE (step+ 0 σE σR B refl) ex hm refl refl
                (tr-step (λ _ → tt) (subst (Tr 0) (sym B) (λ _ ())))
@@ -231,9 +230,9 @@ module PCl {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
           σ5 = vstate (fr F) bl (vpop h ⨾ brt h A.endL [] A.takeL []) (ROut.e′ O) (ROut.m′ O) stF
           σ6 = vstate (fr F) bl (ret (m ∷ [])) (set (ROut.e′ O) h null) (popM (ROut.m′ O)) stF
           B : stepS P σE ≡ σ0
-          B = trans (brt-step (fr F) bl stF x A.nullL [] 0 [] eP mE ex (Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL.tag-tree fmt ans bw {FS} U ncty wordOf ldConst fr P {G} θ v) hm)
+          B = trans (brt-step (fr F) bl stF x A.nullL [] 0 [] eP mE ex (Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ.tag-tree fmt ans bw {FS} U ncty wordOf ldConst fr P {G} θ v) hm)
                     (jump-eq σE 0 [] (A.MB.b0 {FS} ldConst fr) refl)
-          PR = Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL.pop-runH fmt ans bw {FS} U ncty wordOf ldConst fr P {G} (fr F) bl stF h A.endL A.takeL
+          PR = Once.LinCore.VCode.Arm.TreeWalk.Steps.TS.pop-runH fmt ans bw {FS} U ncty wordOf ldConst fr P (fr F) bl stF h A.endL A.takeL
                  (ret (m ∷ [])) (vld x h 0 ⨾ jmp 1 []) (A.MB.be {FS} ldConst fr) (A.MB.bt {FS} ldConst fr) (ROut.e′ O) (ROut.m′ O)
                  {a₀} {ROut.M′ O} {null} {[]} {true} (ROut.stk O) refl
           S₉ = proj₁ (proj₂ PR)

@@ -43,7 +43,7 @@ open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-in; m-in
 open import Once.LinCore.Core.Values fmt bw using (MV; mone; mpair; minl; minr; mbase; mmu)
 open import Once.LinCore.Events.Semantics fmt ans bw using (er)
 open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (elems)
-open import Once.LinCore.VCode.Arm.Walk.CoreRun fmt ans bw using (WalkR; wr-nil; wr-cons; σA; σA₀; nodeSyms; acc)
+open import Once.LinCore.VCode.Arm.Walk.CoreRun fmt ans bw using (WalkR; WalkS; wr-nil; wr-cons; σA; σA₀; nodeSyms; acc)
 
 -- ★ the push step: a cell of the node's head and the accumulator
 push : SV
@@ -109,8 +109,15 @@ push-mt {b} {x} {a₀} (m-in (m-inr (m-pair (m-var p0) (m-var p2)))) = cong₂ _
     tl (inj₁ (_ , _ , there () , _))
     tl (inj₂ (refl , acc)) = refl
 
+-- ★★ a chain of a step that is a cons: the words reversed onto the accumulator's (a list's push, `walk-push`; a tree's,
+-- `Arm.Walk.CoreRunT.walk-pushT`)
+walk-cons : ∀ {b} {St : ⟦ b ⟧b → Mu (LIST b) → MV (μt (LIST b)) → Set}
+          → (∀ {x a₀ v′} → St x a₀ v′ → elemsE (er v′) ≡ x ∷ elemsE a₀)
+          → ∀ {xs a₀ w} → WalkS St xs a₀ w → elemsE w ≡ revOnto xs (elemsE a₀)
+walk-cons c wr-nil = refl
+walk-cons c {xs = x ∷ xs} (wr-cons s r) = trans (walk-cons c r) (cong (revOnto xs) (c s))
+
 -- ★★ a walk of the push step: the heads reversed onto the accumulator's
 walk-push : ∀ {b} {xs : List ⟦ b ⟧b} {a₀ w : Mu (LIST b)}
           → WalkR push {b} {μt (LIST b)} xs a₀ w → elemsE w ≡ revOnto xs (elemsE a₀)
-walk-push wr-nil = refl
-walk-push {xs = x ∷ xs} {a₀ = a₀} (wr-cons s r) = trans (walk-push r) (cong (revOnto xs) (push-mt s))
+walk-push = walk-cons push-mt

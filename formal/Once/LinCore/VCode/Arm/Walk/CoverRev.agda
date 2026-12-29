@@ -45,42 +45,58 @@ open import Data.List.Membership.Propositional using (_∈_)
 pushF : List SV
 pushF = sv-var 0 ∷ sv-var 2 ∷ []
 
--- ★ THE PUSH READER: the algebra's layers read, the cons closure's call the walk's at the push
-record PushRead {Γ E X g B} (ds : Defs Γ) (alg : Tm Γ E X (Fn many g B B)) : Set where
+-- ★ A PUSH READER at a layer of symbols `x`, the accumulator `v n`: the algebra's nil closure the identity, its node
+-- closure's call `out` (a list's, rev: the tail's call on the head consed; a tree's, flatten: `Arm.Walk.CoverTree`)
+record PushReadAt {Γ E X g B} (ds : Defs Γ) (alg : Tm Γ E X (Fn many g B B)) (x : SV) (n : ℕ) (out : SV) : Set where
   field
     fz zl fc cl : SV
     nilA  : normal ds alg (envOf E) (sv-inl sv-unit) ≡ just fz
-    nilL  : callL fz (sv-var 2) ≡ just zl
-    nilO  : callSV fz (sv-var 2) ≡ just (sv-var 2)
-    consA : normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))) ≡ just fc
-    consL : callL fc (sv-var 2) ≡ just cl
-    consO : callSV fc (sv-var 2) ≡ just (sv-app 1 (sv-in (sv-inr (sv-pair (sv-var 0) (sv-var 2)))))
+    nilL  : callL fz (sv-var n) ≡ just zl
+    nilO  : callSV fz (sv-var n) ≡ just (sv-var n)
+    consA : normal ds alg (envOf E) (sv-inr x) ≡ just fc
+    consL : callL fc (sv-var n) ≡ just cl
+    consO : callSV fc (sv-var n) ≡ just out
+
+-- (the accumulator's symbol, decided)
+isVarM : ∀ n (m : Maybe SV) → Maybe (m ≡ just (sv-var n))
+isVarM n (just (sv-var k)) = by (Data.Nat._≟_ k n)
+  where
+    by : Dec (k ≡ n) → Maybe (just (sv-var k) ≡ just (sv-var n))
+    by (yes q) = just (cong (λ i → just (sv-var i)) q)
+    by (no _)  = nothing
+{-# CATCHALL #-}
+isVarM n m                 = nothing
 
 private
   got : ∀ {A : Set} (m : Maybe A) → Maybe (Σ A λ x → m ≡ just x)
   got (just x) = just (x , refl)
   got nothing  = nothing
 
-  isV2 : (m : Maybe SV) → Maybe (m ≡ just (sv-var 2))
-  isV2 (just (sv-var 2)) = just refl
-  {-# CATCHALL #-}
-  isV2 m                 = nothing
+-- ★ decided, the node call's form by `isOut` (no equality of normal forms is decided: each reader matches its own)
+pushReadAt? : ∀ {Γ E X g B} (ds : Defs Γ) (alg : Tm Γ E X (Fn many g B B)) (x : SV) (n : ℕ) {out : SV}
+            → ((m : Maybe SV) → Maybe (m ≡ just out)) → Maybe (PushReadAt ds alg x n out)
+pushReadAt? {E = E} ds alg x n isOut =
+  got (normal ds alg (envOf E) (sv-inl sv-unit)) >>= λ Z →
+  got (callL (proj₁ Z) (sv-var n)) >>= λ ZL →
+  isVarM n (callSV (proj₁ Z) (sv-var n)) >>= λ ZO →
+  got (normal ds alg (envOf E) (sv-inr x)) >>= λ C →
+  got (callL (proj₁ C) (sv-var n)) >>= λ CL →
+  isOut (callSV (proj₁ C) (sv-var n)) >>= λ CO →
+  just (record { fz = proj₁ Z ; zl = proj₁ ZL ; fc = proj₁ C ; cl = proj₁ CL
+               ; nilA = proj₂ Z ; nilL = proj₂ ZL ; nilO = ZO ; consA = proj₂ C ; consL = proj₂ CL ; consO = CO })
 
+-- ★ THE (LIST) PUSH READER: the cons closure's call the tail's at the push
+PushRead : ∀ {Γ E X g B} (ds : Defs Γ) (alg : Tm Γ E X (Fn many g B B)) → Set
+PushRead ds alg = PushReadAt ds alg (sv-pair (sv-var 0) (sv-var 1)) 2 (sv-app 1 (sv-in (sv-inr (sv-pair (sv-var 0) (sv-var 2)))))
+
+private
   isPush : (m : Maybe SV) → Maybe (m ≡ just (sv-app 1 (sv-in (sv-inr (sv-pair (sv-var 0) (sv-var 2))))))
   isPush (just (sv-app 1 (sv-in (sv-inr (sv-pair (sv-var 0) (sv-var 2)))))) = just refl
   {-# CATCHALL #-}
   isPush m                                                               = nothing
 
 pushRead? : ∀ {Γ E X g B} (ds : Defs Γ) (alg : Tm Γ E X (Fn many g B B)) → Maybe (PushRead ds alg)
-pushRead? {E = E} ds alg =
-  got (normal ds alg (envOf E) (sv-inl sv-unit)) >>= λ Z →
-  got (callL (proj₁ Z) (sv-var 2)) >>= λ ZL →
-  isV2 (callSV (proj₁ Z) (sv-var 2)) >>= λ ZO →
-  got (normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1)))) >>= λ C →
-  got (callL (proj₁ C) (sv-var 2)) >>= λ CL →
-  isPush (callSV (proj₁ C) (sv-var 2)) >>= λ CO →
-  just (record { fz = proj₁ Z ; zl = proj₁ ZL ; fc = proj₁ C ; cl = proj₁ CL
-               ; nilA = proj₂ Z ; nilL = proj₂ ZL ; nilO = ZO ; consA = proj₂ C ; consL = proj₂ CL ; consO = CO })
+pushRead? ds alg = pushReadAt? ds alg (sv-pair (sv-var 0) (sv-var 1)) 2 isPush
 
 -- ★ the accumulator read at a push reader: the build of the head and the accumulator
 accum-push : ∀ {Γ E X g b} {ds : Defs Γ} {alg : Tm Γ E X (Fn many g (μt (LIST b)) (μt (LIST b)))} (R : PushRead ds alg)
@@ -89,7 +105,7 @@ accum-push {E = E} {ds = ds} {alg = alg} R =
   trans (cong (λ m → m >>= λ z → APC >>= λ c → if isVar 2 z then RN c else nothing) APn)
         (cong (λ m → m >>= λ c → if isVar 2 (sv-var 2) then RN c else nothing) APc)
   where
-    open PushRead R
+    open PushReadAt R
     RN = readNode (1 ∷ []) (μt (LIST _)) 2
     APC = normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))) >>= λ f → callL f (sv-var 2) >>= λ _ → callSV f (sv-var 2)
     APn : (normal ds alg _ (sv-inl sv-unit) >>= λ f → callL f (sv-var 2) >>= λ _ → callSV f (sv-var 2)) ≡ just (sv-var 2)

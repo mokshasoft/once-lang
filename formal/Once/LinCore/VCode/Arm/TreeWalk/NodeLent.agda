@@ -67,8 +67,8 @@ module NL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (Kept; module Kept; brt-step; jump-eq; step+)
   open Once.LinCore.VCode.Arm.Recursion.Expr.EX fmt ans bw {FS} U ncty wordOf ldConst fr P using (plainE; OpC)
   open Once.LinCore.VCode.Arm.Recursion.Push.PP fmt ans bw {FS} U ncty wordOf ldConst fr P using (Stk; module Stk; Same; module Same; same-trans; stk-pop; out-pop; same-pop; pop-step)
-  open Once.LinCore.VCode.Arm.TreeWalk.Steps.TS fmt ans bw {FS} U ncty wordOf ldConst fr P using (stk-same)
-  open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (T; treeW; isNil; pushK; stkW; pzC; KidsAt; PzOut; module PzOut; pushes-run)
+  open Once.LinCore.VCode.Arm.TreeWalk.Steps.TS fmt ans bw {FS} U ncty wordOf ldConst fr P using (stk-same; steps-∘)
+  open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (T; treeW; isNil; tag-tree; pushK; stkW; pzC; KidsAt; PzOut; module PzOut; pushes-run)
   open Once.LinCore.VCode.Arm.TreeWalk.TermRun.TM fmt ans bw {FS} U ncty wordOf ldConst fr P using (OwnF)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; tr-+; tr-step; steps-+; res-at)
   open Once.LinCore.VCode.Arm.Monoid.Trace.T fmt ans bw {FS} U ncty wordOf ldConst fr P using (load-ok)
@@ -76,57 +76,8 @@ module NL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open TS {FS} U ncty wordOf ldConst fr P using (module Terms; module Out)
   open Lowering U ncty using (module TreeSumCode; module TreeNames; module TreeRead; cellOff; noLeaf)
 
-  -- the tag test of a tree's word: whether it is nil
-  tag-tree : ∀ θ (v : MV T) → tag-test (just (treeW θ v)) ≡ just (isNil v)
-  tag-tree θ (mmu i (minl _)) = refl
-  tag-tree θ (mmu i (minr _)) = refl
-
-  -- two runs, one after the other (over state variables: no machine step unfolded to compare them)
-  steps-∘ : ∀ a b (σ τ υ : VState) → stepsS P a σ ≡ τ → stepsS P b τ ≡ υ → stepsS P (a + b) σ ≡ υ
-  steps-∘ a b σ τ υ p q = trans (steps-+ a b σ) (trans (cong (stepsS P b) p) q)
-
   kept-same : ∀ {m m′} → Kept m m′ → Same m m′
   kept-same K = record { s-heap = Kept.k-heap K ; s-log = Kept.k-log K }
-
-  -- ★ THE POP BLOCK (`vpop x ⨾ brt x 3 [] 1 []`): the top word into `x`, to the end block at the null, to the node
-  -- block at a node
-  -- (the pop block at any head label `hL`: a walk at a base label, `TreeRead.D′`)
-  pop-runH : ∀ frm bl st x (endL hL : ℕ) (endC nodeC : VCode ℕ) → blockAt bl endL ≡ just (vblock [] endC) → blockAt bl hL ≡ just (vblock [] nodeC)
-          → ∀ (e : Env) m {a₀ M w rs z} → Stk a₀ M (w ∷ rs) m → tag-test (just w) ≡ just z
-          → (stepsS P 2 (vstate frm bl (vpop x ⨾ brt x endL [] hL []) e m st) ≡ vstate frm bl (if z then endC else nodeC) (set e x w) (popM m) st)
-            × Stk a₀ M rs (popM m) × Same m (popM m) × Tr 2 (vstate frm bl (vpop x ⨾ brt x endL [] hL []) e m st)
-  pop-runH frm bl st x endL hL endC nodeC b3 b1 e m {a₀} {M} {w} {rs} {z} S tz =
-    step+ 1 σ₀ σ₁ L (step+ 0 σ₁ σ₂ (trans (brt-step frm bl st x endL [] hL [] e₁ m₁ (set-hit e x w) tz (Stk.hlt S₁)) (jmp z)) refl)
-    , S₁ , same-pop m S
-    , tr-step (λ _ → Data.Unit.Base.tt) (subst (Tr 1) (sym L) (tr-step (λ _ → Data.Unit.Base.tt) (λ _ ())))
-    where
-      m₁ : Mem
-      m₁ = popM m
-      e₁ : Env
-      e₁ = set e x w
-      S₁ : Stk a₀ M rs m₁
-      S₁ = stk-pop m S
-      σ₀ σ₁ σ₂ : VState
-      σ₀ = vstate frm bl (vpop x ⨾ brt x endL [] hL []) e m st
-      σ₁ = vstate frm bl (brt x endL [] hL []) e₁ m₁ st
-      σ₂ = vstate frm bl (if z then endC else nodeC) e₁ m₁ st
-      L : stepS P σ₀ ≡ σ₁
-      L = trans (pop-step frm bl (brt x endL [] hL []) st x e m (Stk.hlt S)) (cong (λ v → vstate frm bl (brt x endL [] hL []) (set e x v) m₁ st) (out-pop m S))
-      jmp : ∀ b → (if b then jumpS σ₁ endL [] else jumpS σ₁ hL []) ≡ vstate frm bl (if b then endC else nodeC) e₁ m₁ st
-      jmp true  = jump-eq σ₁ endL [] b3 refl
-      jmp false = jump-eq σ₁ hL [] b1 refl
-
-  pop-runL : ∀ frm bl st x (endL : ℕ) (endC nodeC : VCode ℕ) → blockAt bl endL ≡ just (vblock [] endC) → blockAt bl 1 ≡ just (vblock [] nodeC)
-          → ∀ (e : Env) m {a₀ M w rs z} → Stk a₀ M (w ∷ rs) m → tag-test (just w) ≡ just z
-          → (stepsS P 2 (vstate frm bl (vpop x ⨾ brt x endL [] 1 []) e m st) ≡ vstate frm bl (if z then endC else nodeC) (set e x w) (popM m) st)
-            × Stk a₀ M rs (popM m) × Same m (popM m) × Tr 2 (vstate frm bl (vpop x ⨾ brt x endL [] 1 []) e m st)
-  pop-runL frm bl st x endL = pop-runH frm bl st x endL 1
-
-  pop-run : ∀ frm bl st x (endC nodeC : VCode ℕ) → blockAt bl 3 ≡ just (vblock [] endC) → blockAt bl 1 ≡ just (vblock [] nodeC)
-          → ∀ (e : Env) m {a₀ M w rs z} → Stk a₀ M (w ∷ rs) m → tag-test (just w) ≡ just z
-          → (stepsS P 2 (vstate frm bl (vpop x ⨾ brt x 3 [] 1 []) e m st) ≡ vstate frm bl (if z then endC else nodeC) (set e x w) (popM m) st)
-            × Stk a₀ M rs (popM m) × Same m (popM m) × Tr 2 (vstate frm bl (vpop x ⨾ brt x 3 [] 1 []) e m st)
-  pop-run frm bl st x = pop-runL frm bl st x 3
 
   module Node (lok : LitOK) (oV : OpC) (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp)
               (x wC p : ℕ) (qs : List ℕ) (add : Sig) (addA : isAdd add ≡ true) (n : ℕ) (ks : List ℕ) where

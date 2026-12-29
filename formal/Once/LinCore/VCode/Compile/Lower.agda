@@ -2531,18 +2531,32 @@ module Lowering (U : Univ)
         {-# CATCHALL #-}
         put r = nothing
 
-    step : Step → ℕ → Step′
-    step (word e)   fr = svCE e envW fr Data.Maybe.>>= take
+    -- (a built cell's block: in a walk that pushes, asked of the stack pointer — D833 option a, `vbumpt`: popped from
+    -- its list, else bumped below the stack pointer, the hand's `ALLOC2`; else the allocator's)
+    allocA : Bool → VIns ℕ
+    allocA pushed = if pushed then vbumpt m wA else valloc m wA
+
+    stepB : Bool → Step → ℕ → Step′
+    stepB pushed (word e)   fr = svCE e envW fr Data.Maybe.>>= take
       where
         take : List (VIns ℕ) × List ℕ × ℕ → Step′
         take (is , (v ∷ []) , fr′) = just (sinkS (loads [] (readsF e [])) is ++ vmov acc v ∷ [] , fr′)
         {-# CATCHALL #-}
         take r = nothing
-    step (build es) fr = fields [] 0 es fr Data.Maybe.>>= λ q → just (valloc m wA ∷ proj₁ q , proj₂ q)
+    stepB pushed (build es) fr = fields [] 0 es fr Data.Maybe.>>= λ q → just (allocA pushed ∷ proj₁ q , proj₂ q)
 
+    step : Step → ℕ → Step′
+    step = stepB false
+
+    -- (a step that builds a cell bumps)
+    builds : Step → Bool
+    builds (build es) = true
+    builds (word e)   = false
+
+    -- (a tree's walk pushes)
     stepM : Maybe Step → ℕ → Step′
     stepM nothing  fr = just ([] , fr)
-    stepM (just s) fr = step s fr
+    stepM (just s) fr = stepB true s fr
 
     -- (owned, a tree: the node freed as a chain of one block, `vfreec x x`: its link the list's head, the head the node —
     -- the hand's `FREE3`, the node in its own register; `listLent`, never owned, frees nothing)
@@ -2616,10 +2630,11 @@ module Lowering (U : Univ)
      -- a list: nothing waits (bench/cata/hand/list-foldl.s, list-rev.s)
      by : Maybe (ℕ × Maybe Step) → Maybe (VFun ℕ)
      by nothing = byR (reuse? (Accum.between ac))
-     -- a tree: the nodes still to visit pushed (bench/cata/hand/tree-flatten.s at CHAIN)
+     -- a tree: the nodes still to visit pushed (bench/cata/hand/tree-flatten.s at CHAIN); its cells asked of the stack
+     -- pointer, the frontier against the limit once, where the walk ends, if a step bumps (`vfits`, the lent copy's)
      by (just (first , before)) =
       stepM before (suc acc) Data.Maybe.>>= λ b →
-      step (Accum.between ac) (proj₂ b) Data.Maybe.>>= λ q →
+      stepB true (Accum.between ac) (proj₂ b) Data.Maybe.>>= λ q →
       just (mkFun (e-fn a) (ps ++ acc ∷ [])
         (brt x endL [] startL []
         , st (proj₂ q) (Data.List.map (vblock [])
@@ -2627,7 +2642,8 @@ module Lowering (U : Univ)
             ∷ seqI (proj₁ b) (vpush x ⨾ vld x x (cellOff wC first) ⨾ brt x popL [] nodeL [])
             ∷ (vpop x ⨾ brt x endL [] takeL [])
             ∷ seqI (proj₁ q) (vld t x (cellOff wC (Accum.second ac)) ⨾ freeN (vmov x t ⨾ brt x popL [] nodeL []))
-            ∷ ret (acc ∷ []) ∷ []))))
+            ∷ (if builds (Accum.between ac) Data.Bool.∨ Data.Maybe.maybe′ builds false before then vfits ⨾ ret (acc ∷ []) else ret (acc ∷ []))
+            ∷ []))))
 
   -- (every field one word: the recogniser's field `i` is then the cell's payload word `i`)
   fieldsN : LF → ℕ

@@ -56,7 +56,7 @@ open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (elems)
 open import Once.LinCore.VCode.Arm.Walk.CorePush fmt ans bw using (walk-push; elems-er; elemsE; revOnto; revOnto-map; revOnto-length; ∈-revOnto; all-revOnto; uniq-revOnto)
 open import Once.LinCore.VCode.Arm.Walk.Assign fmt ans bw using (assign; sel; sel-yes; sel-δ; occ; assign-map; assign-off; assign-in; assign-inj;
   nilId; occ-le1; nil-off; held-nil; off-held; ids-held; ids-length)
-open import Once.LinCore.VCode.Arm.Walk.CoverRev fmt bw using (PushRead; module PushRead)
+open import Once.LinCore.VCode.Arm.Walk.CoverRev fmt bw using (PushRead; module PushReadAt)
 open import Once.LinCore.VCode.Arm.Monoid.Segment fmt ans bw using (ids)
 import Once.LinCore.VCode.Arm.Walk.CoverRev
 import Once.LinCore.VCode.Arm.Monoid.Segment
@@ -104,7 +104,7 @@ module FR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         → PushRead ds′ alg → ∀ e v a n → WalkOut ds′ pa owns alg e v a n
   orunR {ds′ = ds′} {pa = pa} {alg = alg} R e v a n =
     Induction.SiteOut.wo (Induction.siteRun ds′ pa alg nilA nilL nilO consA consL consO refl tt e v a n)
-    where open PushRead R
+    where open PushReadAt R
 
   private
     ∷-inj : ∀ {A : Set} {a b : A} → a ∷ [] ≡ b ∷ [] → a ≡ b
@@ -128,10 +128,10 @@ module FR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                    (C : CovR ds′ alg)
                → WalkFnRunL ds′ pa alg (orunR (CovR.R C)) (nameA (idx p))
     walkFnRunR {ds′ = ds′} {b = b} {E = E} {g = g} {pa = pa} {alg = alg} p C
-               frm₀ bl₀ cK st₀ e₀ m₀ as c wsE xw wa θ e v a n eg vE vX vA CLv CLa OFF IA U1 hm =
+               frm₀ bl₀ cK st₀ e₀ m₀ as c wsE xw wa θ e v a n eg vE vX vA CLv CLa OFF IA _ U1 hm =
       N , mF , wR , RUN , LE , TR
       where
-        open PushRead (CovR.R C)
+        open PushReadAt (CovR.R C)
         xN = wsz E
         module K = CodeR b true xN
         acc = K.AW.acc

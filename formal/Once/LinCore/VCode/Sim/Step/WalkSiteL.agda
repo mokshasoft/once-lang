@@ -5,7 +5,8 @@
 -- Once.LinCore.VCode.Sim.Step.WalkSiteL — plan 0.159 arm 4 (rev): ★ AN ACCUMULATOR WALK'S CALL AT A LIST ANSWER.
 -- `Sim.Step.WalkSite`'s form, the answer a list's one word (`Sim.Step.SitePoint.SiteW.sw-mu`), its cells at a placement
 -- of the walk's own (`ListEnd`): the owned walk relinks the walked cells (`Lower.AccWalkCode.listReuse`), the lent one
--- allocates fresh ones (`listLent` at a `build` step). The walk's run (`WalkFnRunL`, `WalkFnRunBL`) ends with:
+-- allocates fresh ones (`listLent` at a `build` step); the walked value a list or a tree (`WalkFnRunG`, `walk-callG`:
+-- the owned tree walk frees its nodes). The walk's run (`WalkFnRunL`, `WalkFnRunBL`) ends with:
 --   * the answer's words at θ′, which moves only the answer's ids (each of them held once: the image's end, whose holds
 --     the site is given), is one-to-one on them, and puts each at a block of the old top's or past the old counter;
 --   * the allocator grown, the heap written at blocks of the old top's or past the old counter only (`Frm`).
@@ -40,7 +41,7 @@ open import Once.CCC.Machine.SavedFrames using (savedOf)
 
 module Once.LinCore.VCode.Sim.Step.WalkSiteL (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; Fn; many; owns; borrows; lentOn; shapeF; _⊗t_)
+open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF; LF∙; μt; Fn; many; owns; borrows; lentOn; shapeF; _⊗t_)
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.SourcePath using (SrcPath)
@@ -132,19 +133,20 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   InjV : (Id → ℕ) → ∀ {X} → MV X → Set
   InjV θ a = ∀ i j → 1 ≤ cnt a i → 1 ≤ cnt a j → 1 ≤ θ i → θ i ≡ θ j → i ≡ j
 
-  -- ★ THE OWNED LIST WALK'S RUN at the name `g`: called with the view's words, the list's word and the accumulator's
-  -- (its cells off the list's, one-to-one), it returns the answer's word, the list's cells relinked or freed
-  WalkFnRunL : ∀ {Γ′} (ds′ : Defs Γ′) {b₁ b₂ E g} (pa : SrcPath)
-                 (alg : Tm Γ′ E (LF∙ (LIST b₁) (Fn many g (μt (LIST b₂)) (μt (LIST b₂)))) (Fn many g (μt (LIST b₂)) (μt (LIST b₂))))
+  -- ★ THE OWNED WALK'S RUN at the name `g` (over a list or a tree, `G`: its cells `idsG v`, each `wG` words): called
+  -- with the view's words, the walked value's word and the accumulator's (its cells off the walked ones, one-to-one), it
+  -- returns the answer's word, the walked cells relinked or freed
+  WalkFnRunG : ∀ {Γ′} (ds′ : Defs Γ′) {G : LF} {b₂ E g} (wG : ℕ) (idsG : MV (μt G) → List Id) (pa : SrcPath)
+                 (alg : Tm Γ′ E (LF∙ G (Fn many g (μt (LIST b₂)) (μt (LIST b₂)))) (Fn many g (μt (LIST b₂)) (μt (LIST b₂))))
              → (∀ e v a n → WalkOut ds′ pa owns alg e v a n) → CanonicalName → Set
-  WalkFnRunL ds′ {b₁} {b₂} {E} pa alg orun g =
-    ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ as c wsE xw wa (θ : Id → ℕ) (e : MV E) (v : MV (μt (LIST b₁))) (a : MV (μt (LIST b₂))) n
+  WalkFnRunG ds′ {G} {b₂} {E} wG idsG pa alg orun g =
+    ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ as c wsE xw wa (θ : Id → ℕ) (e : MV E) (v : MV (μt G)) (a : MV (μt (LIST b₂))) n
     → gets e₀ as ≡ just (wsE ++ xw ∷ wa ∷ [])
     → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) e wsE
     → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) v (xw ∷ [])
     → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) a (wa ∷ [])
-    → Cells (wL b₁) (Mem.alloc m₀) (map (place θ) (ids v)) → Cells (wL b₂) (Mem.alloc m₀) (map (place θ) (ids a))
-    → Off θ a (map θ (ids v)) → InjV θ a
+    → Cells wG (Mem.alloc m₀) (map (place θ) (idsG v)) → Cells (wL b₂) (Mem.alloc m₀) (map (place θ) (ids a))
+    → Off θ a (map θ (idsG v)) → InjV θ a → Ctr (Mem.alloc m₀)
     → (∀ i → cnt (WalkOut.w (orun e v a n)) i ≤ 1)
     → LocState.halted (Mem.loc m₀) ≡ false
     → Σ ℕ λ N → Σ Mem λ m′ → Σ W λ wR → stepsS Pv N (vstate frm₀ bl₀ (vcall g as (c ∷ []) ⨾ cK) e₀ m₀ st₀)
@@ -152,14 +154,20 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          × ListEnd m₀ m′ θ (mpair v a) n (WalkOut.w (orun e v a n)) wR
          × Tr N (vstate frm₀ bl₀ (vcall g as (c ∷ []) ⨾ cK) e₀ m₀ st₀)
 
-  -- ★ THE LENT LIST WALK'S RUN: called with the list's and the view's words and the accumulator's, the allocator's
+  -- the owned list walk's: a list's cells
+  WalkFnRunL : ∀ {Γ′} (ds′ : Defs Γ′) {b₁ b₂ E g} (pa : SrcPath)
+                 (alg : Tm Γ′ E (LF∙ (LIST b₁) (Fn many g (μt (LIST b₂)) (μt (LIST b₂)))) (Fn many g (μt (LIST b₂)) (μt (LIST b₂))))
+             → (∀ e v a n → WalkOut ds′ pa owns alg e v a n) → CanonicalName → Set
+  WalkFnRunL ds′ {b₁} pa alg orun g = WalkFnRunG ds′ (wL b₁) ids pa alg orun g
+
+  -- ★ THE LENT WALK'S RUN (over a list or a tree, `G`, its answer a list): called with the walked value's and the view's words and the accumulator's, the allocator's
   -- counter past block 0 and every block from it free, it returns the answer's word, its new cells fresh
-  WalkFnRunBL : ∀ {Γ′} (ds′ : Defs Γ′) {b₁ b₂ E g} (pa : SrcPath) (p : lentOn ≡ true)
-                  (alg : Tm Γ′ (LF∙ (LIST b₁) (μt (LIST b₁)) ⊗t E) (LF∙ (shapeF (LIST b₁)) (Fn many g (μt (LIST b₂)) (μt (LIST b₂))))
+  WalkFnRunBL : ∀ {Γ′} (ds′ : Defs Γ′) {G : LF} {b₂ E g} (pa : SrcPath) (p : lentOn ≡ true)
+                  (alg : Tm Γ′ (LF∙ G (μt G) ⊗t E) (LF∙ (shapeF G) (Fn many g (μt (LIST b₂)) (μt (LIST b₂))))
                            (Fn many g (μt (LIST b₂)) (μt (LIST b₂))))
               → (∀ e v a n → WalkOut ds′ pa (borrows p) alg e v a n) → CanonicalName → Set
-  WalkFnRunBL ds′ {b₁} {b₂} {E} pa p alg orun g =
-    ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ as c wsv wa (θ : Id → ℕ) (ev : MV (μt (LIST b₁) ⊗t E)) (a : MV (μt (LIST b₂))) n
+  WalkFnRunBL ds′ {G} {b₂} {E} pa p alg orun g =
+    ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ as c wsv wa (θ : Id → ℕ) (ev : MV (μt G ⊗t E)) (a : MV (μt (LIST b₂))) n
     → gets e₀ as ≡ just (wsv ++ wa ∷ [])
     → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) ev wsv
     → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) a (wa ∷ [])
@@ -306,19 +314,22 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       inj i j (Data.Nat.Properties.≤-trans (Data.Nat.Properties.≤-trans p (Data.Nat.Properties.m≤n+m (cnt a i) (cnt v i))) (top-le es (mpair v a) os r inv i))
               (Data.Nat.Properties.≤-trans (Data.Nat.Properties.≤-trans q (Data.Nat.Properties.m≤n+m (cnt a j) (cnt v j))) (top-le es (mpair v a) os r inv j))
 
-  -- ★★ THE OWNED LIST SITE'S CALL
-  walk-callL : ∀ {Γ′} {ds′ : Defs Γ′} {b₁ b₂ E Es S U′ g} {pa : SrcPath}
-                 {alg : Tm Γ′ E (LF∙ (LIST b₁) (Fn many g (μt (LIST b₂)) (μt (LIST b₂)))) (Fn many g (μt (LIST b₂)) (μt (LIST b₂)))}
+  -- ★★ THE OWNED SITE'S CALL (over a list or a tree: its cells' facts `cellsG`, each held: `idsG-cnt`)
+  walk-callG : ∀ {Γ′} {ds′ : Defs Γ′} {G : LF} {b₂ E Es S U′ g} {pa : SrcPath} (wG : ℕ) (idsG : MV (μt G) → List Id)
+                 {alg : Tm Γ′ E (LF∙ G (Fn many g (μt (LIST b₂)) (μt (LIST b₂)))) (Fn many g (μt (LIST b₂)) (μt (LIST b₂)))}
                  {c : Codeᴵ (E ∷ Es ∣ μt (LIST b₂) ∷ S) U′} {r : Ret U′ T₀}
-                 {es : Slots (E ∷ Es)} {v : MV (μt (LIST b₁))} {a : MV (μt (LIST b₂))} {os : Stk S} {n σ hh}
+                 {es : Slots (E ∷ Es)} {v : MV (μt G)} {a : MV (μt (LIST b₂))} {os : Stk S} {n σ hh}
+             → (cellsG : ∀ {θ rd al} {v : MV (μt G)} {ws} (Lv : Id → ℕ) → (∀ i j → 1 ≤ Lv i → 1 ≤ Lv j → 1 ≤ θ i → θ i ≡ θ j → i ≡ j)
+                       → (∀ i → cnt v i ≤ Lv i) → (∀ i → Lv i ≤ 1) → VV (θ , rd , al) v ws → Cells wG al (map (place θ) (idsG v)))
+             → (idsG-cnt : ∀ (v : MV (μt G)) {i} → i ∈ idsG v → 1 ≤ cnt v i)
              → (orun : ∀ e v a n → WalkOut ds′ pa owns alg e v a n)
-             → (∀ (p : (bsig (just E) (μt (LIST b₁)) (Fn many g (μt (LIST b₂)) (μt (LIST b₂))) , kfold {at = pa} ds′ (LIST b₁) alg) ∈ allK U)
-                → WalkFnRunL ds′ pa alg orun (nameA (idx p)))
-             → is-just (accFn₀ (kfold {at = pa} ds′ (LIST b₁) alg)) ≡ true
+             → (∀ (p : (bsig (just E) (μt G) (Fn many g (μt (LIST b₂)) (μt (LIST b₂))) , kfold {at = pa} ds′ G alg) ∈ allK U)
+                → WalkFnRunG ds′ wG idsG pa alg orun (nameA (idx p)))
+             → is-just (accFn₀ (kfold {at = pa} ds′ G alg)) ≡ true
              → (V : VRelated (compᴵ ds′ (site pa owns alg) c) r (es ∥ mpair v a ∷ˢ os) n σ)
-             → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh
+             → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh → FrameOK σ
              → WalkCall V c r es os (WalkOut.w (orun (see es) v a n))
-  walk-callL {c = k} {r = r} {es = es} {v = v} {a = a} {os = os} {n = n} {σ = σ} {hh = hh} orun fn ej V inv inj n″ inv″ =
+  walk-callG wG idsG {c = k} {r = r} {es = es} {v = v} {a = a} {os = os} {n = n} {σ = σ} {hh = hh} cellsG idsG-cnt orun fn ej V inv inj fok n″ inv″ =
     case CR of λ where
       (N , m′ , wR , RUN , LE , T) → list-call V AS inv inj (WalkOut.w (orun (see es) v a n)) n″ inv″ N m′ wR RUN LE T
     where
@@ -338,26 +349,40 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       gA : gets (VState.env σ) (aE ++ aV) ≡ just (wsE ++ xw ∷ wa ∷ [])
       gA = gets-++⁺ (VState.env σ) aE aV (proj₁ (proj₂ argE))
              (trans (proj₁ (proj₂ argV)) (cong just (trans (proj₁ (proj₂ (proj₂ SPL))) (cong₂ _++_ (proj₂ XW) (proj₂ AW)))))
-      CL = cells-of hh inj (λ i → Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (cnt v i) (cnt a i)) (top-le es (mpair v a) os r inv i))
+      CL = cellsG hh inj (λ i → Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (cnt v i) (cnt a i)) (top-le es (mpair v a) os r inv i))
              (InvH.i-le1 inv) vvV
       CLA = cells-of hh inj (λ i → Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n+m (cnt a i) (cnt v i)) (top-le es (mpair v a) os r inv i))
               (InvH.i-le1 inv) vvA
-      OFA : Off θ a (map θ (ids v))
+      OFA : Off θ a (map θ (idsG v))
       OFA i p pos = Data.List.Relation.Unary.All.Properties.map⁺
-                      (Data.List.Relation.Unary.All.tabulate (λ {k′} m e → apart es v a os r inv inj i k′ p (ids-cnt v m) pos e))
+                      (Data.List.Relation.Unary.All.tabulate (λ {k′} m e → apart es v a os r inv inj i k′ p (idsG-cnt v m) pos e))
       CR = fn κ∈ (VState.frame σ) (VState.blocks σ) cK (VState.stack σ) (VState.env σ) (VState.vmem σ) (aE ++ aV) cc
-             wsE xw wa θ (see es) v a n gA (proj₂ (proj₂ argE)) vvV vvA CL CLA OFA (injA es v a os r inv inj) (once inv″) (VRelated.v-run V)
+             wsE xw wa θ (see es) v a n gA (proj₂ (proj₂ argE)) vvV vvA CL CLA OFA (injA es v a os r inv inj) (proj₁ fok) (once inv″) (VRelated.v-run V)
+
+  -- the owned list site's: a list's cells
+  walk-callL : ∀ {Γ′} {ds′ : Defs Γ′} {b₁ b₂ E Es S U′ g} {pa : SrcPath}
+                 {alg : Tm Γ′ E (LF∙ (LIST b₁) (Fn many g (μt (LIST b₂)) (μt (LIST b₂)))) (Fn many g (μt (LIST b₂)) (μt (LIST b₂)))}
+                 {c : Codeᴵ (E ∷ Es ∣ μt (LIST b₂) ∷ S) U′} {r : Ret U′ T₀}
+                 {es : Slots (E ∷ Es)} {v : MV (μt (LIST b₁))} {a : MV (μt (LIST b₂))} {os : Stk S} {n σ hh}
+             → (orun : ∀ e v a n → WalkOut ds′ pa owns alg e v a n)
+             → (∀ (p : (bsig (just E) (μt (LIST b₁)) (Fn many g (μt (LIST b₂)) (μt (LIST b₂))) , kfold {at = pa} ds′ (LIST b₁) alg) ∈ allK U)
+                → WalkFnRunL ds′ pa alg orun (nameA (idx p)))
+             → is-just (accFn₀ (kfold {at = pa} ds′ (LIST b₁) alg)) ≡ true
+             → (V : VRelated (compᴵ ds′ (site pa owns alg) c) r (es ∥ mpair v a ∷ˢ os) n σ)
+             → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh → FrameOK σ
+             → WalkCall V c r es os (WalkOut.w (orun (see es) v a n))
+  walk-callL {b₁ = b₁} orun fn ej V inv inj fok = walk-callG (wL b₁) ids cells-of ids-cnt orun fn ej V inv inj fok
 
   -- ★★ THE LENT LIST SITE'S CALL (the frame's counter in order: what an allocation takes)
-  walk-callBL : ∀ {Γ′} {ds′ : Defs Γ′} {b₁ b₂ E Es S U′ g} {pa : SrcPath} {p : lentOn ≡ true}
-                  {alg : Tm Γ′ (LF∙ (LIST b₁) (μt (LIST b₁)) ⊗t E) (LF∙ (shapeF (LIST b₁)) (Fn many g (μt (LIST b₂)) (μt (LIST b₂))))
+  walk-callBL : ∀ {Γ′} {ds′ : Defs Γ′} {G : LF} {b₂ E Es S U′ g} {pa : SrcPath} {p : lentOn ≡ true}
+                  {alg : Tm Γ′ (LF∙ G (μt G) ⊗t E) (LF∙ (shapeF G) (Fn many g (μt (LIST b₂)) (μt (LIST b₂))))
                            (Fn many g (μt (LIST b₂)) (μt (LIST b₂)))}
-                  {c : Codeᴵ ((μt (LIST b₁) ⊗t E) ∷ Es ∣ μt (LIST b₂) ∷ S) U′} {r : Ret U′ T₀}
-                  {es : Slots ((μt (LIST b₁) ⊗t E) ∷ Es)} {v : MV One} {a : MV (μt (LIST b₂))} {os : Stk S} {n σ hh}
+                  {c : Codeᴵ ((μt G ⊗t E) ∷ Es ∣ μt (LIST b₂) ∷ S) U′} {r : Ret U′ T₀}
+                  {es : Slots ((μt G ⊗t E) ∷ Es)} {v : MV One} {a : MV (μt (LIST b₂))} {os : Stk S} {n σ hh}
               → (orun : ∀ e v a n → WalkOut ds′ pa (borrows p) alg e v a n)
-              → (∀ (q : (bsig (just (μt (LIST b₁) ⊗t E)) One (Fn many g (μt (LIST b₂)) (μt (LIST b₂))) , kbfold {at = pa} ds′ (LIST b₁) p alg) ∈ allK U)
+              → (∀ (q : (bsig (just (μt G ⊗t E)) One (Fn many g (μt (LIST b₂)) (μt (LIST b₂))) , kbfold {at = pa} ds′ G p alg) ∈ allK U)
                  → WalkFnRunBL ds′ pa p alg orun (nameA (idx q)))
-              → is-just (accFn₀ (kbfold {at = pa} ds′ (LIST b₁) p alg)) ≡ true
+              → is-just (accFn₀ (kbfold {at = pa} ds′ G p alg)) ≡ true
               → (V : VRelated (compᴵ ds′ (site pa (borrows p) alg) c) r (es ∥ mpair v a ∷ˢ os) n σ)
               → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh → FrameOK σ
               → WalkCall V c r es os (WalkOut.w (orun (see es) v a n))

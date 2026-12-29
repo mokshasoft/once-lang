@@ -54,6 +54,8 @@ open import Once.LinCore.VCode.Arm.Walk.Read fmt using (ListRead; module ListRea
 import Once.LinCore.VCode.Arm.Recursion.Expr
 open import Once.LinCore.VCode.Arm.Walk.CoverRev fmt bw using (pushRead?)
 import Once.LinCore.VCode.Arm.Walk.CoverRev
+open import Once.LinCore.VCode.Arm.Walk.CoverTree fmt bw using (TREE; pushReadT?)
+import Once.LinCore.VCode.Arm.Walk.CoverTree
 
 module CF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) where
@@ -178,6 +180,14 @@ module CF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     cov-rb : ∀ {Γ′} {ds′ : Defs Γ′} {b E g} {pa : SrcPath} {p : lentOn ≡ true}
                {alg : Tm Γ′ (LF∙ (LIST b) (μt (LIST b)) ⊗t E) (LF∙ (shapeF (LIST b)) (Fn many g (μt (LIST b)) (μt (LIST b)))) (Fn many g (μt (LIST b)) (μt (LIST b)))}
            → CovR ds′ alg → CovK (kbfold {at = pa} ds′ (LIST b) p alg)
+    -- (plan 0.159, flatten) a tree's owned fold into an `Int`-list function, its node the push, each node freed
+    cov-t : ∀ {Γ′} {ds′ : Defs Γ′} {E g} {pa : SrcPath}
+              {alg : Tm Γ′ E (LF∙ (TREE int) (Fn many g (μt (LIST int)) (μt (LIST int)))) (Fn many g (μt (LIST int)) (μt (LIST int)))}
+          → Once.LinCore.VCode.Arm.Walk.CoverTree.CT.CovT fmt bw U ncty ds′ alg → CovK (kfold {at = pa} ds′ (TREE int) alg)
+    -- (plan 0.159, flatten) a tree's lent fold into an `Int`-list function, its node the push (`CoverTree.CT.CovT`)
+    cov-tb : ∀ {Γ′} {ds′ : Defs Γ′} {E g} {pa : SrcPath} {p : lentOn ≡ true}
+               {alg : Tm Γ′ (LF∙ (TREE int) (μt (TREE int)) ⊗t E) (LF∙ (shapeF (TREE int)) (Fn many g (μt (LIST int)) (μt (LIST int)))) (Fn many g (μt (LIST int)) (μt (LIST int)))}
+           → Once.LinCore.VCode.Arm.Walk.CoverTree.CT.CovT fmt bw U ncty ds′ alg → CovK (kbfold {at = pa} ds′ (TREE int) p alg)
 
   -- ★ a key is covered: it has no entry, or it is a covered walk
   Cov : AKey → Set
@@ -226,6 +236,10 @@ module CF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     pushRead? ds′ alg >>= λ R → just (cov-r (record { R = R }))
   covK? (kbfold ds′ (Kone ⊕f (Kb int ⊗f Idf)) {E} {Fn many g (μt (Kone ⊕f (Kb int ⊗f Idf))) (μt (Kone ⊕f (Kb int ⊗f Idf)))} p alg) =
     pushRead? ds′ alg >>= λ R → just (cov-rb (record { R = R }))
+  covK? (kfold ds′ (Kone ⊕f (Idf ⊗f (Kb int ⊗f Idf))) {E} {Fn many g (μt (Kone ⊕f (Kb int ⊗f Idf))) (μt (Kone ⊕f (Kb int ⊗f Idf)))} alg) =
+    pushReadT? ds′ alg >>= λ R → just (cov-t (record { R = R }))
+  covK? (kbfold ds′ (Kone ⊕f (Idf ⊗f (Kb int ⊗f Idf))) {E} {Fn many g (μt (Kone ⊕f (Kb int ⊗f Idf))) (μt (Kone ⊕f (Kb int ⊗f Idf)))} p alg) =
+    pushReadT? ds′ alg >>= λ R → just (cov-tb (record { R = R }))
   {-# CATCHALL #-}
   covK? κ = nothing
 

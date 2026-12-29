@@ -189,6 +189,11 @@ module LL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   alK-freed []       a x = refl
   alK-freed (h ∷ hs) a x = alK-freed hs _ x
 
+  -- (the allocator bumped, its freed blocks as they were: the stack's record update (`Stk.al`) is `alK` itself)
+  alK-upd : ∀ hs a → record (alK hs a) { freed = AllocState.freed a } ≡ alK hs a
+  alK-upd []       a = refl
+  alK-upd (h ∷ hs) a = alK-upd hs _
+
   alK-size : ∀ hs a x → x < AllocState.next-heap-ref a → AllocState.block-size (alK hs a) x ≡ AllocState.block-size a x
   alK-size []       a x lt = refl
   alK-size (h ∷ hs) a x lt =

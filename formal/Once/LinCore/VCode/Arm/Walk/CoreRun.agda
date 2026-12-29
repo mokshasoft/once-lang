@@ -272,10 +272,24 @@ nodeSyms {b₁} x = (0 , (b₁ , x)) ∷ []
 stepSyms : ∀ {b₁ b} → ⟦ b₁ ⟧b → ⟦ b ⟧b → Syms
 stepSyms {b₁} {b} x h = (0 , (b₁ , x)) ∷ (2 , (b , h)) ∷ []
 
+-- ★ A WALK'S CHAIN over a step `St`: from `a`, over `xs`, it ends at `w` (erased), each step `St`'s on the one before
+-- (a list's walk, `WalkR`; a tree's, its words in the order the walk takes them, `Arm.Walk.CoreRunT`)
+data WalkS {X : Set} {B : LTy} (St : X → ⟦ B ⟧ → MV B → Set) : List X → ⟦ B ⟧ → ⟦ B ⟧ → Set where
+  wr-nil  : ∀ {a} → WalkS St [] a a
+  wr-cons : ∀ {x xs a w} {v′ : MV B} → St x a v′ → WalkS St xs (er v′) w → WalkS St (x ∷ xs) a w
+
+-- (one chain, then another)
+walkS-++ : ∀ {X B} {St : X → ⟦ B ⟧ → MV B → Set} {xs ys : List X} {a m w} → WalkS St xs a m → WalkS St ys m w → WalkS St (xs ++ ys) a w
+walkS-++ wr-nil q = q
+walkS-++ (wr-cons s r) q = wr-cons s (walkS-++ r q)
+
+-- the list walk's step: `between`'s, at the node's word and the accumulator
+StepL : SV → ∀ {b₁ : Base} {B : LTy} → ⟦ b₁ ⟧b → ⟦ B ⟧ → MV B → Set
+StepL bx {b₁} {B} x a v′ = Mt (σA (nodeSyms x) B a) bx B v′
+
 -- ★ from `a`, over the words `xs`, the walk ends at `w` (erased): each step `between`'s
-data WalkR (bx : SV) {b₁ : Base} {B : LTy} : List ⟦ b₁ ⟧b → ⟦ B ⟧ → ⟦ B ⟧ → Set where
-  wr-nil  : ∀ {a} → WalkR bx {b₁} {B} [] a a
-  wr-cons : ∀ {x xs a w} {v′ : MV B} → Mt (σA (nodeSyms x) B a) bx B v′ → WalkR bx {b₁} {B} xs (er v′) w → WalkR bx {b₁} {B} (x ∷ xs) a w
+WalkR : (bx : SV) {b₁ : Base} {B : LTy} → List ⟦ b₁ ⟧b → ⟦ B ⟧ → ⟦ B ⟧ → Set
+WalkR bx {b₁} {B} = WalkS {⟦ b₁ ⟧b} {B} (StepL bx {b₁} {B})
 
 -- (at a word accumulator, the step's symbols are the word walk's)
 σA-word : ∀ {b₁ b} (x : ⟦ b₁ ⟧b) (h : ⟦ b ⟧b) → σA (nodeSyms x) (Bt b) h ⊆ₐ σS (stepSyms x h)
@@ -283,11 +297,14 @@ data WalkR (bx : SV) {b₁ : Base} {B : LTy} : List ⟦ b₁ ⟧b → ⟦ B ⟧ 
 σA-word x h (inj₁ (n , bh , there () , a))
 σA-word {b = b} x h {A = Bt .b} (inj₂ (refl , acc)) = 0 , (b , h) , there (here refl) , refl
 
--- ★ a closure's calls, on any copy and accumulator, owned and lent, end where the walk over `xs` does
+-- ★ a closure's calls, on any copy and accumulator, owned and lent, end where the chain over `xs` does
+CallsS : {X : Set} {B : LTy} (St : X → ⟦ B ⟧ → MV B → Set) (g : Gr) → List X → MV (Fn many g B B) → Set
+CallsS {B = B} St g xs ft = ∀ {fv} → fv ~ ft → ∀ (a : MV B)
+  → (∀ {Γ} {ds : Defs Γ} {E} (e : MV E) n → COut ds (levω {g = g}) e (mpair fv a) n (λ w → WalkS St xs (er a) (er w)))
+  × (∀ {Γ} {ds : Defs Γ} n → COut ds (bev {g = g}) fv a n (λ w → WalkS St xs (er a) (er w)))
+
 Calls : (bx : SV) {b₁ : Base} {B : LTy} (g : Gr) → List ⟦ b₁ ⟧b → MV (Fn many g B B) → Set
-Calls bx {b₁} {B} g xs ft = ∀ {fv} → fv ~ ft → ∀ (a : MV B)
-  → (∀ {Γ} {ds : Defs Γ} {E} (e : MV E) n → COut ds (levω {g = g}) e (mpair fv a) n (λ w → WalkR bx {b₁} {B} xs (er a) (er w)))
-  × (∀ {Γ} {ds : Defs Γ} n → COut ds (bev {g = g}) fv a n (λ w → WalkR bx {b₁} {B} xs (er a) (er w)))
+Calls bx {b₁} {B} g = CallsS (StepL bx {b₁} {B}) g
 
 -- ★ the tail's symbol called: its closure's calls
 appsW : ∀ {bx b₁ B g xs} {ft : MV (Fn many g B B)} (ss : Syms) B′ → NotFn B′ → (a₀ : ⟦ B′ ⟧) → Calls bx {b₁} {B} g xs ft → Apps (σW ss B′ a₀ ft)
