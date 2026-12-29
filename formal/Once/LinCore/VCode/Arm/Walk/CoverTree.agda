@@ -18,6 +18,7 @@
 open import Data.Nat using (ℕ; suc; _+_)
 open import Data.List using (List; []; _∷_; _++_; upTo)
 open import Data.Maybe.Base using (Maybe; just; nothing; _>>=_)
+import Data.Maybe
 open import Data.Product.Base using (_,_)
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong)
@@ -125,3 +126,13 @@ module CT (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
         → accFn₀ (kbfold {at = pa} ds′ (TREE int) p alg) ≡ CodeT.walkT false (wsz E) (wsz E ∷ upTo (wsz E))
   accTB {E = E} {g} C =
     cong (accOf (nameA 0) false (wsz E) (wsz E ∷ upTo (wsz E)) (TREE int) (Fn many g (μt (LIST int)) (μt (LIST int)))) (accum-pushT (CovT.R C))
+
+  -- ★ the lent walk's function, by computation (`CodeR.walkRB`'s place: the code's `just`, its blocks read by `refl`)
+  walkTB : ℕ → VFun ℕ
+  walkTB xN = Data.Maybe.from-just (CodeT.walkT false xN (xN ∷ upTo xN))
+
+  accTB′ : ∀ {Γ′} {ds′ : Defs Γ′} {E g} {pa : SrcPath} {p : lentOn ≡ true}
+             {alg : Tm Γ′ (LF∙ (TREE int) (μt (TREE int)) ⊗t E) (LF∙ (shapeF (TREE int)) (Fn many g (μt (LIST int)) (μt (LIST int)))) (Fn many g (μt (LIST int)) (μt (LIST int)))}
+             (C : CovT ds′ alg)
+         → accFn₀ (kbfold {at = pa} ds′ (TREE int) p alg) ≡ just (walkTB (wsz E))
+  accTB′ {ds′ = ds′} {E = E} {g = g} {pa = pa} {p = p} {alg = alg} C = accTB {ds′ = ds′} {E = E} {g = g} {pa = pa} {p = p} {alg = alg} C
