@@ -119,7 +119,7 @@ module FRC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     fnRunCopy {G} C nA j plW fF frm₀ bl₀ cK st₀ e₀ m₀ as c wl θ v n eg vT CT hm =
       Once.LinCore.VCode.Arm.TreeWrite.CopyRunAt.CRA.At.runAt fmt ans bw {FS} ds f ldConst fr wordOf Pv lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀})
         CB M nmt nA j plW fF frm₀ bl₀ cK st₀ e₀ m₀ as c wl [] θ VI.θ° c′ c′ n
-        (trans eg (cong just (sym (Data.List.Properties.++-identityʳ wl)))) VI.vT° CT (λ i → refl) U1 VI.ρθ hm ANS
+        (trans eg (cong just (sym (Data.List.Properties.++-identityʳ wl)))) VI.vT° CT (λ i → refl) U1 hm ANS
       where
         CB = CovCopy.cp C
         R = CR.CovCp.rd CB

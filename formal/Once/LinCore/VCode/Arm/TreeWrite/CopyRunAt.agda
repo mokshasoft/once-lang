@@ -54,7 +54,7 @@ open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum fmt ans bw using (wCT)
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
 open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs)
 open import Once.LinCore.VCode.Arm.TreeWrite.MapSem fmt ans bw using (noAns)
-open import Once.LinCore.VCode.Arm.TreeWrite.RenTree fmt ans bw using (ρOf; ρ-map2; ρ-off; occ-++; module RN; module RT)
+open import Once.LinCore.VCode.Arm.TreeWrite.RenTree fmt ans bw using (ρOf; ρ-map2; occ-++; module RN; module RT)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyOrder fmt ans bw using (module CO)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyMeaning fmt ans bw using (module CMap)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyNode fmt ans bw using (module CN)
@@ -131,8 +131,6 @@ module CRA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     θ° i = θ (ρ i)
     vT° : VV (θ° , hp , al) v° wl
     vT° = vv-renρ ρ v° (subst (λ u → VV (θ , hp , al) u wl) (sym REN) vT)
-    ρθ : ∀ i → cnt w i ≡ 0 → θ° i ≡ θ i
-    ρθ i z = cong θ (ρ-off (tids v° ++ nids v°) (tids v ++ nids v) i (trans (occ-++ i (tids v°) (nids v°)) (trans (sym (cnt-tree v° i)) (trans (CNT i) z))))
 
   -- ★★ THE COPY FUNCTION'S RUN at its name, over a view and a core
   module At (lok : LitOK) (oV : OpC) {G : LF} {xN : ℕ} (CB : CR.CovCp U ncty G xN) {E′} {e : MV E′}
@@ -159,15 +157,15 @@ module CRA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           → gets e₀ as ≡ just (wl ++ we)
           → VV (θ° , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) v° wl
           → Ctr (Mem.alloc m₀)
-          → (∀ i → cnt v° i ≡ cnt w i) → (∀ i → cnt w i ≤ 1) → (∀ i → cnt w i ≡ 0 → θ° i ≡ θ i)
+          → (∀ i → cnt v° i ≡ cnt w i) → (∀ i → cnt w i ≤ 1)
           → LocState.halted (Mem.loc m₀) ≡ false
           → ansOf (v° , n) ≡ w
           → Σ ℕ λ N → Σ Mem λ m′ → Σ W λ wR → stepsS Pv N (vstate frm₀ bl₀ (vcall (nameOf j) as (c ∷ []) ⨾ cK) e₀ m₀ st₀)
                ≡ vstate frm₀ bl₀ cK (set e₀ c wR) m′ st₀
                × ListEnd m₀ m′ θ mone n w wR
                × Tr N (vstate frm₀ bl₀ (vcall (nameOf j) as (c ∷ []) ⨾ cK) e₀ m₀ st₀)
-    runAt frm₀ bl₀ cK st₀ e₀ m₀ as c wl we θ θ° v° w n eg vT° CT CNT U1 ρθ hm ANS =
-      listEnd CALL ANS keep injW plc
+    runAt frm₀ bl₀ cK st₀ e₀ m₀ as c wl we θ θ° v° w n eg vT° CT CNT U1 hm ANS =
+      listEnd CALL ANS injW plc
       where
         hp₀ = LocState.heapMem (Mem.loc m₀)
         al₀ = Mem.alloc m₀
@@ -187,9 +185,9 @@ module CRA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         module OR = CO.Ord {FS} U ncty wordOf ldConst fr Pv (FN.SC stF) θ° hp₀ al₀ csK kc (λ _ _ _ → refl)
         φ = OR.K.φOf θ° nx (v° , n)
 
-        open Place fG θ θ° φ v° w nx k TV° CNT U1 ρθ
+        open Place fG θ θ° φ v° w nx k TV° (λ i → subst (_≤ 1) (sym (CNT i)) (U1 i)) (λ i h → subst (1 ≤_) (sym (CNT i)) h)
                (OR.φ-off θ° nx (v° , n)) (OR.φ-in θ° nx (v° , n)) (OR.φ-inj θ° nx (v° , n))
-          using (U1°; φ0; φ1; keep; injW; plc)
+          using (U1°; φ0; φ1; injW; plc)
 
         -- ★ what the copy's writes mean
         alF = bumpN wC k al₀

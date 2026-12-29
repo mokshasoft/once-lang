@@ -6,7 +6,9 @@
 -- LIST WALK'S END (`WalkSiteL.WSL.ListEnd`): the answer's placement from the copies' order's facts (`Place`: the
 -- walk's ids at the copies' blocks, every other id where the caller has it), and the call's result (`CopyCallEnd.CCE.Res`)
 -- at an answer equal to `w` the end of a walk to `w` (`listEnd`: the copies written, the allocator bumped a cell a
--- node, grown). Stated over any answer, placement and call: `FnRunMapB` gives them at its view.
+-- node, grown; the end's placement the copies' at the answer's ids, the caller's elsewhere, `pick`). Stated over any
+-- answer, view, placement and call: the lent map's, the copy's and the lent prune's (whose view has ids the answer has
+-- not: its cut subtrees') give them.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -51,6 +53,7 @@ import Once.LinCore.VCode.Arm.Recursion.KidCells
 import Once.LinCore.Words
 import Once.LinCore.VCode.Trace.Residue
 import Once.LinCore.VCode.Sim.Words
+import Once.LinCore.VCode.Sim.WordsExt
 import Once.LinCore.VCode.Sim.Step.WalkSiteL
 import Once.LinCore.VCode.Sim.FreeKeepsWords
 import Once.LinCore.VCode.Sim.AllocKeepsWords
@@ -70,6 +73,7 @@ module CLE {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Rel {FS} U wordOf using (W)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr)
   open Once.LinCore.VCode.Sim.Words.VRelW fmt ans bw {FS} U wordOf using (VV)
+  open Once.LinCore.VCode.Sim.WordsExt.VE fmt ans bw {FS} U wordOf using (vv-ext)
   open Once.LinCore.VCode.Sim.Step.WalkSiteL.WSL fmt ans bw {FS} ds f ldConst fr wordOf Pv using (ListEnd; OldOrNew; nxt)
   open Once.LinCore.VCode.Sim.FreeKeepsWords.F fmt ans bw {FS} U wordOf using (Frm)
   open Once.LinCore.VCode.Sim.AllocKeepsWords.F fmt ans bw {FS} U wordOf using (Grow)
@@ -92,8 +96,7 @@ module CLE {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- where the caller has it
   module Place {G : LF} (fG : Flat G) (θ θ° φ : Id → ℕ) (v° w : MV (μt (Kone ⊕f G))) (nx k : ℕ) {hp al ws}
                (tv : VV (θ° , hp , al) v° ws)
-               (CNT : ∀ i → cnt v° i ≡ cnt w i) (U1 : ∀ i → cnt w i ≤ 1)
-               (ρθ : ∀ i → cnt w i ≡ 0 → θ° i ≡ θ i)
+               (U1v : ∀ i → cnt v° i ≤ 1) (SUB : ∀ i → 1 ≤ cnt w i → 1 ≤ cnt v° i)
                (φoff : ∀ i → occ i (TCs.cs fG v°) ≡ 0 → φ i ≡ θ° i)
                (φin : ∀ i → 1 ≤ occ i (TCs.cs fG v°) → φ i ∈ rng nx k)
                (φinj : ∀ i i′ → 1 ≤ occ i (TCs.cs fG v°) → 1 ≤ occ i′ (TCs.cs fG v°) → φ i ≡ φ i′ → i ≡ i′) where
@@ -109,7 +112,7 @@ module CLE {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (occ i (tids v°)) (occ i (nids v°))) (Data.Nat.Properties.≤-reflexive (sym (cnt-tree v° i))))
 
     U1° : ∀ i → occ i (cs v°) ≤ 1
-    U1° i = Data.Nat.Properties.≤-trans (occ-le i) (subst (_≤ 1) (sym (CNT i)) (U1 i))
+    U1° i = Data.Nat.Properties.≤-trans (occ-le i) (U1v i)
 
     -- (a node's copy: its block at least one)
     pos : ∀ i → 1 ≤ occ i (cs v°) → 1 ≤ θ° i
@@ -136,11 +139,8 @@ module CLE {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         by zero    o = ⊥-elim (one≰0 (subst (1 ≤_) o (subst (λ l → 1 ≤ occ i l) (sym CS)
                          (in-occ (tids v°)
                            (Once.LinCore.VCode.Arm.Recursion.KidCells.KC.cnt-tids fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG tv i
-                             (subst (1 ≤_) (sym (CNT i)) hi) (subst (1 ≤_) (φoff i o) q))))))
+                             (SUB i hi) (subst (1 ≤_) (φoff i o) q))))))
         by (suc m) o = subst (1 ≤_) (sym o) (s≤s z≤n)
-
-    keep : ∀ i → cnt w i ≡ 0 → φ i ≡ θ i
-    keep i z = trans (φoff i (Data.Nat.Properties.n≤0⇒n≡0 (subst (occ i (cs v°) ≤_) (trans (CNT i) z) (occ-le i)))) (ρθ i z)
 
     injW : ∀ i i′ → 1 ≤ cnt w i → 1 ≤ cnt w i′ → 1 ≤ φ i → φ i ≡ φ i′ → i ≡ i′
     injW i i′ hi hj q e′ = φinj i i′ (occ-pos i hi q) (occ-pos i′ hj (subst (1 ≤_) e′ q)) e′
@@ -148,23 +148,32 @@ module CLE {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     plc : ∀ i → 1 ≤ cnt w i → 1 ≤ φ i → OldOrNew θ mone nx (φ i)
     plc i hi q = inj₂ (proj₁ (rng-in nx k (φin i (occ-pos i hi q))))
 
+  -- ★ the end's placement: the copies' at the answer's ids, the caller's elsewhere
+  pick : ℕ → ℕ → ℕ → ℕ
+  pick zero    a b = a
+  pick (suc _) a b = b
+
+  pick-at : ∀ m a b → 1 ≤ m → pick m a b ≡ b
+  pick-at (suc m) a b _ = refl
+
   -- ★★ the call's result, its answer `w`: the end of a walk to `w`
   listEnd : ∀ {G} {frm₀ bl₀ cK st₀ e₀ m₀ g as c} {θ φ : Id → ℕ} {n} {a w : MV (μt (Kone ⊕f G))} {wC k : ℕ} {xw : W}
             (R : Res frm₀ bl₀ cK st₀ e₀ m₀ g as c xw wC k (λ h → VV (φ , h , bumpN wC k (Mem.alloc m₀)) a (xw ∷ [])))
           → a ≡ w
-          → (∀ i → cnt w i ≡ 0 → φ i ≡ θ i)
           → (∀ i i′ → 1 ≤ cnt w i → 1 ≤ cnt w i′ → 1 ≤ φ i → φ i ≡ φ i′ → i ≡ i′)
           → (∀ i → 1 ≤ cnt w i → 1 ≤ φ i → OldOrNew θ mone (nxt m₀) (φ i))
           → Σ ℕ λ N → Σ Mem λ m′ → Σ W λ wR → stepsS Pv N (vstate frm₀ bl₀ (vcall g as (c ∷ []) ⨾ cK) e₀ m₀ st₀)
               ≡ vstate frm₀ bl₀ cK (set e₀ c wR) m′ st₀
               × ListEnd m₀ m′ θ mone n w wR
               × Tr N (vstate frm₀ bl₀ (vcall g as (c ∷ []) ⨾ cK) e₀ m₀ st₀)
-  listEnd {m₀ = m₀} {θ = θ} {φ} {a = a} {w} {wC} {k} {xw} R ANS keep injW plc =
+  listEnd {m₀ = m₀} {θ = θ} {φ} {a = a} {w} {wC} {k} {xw} R ANS injW plc =
     Res.N R , Res.m′ R , xw , Res.run R ,
-    record { θ′ = φ ; al₁ = Mem.alloc (Res.m′ R) ; L = rng nx k
-           ; vv = subst (λ al → VV (φ , LocState.heapMem (Mem.loc (Res.m′ R)) , al) w (xw ∷ [])) (sym (Res.al R))
-                    (subst (λ u → VV (φ , LocState.heapMem (Mem.loc (Res.m′ R)) , bumpN wC k al₀) u (xw ∷ [])) ANS (Res.got R))
-           ; keepθ = keep ; injW = injW ; plc = plc
+    record { θ′ = θ′ ; al₁ = Mem.alloc (Res.m′ R) ; L = rng nx k
+           ; vv = subst (λ al → VV (θ′ , LocState.heapMem (Mem.loc (Res.m′ R)) , al) w (xw ∷ [])) (sym (Res.al R))
+                    (vv-ext (λ i o → sym (at i o)) (subst (λ u → VV (φ , LocState.heapMem (Mem.loc (Res.m′ R)) , bumpN wC k al₀) u (xw ∷ [])) ANS (Res.got R)))
+           ; keepθ = λ i z → cong (λ m → pick m (θ i) (φ i)) z
+           ; injW = λ i i′ hi hj q e′ → injW i i′ hi hj (subst (1 ≤_) (at i hi) q) (trans (sym (at i hi)) (trans e′ (at i′ hj)))
+           ; plc = λ i hi q → subst (OldOrNew θ mone (nxt m₀)) (sym (at i hi)) (plc i hi (subst (1 ≤_) (at i hi) q))
            ; gr = grow-bump wC k al₀ (Mem.alloc (Res.m′ R)) (Res.al R)
            ; fm = record { h-miss = λ hl d → Res.off R hl (Data.List.Relation.Unary.All.Properties.All¬⇒¬Any d)
                          ; a-size = λ y → refl ; a-next = refl ; a-free = λ y _ → refl }
@@ -177,3 +186,7 @@ module CLE {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     where
       al₀ = Mem.alloc m₀
       nx = AllocState.next-heap-ref al₀
+      θ′ : Id → ℕ
+      θ′ i = pick (cnt w i) (θ i) (φ i)
+      at : ∀ i → 1 ≤ cnt w i → θ′ i ≡ φ i
+      at i o = pick-at (cnt w i) (θ i) (φ i) o

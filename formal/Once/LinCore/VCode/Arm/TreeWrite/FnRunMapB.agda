@@ -92,7 +92,7 @@ module FRMB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     fnRunMapB {ds′ = ds′} {E} {G} {pa} {p} {alg} C nA j plW fF
               frm₀ bl₀ cK st₀ e₀ m₀ as c .(wl ++ we) θ (mpair v e) n eg (vpair {wa = wl} {we} vT vE) CT U1 hm =
       Once.LinCore.VCode.Arm.TreeWrite.CopyRunAt.CRA.At.runAt fmt ans bw {FS} ds f ldConst fr wordOf Pv lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀})
-        CB RB.core RB.node-mt nA j plW fF frm₀ bl₀ cK st₀ e₀ m₀ as c wl we θ VI.θ° VW.v° VW.w n eg VI.vT° CT VW.CNT U1 VI.ρθ hm ANS
+        CB RB.core RB.node-mt nA j plW fF frm₀ bl₀ cK st₀ e₀ m₀ as c wl we θ VI.θ° VW.v° VW.w n eg VI.vT° CT VW.CNT U1 hm ANS
       where
         fG = CNB.CovNB.fG C
         CB = Once.LinCore.VCode.Arm.TreeWrite.CoverRead.CR.ofNBc fmt ans bw U ncty C
