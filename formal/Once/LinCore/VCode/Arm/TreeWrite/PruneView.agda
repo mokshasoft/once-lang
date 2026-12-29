@@ -51,6 +51,9 @@ open import Once.LinCore.VCode.Arm.Recursion.Cells fmt ans bw using (module TC)
 open import Once.LinCore.VCode.Arm.TreeWrite.Relab fmt ans bw using (module RL)
 open import Once.LinCore.VCode.Arm.TreeWrite.PruneNil fmt ans bw using (hasK; module NL)
 import Once.LinCore.VCode.Arm.TreeWrite.MapRen
+open import Once.LinCore.VCode.Arm.TreeWrite.RelabP fmt ans bw using (module RP)
+open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (nth; module SlotsOf)
+open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (kidsOf)
 
 private
   swap3 : ∀ a b c → a + (b + c) ≡ b + (a + c)
@@ -381,3 +384,48 @@ module PV {G : LF} (fG : Flat G) (K : ℕ) where
         let o = λ i → subst (_≤ 1) (trans (cnt-tree v° i) (sym (occ-++ i (tids v°) (nids v°)))) (co-le1 w v 0 ft u1 lt i)
             (mt , mn) = ρ-map2 (tids v°) (nids v°) (tids v) (nids v) o (sym (ag-len v° v AGv)) (sym (ag-nlen v° v AGv))
         in trans (cong (ren ρ) (sym (trans (cong (RL.relab fG v°) (sym (co-er w v 0))) (relab-er v°)))) (ren-relab ρ v v° AGv mt mn)
+
+  ----------------------------------------------------------------------
+  -- ★★ the answer at the view's names: the answer (the children in place: `src` the identity on child fields)
+  ----------------------------------------------------------------------
+  module Back (src : ℕ → ℕ) (hk : hasK fG ≡ true)
+              (kin : ∀ p {n w} → nth (SlotsOf.slots {G} fG p) n ≡ just (SlotsOf.sk {G} w) → n ∈ kidsOf G 0)
+              (sid : ∀ {k} → k ∈ kidsOf G 0 → src k ≡ k) where
+    open NL fG using (cutP)
+    open NilAt hk using (nil-set)
+    open RP fG src cutP using (AgP; AgPL; agp-nil; agp-node; agp-cut; apl-id; apl-one; apl-b; apl-pair; relabP; fillL; slotKid; Sits; at-k; sits-l; sits-r)
+    open SlotsOf {G} using (sk; slots)
+
+    -- (the root's fields: at 0, a child's field its own)
+    sits0 : ∀ (p : MV (LF∙ G T)) → Sits (slots fG p) 0 (slots fG p)
+    sits0 p = [] , [] , sym (Data.List.Properties.++-identityʳ (slots fG p)) , refl
+
+    -- ★ the walked tree agreeing with the answer's shape: the answer fits it
+    fit-of  : ∀ (v w : MV T) → AgP v (er w) → Fit w v
+    fitL-of : ∀ {H} (fH : Flat H) ss k (x y : MV (LF∙ H T)) → Sits ss k (slots fH x)
+            → (∀ {n u} → nth ss n ≡ just (sk u) → src n ≡ n) → AgPL fH ss k x (coh H T (er y)) → FitL fH y x
+    fit-of (mmu j (minl b)) (mmu i (minl a)) agp-nil      = ft-nil
+    fit-of (mmu j (minr q)) (mmu i (minl a)) (agp-cut e)  = ft-cut
+    fit-of (mmu j (minr q)) (mmu i (minr p)) (agp-node al) = ft-node (fitL-of fG (slots fG q) 0 q p (sits0 q) (λ e → sid (kin q e)) al)
+    fitL-of f-id ss k x y st ks (apl-id ag) =
+      fl-id (fit-of x y (subst (λ z → AgP z (er y)) (trans (cong (λ n → slotKid x (nth ss n)) (ks (at-k st))) (cong (slotKid x) (at-k st))) ag))
+    fitL-of f-one ss k x y st ks apl-one = fl-one
+    fitL-of f-b ss k x y st ks apl-b = fl-b
+    fitL-of (f-pair fa fb) ss k (mpair a b) (mpair a′ b′) st ks (apl-pair la lb) =
+      fl-pair (fitL-of fa ss k a a′ (sits-l fa fb a b st) ks la) (fitL-of fb ss (k + _) b b′ (sits-r fa fb a b st) ks lb)
+
+    -- ★★ BACK: the view relabelled at the answer's words is the answer
+    back  : ∀ (w v : MV T) k → Fit w v → relabP (coP w v k) (er w) ≡ w
+    backL : ∀ {H} (fH : Flat H) ss k′ (a b : MV (LF∙ H T)) k → Sits ss k′ (slots fH (coL fH a b k))
+          → (∀ {n u} → nth ss n ≡ just (sk u) → src n ≡ n) → FitL fH a b → fillL fH ss k′ (coL fH a b k) (coh H T (er a)) ≡ a
+    back (mmu i (minl a)) (mmu j (minl b)) k ft-nil = refl
+    back (mmu i (minl mone)) (mmu j (minr q)) k ft-cut = cong (λ z → mmu z (minl mone)) (nil-set i (frT k (mmu j (minr q))))
+    back (mmu i (minr p)) (mmu j (minr q)) k (ft-node fl) =
+      cong (λ z → mmu i (minr z)) (backL fG (slots fG (coL fG p q (suc k))) 0 p q (suc k) (sits0 (coL fG p q (suc k))) (λ e → sid (kin (coL fG p q (suc k)) e)) fl)
+    backL f-id ss k′ a b k st ks (fl-id ft) =
+      trans (cong (λ z → relabP z (er a)) (trans (cong (λ n → slotKid (coP a b k) (nth ss n)) (ks (at-k st))) (cong (slotKid (coP a b k)) (at-k st))))
+            (back a b k ft)
+    backL f-one ss k′ mone mone k st ks fl-one = refl
+    backL f-b ss k′ (mbase h) (mbase h′) k st ks fl-b = refl
+    backL (f-pair fa fb) ss k′ (mpair a b) (mpair a′ b′) k st ks (fl-pair la lb) =
+      cong₂ mpair (backL fa ss k′ a a′ k (sits-l fa fb _ _ st) ks la) (backL fb ss (k′ + _) b b′ (k + szNL fa a′) (sits-r fa fb _ _ st) ks lb)
