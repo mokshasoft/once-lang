@@ -126,7 +126,6 @@ module CLE {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   module Place {G : LF} (fG : Flat G) (θ θ° φ : Id → ℕ) (v° w : MV (μt (Kone ⊕f G))) (nx k : ℕ) (ord : List Id) {hp al ws}
                (tv : VV (θ° , hp , al) v° ws)
                (U1v : ∀ i → cnt v° i ≤ 1) (ordC : ∀ i → occ i ord ≤ occ i (TCs.cs fG v°))
-               (copied : ∀ i → 1 ≤ cnt w i → 1 ≤ φ i → 1 ≤ occ i ord)
                (φoff : ∀ i → occ i ord ≡ 0 → φ i ≡ θ° i)
                (φin : ∀ i → 1 ≤ occ i ord → φ i ∈ rng nx k)
                (φinj : ∀ i i′ → 1 ≤ occ i ord → 1 ≤ occ i′ ord → φ i ≡ φ i′ → i ≡ i′) where
@@ -153,11 +152,13 @@ module CLE {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         by zero    o = subst (1 ≤_) (φoff i o) q
         by (suc m) o = pos′ i (subst (1 ≤_) (sym o) (s≤s z≤n))
 
-    injW : ∀ i i′ → 1 ≤ cnt w i → 1 ≤ cnt w i′ → 1 ≤ φ i → φ i ≡ φ i′ → i ≡ i′
-    injW i i′ hi hj q e′ = φinj i i′ (copied i hi q) (copied i′ hj (subst (1 ≤_) e′ q)) e′
+    -- ★ an answer's id placed live a copied one: the answer's ids apart, on the copies' blocks
+    module Copied (copied : ∀ i → 1 ≤ cnt w i → 1 ≤ φ i → 1 ≤ occ i ord) where
+      injW : ∀ i i′ → 1 ≤ cnt w i → 1 ≤ cnt w i′ → 1 ≤ φ i → φ i ≡ φ i′ → i ≡ i′
+      injW i i′ hi hj q e′ = φinj i i′ (copied i hi q) (copied i′ hj (subst (1 ≤_) e′ q)) e′
 
-    plc : ∀ i → 1 ≤ cnt w i → 1 ≤ φ i → OldOrNew θ mone nx (φ i)
-    plc i hi q = inj₂ (proj₁ (rng-in nx k (φin i (copied i hi q))))
+      plc : ∀ i → 1 ≤ cnt w i → 1 ≤ φ i → OldOrNew θ mone nx (φ i)
+      plc i hi q = inj₂ (proj₁ (rng-in nx k (φin i (copied i hi q))))
 
   -- ★ the end's placement: the copies' at the answer's ids, the caller's elsewhere
   pick : ℕ → ℕ → ℕ → ℕ

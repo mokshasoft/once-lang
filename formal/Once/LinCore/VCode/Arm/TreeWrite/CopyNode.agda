@@ -117,9 +117,8 @@ module CN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (P : List (VFun ℕ))
           {G : LF} {x : ℕ}
-          (CB : CR.CovCp U ncty G x) {E′} {e : MV E′} (Mc : MapCore (CR.CovR.fG (CR.CovCp.rd CB)) e (CR.CovR.c (CR.CovCp.rd CB)))
+          (C : CR.CovR U ncty G x) {E′} {e : MV E′} (Mc : MapCore (CR.CovR.fG C) e (CR.CovR.c C))
           (nA : NotFn (μt (Kone ⊕f G))) (cut : Id → MV (LF∙ G (μt (Kone ⊕f G))) → MV (μt (Kone ⊕f G))) where
-  C = CR.CovCp.rd CB
   open CA U ncty C Mc nA cut using (T; wC; nE; LS; ansOf; module CoreAt; nth-fieldAt; module Cells; sb-word; sk-inj)
   open MapCore Mc using (yOf; slot-y)
   open CR.CovR C using (fG; fs; p; qs; kE; kidV)

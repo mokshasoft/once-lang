@@ -185,14 +185,14 @@ module CRA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         module OR = CO.Ord {FS} U ncty wordOf ldConst fr Pv (FN.SC stF) θ° hp₀ al₀ csK kc (λ _ _ _ → refl)
         φ = OR.K.φOf θ° nx (v° , n)
 
-        open Place fG θ θ° φ v° w nx k (cs v°) TV° (λ i → subst (_≤ 1) (sym (CNT i)) (U1 i)) (λ i → Data.Nat.Properties.≤-refl)
-               (Tv.occ-pos fG θ° v° TV° w φ (λ i h → subst (1 ≤_) (sym (CNT i)) h) (OR.φ-off θ° nx (v° , n)))
+        module PL = Place fG θ θ° φ v° w nx k (cs v°) TV° (λ i → subst (_≤ 1) (sym (CNT i)) (U1 i)) (λ i → Data.Nat.Properties.≤-refl)
                (OR.φ-off θ° nx (v° , n)) (OR.φ-in θ° nx (v° , n)) (OR.φ-inj θ° nx (v° , n))
-          using (U1°; φ0; φ1; injW; plc)
+        open PL using (U1°; φ0; φ1)
+        open PL.Copied (Tv.occ-pos fG θ° v° TV° w φ (λ i h → subst (1 ≤_) (sym (CNT i)) h) (OR.φ-off θ° nx (v° , n))) using (injW; plc)
 
         -- ★ what the copy's writes mean
         alF = bumpN wC k al₀
-        MN = CN.At′.mnode {FS} U ncty wordOf ldConst fr Pv CB M nA (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw)
+        MN = CN.At′.mnode {FS} U ncty wordOf ldConst fr Pv R M nA (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw)
                lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) (CMap.args {FS} U ncty wordOf ldConst fr Pv CB M nA CFm.K.popL CFm.K.takeL CFm.K.endL) plW
                (FN.SC stF) θ° hp₀ al₀ φ alF φ0 φ1 (λ i pv nv _ → nmt i pv nv)
         Mn = CMap.At.Mean.meaning {FS} U ncty wordOf ldConst fr Pv CB M nA lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) CFm.K.popL CFm.K.takeL CFm.K.endL plW
