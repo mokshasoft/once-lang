@@ -68,7 +68,7 @@ module TB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Arm.Recursion.Push.PP fmt ans bw {FS} U ncty wordOf ldConst fr P using (Stk; module Stk; Same; module Same; stk-push)
   open Once.LinCore.VCode.Arm.TreeWalk.Steps.TS fmt ans bw {FS} U ncty wordOf ldConst fr P using (push-step; steps-∘; pop-runH)
   open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {Idf ⊗f (Kb int ⊗f Idf)} using (treeW; tag-tree)
-  open Once.LinCore.VCode.Arm.Walk.LoopLent.LL fmt ans bw {FS} U ncty wordOf ldConst fr P using (hd; pushH; lastF; alK)
+  open Once.LinCore.VCode.Arm.Walk.LoopLent.LL fmt ans bw {FS} U ncty wordOf ldConst fr P using (hd; pushH; lastF; alK; alK-upd)
   open Once.LinCore.VCode.Arm.Walk.TreeTake.TT fmt ans bw {FS} U ncty wordOf ldConst fr P using (T; Heap; cellLink; wordsT; pushH-cong; same-push; tr-then; tr-∘; C8; module Blocks)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; tr-0)
 
@@ -213,9 +213,6 @@ module TB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         LOG = trans (Same.s-log SP) (trans (Out.log O) (Same.s-log (same-push (SV-Tag 0) m1)))
 
   -- ★ the lent instance: the lent take, no take frees, nothing to keep apart; the allocator `alK` itself
-  alK-upd : ∀ hs a → record (alK hs a) { freed = AllocState.freed a } ≡ alK hs a
-  alK-upd []       a = refl
-  alK-upd (h ∷ hs) a = alK-upd hs _
 
   module Lent (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (x t m h acc : ℕ)
               (d-xm : ¬ x ≡ m) (d-mh : ¬ m ≡ h) (d-ah : ¬ acc ≡ h) (d-am : ¬ acc ≡ m) (d-xa : ¬ x ≡ acc) (d-xh : ¬ x ≡ h)

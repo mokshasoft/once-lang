@@ -7,7 +7,9 @@
 -- (a list's, rev; a tree's right to left, flatten), the machine's end the fresh cells pushed in that order onto the
 -- accumulator's chain (`LoopLent.pushH`, the allocator `alK`), the core's end the words reversed onto the accumulator's
 -- (`CorePush.walk-cons`). The answer's cells: at the fresh blocks reversed, then the accumulator's
--- (`Arm.Walk.Assign.assign`), its nil at 0.
+-- (`Arm.Walk.Assign.assign`), its nil at 0. (F3(d)) A walk that also frees blocks `L₀` (the owned flatten: the walked
+-- tree's nodes, the old top's blocks) ends so too, its frame over the fresh cells and `L₀` (`endFreshF`): the heap and
+-- the marks as the lent walk leaves them off `L₀`, the accumulator's cells off it; the lent end its instance.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -25,6 +27,7 @@ open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Bool.Base using (false)
+open import Data.Maybe.Base using (Maybe)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.Spec.Numerics using (TargetNum)
@@ -33,6 +36,8 @@ open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; LocState; module LocState; AllocState; module AllocState)
 open import Once.CCC.Machine.SavedFrames using (savedOf)
+open import Once.Memory.HeapAddress using (HeapLocation)
+open import Once.CCC.Codegen.AllocExpandRen using (ref-of)
 
 module Once.LinCore.VCode.Arm.Walk.EndFresh (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
@@ -55,6 +60,7 @@ import Once.LinCore.VCode.Sim.Words
 import Once.LinCore.VCode.Sim.Step.WalkSiteL
 import Once.LinCore.VCode.Sim.FreeKeepsWords
 import Once.LinCore.VCode.Sim.AllocKeepsWords
+import Once.LinCore.Words
 
 module EF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -62,13 +68,15 @@ module EF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (Pv : List (VFun ℕ)) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem)
+  open Once.LinCore.Words fmt ans bw using (module Rel)
+  open Rel {FS} U wordOf using (W)
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (LSeg; Cells; module Cells; serials)
   open Once.LinCore.VCode.Arm.Monoid.Segment.S fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (heads; vv-lseg; vv-live)
   open Once.LinCore.VCode.Sim.Words.VRelW fmt ans bw {FS} U wordOf using (VV; place; LiveB)
   open Once.LinCore.VCode.Sim.Step.WalkSiteL.WSL fmt ans bw {FS} ds f ldConst fr wordOf Pv using (ListEnd; OldOrNew; nxt)
   open Once.LinCore.VCode.Arm.Walk.LoopLent.LL fmt ans bw {FS} U ncty wordOf ldConst fr Pv
     using (pushH; lastF; freshs; alK; push-seg; push-off; fresh-length; fresh-place; fresh-above; fresh-below; fresh-uniq;
-           alK-next; alK-freed; alK-size; alK-fresh; alK-slots; alK-savedOf)
+           alK-next; alK-freed; alK-size; alK-fresh; alK-slots; alK-savedOf; alK-upd)
   open Once.LinCore.VCode.Sim.FreeKeepsWords.F fmt ans bw {FS} U wordOf using (Frm)
   open Once.LinCore.VCode.Sim.AllocKeepsWords.F fmt ans bw {FS} U wordOf using (Grow)
   open Once.LinCore.VCode.Arm.Walk.ChainVV.CV fmt ans bw {FS} U ncty wordOf ldConst fr Pv
@@ -82,20 +90,36 @@ module EF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     one≰0 : 1 ≤ 0 → ⊥
     one≰0 ()
 
+  -- a property of a cell's serial, read at the cells
+  ser⁻ : ∀ {P : ℕ → Set} is → All P (serials is) → All (λ i → P (serial i)) is
+  ser⁻ []       Data.List.Relation.Unary.All.[]       = Data.List.Relation.Unary.All.[]
+  ser⁻ (i ∷ is) (p Data.List.Relation.Unary.All.∷ ps) = p Data.List.Relation.Unary.All.∷ ser⁻ is ps
+
+  -- a segment kept by a heap that agrees off blocks its cells avoid
+  lseg-off : ∀ {H H′ : HeapLocation → Maybe W} (L : List ℕ) → (∀ l → All (λ b′ → ¬ ref-of {FS} l ≡ b′) L → H′ l ≡ H l)
+           → ∀ {x} hs is → All (λ i → All (λ b′ → ¬ serial i ≡ b′) L) is → LSeg H x hs is → LSeg H′ x hs is
+  lseg-off L e []       []       _        s = s
+  lseg-off L e (h ∷ hs) (i ∷ is) (o Data.List.Relation.Unary.All.∷ os) (px , hh , n , hn , s) = px , trans (e _ o) hh , n , trans (e _ o) hn , lseg-off L e hs is os s
+  lseg-off L e []       (_ ∷ _)  _        ()
+
   -- ★★ THE END of a walk consing fresh cells, in the order of the words `xs`, onto the accumulator `a`
-  endFresh : ∀ (m₀ mF : Mem) (θ : Id → ℕ) {X} (top : MV X) n {b} (xs : List ⟦ b ⟧b) (a w : MV (μt (LIST b))) wa
+  endFreshF : ∀ (m₀ mF : Mem) (θ : Id → ℕ) {X} (top : MV X) n {b} (xs : List ⟦ b ⟧b) (a w : MV (μt (LIST b))) wa
            → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) a (wa ∷ [])
            → Cells (wCell b) (Mem.alloc m₀) (map (place θ) (ids a))
            → (1 ≤ AllocState.next-heap-ref (Mem.alloc m₀)) × (∀ x → AllocState.next-heap-ref (Mem.alloc m₀) ≤ x → AllocState.freed (Mem.alloc m₀) x ≡ false)
            → (∀ i → cnt w i ≤ 1)
            → elemsE (er w) ≡ revOnto xs (elemsE (er a))
            → (∀ k → 1 ≤ cnt a k → 1 ≤ cnt top k)
-           → (∀ l → LocState.heapMem (Mem.loc mF) l ≡ pushH (LocState.heapMem (Mem.loc m₀)) (AllocState.next-heap-ref (Mem.alloc m₀)) wa (map wordOf xs) l)
-           → Mem.alloc mF ≡ alK (map wordOf xs) (Mem.alloc m₀)
+           → (L₀ : List ℕ) (M′ : ℕ → Data.Bool.Base.Bool)
+           → All (OldOrNew θ top (nxt m₀)) L₀ → All (Data.Nat._< AllocState.next-heap-ref (Mem.alloc m₀)) L₀
+           → All (λ b′ → All (λ b″ → ¬ b′ ≡ b″) L₀) (serials (map (place θ) (ids a)))
+           → (∀ l → All (λ b′ → ¬ ref-of {FS} l ≡ b′) L₀ → LocState.heapMem (Mem.loc mF) l ≡ pushH (LocState.heapMem (Mem.loc m₀)) (AllocState.next-heap-ref (Mem.alloc m₀)) wa (map wordOf xs) l)
+           → Mem.alloc mF ≡ record (alK (map wordOf xs) (Mem.alloc m₀)) { freed = M′ }
+           → (∀ x → All (λ b′ → ¬ x ≡ b′) L₀ → M′ x ≡ AllocState.freed (Mem.alloc m₀) x)
            → LocState.halted (Mem.loc mF) ≡ false
            → LocState.ev-log (Mem.loc mF) ≡ LocState.ev-log (Mem.loc m₀)
            → ListEnd m₀ mF θ top n w (lastF (AllocState.next-heap-ref (Mem.alloc m₀)) wa (map wordOf xs))
-  endFresh m₀ mF θ top n {b} xs a w wa vA CLa CT U1 EP topA HP AL HL LG = LE
+  endFreshF m₀ mF θ top n {b} xs a w wa vA CLa CT U1 EP topA L₀ M′ wrt₀ lo₀ offA HP AL MO HL LG = LE
     where
       rdm = LocState.heapMem (Mem.loc m₀)
       al₀ = Mem.alloc m₀
@@ -167,8 +191,14 @@ module EF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       RS = push-seg rdm nx wa hs SGa BA
       H′ = LocState.heapMem (Mem.loc mF)
       LS′ : LSeg H′ wR (heads w) (map (place θ′) (ids w))
+      -- the fresh blocks and the accumulator's cells off the blocks freed
+      offF : All (λ b′ → All (λ b″ → ¬ b′ ≡ b″) L₀) Fb
+      offF = Data.List.Relation.Unary.All.map (λ {x} le → Data.List.Relation.Unary.All.map (λ {y} ly e → Data.Nat.Properties.<⇒≱ (subst (Data.Nat._< nx) (sym e) ly) le) lo₀)
+               (fresh-above nx hs)
+      offI : All (λ i → All (λ b″ → ¬ serial i ≡ b″) L₀) (revOnto (freshs nx hs) isA)
+      offI = all-revOnto (ser⁻ (freshs nx hs) offF) (ser⁻ isA offA)
       LS′ = subst (λ hs′ → LSeg H′ wR hs′ (map (place θ′) (ids w))) (sym HW)
-              (subst (LSeg H′ wR (revOnto hs (heads a))) (sym PW) (lseg-ext HP (revOnto hs (heads a)) (revOnto (freshs nx hs) isA) RS))
+              (subst (LSeg H′ wR (revOnto hs (heads a))) (sym PW) (lseg-off L₀ HP (revOnto hs (heads a)) (revOnto (freshs nx hs) isA) offI RS))
 
       alF = alK hs al₀
       liveA : ∀ {x} → LiveB al₀ x (wCell b) → LiveB alF x (wCell b)
@@ -181,27 +211,55 @@ module EF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               , Data.List.Relation.Unary.All.lookup (alK-fresh hs al₀) mx
               , subst (x Data.Nat.<_) (sym (alK-next hs al₀)) (Data.List.Relation.Unary.All.lookup (fresh-below nx hs) mx)
               , Data.Nat.Properties.≤-trans (proj₁ CT) (Data.List.Relation.Unary.All.lookup (fresh-above nx hs) mx)
-      live : ∀ {x} → LiveB alF x (wCell b) → LiveB (Mem.alloc mF) x (wCell b)
-      live {x} = subst (λ al → LiveB al x (wCell b)) (sym AL)
+      live : ∀ {x} → LiveB alF x (wCell b) × All (λ b″ → ¬ x ≡ b″) L₀ → LiveB (Mem.alloc mF) x (wCell b)
+      live {x} ((fz , sz , lt , ps) , o) =
+        trans (cong (λ al → AllocState.freed al x) AL) (trans (MO x o) (trans (sym (alK-freed hs al₀ x)) fz))
+        , trans (cong (λ al → AllocState.block-size al x) AL) sz , subst (x Data.Nat.<_) (sym (cong AllocState.next-heap-ref AL)) lt , ps
       LVall : All (λ b′ → LiveB (Mem.alloc mF) b′ (wCell b)) Bs
-      LVall = Data.List.Relation.Unary.All.map live
-                (all-revOnto liveF (all-at θ (ids a) (Data.List.Relation.Unary.All.map liveA (vv-live vA))))
+      LVall = all-revOnto (Data.List.Relation.Unary.All.zipWith live (liveF , offF))
+                (Data.List.Relation.Unary.All.zipWith live (all-at θ (ids a) (Data.List.Relation.Unary.All.map liveA (vv-live vA)) , offA))
       LVw : All (λ i → LiveB (Mem.alloc mF) (θ′ i) (wCell b)) (ids w)
       LVw = Data.List.Relation.Unary.All.Properties.map⁻ (subst (All (λ b′ → LiveB (Mem.alloc mF) b′ (wCell b))) (sym MAP) LVall)
 
       -- the frame: the fresh cells written, the allocator bumped a cell each
-      FM : Frm rdm H′ (Mem.alloc mF) (Mem.alloc mF) Fb
-      FM = record { h-miss = λ hl d → trans (HP hl) (push-off rdm nx wa hs hl d)
-                  ; a-size = λ x → refl ; a-next = refl ; a-free = λ x _ → refl }
-      GR : Grow al₀ (Mem.alloc mF)
-      GR = record { g-next = subst (nx ≤_) (sym (trans (cong AllocState.next-heap-ref AL) (alK-next hs al₀))) (Data.Nat.Properties.m≤n+m nx (length hs))
-                  ; g-size = λ x lt → trans (cong (λ al → AllocState.block-size al x) AL) (alK-size hs al₀ x lt)
-                  ; g-free = λ x _ → trans (cong (λ al → AllocState.freed al x) AL) (alK-freed hs al₀ x) }
+      FM : Frm rdm H′ alF (Mem.alloc mF) (Fb ++ L₀)
+      FM = record { h-miss = λ hl d → trans (HP hl (proj₂ (Data.List.Relation.Unary.All.Properties.++⁻ Fb d)))
+                                        (push-off rdm nx wa hs hl (proj₁ (Data.List.Relation.Unary.All.Properties.++⁻ Fb d)))
+                  ; a-size = λ x → cong (λ al → AllocState.block-size al x) AL ; a-next = cong AllocState.next-heap-ref AL
+                  ; a-free = λ x d → trans (cong (λ al → AllocState.freed al x) AL)
+                                       (trans (MO x (proj₂ (Data.List.Relation.Unary.All.Properties.++⁻ Fb d))) (sym (alK-freed hs al₀ x))) }
+      GR : Grow al₀ alF
+      GR = record { g-next = subst (nx ≤_) (sym (alK-next hs al₀)) (Data.Nat.Properties.m≤n+m nx (length hs))
+                  ; g-size = λ x lt → alK-size hs al₀ x lt
+                  ; g-free = λ x _ → alK-freed hs al₀ x }
+      nF : nxt mF ≡ length hs + nx
+      nF = trans (cong AllocState.next-heap-ref AL) (alK-next hs al₀)
 
       LE : ListEnd m₀ mF θ top n w wR
-      LE = record { θ′ = θ′ ; al₁ = Mem.alloc mF ; L = Fb ; vv = lseg-vv w LS′ z0 LVw
+      LE = record { θ′ = θ′ ; al₁ = alF ; L = Fb ++ L₀ ; vv = lseg-vv w LS′ z0 LVw
                   ; keepθ = keep ; injW = injW ; plc = plc ; gr = GR
-                  ; fm = FM ; wrt = Data.List.Relation.Unary.All.map inj₂ (fresh-above nx hs) ; hlt = HL ; log = LG
+                  ; fm = FM ; wrt = Data.List.Relation.Unary.All.Properties.++⁺ (Data.List.Relation.Unary.All.map inj₂ (fresh-above nx hs)) wrt₀
+                  ; hlt = HL ; log = LG
                   ; slots = trans (cong AllocState.frame-slots AL) (alK-slots hs al₀)
                   ; saved = trans (cong savedOf AL) (alK-savedOf hs al₀)
-                  ; kfree′ = λ x _ → trans (cong (λ al → AllocState.freed al x) AL) (alK-freed hs al₀ x) }
+                  ; kfree′ = λ x q → trans (cong (λ al → AllocState.freed al x) AL)
+                                       (MO x (Data.List.Relation.Unary.All.map (λ {y} ly e → Data.Nat.Properties.<⇒≱ (subst (Data.Nat._< nx) (sym e) ly)
+                                               (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n+m nx (length hs)) (subst (_≤ x) nF q))) lo₀)) }
+
+  -- the lent walk's end: nothing freed
+  endFresh : ∀ (m₀ mF : Mem) (θ : Id → ℕ) {X} (top : MV X) n {b} (xs : List ⟦ b ⟧b) (a w : MV (μt (LIST b))) wa
+           → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) a (wa ∷ [])
+           → Cells (wCell b) (Mem.alloc m₀) (map (place θ) (ids a))
+           → (1 ≤ AllocState.next-heap-ref (Mem.alloc m₀)) × (∀ x → AllocState.next-heap-ref (Mem.alloc m₀) ≤ x → AllocState.freed (Mem.alloc m₀) x ≡ false)
+           → (∀ i → cnt w i ≤ 1)
+           → elemsE (er w) ≡ revOnto xs (elemsE (er a))
+           → (∀ k → 1 ≤ cnt a k → 1 ≤ cnt top k)
+           → (∀ l → LocState.heapMem (Mem.loc mF) l ≡ pushH (LocState.heapMem (Mem.loc m₀)) (AllocState.next-heap-ref (Mem.alloc m₀)) wa (map wordOf xs) l)
+           → Mem.alloc mF ≡ alK (map wordOf xs) (Mem.alloc m₀)
+           → LocState.halted (Mem.loc mF) ≡ false
+           → LocState.ev-log (Mem.loc mF) ≡ LocState.ev-log (Mem.loc m₀)
+           → ListEnd m₀ mF θ top n w (lastF (AllocState.next-heap-ref (Mem.alloc m₀)) wa (map wordOf xs))
+  endFresh m₀ mF θ top n {b} xs a w wa vA CLa CT U1 EP topA HP AL HL LG =
+    endFreshF m₀ mF θ top n xs a w wa vA CLa CT U1 EP topA [] (AllocState.freed (Mem.alloc m₀)) Data.List.Relation.Unary.All.[] Data.List.Relation.Unary.All.[]
+      (Data.List.Relation.Unary.All.tabulate (λ _ → Data.List.Relation.Unary.All.[])) (λ l _ → HP l)
+      (trans AL (sym (alK-upd (map wordOf xs) (Mem.alloc m₀)))) (λ _ _ → refl) HL LG
