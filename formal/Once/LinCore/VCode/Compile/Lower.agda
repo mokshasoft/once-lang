@@ -562,6 +562,40 @@ module Lowering (U : Univ)
       bj₁ (L0 , σ₁) = bjL1 L0 (reserve σ₁)
 
   -- a node from its layer's names `ns` (a layer of `w` words, its tag first)
+  -- which side an injection is
+  data InjS : ∀ {Es A B S} {s : Bool} → Insᴵ (Es ∣ (if s then B else A) ∷ S) (Es ∣ (A ⊕t B) ∷ S) → Bool → Set where
+    is-l : ∀ {Γ} {ds : Defs Γ} {Es A B S} → InjS {Es} {A} {B} {S} {false} (prim ds linl) false
+    is-r : ∀ {Γ} {ds : Defs Γ} {Es A B S} → InjS {Es} {A} {B} {S} {true} (prim ds linr) true
+
+  -- a roll (`lIn`), else anything
+  data RollV : ∀ {Γ X Y} → LTm Γ X Y → Set where
+    rv-in : ∀ {Γ F} → RollV {Γ} (lIn {F = F})
+    rv-o  : ∀ {Γ X Y} {t : LTm Γ X Y} → RollV t
+
+  rollV : ∀ {Γ X Y} (t : LTm Γ X Y) → RollV t
+  rollV lIn = rv-in
+  {-# CATCHALL #-}
+  rollV t = rv-o
+
+  -- ★ (plan 0.159, ana Part B, G1) A ROLL OF A KNOWN SIDE: a null-nil layer's node at a side the lowering itself
+  -- just injected, without the branch on its tag: the nil side the null node, the cons side a cell of the payload
+  -- `ns` (when it fills the layer's payload words); a cell layer, or anything but a roll, `gen`
+  rollPick : MuLay → ℕ → Bool → Nm → (Nm → St → VCode ℕ × St) → (St → VCode ℕ × St) → St → VCode ℕ × St
+  rollPick lay-null w false ns kr gen σ = nilP (freshN 1 σ)
+    where
+      nilP : Nm × St → VCode ℕ × St
+      nilP (r , σ′) = pre (vtag (hd r) nullTag ∷ []) (kr r σ′)
+  rollPick lay-null w true ns kr gen σ =
+    if length ns ≡ᵇ (w ∸ 1) then consP (freshN 1 σ) else gen σ
+    where
+      consP : Nm × St → VCode ℕ × St
+      consP (r , σ′) = pre (valloc (hd r) (cellW lay-null w) ∷ stN (hd r) 0 (cellOrd ns)) (kr r σ′)
+  rollPick lay-cell w s ns kr gen σ = gen σ
+
+  rollAt : ∀ {Γ X Y} (t : LTm Γ X Y) → RollV t → Bool → Nm → (Nm → St → VCode ℕ × St) → (St → VCode ℕ × St) → St → VCode ℕ × St
+  rollAt _ (rv-in {F = F}) s ns kr gen σ = rollPick (muLay F) (wsz (LF∙ F (μt F))) s ns kr gen σ
+  rollAt _ rv-o s ns kr gen σ = gen σ
+
   muIn : MuLay → ℕ → Nm → (Nm → St → VCode ℕ × St) → St → VCode ℕ × St
   muIn lay-cell w ns k σ = cellIn (freshN 1 σ)
     where
@@ -772,11 +806,16 @@ module Lowering (U : Univ)
          → InjV (prim ds (linl {A = A} {B = B})) (case c₁ c₂)
     iv-r : ∀ {Γ} {ds : Defs Γ} {Es A B S T} {c₁ : Codeᴵ (Es ∣ A ∷ S) T} {c₂ : Codeᴵ (Es ∣ B ∷ S) T}
          → InjV (prim ds (linr {A = A} {B = B})) (case c₁ c₂)
+    -- an injection then a roll: the node it picks (`rollPick`)
+    iv-in : ∀ {Γ′} {ds′ : Defs Γ′} {Es A B C S T} {s : Bool} {i : Insᴵ (Es ∣ (if s then B else A) ∷ S) (Es ∣ (A ⊕t B) ∷ S)}
+            {t : LTm Γ′ (A ⊕t B) C} {c : Codeᴵ (Es ∣ C ∷ S) T} → InjS i s → InjV i (prim ds′ t ⨾ c)
     iv-o : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} → InjV i c
 
   injV : ∀ {sh sh′ T} (i : Insᴵ sh sh′) (c : Codeᴵ sh′ T) → InjV i c
   injV (prim ds linl) (case c₁ c₂) = iv-l
   injV (prim ds linr) (case c₁ c₂) = iv-r
+  injV (prim ds linl) (prim ds′ t ⨾ c) = iv-in {s = false} is-l
+  injV (prim ds linr) (prim ds′ t ⨾ c) = iv-in {s = true} is-r
   {-# CATCHALL #-}
   injV i c = iv-o
 
@@ -948,6 +987,9 @@ module Lowering (U : Univ)
 
   lowSI nm _ _ ei (e₁ , e₂) k σ (iv-l {c₁ = c₁}) = lowC nm c₁ e₁ k σ
   lowSI nm _ _ ei (e₁ , e₂) k σ (iv-r {c₂ = c₂}) = lowC nm c₂ e₂ k σ
+  lowSI nm i (_ ⨾ c) ei (et , ec) k σ (iv-in {s = s} {t = t} _) =
+    rollAt t (rollV t) s (hdA (Nms.opdN nm)) (λ r σ′ → lowC (Nms.envN nm ∥ₙ (r ∷ tlA (Nms.opdN nm))) c ec k σ′)
+      (lowI nm i ei (λ nm′ σ′ → lowC nm′ (prim _ t ⨾ c) (et , ec) k σ′)) σ
   lowSI nm i c ei ec k σ iv-o = lowI nm i ei (λ nm′ σ′ → lowC nm′ c ec k σ′) σ
 
   siteA nm c ec k σ dflt = siteAV nm c ec k σ dflt (caV c)
