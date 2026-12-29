@@ -735,7 +735,7 @@ d_nth_520 ~v0 ~v1 ~v2 = du_nth_520
 du_nth_520 :: () -> [AgdaAny] -> Integer -> Maybe AgdaAny
 du_nth_520 v0 v1 v2
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.Slots.du_nth_1892 v1
+      MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.Slots.du_nth_1886 v1
       v2
 -- Once.LinCore.VCode.Arm.Recursion.NodeVal._.SlotsOf.Slot
 d_Slot_524 a0 a1 a2 a3 = ()
@@ -751,17 +751,17 @@ d_slots_532 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LF_136 ->
   MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.CoreRun.T_Flat_1280 ->
   MAlonzo.Code.Once.LinCore.Core.Values.T_MV_988 ->
-  [MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.Slots.T_Slot_2182]
+  [MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.Slots.T_Slot_2176]
 d_slots_532 ~v0 ~v1 ~v2 = du_slots_532
 du_slots_532 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LF_136 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LF_136 ->
   MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.CoreRun.T_Flat_1280 ->
   MAlonzo.Code.Once.LinCore.Core.Values.T_MV_988 ->
-  [MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.Slots.T_Slot_2182]
+  [MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.Slots.T_Slot_2176]
 du_slots_532 v0 v1 v2 v3
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.Slots.du_slots_2192
+      MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.Slots.du_slots_2186
       v1 v2 v3
 -- Once.LinCore.VCode.Arm.Recursion.NodeVal.flat-uniq
 d_flat'45'uniq_546 ::
@@ -828,16 +828,16 @@ d_slots_580 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LF_136 ->
   MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.CoreRun.T_Flat_1280 ->
   MAlonzo.Code.Once.LinCore.Core.Values.T_MV_988 ->
-  [MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.Slots.T_Slot_2182]
+  [MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.Slots.T_Slot_2176]
 d_slots_580 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 ~v7 ~v8 = du_slots_580
 du_slots_580 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LF_136 ->
   MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.CoreRun.T_Flat_1280 ->
   MAlonzo.Code.Once.LinCore.Core.Values.T_MV_988 ->
-  [MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.Slots.T_Slot_2182]
+  [MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.Slots.T_Slot_2176]
 du_slots_580
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.Slots.du_slots_2192
+      MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.Slots.du_slots_2186
 -- Once.LinCore.VCode.Arm.Recursion.NodeVal.NVG.a₀
 d_a'8320'_588 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -1714,7 +1714,7 @@ du_byR_1028 v0 v1 v2 v3 v4 v5 v6
                 (coe
                    MAlonzo.Code.Data.List.Base.du_length_268
                    (coe
-                      MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.Slots.du_slots_2192
+                      MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.Slots.du_slots_2186
                       (coe v2) (coe v3) (coe v4)))
                 (coe v7))
       C_ls'45'kid_718 v7 v8 v9
@@ -2223,7 +2223,7 @@ du_by_1322 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14 v15
                           (coe
                              MAlonzo.Code.Data.List.Base.du_length_268
                              (coe
-                                MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.Slots.du_slots_2192
+                                MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.Slots.du_slots_2186
                                 (coe v9) (coe v11) (coe v14)))
                           (coe
                              MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28

@@ -155,7 +155,7 @@ d_T'8320'_698 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 ~v7 ~v8 ~v9
 du_T'8320'_698 ::
   MAlonzo.Code.Once.LinCore.Image.Configurations.T_Sh_956
 du_T'8320'_698
-  = coe MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.du_T'8320'_5586
+  = coe MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.du_T'8320'_5574
 -- Once.LinCore.VCode.Sim.FreeKeepsReturnStack.K._.OffE
 d_OffE_720 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -611,8 +611,8 @@ d_kr'45'frame_922 ::
   MAlonzo.Code.Once.LinCore.Image.Run.T_Ret_2168 ->
   [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_Susp_1046] ->
   AgdaAny ->
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_KR_5634 ->
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_KR_5634
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_KR_5622 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_KR_5622
 d_kr'45'frame_922 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 ~v7 ~v8 ~v9 v10 v11
                   ~v12 v13 ~v14 ~v15 ~v16 ~v17 ~v18 ~v19 v20 v21 v22 v23
   = du_kr'45'frame_922 v10 v11 v13 v20 v21 v22 v23
@@ -624,23 +624,23 @@ du_kr'45'frame_922 ::
   MAlonzo.Code.Once.LinCore.Image.Run.T_Ret_2168 ->
   [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_Susp_1046] ->
   AgdaAny ->
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_KR_5634 ->
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_KR_5634
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_KR_5622 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_KR_5622
 du_kr'45'frame_922 v0 v1 v2 v3 v4 v5 v6
   = case coe v6 of
-      MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.C_kr'45'main_5638
+      MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.C_kr'45'main_5626
         -> coe v6
-      MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.C_kr'45'loop_5668 v20 v21 v22
+      MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.C_kr'45'loop_5656 v20 v21 v22
         -> case coe v3 of
              MAlonzo.Code.Once.LinCore.Image.Run.C__'8759''8305'__2194 v24 v26 v27
                -> coe
-                    MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.C_kr'45'loop_5668 v20
+                    MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.C_kr'45'loop_5656 v20
                     v21
                     (coe
                        du_kr'45'frame_922 (coe v0) (coe v1) (coe v2) (coe v27) (coe v4)
                        (coe v5) (coe v22))
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.C_kr'45'call_5710 v7 v23 v24 v27 v28 v29 v30 v32 v33 v34 v35
+      MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.C_kr'45'call_5698 v7 v23 v24 v27 v28 v29 v30 v32 v33 v34 v35
         -> case coe v3 of
              MAlonzo.Code.Once.LinCore.Image.Run.C_frm_2186 v37 v38 v40 v41 v43 v44 v45 v46
                -> case coe v4 of
@@ -650,7 +650,7 @@ du_kr'45'frame_922 v0 v1 v2 v3 v4 v5 v6
                              -> case coe v50 of
                                   MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 v51 v52
                                     -> coe
-                                         MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.C_kr'45'call_5710
+                                         MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.C_kr'45'call_5698
                                          v7 v23 v24 v27
                                          (coe
                                             MAlonzo.Code.Once.LinCore.VCode.Sim.FreeKeepsWords.du_envN'45'frame_1804
@@ -661,7 +661,7 @@ du_kr'45'frame_922 v0 v1 v2 v3 v4 v5 v6
                                             (coe
                                                MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_envN_2246
                                                (coe
-                                                  MAlonzo.Code.Once.LinCore.VCode.Lowering.PointLowering.d_nm_5364
+                                                  MAlonzo.Code.Once.LinCore.VCode.Lowering.PointLowering.d_nm_5352
                                                   (coe v24)))
                                             (coe v44) (coe v49) (coe v28))
                                          (coe
@@ -672,7 +672,7 @@ du_kr'45'frame_922 v0 v1 v2 v3 v4 v5 v6
                                                (coe
                                                   MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_opdN_2250
                                                   (coe
-                                                     MAlonzo.Code.Once.LinCore.VCode.Lowering.PointLowering.d_nm_5364
+                                                     MAlonzo.Code.Once.LinCore.VCode.Lowering.PointLowering.d_nm_5352
                                                      (coe v24))))
                                             (coe v45) (coe v51) (coe v29))
                                          v30 v32 v33 v34

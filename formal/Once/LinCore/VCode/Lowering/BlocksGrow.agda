@@ -15,8 +15,8 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≤_; _<_; s≤s; _⊔_)
-open import Data.Nat.Properties using (m+[n∸m]≡n; ≤-trans; m≤m+n; ≤-refl; m≤m⊔n)
+open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≤_; _<_; s≤s)
+open import Data.Nat.Properties using (m+[n∸m]≡n; ≤-trans; m≤m+n; ≤-refl)
 import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; _++_; length)
 import Data.List
@@ -45,7 +45,6 @@ open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; VCode; VIns; leave; vcall; vcallc; valloc; vtag; jmp; _⨾_)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
 open import Once.LinCore.Lower fmt bw using (nameOf; nameA; idx; cmpOf)
-import Once.LinCore.VCode.Compile.AnaLoop
 
 ------------------------------------------------------------------------
 -- 1. GROWING: the blocks a prefix
@@ -93,22 +92,6 @@ grows-fill {a} {s} {b} bl g₁ (grows xs e f) =
        (trans (cong (λ z → setAt z (length (St.blks s)) bl) e)
               (trans (cong (λ z → setAt (St.blks a ++ xs) z bl) eq) (setAt-++ (St.blks a) xs n bl)))
        f
-
--- the first `n` blocks of `as ++ xs`, `as` no longer than `n`: `as`, then the first of `xs`
-take-pre : ∀ {A : Set} (as xs : List A) n → length as ≤ n → Data.List.take n (as ++ xs) ≡ as ++ Data.List.take (n ∸ length as) xs
-take-pre []       xs n       le       = refl
-take-pre (a ∷ as) xs (suc n) (s≤s le) = cong (a ∷_) (take-pre as xs n le)
-
--- ★ (plan 0.159, ana's codegen) an ana's loop shaped (`anaSt`) keeps the blocks up to its head, so a state's grown
--- from one no longer than that
-grows-ana : ∀ {a s} c h x → length (St.blks a) ≤ suc h → Grows a s → Grows a (anaSt c h x s)
-grows-ana false h x le g = g
-grows-ana {a} {s} true h x le (grows xs e f) =
-  let d = Data.List.drop (suc h) (proj₂ (Once.LinCore.VCode.Compile.AnaLoop.anaBlocks fmt (St.fresh s) h x (St.blks s)))
-  in grows (Data.List.take (suc h ∸ length (St.blks a)) xs ++ d)
-       (trans (cong (λ z → Data.List.take (suc h) z ++ d) e)
-              (trans (cong (_++ d) (take-pre (St.blks a) xs (suc h) le)) (++-assoc (St.blks a) _ d)))
-       (≤-trans f (m≤m⊔n _ _))
 
 -- from a state with the same blocks (fresh names taken)
 grows-from : ∀ {a a′ b} → St.blks a′ ≡ St.blks a → St.fresh a ≤ St.fresh a′ → Grows a′ b → Grows a b
@@ -489,7 +472,7 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   lowI-g nm fopen ev kg σ = grows-refl
   lowI-g nm stuck ev kg σ = grows-refl
   -- the loop: its head and exit reserved, the round lowered, the head filled, the continuation, the exit filled
-  lowI-g nm (loop {E} {Es} {A} {B} {S} {cnt} c) ev {k} kg σ =
+  lowI-g nm (loop {E} {Es} {A} {B} {S} c) ev {k} kg σ =
     let s₁ = proj₂ (reserve σ) ; s₂ = proj₂ (reserve s₁)
         r₃ = freshS nm s₂ ; hn = proj₁ r₃
         r₄ = lowC hn c ev (dispK {A = A} {B = B} (length (St.blks σ)) (suc (length (St.blks σ)))) (proj₂ r₃)
@@ -498,9 +481,8 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
         g₂ = grows-trans g₁ (grows-reserve {s₁})
         g₃ = grows-trans g₂ (grows-same (freshS-blks nm s₂) (freshS-≤ nm s₂))
         g₄ = grows-trans g₃ (lowC-g hn c ev (dispK-g {A = A} {B = B} (length (St.blks σ)) (suc (length (St.blks σ)))) (proj₂ r₃))
-        f₄ = grows-ana cnt (proj₁ (reserve σ)) (proj₁ (reserve s₁)) (Data.Nat.Properties.n≤1+n _)
-               (grows-fill {s = σ} (vblock (flatN hn) (proj₁ r₄)) (grows-refl {σ}) g₄)
-        σ₄ = anaSt cnt (proj₁ (reserve σ)) (proj₁ (reserve s₁)) (fill (length (St.blks σ)) (vblock (flatN hn) (proj₁ r₄)) (proj₂ r₄))
+        f₄ = grows-fill {s = σ} (vblock (flatN hn) (proj₁ r₄)) (grows-refl {σ}) g₄
+        σ₄ = fill (length (St.blks σ)) (vblock (flatN hn) (proj₁ r₄)) (proj₂ r₄)
         r₅ = freshS {E ∷ Es ∣ B ∷ S} (withTop hn (Data.List.replicate (wsz B) 0)) σ₄
         g₅ = grows-trans f₄ (grows-same (freshS-blks (withTop {B = B} hn (Data.List.replicate (wsz B) 0)) σ₄) (freshS-≤ (withTop {B = B} hn (Data.List.replicate (wsz B) 0)) σ₄))
         r₆ = k (proj₁ r₅) (proj₂ r₅)
