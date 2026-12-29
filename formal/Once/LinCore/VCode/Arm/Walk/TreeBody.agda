@@ -19,6 +19,8 @@ open import Data.List.Relation.Unary.All using (All; [])
 import Data.List.Relation.Unary.All
 import Data.List.Relation.Unary.All.Properties
 open import Data.List.Relation.Unary.Any using (here; there)
+import Data.Sum.Base
+import Data.List.Membership.Propositional.Properties
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 import Data.List.Relation.Unary.AllPairs
 open import Data.Unit.Base using (⊤; tt)
@@ -247,8 +249,8 @@ module TB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       , Data.List.Relation.Unary.All.tabulate (λ _ → subst (All _) (sym (fb-nil θ hp al r)) [])
       , Data.List.Relation.Unary.All.tabulate (λ _ → [])
 
-    open Body frm bl st x t m h acc d-xm d-mh d-ah d-am d-xa d-xh d-ax d-at d-xt b0 b1 b2 b4 _ C8 b3 (λ _ → []) (λ _ _ ()) takeL (λ _ _ → ⊤) sepL
-      using (body; FBt)
+    module BL = Body frm bl st x t m h acc d-xm d-mh d-ah d-am d-xa d-xh d-ax d-at d-xt b0 b1 b2 b4 _ C8 b3 (λ _ → []) (λ _ _ ()) takeL (λ _ _ → ⊤) sepL
+    open BL using (body; FBt)
 
     -- the lent body's allocator: `alK` itself
     al-lent : ∀ θ m₀ v {eP mE y} (B : BOut frm bl st x acc (FBt θ m₀ v) eP mE y (wordsT v)) → Mem.alloc (BOut.m′ B) ≡ alK (wordsT v) (Mem.alloc mE)
@@ -284,14 +286,32 @@ module TB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     NBo θ (mmu i (minl _))                      = []
     NBo θ (mmu i (minr (mpair l (mpair _ r)))) = NBo θ r ++ θ i ∷ NBo θ l
 
-    nb-eq : ∀ θ (hp : Heap) (al : AllocState {FS}) v
-          → Once.LinCore.VCode.Arm.Walk.TreeLoop.TL.Loop.NB fmt ans bw {FS} U ncty wordOf ldConst fr P
-              frm bl st x t m h acc d-xm d-mh d-ah d-am d-xa d-xh d-ax d-at (vfits ⨾ ret (acc ∷ [])) b1 b2 b4 θ hp al v ≡ NBo θ v
+    -- the loop's node blocks
+    NBL : (Id → ℕ) → Heap → AllocState {FS} → MV T → List ℕ
+    NBL θ hp al = Once.LinCore.VCode.Arm.Walk.TreeLoop.TL.Loop.NB fmt ans bw {FS} U ncty wordOf ldConst fr P
+                    frm bl st x t m h acc d-xm d-mh d-ah d-am d-xa d-xh d-ax d-at (vfits ⨾ ret (acc ∷ [])) b1 b2 b4 θ hp al
+
+    nb-eq : ∀ θ (hp : Heap) (al : AllocState {FS}) v → NBL θ hp al v ≡ NBo θ v
     nb-eq θ hp al (mmu i (minl _))                      = refl
     nb-eq θ hp al (mmu i (minr (mpair l (mpair _ r)))) = cong₂ (λ a c → a ++ θ i ∷ c) (nb-eq θ hp al r) (nb-eq θ hp al l)
 
+    -- the tree's cells' blocks in the order of its ids (`Recursion.Cells.TC.tids`: a node, its left, its right)
+    STo : (Id → ℕ) → MV T → List ℕ
+    STo θ (mmu i (minl _))                      = []
+    STo θ (mmu i (minr (mpair l (mpair _ r)))) = θ i ∷ STo θ l ++ STo θ r
+
+    nb-st : ∀ θ v {b} → b Data.List.Membership.Propositional.∈ NBo θ v → b Data.List.Membership.Propositional.∈ STo θ v
+    nb-st θ (mmu i (minl _)) ()
+    nb-st θ (mmu i (minr (mpair l (mpair _ r)))) {b} q = go (Data.List.Membership.Propositional.Properties.∈-++⁻ (NBo θ r) q)
+      where
+        go : b Data.List.Membership.Propositional.∈ NBo θ r Data.Sum.Base.⊎ b Data.List.Membership.Propositional.∈ θ i ∷ NBo θ l
+           → b Data.List.Membership.Propositional.∈ θ i ∷ STo θ l ++ STo θ r
+        go (Data.Sum.Base.inj₁ q′)         = there (Data.List.Membership.Propositional.Properties.∈-++⁺ʳ (STo θ l) (nb-st θ r q′))
+        go (Data.Sum.Base.inj₂ (here e))   = here e
+        go (Data.Sum.Base.inj₂ (there q′)) = there (Data.List.Membership.Propositional.Properties.∈-++⁺ˡ (nb-st θ l q′))
+
     SpO : (Id → ℕ) → MV T → Set
-    SpO θ v = Unique (NBo θ v)
+    SpO θ v = Unique (STo θ v)
 
     -- a list apart split: both halves apart, and each of the first off the second
     uniq-++ : ∀ (xs : List ℕ) {ys} → Unique (xs ++ ys) → Unique xs × Unique ys × All (λ a → All (λ b → ¬ a ≡ b) ys) xs
@@ -307,18 +327,18 @@ module TB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
     sepO : ∀ θ hp al → LPO.SepNode θ hp al (SpO θ)
     sepO θ hp al i l w r u = ur , ul
-      , subst (All (λ b → All (λ b′ → ¬ b ≡ b′) (LPO.FB θ hp al r))) (sym (cong (θ i ∷_) (nb-eq θ hp al l)))
-          (Data.List.Relation.Unary.All.tabulate λ {b} mb → Data.List.Relation.Unary.All.tabulate λ {b′} mb′ e →
-             Data.List.Relation.Unary.All.lookup (Data.List.Relation.Unary.All.lookup d (subst (b′ Data.List.Membership.Propositional.∈_) (nb-eq θ hp al r) (LPO.fb-sub θ hp al r b′ mb′))) mb (sym e))
-      , subst (All (λ b → All (λ b′ → ¬ b ≡ b′) (FNo (0 , θ i)))) (sym (nb-eq θ hp al l))
-          (Data.List.Relation.Unary.All.tabulate λ {b} mb → Data.List.Relation.Unary.All.tabulate λ {b′} mb′ e →
-             Data.List.Relation.Unary.All.lookup hi mb (sym (trans e (fn-subO (0 , θ i) b′ mb′))))
+      , Data.List.Relation.Unary.All.tabulate (λ {b} mb → Data.List.Relation.Unary.All.tabulate λ {b′} mb′ e → apartR b b′ mb (nb-st θ r (subst (b′ Data.List.Membership.Propositional.∈_) (nb-eq θ hp al r) (LPO.fb-sub θ hp al r b′ mb′))) e)
+      , Data.List.Relation.Unary.All.tabulate (λ {b} mb → Data.List.Relation.Unary.All.tabulate λ {b′} mb′ e →
+          Data.List.Relation.Unary.All.lookup hi (Data.List.Membership.Propositional.Properties.∈-++⁺ˡ (nb-st θ l (subst (b Data.List.Membership.Propositional.∈_) (nb-eq θ hp al l) mb))) (sym (trans e (fn-subO (0 , θ i) b′ mb′))))
       where
-        sp = uniq-++ (NBo θ r) u
-        ur = proj₁ sp
+        hi = Data.List.Relation.Unary.AllPairs.head u
+        sp = uniq-++ (STo θ l) (Data.List.Relation.Unary.AllPairs.tail u)
+        ul = proj₁ sp
+        ur = proj₁ (proj₂ sp)
         d = proj₂ (proj₂ sp)
-        hi = Data.List.Relation.Unary.AllPairs.head (proj₁ (proj₂ sp))
-        ul = Data.List.Relation.Unary.AllPairs.tail (proj₁ (proj₂ sp))
+        -- the right child's frees off the node and the left child
+        apartR : ∀ b b′ → b Data.List.Membership.Propositional.∈ θ i ∷ NBL θ hp al l → b′ Data.List.Membership.Propositional.∈ STo θ r → ¬ b ≡ b′
+        apartR b b′ (here e) mr e′ = Data.List.Relation.Unary.All.lookup hi (Data.List.Membership.Propositional.Properties.∈-++⁺ʳ (STo θ l) mr) (trans (sym e) e′)
+        apartR b b′ (there ml) mr e′ = Data.List.Relation.Unary.All.lookup (Data.List.Relation.Unary.All.lookup d (nb-st θ l (subst (b Data.List.Membership.Propositional.∈_) (nb-eq θ hp al l) ml))) mr e′
 
-    open Body frm bl st x t m h acc d-xm d-mh d-ah d-am d-xa d-xh d-ax d-at d-xt b0 b1 b2 b4 _ C9 b3 FNo fn-subO takeO SpO sepO
-      using (body; FBt)
+    module BO = Body frm bl st x t m h acc d-xm d-mh d-ah d-am d-xa d-xh d-ax d-at d-xt b0 b1 b2 b4 _ C9 b3 FNo fn-subO takeO SpO sepO

@@ -3,7 +3,7 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Arm.Walk.FnRunFlatB — plan 0.159, FLATTEN B F4(b): ★★ THE LENT TREE ACCUMULATOR WALK'S RUN AT ITS
 -- NAME (`Sim.Step.WalkSiteL.WalkFnRunBL` at `G = TREE int`), the lent flatten. Its entry is `AccWalkCode.fn`'s tree
--- walk, lent (`CoverTree.CT.walkTB`, `accTB′`). Its call is `Arm.Walk.TreeCallLent.TC.CallT.callRunT`: a fresh cell
+-- walk, lent (`CoverTree.CT.walkTB`, `accTB′`). Its call is `Arm.Walk.TreeCall.TC.CallT.callRunT`: a fresh cell
 -- for each node, in the walk's order, the tree's words right to left (`TreeTake.TT.wordsT`, `wordsT-map`). The core's
 -- run is `Arm.Walk.CoreRunT.InductionBT.siteRunB`: the words right to left reversed onto the accumulator's
 -- (`walk-pushT`). The end is the lent rev's (`Arm.Walk.EndFresh.EF.endFresh` at `revIn v`): `Arm.Walk.FnRunRevB` is the
@@ -51,7 +51,7 @@ open import Once.LinCore.VCode.Arm.Walk.CoverTree fmt bw using (TREE; PushReadT;
 import Once.LinCore.VCode.Arm.Walk.CoverFacts
 import Once.LinCore.VCode.Arm.Walk.LoopLent
 import Once.LinCore.VCode.Arm.Walk.TreeTake
-import Once.LinCore.VCode.Arm.Walk.TreeCallLent
+import Once.LinCore.VCode.Arm.Walk.TreeCall
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Sim.Words
@@ -135,7 +135,7 @@ module FT {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
         -- ★ the call
         F = accNamed (idx q) (walkTB xN)
-        module TCm = Once.LinCore.VCode.Arm.Walk.TreeCallLent.TC fmt ans bw {FS} U ncty wordOf ldConst fr Pv
+        module TCm = Once.LinCore.VCode.Arm.Walk.TreeCall.TC fmt ans bw {FS} U ncty wordOf ldConst fr Pv
         module CL = TCm.CallT F (nameA (idx q)) xN (suc xN) (2 + xN) h acc
                       (dist xN (x0 xN) pm (λ ())) (dist xN pm ph (λ ())) (dist xN pac ph (λ ())) (dist xN pac pm (λ ()))
                       (dist xN (x0 xN) pac (λ ())) (dist xN (x0 xN) ph (λ ())) (dist xN pac (x0 xN) (λ ())) (dist xN pac pt (λ ()))
