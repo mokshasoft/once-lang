@@ -143,9 +143,10 @@ module NC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     node-copy : ∀ (ci : Id) (H : ℕ → W) (ss : Syms) (sym-ok : ∀ {k b h} → (k , (b , h)) ∈ ss → OwnF ks n k → H k ≡ wordOf {b} h) (c : Id)
               → let open Once.LinCore.VCode.Arm.TreeWrite.CopyWrites.CR.Copy fmt ans bw {FS} U ncty wordOf ldConst fr P
                            lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x wC p qs fs n ks ci H ss sym-ok c using (module CW) in
-                ∀ ws (ok : CW.CWOk ws) cc {is c″} → intoCopy [] ws cc ≡ just (is , c″) → flds + n ≤ cc
+                ∀ have ws (ok : CW.CWOk ws) cc {is c″} → intoCopy have ws cc ≡ just (is , c″) → flds + n ≤ cc
+              → (∀ {k} → k ∈ have → OwnF ks n k)
               → WB waitL qs → ∀ (popC headC : VCode ℕ) → blockAt bl popL ≡ just (vblock [] popC) → blockAt bl headL ≡ just (vblock [] headC)
-              → ∀ (e₀ : Env) m θ {a₀ M} base kidsQ vp → e₀ x ≡ just (cellPtr ci) → e₀ acc ≡ just (cellPtr c) → ¬ serial c ≡ serial ci
+              → ∀ (e₀ : Env) m θ {a₀ M} base kidsQ vp → e₀ x ≡ just (cellPtr ci) → e₀ acc ≡ just (cellPtr c) → CW.FA have e₀ → ¬ serial c ≡ serial ci
               → (∀ {k} → OwnF ks n k → hpOf m (cellLoc ci (off k)) ≡ just (H k))
               → M (serial c) ≡ false
               → (∀ {j e} → (j , e) ∈ ws → off j < AllocState.block-size a₀ (serial c))
@@ -154,7 +155,7 @@ module NC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               → Stk a₀ M base m
               → NOut (seqI is (wts waitL qs)) e₀ m popC headC vp θ c a₀ M (stkH (pushH c qs kidsQ []) ++ base)
                      (wrQ c θ qs kidsQ (CW.wrC (hpOf m) (CW.cwrs ok)))
-    node-copy ci H ss sym-ok c ws ok cc {is} {c″} eqI flc wb popC headC bp bh e₀ m θ {a₀} {M} base kidsQ vp ex em nc hw live bnd bndQ bndP KA hp S = record
+    node-copy ci H ss sym-ok c have ws ok cc {is} {c″} eqI flc hv wb popC headC bp bh e₀ m θ {a₀} {M} base kidsQ vp ex em fa nc hw live bnd bndQ bndP KA hp S = record
       { N = CO.COut.N O1 + (WOut.N O2 + 3) ; e′ = e₄ ; m′ = m₄
       ; run = RUN ; xE = set-hit e₃ x w
       ; hE = trans (set-miss e₃ x w d d≢x) (set-hit e₂ d (addrPtr c (off p)))
@@ -165,7 +166,7 @@ module NC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       where
         module CO = Once.LinCore.VCode.Arm.TreeWrite.CopyWrites.CR.Copy fmt ans bw {FS} U ncty wordOf ldConst fr P
                       lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x wC p qs fs n ks ci H ss sym-ok c
-        O1 = CO.copy-run [] ws ok cc eqI flc (λ ()) (wts waitL qs) e₀ m ex em (λ ()) hw nc
+        O1 = CO.copy-run have ws ok cc eqI flc hv (wts waitL qs) e₀ m ex em fa hw nc
                (trans (fr-of S (serial c)) live) (λ mem → subst (off _ <_) (sym (bs-of S (serial c))) (bnd mem)) (Stk.hlt S)
         e₁ = CO.COut.e′ O1
         m₁ = CO.COut.m′ O1

@@ -10,7 +10,8 @@
 -- `walk-fn-owedB`, owed until the walk's loop is proved). A walk the reader does not read lands as the owned tree map's
 -- where the cover reads it (`Shape.TreeMapLands.TML.map-land`), else as the owned prune's where the prune's cover reads it
 -- (`Shape.PruneLands.PL.prune-land`), a lent one as the lent tree map's where the lent cover
--- reads it (`Shape.TreeMapLandsB.TMLB.map-landB`). Elsewhere the caller's `owed` (`Shape.OwedArmLands`'s
+-- reads it (`Shape.TreeMapLandsB.TMLB.map-landB`), else as the lent prune's where the prune's cover reads it lent
+-- (`Shape.PruneLandsB.PLB.prune-landB`). Elsewhere the caller's `owed` (`Shape.OwedArmLands`'s
 -- `arm-lands-owed`). (Its own module: `Shape.OwedArmLands` is past the module time cap.)
 ------------------------------------------------------------------------
 
@@ -70,6 +71,7 @@ import Once.LinCore.VCode.Arm.TreeWalk.BlockWalk
 import Once.LinCore.VCode.Shape.TreeMapLands
 import Once.LinCore.VCode.Shape.PruneLands
 import Once.LinCore.VCode.Shape.TreeMapLandsB
+import Once.LinCore.VCode.Shape.PruneLandsB
 import Once.LinCore.VCode.Shape.ArmOwed
 import Once.LinCore.VCode.Compile.Lower
 import Data.Nat
@@ -100,6 +102,7 @@ module WL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
     module TMLm = Once.LinCore.VCode.Shape.TreeMapLands.TML Mach bw ds f k ro entry-frame entry-regs image (λ {s} {x} {y₀} → oV {s} {x} {y₀})
     module PLm = Once.LinCore.VCode.Shape.PruneLands.PL Mach bw ds f k ro entry-frame entry-regs image (λ {s} {x} {y₀} → oV {s} {x} {y₀})
     module TMLBm = Once.LinCore.VCode.Shape.TreeMapLandsB.TMLB Mach bw ds f k ro entry-frame entry-regs image (λ {s} {x} {y₀} → oV {s} {x} {y₀})
+    module PLBm = Once.LinCore.VCode.Shape.PruneLandsB.PLB Mach bw ds f k ro entry-frame entry-regs image (λ {s} {x} {y₀} → oV {s} {x} {y₀})
     module BWm = Once.LinCore.VCode.Arm.TreeWalk.BlockWalk.BW (fs-numerics Mach) (fs-ffi Mach) bw (univ ds f) NCTY
     module VR = Once.LinCore.VCode.Sim.Relation.R (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf
     module BR = Once.LinCore.VCode.Sim.Base.Relation.BR (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf
@@ -287,7 +290,7 @@ module WL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
                → BR.BaseR (call (kbfold {at = pa} ds′ F p alg) ⨾ kc) r (es ∥ a ∷ˢ os) n σ k₀
                → BR.L.Land (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (StepI.i-call {κ = kbfold {at = pa} ds′ F p alg} {k = kc} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
     walk-lentR {ds′ = ds′} {F = F} {alg = alg} w (just rc) er inv C b = walk-lent w (walk-words {ds′ = ds′} {F = F} {alg = alg} er) (rec-inv ds′ F alg er) inv C b
-    walk-lentR w nothing er inv C b = TMLBm.map-landB w inv C b (arm-lands-owed (walk-key w) tt inv C b)
+    walk-lentR w nothing er inv C b = TMLBm.map-landB w inv C b (PLBm.prune-landB w inv C b (arm-lands-owed (walk-key w) tt inv C b))
 
     -- a tree walk's call: owned or lent, as above; no other key is taken
     walk-lands : ∀ {σ′ : BSig} {Es S U′} {κ : Key σ′} {kc : Codeᴵ (top σ′ ⊳ Es ∣ cod σ′ ∷ S) U′} {r : Ret U′ VR.T₀}

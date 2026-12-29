@@ -15,6 +15,7 @@
 open import Data.Nat using (ℕ; suc; _+_)
 open import Data.List using (List; []; _∷_; _++_; map; foldr)
 import Data.List.Properties
+import Data.List.Membership.Propositional.Properties
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (All)
@@ -99,14 +100,24 @@ module KC {G : LF} {E : LTy} (fG : Flat G) (ansF : MV E → MV (μt (Kone ⊕f G
 uniq-↭ : ∀ {xs ys : List ℕ} → Unique xs → xs ↭ ys → Unique ys
 uniq-↭ u p = Data.List.Relation.Binary.Permutation.Setoid.Properties.Unique-resp-↭ (Relation.Binary.PropositionalEquality.Properties.setoid ℕ) (↭⇒↭ₛ p) u
 
-uniq-l : ∀ (xs ys : List ℕ) → Unique (xs ++ ys) → Unique xs
+uniq-l : ∀ {X : Set} (xs ys : List X) → Unique (xs ++ ys) → Unique xs
 uniq-l []       ys u = Data.List.Relation.Unary.AllPairs.[]
 uniq-l (x ∷ xs) ys (a Data.List.Relation.Unary.AllPairs.∷ u) =
   Data.List.Relation.Unary.All.Properties.++⁻ˡ xs a Data.List.Relation.Unary.AllPairs.∷ uniq-l xs ys u
 
 -- the head apart from the rest
-uniq-hd : ∀ {x : ℕ} {xs} → Unique (x ∷ xs) → All (λ y → ¬ x ≡ y) xs
+uniq-hd : ∀ {X : Set} {x : X} {xs} → Unique (x ∷ xs) → All (λ y → ¬ x ≡ y) xs
 uniq-hd (a Data.List.Relation.Unary.AllPairs.∷ _) = a
+
+-- the two parts apart, the second unique
+sep : ∀ {X : Set} (xs : List X) {ys : List X} {a b} → Unique (xs ++ ys) → a ∈ xs → b ∈ ys → ¬ a ≡ b
+sep (y ∷ xs) (px Data.List.Relation.Unary.AllPairs.∷ u) (here refl) bm =
+  Data.List.Relation.Unary.All.lookup px (Data.List.Membership.Propositional.Properties.∈-++⁺ʳ xs bm)
+sep (y ∷ xs) (px Data.List.Relation.Unary.AllPairs.∷ u) (there am) bm = sep xs u am bm
+
+uniqR : ∀ {X : Set} (xs : List X) {ys} → Unique (xs ++ ys) → Unique ys
+uniqR []        u = u
+uniqR (y ∷ xs) (_ Data.List.Relation.Unary.AllPairs.∷ u) = uniqR xs u
 
 module VS {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
   open Rel {FS} U wordOf using (W; cellLoc; cellPtr)

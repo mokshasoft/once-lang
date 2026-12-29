@@ -208,7 +208,7 @@ du_recOn_246 ::
   MAlonzo.Code.Once.LinCore.Image.Machine.T_Key_1052 -> Bool
 du_recOn_246 v0
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_recOn_2628
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_recOn_2632
       (coe v0)
 -- Once.LinCore.VCode.Arm.Recursion.Words.bind-inv
 d_bind'45'inv_262 ::

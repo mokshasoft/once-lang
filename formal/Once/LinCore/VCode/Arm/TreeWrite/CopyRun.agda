@@ -136,5 +136,4 @@ module CPR {G : LF} (nA : NotFn (μt (Kone ⊕f G))) (fG : Flat G) where
     { run = run ; cnt = cntC ; yOf = yOf fG
     ; same-y = λ pv nv n″ → same-y fG pv nv n″
     ; word-y = λ pv nv → word-y fG pv nv
-    ; slot-y = λ pv nv → slot-y fG pv nv
-    ; node-mt = node-mt }
+    ; slot-y = λ pv nv → slot-y fG pv nv }

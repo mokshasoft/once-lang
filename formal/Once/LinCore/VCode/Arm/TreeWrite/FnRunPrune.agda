@@ -58,12 +58,12 @@ module FRP {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   -- ★ the owned prune's core run: the map's, at the test's node form (`MapRun.map-run`)
   orunP : ∀ {Γ′} {ds′ : Defs Γ′} {E G} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))}
-        → CovP ds′ G alg (wsz E) → NotFn (μt (Kone ⊕f G)) → ∀ e v n → RecOutW ds′ pa owns alg e v n
+        → CovP ds′ G alg (wsz E) true → NotFn (μt (Kone ⊕f G)) → ∀ e v n → RecOutW ds′ pa owns alg e v n
   orunP {ds′ = ds′} {pa = pa} {alg = alg} C nA e v n =
     MapRun.map-run ds′ pa alg nA (CovP.fG C) (CovP.kids C) (CovP.nilS C) (CovP.nodeT C) e v n
 
   -- ★ the prune's writes and test, plain
-  PlP : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} → CovP ds′ G alg (wsz E) → Set
+  PlP : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} → CovP ds′ G alg (wsz E) true → Set
   PlP {E = E} {G = G} C =
     all (λ w → plainE (proj₂ w)) (TreeWrite.changed (wsz E) (wCT G) (CovP.p C) (CovP.qs C) (CovP.fs C)) ≡ true
     × plainE (CovP.t C) ≡ true
@@ -72,7 +72,7 @@ module FRP {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   PruneFnRun : Set
   PruneFnRun =
     ∀ {Γ′} {ds′ : Defs Γ′} {E G} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))}
-      (C : CovP ds′ G alg (wsz E)) (nA : NotFn (μt (Kone ⊕f G))) (j : ℕ) → PlP C
+      (C : CovP ds′ G alg (wsz E) true) (nA : NotFn (μt (Kone ⊕f G))) (j : ℕ) → PlP C
     → Lowering.cellOff U ncty (wCT G) (CovP.p C) ≡ Data.Nat.suc (CovP.p C)
     → findFn Pv (e-fn (nameOf j))
       ≡ just (TreeWrite.Prune.pruneFun (wsz E) (wCT G) (CovP.p C) (CovP.qs C) (CovP.fs C) (CovP.t C) (CovP.inr C) j (upTo (wsz E) ++ wsz E ∷ [])

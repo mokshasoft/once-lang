@@ -3,7 +3,7 @@
 
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Arm.TreeWrite.CopySteps — plan 0.159, the other tree walks, map B31: the lent copy's small blocks
--- run. The head (`vbumpt m wC ⨾ vst h 0 m ⨾ jmp 2`, D833 option a): a fresh cell, its pointer into the hole, to the node block
+-- run. The head (`vbumpt m wC ⨾ vst h 0 m ⨾ jmp nodeL`, D833 option a): a fresh cell, its pointer into the hole, to the node block
 -- (`head-run`); a nil child's fill (`vst h 0 x`, the pop block's first: `fill-run`); the pop and the take (`vpop h ⨾
 -- brt h endL takeL`, `vld x h 0 ⨾ jmp 1`): the next hole off the stack, its walked child (the word the waits left in
 -- it) into `x`, to the head (`HoleTake.HT.Take.take-run`, block 1 the head).
@@ -72,10 +72,10 @@ module CS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     tr-then {N} e r t = tr-step r (subst (Tr N) (sym e) t)
 
   -- `x` the walked node, `m` the copy, `h` the hole; the blocks at `takeL`, `endL`, the node block's code `nodeB`
-  module Blocks (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (x m h wC endL takeL : ℕ) (nodeB : VCode ℕ)
+  module Blocks (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (x m h wC endL takeL nodeL : ℕ) (nodeB : VCode ℕ)
                 (h≢m : ¬ h ≡ m) (x≢h : ¬ x ≡ h) where
     headC popT : VCode ℕ
-    headC = vbumpt m wC ⨾ vst h 0 m ⨾ jmp 2 []
+    headC = vbumpt m wC ⨾ vst h 0 m ⨾ jmp nodeL []
     popT  = vpop h ⨾ brt h endL [] takeL []
 
     -- a hole: a word of a cell met before, live
@@ -98,7 +98,7 @@ module CS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         log  : LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc mm)
         tr   : Tr 3 (vstate frm bl headC e mm st)
 
-    head-run : blockAt bl 2 ≡ just (vblock [] nodeB) → ∀ (e : Env) mm {a M rs} (S : Stk a M rs mm) i k → e h ≡ just (addrPtr i k)
+    head-run : blockAt bl nodeL ≡ just (vblock [] nodeB) → ∀ (e : Env) mm {a M rs} (S : Stk a M rs mm) i k → e h ≡ just (addrPtr i k)
              → Hole a M i k → HOut e mm a M rs i k
     head-run b2 e mm {a} {M} {rs} S i k eh H = record
       { e′ = e₁ ; m′ = m₂ ; run = step+ 2 σ₀ σ₁ L1 (step+ 1 σ₁ σ₂ L2 (step+ 0 σ₂ σ₃ L3 refl))
@@ -116,20 +116,20 @@ module CS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         m₂ = stM m₁ (addrPtr i k) c′ (cellLoc i k)
         σ₀ σ₁ σ₂ σ₃ : VState
         σ₀ = vstate frm bl headC e mm st
-        σ₁ = vstate frm bl (vst h 0 m ⨾ jmp 2 []) e₁ m₁ st
-        σ₂ = vstate frm bl (jmp 2 []) e₁ m₂ st
+        σ₁ = vstate frm bl (vst h 0 m ⨾ jmp nodeL []) e₁ m₁ st
+        σ₂ = vstate frm bl (jmp nodeL []) e₁ m₂ st
         σ₃ = vstate frm bl nodeB e₁ m₂ st
         L1 : stepS P σ₀ ≡ σ₁
-        L1 = bumpt-step frm bl (vst h 0 m ⨾ jmp 2 []) st m wC e mm (Stk.hlt S)
+        L1 = bumpt-step frm bl (vst h 0 m ⨾ jmp nodeL []) st m wC e mm (Stk.hlt S)
         old′ : serial i < AllocState.next-heap-ref (Mem.alloc mm)
         old′ = subst (serial i <_) (sym (next-stk S)) (Hole.old H)
         L2 : stepS P σ₁ ≡ σ₂
-        L2 = st-addr-step frm bl (jmp 2 []) st h m i k e₁ m₁ (trans (set-miss e m c′ h h≢m) eh) (set-hit e m c′)
+        L2 = st-addr-step frm bl (jmp nodeL []) st h m i k e₁ m₁ (trans (set-miss e m c′ h h≢m) eh) (set-hit e m c′)
                (inb (Mem.alloc m₁) i k (trans (freed-stk S (serial i)) (Hole.fz H))
                     (subst (k <_) (sym (trans (size-old wC 1 (Mem.alloc mm) (serial i) old′) (size-stk S (serial i)))) (Hole.lt H)))
                (Stk.hlt S)
         L3 : stepS P σ₂ ≡ σ₃
-        L3 = jmp-step frm bl st 2 [] e₁ m₂ b2 refl (Stk.hlt S)
+        L3 = jmp-step frm bl st nodeL [] e₁ m₂ b2 refl (Stk.hlt S)
 
     -- ★ a nil child's fill: `x` (nil) into the hole
     record FOut (e : Env) (mm : Mem) (a : AllocState {FS}) (M : ℕ → Bool) (rs : List W) (i : Id) (k : ℕ) (w : W) : Set where

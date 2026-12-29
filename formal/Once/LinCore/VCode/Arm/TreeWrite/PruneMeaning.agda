@@ -58,7 +58,7 @@ import Once.LinCore.VCode.Arm.Recursion.CoreRun
 import Once.LinCore.VCode.Arm.TreeWalk.CoverSum
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoverRead fmt ans bw using (module CR)
-open import Once.LinCore.VCode.Arm.TreeWrite.PruneSplit fmt ans bw using (AtTag; tag-inl; tag-inr; Split; Kept; Cut; split)
+open import Once.LinCore.VCode.Arm.TreeWrite.PruneSplit fmt ans bw using (side; keptOf; cutOf)
 open import Once.LinCore.VCode.Arm.TreeWrite.MapSem fmt ans bw using (layerSem)
 import Once.LinCore.VCode.Arm.TreeWrite.CoverPrune
 import Once.LinCore.VCode.Arm.TreeWrite.MapRunFacts
@@ -69,6 +69,8 @@ import Once.LinCore.VCode.Arm.TreeWrite.MapRen
 import Once.LinCore.VCode.Arm.TreeWrite.Moved
 import Once.LinCore.VCode.Arm.TreeWrite.RelabP
 import Once.LinCore.VCode.Arm.TreeWrite.PruneNil
+import Once.LinCore.VCode.Arm.TreeWrite.PruneCore
+open import Once.LinCore.VCode.Arm.TreeWrite.CopyCore fmt ans bw using (MapCore)
 import Once.LinCore.VCode.Arm.TreeWrite.PruneMean
 import Once.LinCore.VCode.Arm.TreeWrite.Shape
 import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
@@ -92,76 +94,43 @@ private
   xnor-f true  false _ = refl
   xnor-f true  true  n = Data.Empty.⊥-elim (n refl)
 
-  not-≢ : ∀ b → ¬ not b ≡ b
-  not-≢ false ()
-  not-≢ true  ()
-
-
-  -- (a name counted in a list is in it, and back)
-  occ-in′ : ∀ is {i} → i ∈ is → 1 ≤ Once.LinCore.VCode.Arm.Walk.Assign.occ fmt ans bw i is
-  occ-in′ (j ∷ js) (here refl) = Data.Nat.Properties.≤-trans (Data.Nat.Properties.≤-reflexive (sym (δ-same j))) (Data.Nat.Properties.m≤m+n (δ j j) _)
-  occ-in′ (j ∷ js) {i} (there m) = Data.Nat.Properties.≤-trans (occ-in′ js m) (Data.Nat.Properties.m≤n+m _ (δ j i))
-
-  occ-∈′ : ∀ is {i} → 1 ≤ Once.LinCore.VCode.Arm.Walk.Assign.occ fmt ans bw i is → i ∈ is
-  occ-∈′ [] ()
-  occ-∈′ (j ∷ js) {i} c = h (j ≟ᵢ i) c
-    where
-      h : (d : Relation.Nullary.Dec (j ≡ i)) → 1 ≤ δd d + Once.LinCore.VCode.Arm.Walk.Assign.occ fmt ans bw i js → i ∈ j ∷ js
-      h (Relation.Nullary.yes e) _ = here (sym e)
-      h (Relation.Nullary.no _)  c′ = there (occ-∈′ js c′)
-
 
 module PMI {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
            (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
            (P : List (VFun ℕ))
-           {Γ′} (ds′ : Defs Γ′) {E G} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))) (x : ℕ)
-           (CP : Once.LinCore.VCode.Arm.TreeWrite.CoverPrune.CP.CovP fmt ans bw U ncty ds′ G alg x)
+           {Γ′} (ds′ : Defs Γ′) {E G} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))) (x : ℕ) {owned : Bool}
+           (CP : Once.LinCore.VCode.Arm.TreeWrite.CoverPrune.CP.CovP fmt ans bw U ncty ds′ G alg x owned)
            (nA : NotFn (μt (Kone ⊕f G))) (e : MV E) where
-  open Once.LinCore.VCode.Arm.TreeWrite.CoverPrune.CP.CovP CP using (fG; kids; nilS; nodeT; t; inr; y; o; cE; oN; tOwn; kE)
+  open Once.LinCore.VCode.Arm.TreeWrite.CoverPrune.CP.CovP CP using (fG; kids; nilS; nodeT; t; inr; kE)
   C = Once.LinCore.VCode.Arm.TreeWrite.CoverPrune.CP.ofP fmt ans bw U ncty CP
   open Rel {FS} U wordOf using (W)
   open VRelW {FS} U wordOf using (VV; vnil; vcons; vmuC)
   open Lowering U ncty using (module TreeWrite; module TreeNames)
   open TreeWrite x (Once.LinCore.VCode.Arm.TreeWalk.CoverSum.wCT fmt ans bw G) (CR.CovR.p C) (CR.CovR.qs C) (CR.CovR.fs C) using (changed)
   open Once.LinCore.VCode.Arm.TreeWrite.MapMeaning.MM fmt ans bw {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nilS nodeT nA e
-    using (T; wC; σAt; KMt; tr-atS; mapCode; ansOfC; bnd-ch; kidB; module At)
-  open Once.LinCore.VCode.Arm.TreeWrite.MapRunFacts.MRF fmt ans bw ds′ pa alg nA fG kids nilS nodeT e using (cntM)
+    using (T; wC; mapCode; ansOfC; bnd-ch; kidB; module At)
+  module RF = Once.LinCore.VCode.Arm.TreeWrite.MapRunFacts.MRF fmt ans bw ds′ pa alg nA fG kids nilS nodeT e
+  open RF using (cntM)
   open MapRun ds′ pa alg nA fG kids nilS nodeT e using (map-run; map-node-mt)
-  open Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty C using (src; mvs; permK)
+  open Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty C using (src)
   open Once.LinCore.VCode.Arm.TreeWrite.PruneNil.NL fmt ans bw fG using (nilId; cutP)
   open Once.LinCore.VCode.Arm.TreeWrite.PruneNil.NL.At fmt ans bw fG {FS} U ncty wordOf ldConst fr P
-    (Once.LinCore.VCode.Arm.TreeWrite.PruneNil.kids-hasK fmt ans bw fG 0 (sym kE)) using (nil-z; nil-in)
-  open Once.LinCore.VCode.Arm.TreeWrite.MapRen.MR fmt ans bw {FS} U ncty wordOf ldConst fr P fG using (nids; cnt-tree)
-  open Once.LinCore.VCode.Arm.TreeWrite.MapRen.MR.P fmt ans bw {FS} U ncty wordOf ldConst fr P fG src using (tidsL-layF; nidsL-layF)
-  open Once.LinCore.VCode.Arm.Recursion.Cells.TC fmt ans bw {FS} U ncty wordOf ldConst fr P fG using (tids)
-  open Once.LinCore.VCode.Arm.Walk.Assign fmt ans bw using (occ)
+    (Once.LinCore.VCode.Arm.TreeWrite.PruneNil.kids-hasK fmt ans bw fG 0 (sym kE)) using (nil-z)
 
   LS = layerSem fG cntM e
 
-  -- ★ the core's value at a node: one side's
-  SPL : ∀ i pv nv → Split (σAt pv nv) {G} inr t (sv-in (sv-inr y)) (RecOutW.w (map-run (mmu i (minr pv)) nv))
-  SPL i pv nv = split inr oN (subst (λ c → Mt (σAt pv nv) c T (RecOutW.w (map-run (mmu i (minr pv)) nv))) cE (map-node-mt i pv nv))
+  -- ★ the prune's core: the owned run; the prune at it (`PruneCore.PCR`), the answer's ids (`PruneCore.PN`)
+  core : MapCore fG e (CR.CovR.c C)
+  core = record
+    { run = λ v n → RecOutW.w (map-run v n) ; cnt = cntM ; yOf = RF.yOf fG
+    ; same-y = λ pv nv n″ → RF.same-y fG pv nv n″
+    ; word-y = λ pv nv → RF.word-y fG pv nv
+    ; slot-y = λ pv nv → RF.slot-y fG pv nv }
 
-  side : ∀ {σ w} → Split σ {G} inr t (sv-in (sv-inr y)) w → Bool
-  side (Kept _ _) = inr
-  side (Cut _ _)  = not inr
-
-  keptOf : ∀ {σ w} (s : Split σ {G} inr t (sv-in (sv-inr y)) w) → side s ≡ inr → Mt σ (sv-in (sv-inr y)) T w
-  keptOf (Kept _ m) _ = m
-  keptOf (Cut _ _)  q = Data.Empty.⊥-elim (not-≢ inr q)
-
-  cutOf : ∀ {σ w} (s : Split σ {G} inr t (sv-in (sv-inr y)) w) → ¬ side s ≡ inr → Σ Id λ j → w ≡ mmu j (minl mone)
-  cutOf (Kept _ _) n = Data.Empty.⊥-elim (n refl)
-  cutOf (Cut _ q)  _ = _ , q
-
-  -- the test's tag at the machine's symbols
-  tr-tag : ∀ pv nv {b} → AtTag (σAt pv nv) t b → AtTag (Once.LinCore.VCode.Arm.Recursion.CoreRun.σS fmt ans bw (SM.LayerSem.syms LS pv nv)) t b
-  tr-tag pv nv (tag-inl m) = tag-inl (Once.LinCore.VCode.Arm.TreeWrite.Shape.mt-own fmt ans bw {σAt pv nv} {Once.LinCore.VCode.Arm.Recursion.CoreRun.σS fmt ans bw (SM.LayerSem.syms LS pv nv)} tOwn (λ {k} {A} {d} o q → tr-atS pv nv {k} {A} {d} o q) m)
-  tr-tag pv nv (tag-inr m) = tag-inr (Once.LinCore.VCode.Arm.TreeWrite.Shape.mt-own fmt ans bw {σAt pv nv} {Once.LinCore.VCode.Arm.Recursion.CoreRun.σS fmt ans bw (SM.LayerSem.syms LS pv nv)} tOwn (λ {k} {A} {d} o q → tr-atS pv nv {k} {A} {d} o q) m)
-
-  tagOf : ∀ pv nv {w} (s : Split (σAt pv nv) {G} inr t (sv-in (sv-inr y)) w) → AtTag (Once.LinCore.VCode.Arm.Recursion.CoreRun.σS fmt ans bw (SM.LayerSem.syms LS pv nv)) t (side s)
-  tagOf pv nv (Kept a _) = tr-tag pv nv a
-  tagOf pv nv (Cut a _)  = tr-tag pv nv a
+  module PCm = Once.LinCore.VCode.Arm.TreeWrite.PruneCore.PCR fmt ans bw U ncty CP core nA map-node-mt
+  module PNm = Once.LinCore.VCode.Arm.TreeWrite.PruneCore.PN fmt ans bw {FS} U ncty wordOf ldConst fr P CP
+  open PCm using (SPL; tagOf)
+  open PNm using (cnt-sub)
 
   -- ★ the answer at the walked names: a cut node a nil at its leftmost nil
   ansOf : MV T × ℕ → MV T
@@ -176,6 +145,7 @@ module PMI {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   ansWAt : (Id → ℕ) → MV T × ℕ → W
   ansWAt θ (mmu i (minl a) , n) = treeW θ (mmu i (minl a))
   ansWAt θ (mmu i (minr pv) , n) = pickAt θ (mmu i (minr pv)) (side (SPL i pv n))
+
 
   module Loop (lok : Once.LinCore.VCode.Machine.LoadCell.L.LitOK fmt ans bw {FS} U ncty wordOf ldConst fr P)
               (oV : Once.LinCore.VCode.Arm.Recursion.Expr.EX.OpC fmt ans bw {FS} U ncty wordOf ldConst fr P)
@@ -192,39 +162,6 @@ module PMI {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     -- ★ the answer's word: the node's own where kept, null where cut
     ansW : MV T × ℕ → W
     ansW = ansWAt θ
-
-    -- the names: the answer's among the walked tree's
-    module IT = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP.Ids fmt ans bw fG src cutP tids (λ i xs → i ∷ xs) (λ i p → cong (i ∷_) (tidsL-layF fG p))
-                  (λ i q → Data.List.Relation.Binary.Permutation.Propositional.prep i q) mvs permK
-    module IN = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP.Ids fmt ans bw fG src cutP nids (λ i xs → xs) (λ i p → nidsL-layF fG p) (λ i q → q) mvs permK
-
-    t-mono : ∀ (i : Id) {xs ys : List Id} → (∀ {j} → j ∈ xs → j ∈ ys) → ∀ {j} → j ∈ i ∷ xs → j ∈ i ∷ ys
-    t-mono i f (here q)  = here q
-    t-mono i f (there m) = there (f m)
-
-    tids-sub : ∀ v d {j} → j ∈ tids (Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP.relabP fmt ans bw fG src cutP v d) → j ∈ tids v
-    tids-sub = IT.Sub.F-relabP⊆ t-mono (λ i p ())
-
-    nids-sub : ∀ v d {j} → j ∈ nids (Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP.relabP fmt ans bw fG src cutP v d) → j ∈ nids v
-    nids-sub = IN.Sub.F-relabP⊆ (λ i f m → f m) (λ { i p (here refl) → nil-in (mmu i (minr p)) })
-
-    -- (a counted name: a node's or a nil's)
-    occ-split : ∀ (w : MV T) j → 1 ≤ cnt w j → j ∈ tids w ⊎ j ∈ nids w
-    occ-split w j c = by (occ j (tids w)) refl
-      where
-        by : ∀ k → occ j (tids w) ≡ k → j ∈ tids w ⊎ j ∈ nids w
-        by Data.Nat.zero q = inj₂ (occ-∈′ (nids w)
-                                     (subst (1 ≤_) (trans (cnt-tree w j) (cong (_+ occ j (nids w)) q)) c))
-        by (Data.Nat.suc k) q = inj₁ (occ-∈′ (tids w) (subst (1 ≤_) (sym q) (Data.Nat.s≤s Data.Nat.z≤n)))
-
-    cnt-sub : ∀ v d j → 1 ≤ cnt (Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP.relabP fmt ans bw fG src cutP v d) j → 1 ≤ cnt v j
-    cnt-sub v d j c = by (occ-split _ j c)
-      where
-        by : _ → 1 ≤ cnt v j
-        by (inj₁ m) = subst (1 ≤_) (sym (cnt-tree v j))
-                        (Data.Nat.Properties.≤-trans (occ-in′ (tids v) (tids-sub v d m)) (Data.Nat.Properties.m≤m+n _ _))
-        by (inj₂ m) = subst (1 ≤_) (sym (cnt-tree v j))
-                        (Data.Nat.Properties.≤-trans (occ-in′ (nids v) (nids-sub v d m)) (Data.Nat.Properties.m≤n+m _ _))
 
     -- ★★ what the prune's node means
     meaning : Once.LinCore.VCode.Arm.TreeWrite.PruneMean.PM.Mean.PMeaning fmt ans bw {FS} U ncty wordOf ldConst fr P Cd frm bl st θ hp₀ al₀ t inr θ

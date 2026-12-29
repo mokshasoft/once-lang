@@ -51,6 +51,7 @@ import Once.LinCore.VCode.Arm.TreeWrite.ViewB
 open import Once.LinCore.VCode.Arm.TreeWrite.MapRunFactsB fmt ans bw using (module MRFB)
 import Once.LinCore.VCode.Arm.TreeWrite.CopyCore
 import Once.LinCore.VCode.Arm.TreeWrite.CopyRunAt
+import Once.LinCore.VCode.Arm.TreeWrite.RelabP
 import Once.LinCore.VCode.Arm.TreeWrite.CoverRead
 import Once.LinCore.VCode.Arm.Recursion.Expr
 import Once.LinCore.VCode.Machine.LoadCell
@@ -91,7 +92,7 @@ module FRMB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     fnRunMapB {ds′ = ds′} {E} {G} {pa} {p} {alg} C nA j plW fF
               frm₀ bl₀ cK st₀ e₀ m₀ as c .(wl ++ we) θ (mpair v e) n eg (vpair {wa = wl} {we} vT vE) CT U1 hm =
       Once.LinCore.VCode.Arm.TreeWrite.CopyRunAt.CRA.At.runAt fmt ans bw {FS} ds f ldConst fr wordOf Pv lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀})
-        CB RB.core nA j plW fF frm₀ bl₀ cK st₀ e₀ m₀ as c wl we θ VI.θ° VW.v° VW.w n eg VI.vT° CT VW.CNT U1 VI.ρθ hm ANS
+        CB RB.core RB.node-mt nA j plW fF frm₀ bl₀ cK st₀ e₀ m₀ as c wl we θ VI.θ° VW.v° VW.w n eg VI.vT° CT VW.CNT U1 hm ANS
       where
         fG = CNB.CovNB.fG C
         CB = Once.LinCore.VCode.Arm.TreeWrite.CoverRead.CR.ofNBc fmt ans bw U ncty C
@@ -103,6 +104,6 @@ module FRMB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         -- ★ the core at the view's subtrees, its answer at the walk the core's
         module RB = MRFB ds′ pa {p} alg nA fG (CNB.CovNB.nilS C) (CNB.CovNB.nodeT C) e VI.ρ
         open Once.LinCore.VCode.Arm.TreeWrite.CopyCore.CA fmt ans bw U ncty (Once.LinCore.VCode.Arm.TreeWrite.CoverRead.CR.ofNB fmt ans bw U ncty C) RB.core nA
-          using (ansOf)
+          (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) using (ansOf)
         ANS : ansOf (VW.v° , n) ≡ VW.w
         ANS = trans (cong (λ u → VW.MDb.RPm.relabP VW.v° (er (RecOutW.w (MapRunB.map-runB ds′ pa {p} alg nA fG (CNB.CovNB.nilS C) (CNB.CovNB.nodeT C) e u n)))) VI.REN) VW.BACK

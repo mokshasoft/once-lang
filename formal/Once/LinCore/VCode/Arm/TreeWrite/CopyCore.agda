@@ -59,6 +59,7 @@ open import Once.LinCore.VCode.Arm.TreeWrite.MapSem fmt ans bw using (noAns; lay
 open import Once.LinCore.VCode.Arm.TreeWrite.MapStatic fmt ans bw using (module MS)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyStatic fmt ans bw using (module CS)
 import Once.LinCore.VCode.Arm.TreeWrite.Moved
+import Once.LinCore.VCode.Arm.TreeWrite.RelabP
 import Once.LinCore.VCode.Arm.TreeWrite.MapFields
 import Once.LinCore.VCode.Arm.TreeWrite.Shape
 
@@ -73,7 +74,11 @@ record MapCore {E G} (fG : Flat G) (e : MV E) (c : SV) : Set where
             → nth (SlotsOf.slots {G} fG (yOf pv nv)) j ≡ just (SlotsOf.sb {G} {b} h)
     slot-y  : ∀ pv nv {j v} → nth (SlotsOf.slots {G} fG pv) j ≡ just (SlotsOf.sk {G} v)
             → Σ ℕ λ n′ → (nth (SlotsOf.slots {G} fG (yOf pv nv)) j ≡ just (SlotsOf.sk {G} (run v n′))) × ((v , n′) ∈ NVG.kidsN fG noAns cnt e fG pv nv)
-    node-mt : ∀ i pv nv → Mt (σT (layInT fG 0 (yOf pv nv))) c (μt (Kone ⊕f G)) (run (mmu i (minr pv)) nv)
+
+-- ★ the node's normal form standing for its answer at that layer (at every node a map's; at a kept node a prune's)
+NodeMt : ∀ {E G} {fG : Flat G} {e : MV E} {c : SV} → MapCore fG e c → Id → MV (LF∙ G (μt (Kone ⊕f G))) → ℕ → Set
+NodeMt {G = G} {fG} {c = c} M i pv nv =
+  Mt (σT (layInT fG 0 (MapCore.yOf M pv nv))) c (μt (Kone ⊕f G)) (MapCore.run M (mmu i (minr pv)) nv)
 
 private
   ∧-l : ∀ {a b} → a ∧ b ≡ true → a ≡ true
@@ -104,10 +109,12 @@ private
 
 module CA (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           {G : LF} {x : ℕ} (C : CR.CovR U ncty G x)
-          {E′} {e : MV E′} (M : MapCore (CR.CovR.fG C) e (CR.CovR.c C)) (nA : NotFn (μt (Kone ⊕f G))) where
+          {E′} {e : MV E′} (M : MapCore (CR.CovR.fG C) e (CR.CovR.c C)) (nA : NotFn (μt (Kone ⊕f G)))
+          (cut : Id → MV (LF∙ G (μt (Kone ⊕f G))) → MV (μt (Kone ⊕f G))) where
   open CR.CovR C using (fG; fs; p; qs; kE; wE; kidV; ok; cE; fsE)
-  open Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty C using (src; module RPm; mvs)
-  open MapCore M using (run; cnt; yOf; same-y; slot-y; node-mt)
+  open Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty C using (src; mvs)
+  module RPm = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw (CR.CovR.fG C) src cut
+  open MapCore M using (run; cnt; yOf; same-y; slot-y)
   open Lowering U ncty using (module TreeWrite; cellOff; fieldAt)
   open SlotsOf {G} using (Slot; sb; sk; slots)
   open Once.LinCore.VCode.Arm.TreeWrite.MapFields.MF fmt ans bw {G} using (FMts; mt-fields; fmts-nth; fmts-len; own-tr; sk-kid; kid-entry)
@@ -146,13 +153,18 @@ module CA (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
                      (Data.Nat.Properties.≤∧≢⇒< lt (λ eq → subst Data.Bool.Base.T q (Data.Nat.Properties.≡⇒≡ᵇ (suc j) w eq)))
                      (Data.Nat.Properties.m≤n⊔m 1 w)
 
+  -- ★ an own symbol: the machine's for the core's
+  tr-at : ∀ pv nv {k A d} → own (kidsOf G 0) (proj₂ (layIn G 0)) (sv-var k) ≡ true
+        → Asg.at (σT (layInT fG 0 (yOf pv nv))) k A d → Asg.at (σS (SM.LayerSem.syms LS pv nv)) k A d
+  tr-at pv nv o (nf , m) = own-tr fG 0 (yOf pv nv) (NVG.mapY fG noAns cnt e fG pv nv) (same-y pv nv nv) m (not-t (∧-r o))
+
   -- ★ the core's answer at a node: a node, its layer each field's term's
-  module CoreAt (i : Id) (pv : MV (LF∙ G T)) (nv : ℕ) where
+  module CoreAt (i : Id) (pv : MV (LF∙ G T)) (nv : ℕ) (nm : NodeMt M i pv nv) where
     σc : Asg
     σc = σT (layInT fG 0 (yOf pv nv))
 
     NM = Once.LinCore.VCode.Arm.TreeWrite.Shape.mt-node fmt ans bw
-           (subst (λ c′ → Mt σc c′ T (run (mmu i (minr pv)) nv)) cE (node-mt i pv nv))
+           (subst (λ c′ → Mt σc c′ T (run (mmu i (minr pv)) nv)) cE nm)
 
     opaque
       p′ : MV (LF∙ G T)
@@ -175,11 +187,6 @@ module CA (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
           by : (Σ _ λ s → nth (slots fG p′) j ≡ just s) → Σ Base λ b → Σ ⟦ b ⟧b λ d → (nth (slots fG p′) j ≡ just (sb {b} d)) × Mt σc e′ (Bt b) (mbase d)
           by (sb {b} d , q) = b , d , q , subst (λ e″ → Mt σc e″ (Bt b) (mbase d)) (sym (proj₁ (proj₂ MC))) (fmts-nth FM (nth-fieldAt fs j lt) q)
           by (sk v , q) = Data.Empty.⊥-elim (t≢f (trans (sym (sk-kid fG 0 p′ q)) (trans (sym (kid-has j)) (proj₁ MC))))
-
-    -- an own symbol: the machine's for the core's
-    tr-at : ∀ {k A d} → own (kidsOf G 0) (proj₂ (layIn G 0)) (sv-var k) ≡ true
-          → Asg.at σc k A d → Asg.at (σS (SM.LayerSem.syms LS pv nv)) k A d
-    tr-at o (nf , m) = own-tr fG 0 (yOf pv nv) (NVG.mapY fG noAns cnt e fG pv nv) (same-y pv nv nv) m (not-t (∧-r o))
 
     mtvar : ∀ {k A q} → Mt σc (sv-var k) A q → (k , (A , er q)) ∈ layInT fG 0 (yOf pv nv)
     mtvar (m-var (_ , m)) = m

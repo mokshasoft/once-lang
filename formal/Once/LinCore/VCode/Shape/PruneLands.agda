@@ -90,7 +90,7 @@ module PL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
     -- a covered prune's name finds its function, at the program `Pv` is (moved along the opaque `Pv-def`)
     fPr : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))}
             (q : (bsig (just E) (μt (Kone ⊕f G)) (μt (Kone ⊕f G)) , kfold {at = pa} ds′ (Kone ⊕f G) alg) ∈ allK U)
-        → walkOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true → (C : CPm.CovP ds′ G alg (wsz E))
+        → walkOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true → (C : CPm.CovP ds′ G alg (wsz E) true)
         → Machine.findFn {Mach} {ℕ} Data.Nat._≟_ ldConst frI PvI (e-fn (nameOf (idx q)))
           ≡ just (LW.TreeWrite.Prune.pruneFun (wsz E) (wCT G) (CPm.CovP.p C) (CPm.CovP.qs C) (CPm.CovP.fs C) (CPm.CovP.t C) (CPm.CovP.inr C)
                     (idx q) (upTo (wsz E) ++ wsz E ∷ []) (CPm.CovP.rs C) (CPm.CovP.rg C) (CPm.CovP.ts C) (CPm.CovP.g C) (CPm.CovP.is C , CPm.CovP.fr C))
@@ -103,7 +103,7 @@ module PL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
 
   -- ★★ a covered prune's key: its landing's obligations, from its run
   prune-cov : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))}
-            → walkOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true → (C : CPm.CovP ds′ G alg (wsz E)) → FRPm.PlP C
+            → walkOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true → (C : CPm.CovP ds′ G alg (wsz E) true) → FRPm.PlP C
             → LW.cellOff (wCT G) (CPm.CovP.p C) ≡ suc (CPm.CovP.p C)
             → LAM.ListOwed ds′ pa alg
   prune-cov {ds′ = ds′} {G} {E} {pa} {alg} w C pl offP = record
@@ -123,7 +123,7 @@ module PL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
                 → walkOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true
                 → InvI (es ∥ v ∷ˢ os) r n h → In.CIn U (call (kfold {at = pa} ds′ (Kone ⊕f G) alg) ⨾ kc)
                 → BR.BaseR (call (kfold {at = pa} ds′ (Kone ⊕f G) alg) ⨾ kc) r (es ∥ v ∷ˢ os) n σ k₀
-                → LandAt alg kc es v → Maybe (CPm.CovP ds′ G alg (wsz E)) → LandAt alg kc es v
+                → LandAt alg kc es v → Maybe (CPm.CovP ds′ G alg (wsz E) true) → LandAt alg kc es v
     prune-landC {G} w inv Ci b fb (just C) =
       byP (all (λ w′ → EXM.plainE (proj₂ w′)) (LW.TreeWrite.changed (wsz E) (wCT G) (CPm.CovP.p C) (CPm.CovP.qs C) (CPm.CovP.fs C))) refl
           (EXM.plainE (CPm.CovP.t C)) refl
@@ -143,7 +143,7 @@ module PL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
                 → InvI (es ∥ v ∷ˢ os) r n h → In.CIn U (call (kfold {at = pa} ds′ (Kone ⊕f G) alg) ⨾ kc)
                 → BR.BaseR (call (kfold {at = pa} ds′ (Kone ⊕f G) alg) ⨾ kc) r (es ∥ v ∷ˢ os) n σ k₀
                 → LandAt alg kc es v → ∀ a → flatL G ≡ a → ∀ c → (1 <ᵇ length (kidsOf G 0)) ≡ c → LandAt alg kc es v
-    prune-landF {G} {alg} w inv Ci b fb true fl true kd = prune-landC w inv Ci b fb (CPm.covP? ds′ G alg (wsz E) (flat-of G fl) kd)
+    prune-landF {G} {alg} w inv Ci b fb true fl true kd = prune-landC w inv Ci b fb (CPm.covP? ds′ G alg (wsz E) true (flat-of G fl) kd)
     {-# CATCHALL #-}
     prune-landF w inv Ci b fb a fl c kd = fb
 

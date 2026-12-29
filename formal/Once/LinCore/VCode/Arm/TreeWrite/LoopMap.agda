@@ -57,8 +57,8 @@ open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cell
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyStatic fmt ans bw using (kids-uniq)
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (module SlotsOf)
-open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs; uniq-↭; uniq-l; uniq-hd)
-open import Once.LinCore.VCode.Arm.TreeWrite.LoopSetup fmt ans bw using (module LM; sep; uniqR; mp; inL; inR)
+open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs; uniq-↭; uniq-l; uniq-hd; sep; uniqR)
+open import Once.LinCore.VCode.Arm.TreeWrite.LoopSetup fmt ans bw using (module LM; mp; inL; inR)
 import Once.LinCore.VCode.Arm.Recursion.Push
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Arm.TreeWalk.NodeLent

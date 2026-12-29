@@ -20,6 +20,7 @@ module Once.LinCore.VCode.Passes.WalkDecided (FS : FrameSemantics) where
 open import Data.Nat.Base using (ℕ; suc; _<ᵇ_)
 open import Data.List.Base using (length)
 import Data.Nat
+import Data.List.Relation.Unary.All
 open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_; if_then_else_)
 open import Data.Bool.ListAction using (all)
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -99,7 +100,7 @@ module _ {Γ} (ds : Defs Γ) (f : LTm Γ One One) where
 
     -- ★ else down `Shape.PruneLands.PL.prune-land`: the answer's layer the tree's, flat, with children, the prune's
     -- cover, its writes and test plain, its first child's field the word after the tag
-    pruneC : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} → Maybe (CP.CovP V NCTY ds′ G alg (wsz E)) → Bool
+    pruneC : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} → Maybe (CP.CovP V NCTY ds′ G alg (wsz E) true) → Bool
     pruneC {E = E} {G = G} (just C) =
       all (λ w → plainE (proj₂ w)) (Lowering.TreeWrite.changed V NCTY (wsz E) (wCT G) (CP.CovP.p C) (CP.CovP.qs C) (CP.CovP.fs C))
       ∧ (plainE (CP.CovP.t C) ∧ does (cellOff (wCT G) (CP.CovP.p C) Data.Nat.≟ suc (CP.CovP.p C)))
@@ -107,7 +108,7 @@ module _ {Γ} (ds : Defs Γ) (f : LTm Γ One One) where
 
     pruneF : ∀ {Γ′} (ds′ : Defs Γ′) {E G} (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G)))
            → ∀ a → flatL G ≡ a → ∀ c → (1 <ᵇ length (kidsOf G 0)) ≡ c → Bool
-    pruneF ds′ {E} {G} alg true fl true kd = pruneC (CP.covP? V NCTY ds′ G alg (wsz E) (flat-of G fl) kd)
+    pruneF ds′ {E} {G} alg true fl true kd = pruneC (CP.covP? V NCTY ds′ G alg (wsz E) true (flat-of G fl) kd)
     {-# CATCHALL #-}
     pruneF ds′ alg a fl c kd = false
 
@@ -148,6 +149,31 @@ module _ {Γ} (ds : Defs Γ) (f : LTm Γ One One) where
     {-# CATCHALL #-}
     mapWB ds′ alg = false
 
+    -- ★ else down `Shape.PruneLandsB.PLB.prune-landB`: the answer's layer the tree's, flat, with children, the prune's
+    -- cover read lent, its copy's words and its test plain, its children in place
+    pruneCB : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x} → Maybe (CP.CovP V NCTY ds′ G alg x false) → Bool
+    pruneCB {G = G} {x = x} (just C) =
+      all (λ w → plainE (proj₂ w)) (Lowering.TreeWrite.words V NCTY x (wCT G) (CP.CovP.p C) (CP.CovP.qs C) (CP.CovP.fs C))
+      ∧ (plainE (CP.CovP.t C)
+         ∧ does (Data.List.Relation.Unary.All.all? (λ k → Lowering.TreeWrite.src V NCTY x (wCT G) (CP.CovP.p C) (CP.CovP.qs C) (CP.CovP.fs C) k Data.Nat.≟ k) (kidsOf G 0)))
+    pruneCB nothing = false
+
+    pruneFB : ∀ {Γ′} (ds′ : Defs Γ′) {E G} (alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (μt (Kone ⊕f G))) (μt (Kone ⊕f G)))
+            → ∀ a → flatL G ≡ a → ∀ c → (1 <ᵇ length (kidsOf G 0)) ≡ c → Bool
+    pruneFB ds′ {E} {G} alg true fl true kd = pruneCB (CP.covP? V NCTY ds′ G alg (wsz E) false (flat-of G fl) kd)
+    {-# CATCHALL #-}
+    pruneFB ds′ alg a fl c kd = false
+
+    pruneEB : ∀ {Γ′} (ds′ : Defs Γ′) {E G G′} (alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (μt (Kone ⊕f G′))) (μt (Kone ⊕f G′)))
+            → Maybe (G ≡ G′) → Bool
+    pruneEB ds′ {G = G} alg (just refl) = pruneFB ds′ alg (flatL G) refl (1 <ᵇ length (kidsOf G 0)) refl
+    pruneEB ds′ alg nothing = false
+
+    pruneWB : ∀ {Γ′} (ds′ : Defs Γ′) {F E A} (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) → Bool
+    pruneWB ds′ {F = Kone ⊕f G} {A = μt (Kone ⊕f G′)} alg = pruneEB ds′ alg (eqF? G G′)
+    {-# CATCHALL #-}
+    pruneWB ds′ alg = false
+
     -- ★ a lent walk key, down `walk-lentR`, `walk-lent`, `walk-lentM`, `walk-fnB`
     lentI : ∀ {Γ′} (ds′ : Defs Γ′) {F E A} (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) → RecInv ds′ F alg → Bool
     lentI ds′ {E = E} alg (rinv {G} (layered fG kids) (w-bt {int}) nilS nodeS) =
@@ -161,7 +187,7 @@ module _ {Γ} (ds : Defs Γ) (f : LTm Γ One One) where
 
     lentR : ∀ {Γ′} (ds′ : Defs Γ′) {F E A} (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) → ∀ m → recursion? ds′ F alg ≡ m → Bool
     lentR ds′ {F} alg (just rc) er = lentI ds′ alg (rec-inv ds′ F alg er)
-    lentR ds′ alg nothing   er = mapWB ds′ alg
+    lentR ds′ alg nothing   er = mapWB ds′ alg ∨ pruneWB ds′ alg
 
     keyOK : ∀ {σ} → Key σ → Bool
     keyOK κ@(kfold ds′ F alg)    = if walkOn κ then ownR ds′ alg (recursion? ds′ F alg) refl else true

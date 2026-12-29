@@ -27,15 +27,16 @@ open import Once.LinCore.Core.FlatTypes using (Base)
 
 module Once.LinCore.VCode.Arm.TreeWrite.CoverPrune (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF; LF∙; μt; Kone; _⊕f_)
+open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF; LF∙; μt; Kone; _⊕f_; _⊗t_; shapeF; lentOn)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (TreeFold; tnode; treeFold?; layIn; kidsOf; sameL; module Node; isNil; isVar; fieldsOf; own)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; normal; envOf; sv-unit; sv-inl; sv-inr; sv-in; sv-cond)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; cty; module In)
-open import Once.LinCore.Image.Machine fmt bw using (kfold; blockᴵ)
+open import Once.LinCore.Image.Machine fmt bw using (kfold; kbfold; blockᴵ)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.VCode.Syntax fmt using (VIns)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; treeOf; walkOn)
+import Once.LinCore.VCode.Arm.TreeWrite.CoverB
 open import Once.LinCore.VCode.Arm.TreeWrite.BlockMap fmt ans bw using (module BM)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat)
 open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum fmt ans bw using (wCT)
@@ -92,9 +93,15 @@ module CP (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   open Lowering U ncty using (module TreeWrite; module TreeNames; treeFoldLoop; svCE; envF; readsF; code1; blockFun)
   open In U using (CIn)
 
-  -- ★ the owned prune's facts: the map's at the kept node, the test `t` on the side `inr`, the test's code at the root
-  -- (`rs`, its answer `rg`) and in the loop (`ts`, `g`), the fields' code `is` (the test's reads had), first free `fr`
-  record CovP {Γ′} (ds′ : Defs Γ′) {E X} (G : LF) (alg : Tm Γ′ E X (μt (Kone ⊕f G))) (x : ℕ) : Set where
+  -- the kept node's fields' code: owned in place, lent into the copy (`TreeWrite.pruneOwned`, `TreeWrite.copied`)
+  fieldsC : Bool → (x wC p : ℕ) (qs : List ℕ) (fs : List SV) → List ℕ → ℕ → Maybe (List (VIns ℕ) × ℕ)
+  fieldsC true  x wC p qs fs rd f = TreeWrite.inPlace x wC p qs fs rd f
+  fieldsC false x wC p qs fs rd f = TreeWrite.intoCopy x wC p qs fs rd (TreeWrite.words x wC p qs fs) f
+
+  -- ★ the prune's facts, owned or lent (`owned`): the map's at the kept node, the test `t` on the side `inr`, the test's
+  -- code at the root (`rs`, its answer `rg`) and in the loop (`ts`, `g`), the fields' code `is` (the test's reads had),
+  -- first free `fr`
+  record CovP {Γ′} (ds′ : Defs Γ′) {E X} (G : LF) (alg : Tm Γ′ E X (μt (Kone ⊕f G))) (x : ℕ) (owned : Bool) : Set where
     field
       fG     : Flat G
       kids   : (1 <ᵇ length (kidsOf G 0)) ≡ true
@@ -127,10 +134,10 @@ module CP (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       tsE    : svCE t (envF (TreeNames.flds x)) fr₁ ≡ just (ts , g ∷ [] , fr₂)
       is     : List (VIns ℕ)
       fr     : ℕ
-      isE    : TreeWrite.inPlace x (wCT G) p qs fs (readsF t []) fr₂ ≡ just (is , fr)
+      isE    : fieldsC owned x (wCT G) p qs fs (readsF t []) fr₂ ≡ just (is , fr)
 
   -- ★ the reader of the kept node: the map's (its `c` the kept node)
-  ofP : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x} → CovP ds′ G alg x → CR.CovR U ncty G x
+  ofP : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x} {owned} → CovP ds′ G alg x owned → CR.CovR U ncty G x
   ofP {G = G} C = record
     { fG = fG ; kids = kids ; z = z ; c = sv-in (sv-inr y) ; sl = sl ; fs = fs
     ; nodeE = node-at G (proj₂ (layIn G 0)) nz refl fsE ok ; nz = nz ; ok = ok ; y = y ; cE = refl ; fsE = fsE
@@ -138,7 +145,7 @@ module CP (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     where open CovP C
 
   -- ★ the reader reads the key's node as the prune's
-  tf-prune : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x} (C : CovP ds′ G alg x)
+  tf-prune : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x} {owned} (C : CovP ds′ G alg x owned)
            → treeFold? ds′ (Kone ⊕f G) alg ≡ just (tnode (just (CovP.t C , CovP.inr C)) (CovP.fs C))
   tf-prune {ds′ = ds′} {E} {X} {G} {alg} C =
     tf-node {E = E} {X} {G} {ds′} {alg} fG kids nilS nodeT sl
@@ -146,7 +153,7 @@ module CP (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     where open CovP C
 
   -- ★★ the key's owned walk is the prune's function, at the block's index
-  loop-prune : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x} (C : CovP ds′ G alg x) j ps
+  loop-prune : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x} (C : CovP ds′ G alg x true) j ps
              → treeFoldLoop true j x ps (Kone ⊕f G) (treeFold? ds′ (Kone ⊕f G) alg)
                ≡ just (TreeWrite.Prune.pruneFun x (wCT G) (CovP.p C) (CovP.qs C) (CovP.fs C) (CovP.t C) (CovP.inr C) j ps
                          (CovP.rs C) (CovP.rg C) (CovP.ts C) (CovP.g C) (CovP.is C , CovP.fr C))
@@ -166,12 +173,41 @@ module CP (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
 
   -- ★★ a covered owned prune's block is the prune's function
   block-prune : ∀ j {Γ′} {ds′ : Defs Γ′} {E G} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))}
-                  (ev : CIn (blockᴵ (kfold {at = pa} ds′ (Kone ⊕f G) alg))) (C : CovP ds′ G alg (wsz E))
+                  (ev : CIn (blockᴵ (kfold {at = pa} ds′ (Kone ⊕f G) alg))) (C : CovP ds′ G alg (wsz E) true)
               → walkOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true
               → blockFun j (kfold {at = pa} ds′ (Kone ⊕f G) alg) ev
                 ≡ TreeWrite.Prune.pruneFun (wsz E) (wCT G) (CovP.p C) (CovP.qs C) (CovP.fs C) (CovP.t C) (CovP.inr C) j (upTo (wsz E) ++ wsz E ∷ [])
                     (CovP.rs C) (CovP.rg C) (CovP.ts C) (CovP.g C) (CovP.is C , CovP.fr C)
   block-prune j ev C w = BM.block-walk U ncty j ev (tf-prune C) (loop-prune C j _) w
+
+  -- ★★ the key's lent walk is the lent prune's function (`TreeWrite.PruneB.pruneBFun`), at the block's index
+  loop-pruneB : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} {x} (C : CovP ds′ G alg x false) j ps
+              → treeFoldLoop false j x ps (Kone ⊕f G) (treeFold? ds′ (Kone ⊕f G) alg)
+                ≡ just (TreeWrite.PruneB.pruneBFun x (wCT G) (CovP.p C) (CovP.qs C) (CovP.fs C) (CovP.t C) (CovP.inr C) j ps
+                          (CovP.rs C) (CovP.rg C) (CovP.ts C) (CovP.g C) (CovP.is C , CovP.fr C))
+  loop-pruneB {ds′ = ds′} {E} {X} {G} {alg} {x} C j ps =
+    trans (cong (λ m → Lowering.treeWalk U ncty false j x ps (wCT G) (treeOf (Kone ⊕f G)) (Lowering.wordsEach U ncty (Kone ⊕f G) m))
+                (tf-prune C))
+     (trans (cong (λ b → Lowering.treeWalk U ncty false j x ps (wCT G) (treeOf (Kone ⊕f G)) (if b then just (tnode (just (t , inr)) fs) else nothing)) wE)
+      (trans (cong (λ q → Lowering.treeWalk U ncty false j x ps (wCT G) q (just (tnode (just (t , inr)) fs))) tO)
+       (trans (cong (λ m → code1 m λ rs′ rg′ f₁ → code1 (svCE t (envF FL) f₁) λ ts′ g′ f₂ →
+                             map (TreeWrite.PruneB.pruneBFun x (wCT G) p qs fs t inr j ps rs′ rg′ ts′ g′) (fieldsC false x (wCT G) p qs fs (readsF t []) f₂)) rsE)
+        (trans (cong (λ m → code1 m λ ts′ g′ f₂ →
+                              map (TreeWrite.PruneB.pruneBFun x (wCT G) p qs fs t inr j ps rs rg ts′ g′) (fieldsC false x (wCT G) p qs fs (readsF t []) f₂)) tsE)
+               (cong (map (TreeWrite.PruneB.pruneBFun x (wCT G) p qs fs t inr j ps rs rg ts g)) isE)))))
+    where
+      open CovP C
+      FL = TreeNames.flds x
+
+  -- ★★ a covered lent prune's block is the lent prune's function
+  block-pruneB : ∀ j {Γ′} {ds′ : Defs Γ′} {E G} {pa : SrcPath} {p : lentOn ≡ true}
+                   {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (μt (Kone ⊕f G))) (μt (Kone ⊕f G))}
+                   (ev : CIn (blockᴵ (kbfold {at = pa} ds′ (Kone ⊕f G) p alg))) (C : CovP ds′ G alg (wsz E) false)
+               → walkOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true
+               → blockFun j (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ev
+                 ≡ TreeWrite.PruneB.pruneBFun (wsz E) (wCT G) (CovP.p C) (CovP.qs C) (CovP.fs C) (CovP.t C) (CovP.inr C) j (wsz E ∷ upTo (wsz E))
+                     (CovP.rs C) (CovP.rg C) (CovP.ts C) (CovP.g C) (CovP.is C , CovP.fr C)
+  block-pruneB j ev C w = Once.LinCore.VCode.Arm.TreeWrite.CoverB.CNB.block-lent fmt ans bw U ncty j ev (tf-prune C) (loop-pruneB C j _) refl w
 
   private
     -- an expression's code of one answer, with its equation
@@ -182,9 +218,9 @@ module CP (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     one m = nothing
 
   -- ★ the facts, decided (the layer's flatness and kids the caller's)
-  covP? : ∀ {Γ′} (ds′ : Defs Γ′) {E X} (G : LF) (alg : Tm Γ′ E X (μt (Kone ⊕f G))) (x : ℕ)
-        → Flat G → (1 <ᵇ length (kidsOf G 0)) ≡ true → Maybe (CovP ds′ G alg x)
-  covP? ds′ {E} G alg x fG kids =
+  covP? : ∀ {Γ′} (ds′ : Defs Γ′) {E X} (G : LF) (alg : Tm Γ′ E X (μt (Kone ⊕f G))) (x : ℕ) (owned : Bool)
+        → Flat G → (1 <ᵇ length (kidsOf G 0)) ≡ true → Maybe (CovP ds′ G alg x owned)
+  covP? ds′ {E} G alg x owned fG kids =
     got (normal ds′ alg (envOf E) (sv-inl sv-unit)) >>= λ Z →
     got (normal ds′ alg (envOf E) (sv-inr (proj₁ (layIn G 0)))) >>= λ Cn →
     isT (sameL G G) >>= λ SL →
@@ -200,7 +236,7 @@ module CP (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     isT (all (λ i → isVar (TreeWrite.src x (wCT G) (proj₁ (proj₁ T)) (proj₂ (proj₁ T)) (proj₁ N) i) (Lowering.fieldAt U ncty (proj₁ N) i)) (proj₁ (proj₁ T) ∷ proj₂ (proj₁ T))) >>= λ KV →
     one (svCE (proj₁ K) (envF (TreeNames.flds x)) (TreeNames.flds x + wCT G)) >>= λ R →
     one (svCE (proj₁ K) (envF (TreeNames.flds x)) (proj₂ (proj₂ (proj₁ R)))) >>= λ S →
-    got (TreeWrite.inPlace x (wCT G) (proj₁ (proj₁ T)) (proj₂ (proj₁ T)) (proj₁ N) (readsF (proj₁ K) []) (proj₂ (proj₂ (proj₁ S)))) >>= λ IP →
+    got (fieldsC owned x (wCT G) (proj₁ (proj₁ T)) (proj₂ (proj₁ T)) (proj₁ N) (readsF (proj₁ K) []) (proj₂ (proj₂ (proj₁ S)))) >>= λ IP →
     just (record
       { fG = fG ; kids = kids ; z = proj₁ Z ; c = proj₁ Cn ; nilS = proj₂ Z ; nodeT = proj₂ Cn ; sl = SL
       ; t = proj₁ K ; inr = proj₁ (proj₂ K) ; y = proj₁ (proj₂ (proj₂ K)) ; o = proj₁ (proj₂ (proj₂ (proj₂ K)))

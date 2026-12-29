@@ -186,7 +186,7 @@ module CCE {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     nodeFin : ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ as r₀ aw → gets e₀ as ≡ just aw → LocState.halted (Mem.loc m₀) ≡ false
             → ∀ (k : ℕ) (cw xw : W) → cw ≡ xw → ∀ {σE σ5 : VState}
             → σE ≡ vstate (fr F) (VFun.blocks F) (VFun.entry F) (sets ∅ (VFun.params F) aw) (enterM (fr F) m₀) (susp frm₀ bl₀ e₀ cK (r₀ ∷ []) ∷ st₀)
-            → stepsS P 6 σE ≡ σ5 → Tr 6 σE
+            → ∀ n₀ → stepsS P n₀ σE ≡ σ5 → Tr n₀ σE
             → ∀ N (e : Env) (m : Mem)
             → stepsS P N σ5 ≡ vstate (fr F) (VFun.blocks F) (vpop d ⨾ brt d endL [] takeL []) e m (susp frm₀ bl₀ e₀ cK (r₀ ∷ []) ∷ st₀) → Tr N σ5
             → Stk (bumpN wC k (Mem.alloc (enterM (fr F) m₀))) (AllocState.freed (Mem.alloc (enterM (fr F) m₀))) (SV-Tag nullTag ∷ cw ∷ []) m
@@ -194,7 +194,7 @@ module CCE {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
             → LocState.ev-log (Mem.loc m) ≡ LocState.ev-log (Mem.loc m₀)
             → ∀ {B : LTy} (φ : Id → ℕ) (alF : AllocState {FS}) (u : MV B) → VV (φ , hpOf m , alF) u (xw ∷ [])
             → Res frm₀ bl₀ cK st₀ e₀ m₀ g as r₀ xw wC k (λ h → VV (φ , h , alF) u (xw ∷ []))
-    nodeFin frm₀ bl₀ cK st₀ e₀ m₀ as r₀ aw eg hm k cw xw cq {σE} {σ5} eσ R6 T6 N e m RO TO S₆ OFF LOG φ alF u GOT = fin (6 + (N + 4)) RUN TRb
+    nodeFin frm₀ bl₀ cK st₀ e₀ m₀ as r₀ aw eg hm k cw xw cq {σE} {σ5} eσ n₀ R6 T6 N e m RO TO S₆ OFF LOG φ alF u GOT = fin (n₀ + (N + 4)) RUN TRb
       where
         stF = susp frm₀ bl₀ e₀ cK (r₀ ∷ []) ∷ st₀
         a₀ = Mem.alloc (enterM (fr F) m₀)
@@ -209,8 +209,8 @@ module CCE {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
         AL9 = trans (Stk.al S₉) (bumpN-freed wC k a₀)
         σ9 : VState
         σ9 = vstate (fr F) (VFun.blocks F) (ret (acc ∷ [])) (set (set e d (SV-Tag nullTag)) acc cw) m₉ stF
-        RUN = subst (λ σ → stepsS P (6 + (N + 4)) σ ≡ σ9) eσ (steps-∘ 6 (N + 4) σE σ5 σ9 R6 (proj₁ TL))
-        TRb = subst (Tr (6 + (N + 4))) eσ (tr-+ {6} {N + 4} {σE} T6 (subst (Tr (N + 4)) (sym R6) (proj₁ (proj₂ TL))))
+        RUN = subst (λ σ → stepsS P (n₀ + (N + 4)) σ ≡ σ9) eσ (steps-∘ n₀ (N + 4) σE σ5 σ9 R6 (proj₁ TL))
+        TRb = subst (Tr (n₀ + (N + 4))) eσ (tr-+ {n₀} {N + 4} {σE} T6 (subst (Tr (N + 4)) (sym R6) (proj₁ (proj₂ TL))))
         -- the end at a variable count (so no step is computed in conversion)
         fin : ∀ N₁ → stepsS P N₁ (vstate (fr F) (VFun.blocks F) (VFun.entry F) (sets ∅ (VFun.params F) aw) (enterM (fr F) m₀) (susp frm₀ bl₀ e₀ cK (r₀ ∷ []) ∷ st₀)) ≡ σ9 → Tr N₁ (vstate (fr F) (VFun.blocks F) (VFun.entry F) (sets ∅ (VFun.params F) aw) (enterM (fr F) m₀) (susp frm₀ bl₀ e₀ cK (r₀ ∷ []) ∷ st₀))
             → Res frm₀ bl₀ cK st₀ e₀ m₀ g as r₀ xw wC k (λ h → VV (φ , h , alF) u (xw ∷ []))

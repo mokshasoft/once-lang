@@ -19,6 +19,7 @@ open import Data.List.Relation.Unary.Any using (here)
 import Data.List.Membership.Propositional.Properties
 open import Data.Maybe.Base using (Maybe; just; nothing; fromMaybe; _<∣>_)
 open import Data.Product.Base using (Σ; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -107,23 +108,6 @@ module NL {G : LF} (fG : Flat G) where
     open VRelW {FS} U wordOf using (VV; Rd; θR; vnil; vcons; vmuC; vpair)
     open Once.LinCore.VCode.Arm.TreeWrite.MapRen.MR fmt ans bw {FS} U ncty wordOf ldConst fr P fG using (nids; nidsL)
 
-    -- ★ the leftmost nil is placed at 0 wherever the tree is related
-    nil-z  : ∀ {R : Rd} (v : MV T) {ws} → VV R v ws → θR R (nilId v) ≡ 0
-    nilL-z : ∀ {R : Rd} {H} (fH : Flat H) (v : MV (LF∙ H T)) {ws} → VV R v ws → ∀ j → nilL fH v ≡ just j → θR R j ≡ 0
-    nil-z (mmu i (minl _)) (vnil q) = q
-    nil-z (mmu i (minl _)) (vmuC () _ _ _)
-    nil-z {R} (mmu i (minr p)) (vcons vvp at lb) =
-      let (j , e) = nilL-just fG p hk in subst (λ m → θR R (fromMaybe i m) ≡ 0) (sym e) (nilL-z fG p vvp j e)
-    nil-z (mmu i (minr p)) (vmuC () _ _ _)
-    nilL-z f-id v vv j refl = nil-z v vv
-    nilL-z f-one v vv j ()
-    nilL-z f-b v vv j ()
-    nilL-z {R} (f-pair fa fb) (mpair a b) (vpair va vb) j e = by (nilL fa a) refl
-      where
-        by : ∀ m → nilL fa a ≡ m → θR R j ≡ 0
-        by (just j′) q = nilL-z fa a va j (trans q (trans (sym (cong (_<∣> nilL fb b) q)) e))
-        by nothing   q = nilL-z fb b vb j (trans (sym (cong (_<∣> nilL fb b) q)) e)
-
     -- ★ the leftmost nil is one of the tree's nils
     nil-in  : ∀ (v : MV T) → nilId v ∈ nids v
     nilL-in : ∀ {H} (fH : Flat H) (v : MV (LF∙ H T)) j → nilL fH v ≡ just j → j ∈ nidsL fH v
@@ -137,3 +121,21 @@ module NL {G : LF} (fG : Flat G) where
         by : ∀ m → nilL fa a ≡ m → j ∈ nidsL fa a ++ nidsL fb b
         by (just j′) q = Data.List.Membership.Propositional.Properties.∈-++⁺ˡ (nilL-in fa a j (trans q (trans (sym (cong (_<∣> nilL fb b) q)) e)))
         by nothing   q = Data.List.Membership.Propositional.Properties.∈-++⁺ʳ (nidsL fa a) (nilL-in fb b j (trans (sym (cong (_<∣> nilL fb b) q)) e))
+
+    -- ★ a tree's nils are placed at 0 wherever it is related
+    nids-z  : ∀ {R : Rd} (v : MV T) {ws} → VV R v ws → ∀ {j} → j ∈ nids v → θR R j ≡ 0
+    nidsL-z : ∀ {R : Rd} {H} (fH : Flat H) (v : MV (LF∙ H T)) {ws} → VV R v ws → ∀ {j} → j ∈ nidsL fH v → θR R j ≡ 0
+    nids-z (mmu i (minl _)) (vnil q) (here refl) = q
+    nids-z (mmu i (minl _)) (vmuC () _ _ _) m
+    nids-z (mmu i (minr p)) (vcons vvp at lb) m = nidsL-z fG p vvp m
+    nids-z (mmu i (minr p)) (vmuC () _ _ _) m
+    nidsL-z f-id v vv m = nids-z v vv m
+    nidsL-z (f-pair fa fb) (mpair a b) (vpair va vb) {j} m = by (Data.List.Membership.Propositional.Properties.∈-++⁻ (nidsL fa a) m)
+      where
+        by : j ∈ nidsL fa a ⊎ j ∈ nidsL fb b → _
+        by (inj₁ ma) = nidsL-z fa a va ma
+        by (inj₂ mb) = nidsL-z fb b vb mb
+
+    -- so the leftmost nil
+    nil-z : ∀ {R : Rd} (v : MV T) {ws} → VV R v ws → θR R (nilId v) ≡ 0
+    nil-z v vv = nids-z v vv (nil-in v)
