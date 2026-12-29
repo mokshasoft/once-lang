@@ -117,6 +117,16 @@ module TT {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                (λ l′ → wh-cong (writeHeapMem H (cellLoc (fresh nx) hd) h) (writeHeapMem H′ (cellLoc (fresh nx) hd) h)
                                 (cellLoc (fresh nx) cellLink) y l′ (wh-cong H H′ (cellLoc (fresh nx) hd) h l′ (e l′))) l
 
+  -- (pushH reads its heap only at the location asked)
+  pushH-at : ∀ (H H′ : Heap) nx y hs l → H l ≡ H′ l → pushH H nx y hs l ≡ pushH H′ nx y hs l
+  pushH-at H H′ nx y []       l e = e
+  pushH-at H H′ nx y (h ∷ hs) l e =
+    pushH-at (writeHeapMem (writeHeapMem H (cellLoc (fresh nx) hd) h) (cellLoc (fresh nx) cellLink) y)
+             (writeHeapMem (writeHeapMem H′ (cellLoc (fresh nx) hd) h) (cellLoc (fresh nx) cellLink) y)
+             (suc nx) (cellPtr (fresh nx)) hs l
+             (wh-cong (writeHeapMem H (cellLoc (fresh nx) hd) h) (writeHeapMem H′ (cellLoc (fresh nx) hd) h)
+                      (cellLoc (fresh nx) cellLink) y l (wh-cong H H′ (cellLoc (fresh nx) hd) h l e))
+
   pushH-++ : ∀ (H : Heap) nx y hs₁ hs₂ l → pushH H nx y (hs₁ ++ hs₂) l ≡ pushH (pushH H nx y hs₁) (length hs₁ + nx) (lastF nx y hs₁) hs₂ l
   pushH-++ H nx y []        hs₂ l = refl
   pushH-++ H nx y (h ∷ hs₁) hs₂ l =
@@ -276,6 +286,7 @@ module TT {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                                     (cellLoc (0 , AllocState.next-heap-ref (Mem.alloc mm)) cellLink) y l
         M′   : ℕ → Bool
         mOff : ∀ b → All (λ b′ → ¬ b ≡ b′) FN → M′ b ≡ M b
+        mNo  : FN ≡ [] → M′ ≡ M
         stk  : Stk (bump 2 a) M′ rs m′
         log  : LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc mm)
         tr   : Tr C (vstate frm bl K e mm st)
@@ -372,7 +383,7 @@ module TT {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         ; run = subst (λ n → stepsS P n (vstate frm bl takeC e mm st) ≡ vstate frm bl (atC v) e8 (POut.m′ Q) st) (sym C8+)
                   (steps-∘ C6 2 _ _ _ (POut.run Q) two)
         ; xE = set-hit (POut.e′ Q) x _ ; accE = trans (set-miss (POut.e′ Q) x _ acc d-ax) (POut.accE Q)
-        ; heap = λ l _ → POut.heap Q l ; M′ = M ; mOff = λ _ _ → refl ; stk = POut.stk Q ; log = POut.log Q
+        ; heap = λ l _ → POut.heap Q l ; M′ = M ; mOff = λ _ _ → refl ; mNo = λ _ → refl ; stk = POut.stk Q ; log = POut.log Q
         ; tr = subst (λ n → Tr n (vstate frm bl takeC e mm st)) (sym C8+)
                  (tr-∘ C6 2 _ _ (POut.run Q) (POut.tr Q) (tr-then M2 (λ _ → Data.Unit.Base.tt) (tr-then B2 (λ _ → Data.Unit.Base.tt) (λ _ ())))) }
         where
@@ -408,7 +419,7 @@ module TT {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                   (steps-∘ C6 3 _ _ _ (POut.run Q) three)
         ; xE = set-hit e7 x _ ; accE = trans (set-miss e7 x _ acc d-ax) (POut.accE Q)
         ; heap = λ l a → trans (Freed.f-miss FD l a) (POut.heap Q l) ; M′ = Freed.f-M FD
-        ; mOff = λ b a → trans (Freed.f-M-miss FD b a) (freed-stk (POut.stk Q) b)
+        ; mOff = λ b a → trans (Freed.f-M-miss FD b a) (freed-stk (POut.stk Q) b) ; mNo = λ ()
         ; stk = stk-mid (Freed.f-M FD) (POut.stk Q) (Freed.f-al FD) (λ g j _ → SK g j) (Freed.f-hlt FD)
         ; log = trans (Freed.f-log FD) (POut.log Q)
         ; tr = subst (λ n → Tr n (vstate frm bl (takeOC wC) e mm st)) (sym C9+)
