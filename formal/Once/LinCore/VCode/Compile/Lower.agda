@@ -59,6 +59,7 @@ open import Once.LinCore.VCode.Syntax fmt
 import Once.LinCore.VCode.Compile.InPlace
 import Once.LinCore.VCode.Compile.ListBack
 import Once.LinCore.VCode.Compile.Simplify
+import Once.LinCore.VCode.Compile.AnaLoop
 open import Once.LinCore.CoreOpt.Silent fmt using (silent)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (wordsOnly)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
@@ -135,6 +136,16 @@ reserveN (suc n) σ = rsv (reserve σ)
 
 fill : ℕ → VBlock ℕ → St → St
 fill l b σ = record σ { blks = setAt (St.blks σ) l b }
+
+-- (plan 0.159, ana's codegen) an ana's loop blocks shaped (`Compile.AnaLoop.anaBlocks`), the head `h` to the last
+-- block, the exit `x` apart; a fold's or a free's loop (`cnt` false) as it is. The blocks up to the head (the head
+-- too: its copies are made from it as it is) kept as they are, the counter no lower, by construction
+-- (`Lowering.BlocksGrow.grows-ana`)
+anaSt : Bool → ℕ → ℕ → St → St
+anaSt false h x σ = σ
+anaSt true  h x σ =
+  let r = Once.LinCore.VCode.Compile.AnaLoop.anaBlocks fmt (St.fresh σ) h x (St.blks σ)
+  in st (St.fresh σ ⊔ proj₁ r) (Data.List.take (suc h) (St.blks σ) ++ Data.List.drop (suc h) (proj₂ r))
 
 ------------------------------------------------------------------------
 -- 2. ★ PLUMBING AS RENAMING: a generator that only rearranges words
@@ -886,11 +897,14 @@ module Lowering (U : Univ)
   lowI nm (lcopy {F = F} l) ev k σ = copyL (muLay F) (hd (topE nm)) (wsz (LF∙ F (μt F))) (λ rs → k (withTop nm rs)) σ
   -- ★ the loop: a head block over the whole shape's fresh names, the round, the dispatch on its
   -- sum (`inl`: the exit block, over the shape after; `inr`: the head again)
-  lowI nm (loop {E} {Es} {A} {B} {S} c) ev k σ =
+  -- (plan 0.159, ana's codegen) an ana's loop (the core's `iter`, `cnt`) shaped over its own blocks, as
+  -- `bench/cata/hand/build.s`'s (`Compile.AnaLoop.anaBlocks`: rotated, the next state in place); a fold's or a
+  -- free's loop as lowered
+  lowI nm (loop {E} {Es} {A} {B} {S} {cnt} c) ev k σ =
     let r₁ = reserve σ ; h = proj₁ r₁ ; r₂ = reserve (proj₂ r₁) ; x = proj₁ r₂
         r₃ = freshS nm (proj₂ r₂) ; hn = proj₁ r₃
         r₄ = lowC hn c ev (dispK {A = A} {B = B} (length (St.blks σ)) (suc (length (St.blks σ)))) (proj₂ r₃)
-        σ₄ = fill h (vblock (flatN hn) (proj₁ r₄)) (proj₂ r₄)
+        σ₄ = anaSt cnt h x (fill h (vblock (flatN hn) (proj₁ r₄)) (proj₂ r₄))
         r₅ = freshS (afterN hn) σ₄ ; xn = proj₁ r₅
         r₆ = k xn (proj₂ r₅)
         σ₆ = fill x (vblock (flatN xn) (proj₁ r₆)) (proj₂ r₆)
