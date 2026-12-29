@@ -53,6 +53,7 @@ open import Once.LinCore.VCode.Arm.Walk.Step fmt ans bw using (site; WalkOut; wo
 open import Once.LinCore.VCode.Arm.Walk.CoreRun fmt ans bw using (_⊆ₐ_; WalkS; wr-nil; wr-cons; walkS-++; CallsS; COut; cout;
   module COut; closureCalls; ret-evω; ret-bev; rb-det; AccE; acc; Kid; kid; σS-none)
 open import Once.LinCore.VCode.Arm.Walk.CoverTree fmt bw using (TREE; nodeX; pushT)
+open import Once.LinCore.VCode.Arm.Walk.CorePush fmt ans bw using (elemsE; revOnto; walk-cons)
 
 -- the accumulator: a list of words
 L : LTy
@@ -376,3 +377,24 @@ module InductionBT {Γ} (ds : Defs Γ) {E g} (pa : SrcPath) {p : lentOn ≡ true
                    (nio-++ (FOutB.t r ++ []) (COut.t c) (nio-++ (FOutB.t r) [] (FOutB.nio r) refl) (COut.nio c))
                    ((FOutB.pl r , tt) , COut.pl c) (cong₂ _+_ (cong₂ _+_ (FOutB.r0 r) refl) (COut.r0 c)))
              (COut.q c)
+
+------------------------------------------------------------------------
+-- 6. ★ The chain's value: the words, right to left, reversed onto the accumulator's
+------------------------------------------------------------------------
+
+-- the step stands for the cell of the node's word and the accumulator
+pushT-mt : ∀ {x : ⟦ int ⟧b} {a₀ : ⟦ L ⟧} {v′ : MV L} → StepT x a₀ v′ → elemsE (er v′) ≡ x ∷ elemsE a₀
+pushT-mt {x} {a₀} (m-in (m-inr (m-pair (m-var p1) (m-var p3)))) = cong₂ _∷_ (hd p1) (tl p3)
+  where
+    hd : ∀ {d} → σAT₀ (nodeSymsT x) a₀ 1 (Bt int) d → d ≡ x
+    hd (inj₁ (_ , _ , here refl , refl)) = refl
+    hd (inj₁ (_ , _ , there () , _))
+    hd (inj₂ (() , _))
+    tl : ∀ {d} → σAT₀ (nodeSymsT x) a₀ 3 L d → elemsE d ≡ elemsE a₀
+    tl (inj₁ (_ , _ , here () , _))
+    tl (inj₁ (_ , _ , there () , _))
+    tl (inj₂ (refl , acc)) = refl
+
+-- ★★ the tree walk's chain: the tree's words, right to left, reversed onto the accumulator's
+walk-pushT : ∀ {xs : List ⟦ int ⟧b} {a₀ w : ⟦ L ⟧} → WalkS StepT xs a₀ w → elemsE w ≡ revOnto xs (elemsE a₀)
+walk-pushT = walk-cons pushT-mt
