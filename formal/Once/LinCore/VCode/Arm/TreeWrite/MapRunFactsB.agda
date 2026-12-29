@@ -31,12 +31,12 @@ open import Once.LinCore.Core.FlatTypes using (Base)
 
 module Once.LinCore.VCode.Arm.TreeWrite.MapRunFactsB (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LTy; LF; LF∙; μt; Kone; _⊕f_; _⊗t_; shapeF; lentOn)
+open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LTy; One; LF; LF∙; μt; Kone; _⊕f_; _⊗t_; shapeF; lentOn)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-unit; sv-inl; sv-inr; envOf; normal)
-open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-inr; module Out; normal-sound)
-open import Once.LinCore.Core.Values fmt bw using (Id; MV; mpair; mbase; mmu; minr)
-open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layIn)
+open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-inr; m-inl; m-unit; module Out; normal-sound)
+open import Once.LinCore.Core.Values fmt bw using (Id; MV; mpair; mbase; mmu; minr; minl; mone)
+open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layIn; isNil)
 open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (env-mt)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; f-id; f-one; f-b; f-pair)
 open import Once.LinCore.VCode.Arm.Recursion.NodeVal fmt ans bw using (module NVG)
@@ -50,6 +50,7 @@ open import Once.LinCore.VCode.Arm.TreeWrite.MapSem fmt ans bw using (noAns)
 open import Once.LinCore.VCode.Arm.TreeWrite.MapFields fmt ans bw using (module MF)
 open import Once.LinCore.VCode.Arm.TreeWrite.RenTree fmt ans bw using (module RN)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyCore fmt ans bw using (MapCore)
+open import Once.LinCore.VCode.Arm.TreeWrite.MapRen fmt ans bw using (mt-isnil)
 
 -- ★ a flat layer at its own shape
 unshape : ∀ {H A} → Flat H → MV (LF∙ (shapeF H) A) → MV (LF∙ H A)
@@ -162,10 +163,17 @@ module MRFB {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) {p : lentOn ≡ Data.Bool.B
          (Out.mt (normal-sound {σT ts} (noT ts) alg (I.MapOutB.n′ mo) nodeT (env-mt (mpair (minr (renL ρ fG pv)) e))
                     (m-inr (mt-layInTS nA fG 0 y ts (λ m → m)))))
 
-  -- ★★ the lent map's core run, at a node
-  core : MapCore fG e c
-  core = record
+  -- ★ a nil's answer: a nil
+  run-nil : isNil z ≡ Data.Bool.Base.true → ∀ i n → Σ Id λ i′ → Σ (MV One) λ a → run (mmu i (minl mone)) n ≡ mmu i′ (minl a)
+  run-nil nz i n = mt-isnil nz (Out.mt (normal-sound {σT []} (noT []) alg n nilS (env-mt (mpair (minl mone) e)) (m-inl m-unit)))
+
+  -- ★★ the lent map's core run, at a node (read at any node form: a prune's kept one)
+  coreAt : ∀ c′ → MapCore fG e c′
+  coreAt c′ = record
     { run = run ; cnt = cntB ; yOf = yOf fG
     ; same-y = λ pv nv n″ → same-y fG pv nv n″
     ; word-y = λ pv nv → word-y fG pv nv
     ; slot-y = λ pv nv → slot-y fG pv nv }
+
+  core : MapCore fG e c
+  core = coreAt c

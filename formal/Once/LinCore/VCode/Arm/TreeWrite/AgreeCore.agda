@@ -14,11 +14,11 @@ open import Data.Nat using (ℕ; _<_)
 open import Data.List using (List; []; _∷_)
 open import Data.Maybe.Base using (just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
-open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr)
 open import Data.List.Membership.Propositional using (_∈_)
 import Data.Bool.Base
@@ -46,9 +46,9 @@ import Once.LinCore.VCode.Arm.TreeWrite.RelabP
 import Once.LinCore.VCode.Arm.TreeWrite.AgreeRun
 
 
-module AGC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
+module AGC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
            {G : LF} {x : ℕ} (C : CR.CovR U ncty G x) {E′} {e : MV E′} (M : MapCore (CR.CovR.fG C) e (CR.CovR.c C))
-           (nA : NotFn (μt (Kone ⊕f G))) (nmt : ∀ i pv n → NodeMt M i pv n)
+           (nA : NotFn (μt (Kone ⊕f G)))
            (yOf : ∀ {H} → Flat H → MV (LF∙ H (μt (Kone ⊕f G))) → ℕ → MV (LF∙ H (μt (Kone ⊕f G))))
            (nOf : ∀ {H} → Flat H → MV (LF∙ H (μt (Kone ⊕f G))) → ℕ → ℕ)
            (yE : ∀ pv n → MapCore.yOf M pv n ≡ yOf (CR.CovR.fG C) pv n)
@@ -66,19 +66,33 @@ module AGC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   open Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG src (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) using (AgP)
 
   -- the answer's child slot `j`: erased, the layer of answers' at the variable of its field, `src j`
-  mk : ∀ i pv n j q → nth (slots fG (CoreAt.p′ i pv n (nmt i pv n))) j ≡ just (sk q)
+  mk : ∀ i pv n (nm : NodeMt M i pv n) j q → nth (slots fG (CoreAt.p′ i pv n nm)) j ≡ just (sk q)
      → Σ ℕ λ j₁ → Σ (MV T) λ v₁ → (src j ≡ j₁) × (nth (slots fG (yOf fG pv n)) j₁ ≡ just (sk v₁)) × (er q ≡ er v₁)
-  mk i pv n j q nb =
-    let lt = subst (j <_) (sym (fmts-len (CoreAt.FM i pv n (nmt i pv n)))) (nth-len (slots fG (CoreAt.p′ i pv n (nmt i pv n))) nb)
-        kj = trans (kid-has j) (sk-kid fG 0 (CoreAt.p′ i pv n (nmt i pv n)) nb)
+  mk i pv n nm j q nb =
+    let lt = subst (j <_) (sym (fmts-len (CoreAt.FM i pv n nm))) (nth-len (slots fG (CoreAt.p′ i pv n nm)) nb)
+        kj = trans (kid-has j) (sk-kid fG 0 (CoreAt.p′ i pv n nm) nb)
         fv = kid-src kidV (has-∈ (CR.CovR.p C ∷ qs) j kj)
-        mem = CoreAt.mtvar i pv n (nmt i pv n) (subst (λ e′ → Mt (CoreAt.σc i pv n (nmt i pv n)) e′ T q) fv (fmts-nth (CoreAt.FM i pv n (nmt i pv n)) (nth-fieldAt fs j lt) nb))
+        mem = CoreAt.mtvar i pv n nm (subst (λ e′ → Mt (CoreAt.σc i pv n nm) e′ T q) fv (fmts-nth (CoreAt.FM i pv n nm) (nth-fieldAt fs j lt) nb))
         (j₁ , e₁ , v₁ , ny₁ , dv₁) = kid-entry fG 0 (MapCore.yOf M pv n) mem
     in j₁ , v₁ , e₁ , subst (λ y → nth (slots fG y) j₁ ≡ just (sk v₁)) (yE pv n) ny₁ , dv₁
 
   module ARm = Once.LinCore.VCode.Arm.TreeWrite.AgreeRun.AR fmt ans bw fG src (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) (MapCore.run M) yOf nOf y-id y-b y-pair
 
-  -- ★★ the core's answer: of the walked tree's shape, its children moved
-  run-agP : (∀ i n → AgP (mmu i (minl mone)) (er (MapCore.run M (mmu i (minl mone)) n)))
+  -- ★★ the core's answer: of the walked tree's shape, its children moved (every node of the node form)
+  run-agP : (∀ i pv n → NodeMt M i pv n) → (∀ i n → AgP (mmu i (minl mone)) (er (MapCore.run M (mmu i (minl mone)) n)))
           → ∀ (v : MV T) n → AgP v (er (MapCore.run M v n))
-  run-agP nil-ag = ARm.Run.run-agP nil-ag (λ i pv n → proj₁ (CoreAt.NM i pv n (nmt i pv n))) (λ i pv n → CoreAt.p′ i pv n (nmt i pv n)) (λ i pv n → CoreAt.wEq i pv n (nmt i pv n)) mk
+  run-agP nmt nil-ag = ARm.Run.run-agP nil-ag (λ i pv n → proj₁ (CoreAt.NM i pv n (nmt i pv n))) (λ i pv n → CoreAt.p′ i pv n (nmt i pv n))
+                         (λ i pv n → CoreAt.wEq i pv n (nmt i pv n)) (λ i pv n → mk i pv n (nmt i pv n))
+
+  -- ★★ …where a node is either of the node form or cut to the cut's nil (a prune's)
+  module Cut (cut : Id → MV (LF∙ G T) → MV T) where
+    module ARc = Once.LinCore.VCode.Arm.TreeWrite.AgreeRun.AR fmt ans bw fG src cut (MapCore.run M) yOf nOf y-id y-b y-pair
+
+    run-agC : (∀ i n → Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP.AgP fmt ans bw fG src cut (mmu i (minl mone)) (er (MapCore.run M (mmu i (minl mone)) n)))
+            → (∀ i pv n → NodeMt M i pv n ⊎ ARc.CutF i pv n)
+            → ∀ (v : MV T) n → Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP.AgP fmt ans bw fG src cut v (er (MapCore.run M v n))
+    run-agC nil-ag side = ARc.RunC.run-agP nil-ag (λ i pv n → nodeF i pv n (side i pv n))
+      where
+        nodeF : ∀ i pv n → NodeMt M i pv n ⊎ ARc.CutF i pv n → ARc.NodeF i pv n ⊎ ARc.CutF i pv n
+        nodeF i pv n (inj₁ nm) = inj₁ (proj₁ (CoreAt.NM i pv n nm) , CoreAt.p′ i pv n nm , CoreAt.wEq i pv n nm , mk i pv n nm)
+        nodeF i pv n (inj₂ c)  = inj₂ c
