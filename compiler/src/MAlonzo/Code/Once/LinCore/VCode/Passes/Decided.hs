@@ -141,7 +141,7 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                (coe
                   du_yn_14
                   (coe
-                     MAlonzo.Code.Once.LinCore.VCode.Shape.NoArm.du_noArm'63'_134
+                     MAlonzo.Code.Once.LinCore.VCode.Shape.NoArm.du_noArm'63'_156
                      (coe
                         MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234 (coe v0))
                      (coe
@@ -160,7 +160,7 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                      (coe
                         du_yn_14
                         (coe
-                           MAlonzo.Code.Once.LinCore.VCode.Shape.NoArm.du_recArms'63'_200
+                           MAlonzo.Code.Once.LinCore.VCode.Shape.NoArm.du_recArms'63'_234
                            (coe
                               MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234 (coe v0))
                            (coe
@@ -179,7 +179,7 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                            (coe
                               du_yn_14
                               (coe
-                                 MAlonzo.Code.Once.LinCore.VCode.Shape.NoArm.du_listArms'63'_244
+                                 MAlonzo.Code.Once.LinCore.VCode.Shape.NoArm.du_listArms'63'_278
                                  (coe
                                     MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234
                                     (coe v0))
@@ -201,7 +201,7 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                                  (coe
                                     du_yn_14
                                     (coe
-                                       MAlonzo.Code.Once.LinCore.VCode.Shape.NoArm.du_walkArms'63'_288
+                                       MAlonzo.Code.Once.LinCore.VCode.Shape.NoArm.du_walkArms'63'_346
                                        (coe
                                           MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234
                                           (coe v0))
@@ -226,7 +226,7 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                                           (coe
                                              MAlonzo.Code.Data.Maybe.Base.du_is'45'just_20
                                              (coe
-                                                MAlonzo.Code.Once.LinCore.VCode.Passes.OpsKept.d_mapArms'63'_1046
+                                                MAlonzo.Code.Once.LinCore.VCode.Passes.OpsKept.d_mapArms'63'_1070
                                                 (coe v0) (coe v1) (coe v2) (coe v3)))
                                           (coe ("yes" :: Data.Text.Text))
                                           (coe ("no" :: Data.Text.Text)))
@@ -323,7 +323,7 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                                                          (coe
                                                             MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                                                             (coe
-                                                               MAlonzo.Code.Once.LinCore.VCode.Passes.NodeDecided.d_nodesOK'63'_1894
+                                                               MAlonzo.Code.Once.LinCore.VCode.Passes.NodeDecided.d_nodesOK'63'_2150
                                                                (coe v0) (coe v1) (coe v2) (coe v3))
                                                             (coe ("yes" :: Data.Text.Text))
                                                             (coe ("no" :: Data.Text.Text)))
@@ -335,7 +335,7 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                                                                (coe
                                                                   MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                                                                   (coe
-                                                                     MAlonzo.Code.Once.LinCore.VCode.Passes.NodeDecided.d_lentRec'63'_1896
+                                                                     MAlonzo.Code.Once.LinCore.VCode.Passes.NodeDecided.d_lentRec'63'_2152
                                                                      (coe v0) (coe v1) (coe v2)
                                                                      (coe v3))
                                                                   (coe ("yes" :: Data.Text.Text))
@@ -350,7 +350,7 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                                                                         (coe
                                                                            MAlonzo.Code.Data.Maybe.Base.du_is'45'just_20
                                                                            (coe
-                                                                              MAlonzo.Code.Once.LinCore.VCode.Passes.OpsKept.d_accC'63'_1248
+                                                                              MAlonzo.Code.Once.LinCore.VCode.Passes.OpsKept.d_accC'63'_1272
                                                                               (coe v0) (coe v1)
                                                                               (coe v2) (coe v3)))
                                                                         (coe
@@ -371,7 +371,7 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                                                                            (coe
                                                                               MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                                                                               (coe
-                                                                                 MAlonzo.Code.Once.LinCore.VCode.Passes.WalkDecided.d_walkCov'63'_2332
+                                                                                 MAlonzo.Code.Once.LinCore.VCode.Passes.WalkDecided.d_walkCov'63'_2916
                                                                                  (coe v0) (coe v1)
                                                                                  (coe v2) (coe v3))
                                                                               (coe
