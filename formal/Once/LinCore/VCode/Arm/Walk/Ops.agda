@@ -66,9 +66,9 @@ module WO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     using (OkV; RunOK; nf-ops; envOf-ok; ok-unit; ok-pair; ok-inl; ok-inr; ok-var; ok-hidden; ok-app; ok-lit; ok-op; ok-lam1; ok-lamω;
            ok-lamωᶜ; ok-ct; ok-in; ok-cond)
   open Once.LinCore.VCode.Arm.Recursion.Ops.RO fmt bw {FS} U ncty using (OpsV; OkM; svCE-ok)
-  open Once.LinCore.VCode.Arm.Walk.CoverFacts.CF fmt ans bw {FS} U ncty ldConst using (CovO; module CovO; module Code; accO; accB; CovK; cov-f; cov-b; cov-r; cov-rb; cov-tb; Cov)
+  open Once.LinCore.VCode.Arm.Walk.CoverFacts.CF fmt ans bw {FS} U ncty ldConst using (CovO; module CovO; module Code; accO; accB; CovK; cov-f; cov-b; cov-r; cov-rb; cov-t; cov-tb; Cov)
   open Once.LinCore.VCode.Arm.Walk.CoverRev.CR fmt bw U ncty using (module CodeR; accR; accRB)
-  open Once.LinCore.VCode.Arm.Walk.CoverTree.CT fmt bw U ncty using (walkTB; accTB′)
+  open Once.LinCore.VCode.Arm.Walk.CoverTree.CT fmt bw U ncty using (walkTB; accTB′; walkTO; accTO′)
 
   OI : VIns ℕ → Set
   OI = OpIn U
@@ -176,6 +176,9 @@ module WO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
   -- …and (flatten) the lent tree walk: the marker's tag and push, pushes, pops, an allocation, loads, stores, moves,
   -- tests, the frontier's check, the return
+  walkTO-ok : ∀ xN j → AllF OI (accNamed j (walkTO xN))
+  walkTO-ok xN j = tt , (tt , tt , tt) ∷ (tt , tt , tt) ∷ (tt , tt) ∷ (tt , tt , tt , tt , tt , tt , tt , tt , tt) ∷ (tt , tt) ∷ []
+
   walkTB-ok : ∀ xN j → AllF OI (accNamed j (walkTB xN))
   walkTB-ok xN j = tt , (tt , tt , tt) ∷ (tt , tt , tt) ∷ (tt , tt) ∷ (tt , tt , tt , tt , tt , tt , tt , tt) ∷ (tt , tt) ∷ []
 
@@ -210,5 +213,7 @@ module WO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     more-just (kfold {at = pa} ds′ _ alg) (accR {pa = pa} C) j (walkR-ok b (wsz E) j)
   acc-ops (σ , kbfold {at = pa} ds′ _ p′ alg) p (inj₂ (cov-rb {b = b} {E = E} C)) j =
     more-just (kbfold {at = pa} ds′ _ p′ alg) (accRB {pa = pa} {p = p′} C) j (walkRB-ok b (wsz E) j)
+  acc-ops (σ , kfold {at = pa} ds′ _ alg) p (inj₂ (cov-t {E = E} C)) j =
+    more-just (kfold {at = pa} ds′ _ alg) (accTO′ {pa = pa} C) j (walkTO-ok (wsz E) j)
   acc-ops (σ , kbfold {at = pa} ds′ _ p′ alg) p (inj₂ (cov-tb {E = E} C)) j =
     more-just (kbfold {at = pa} ds′ _ p′ alg) (accTB′ {pa = pa} {p = p′} C) j (walkTB-ok (wsz E) j)
