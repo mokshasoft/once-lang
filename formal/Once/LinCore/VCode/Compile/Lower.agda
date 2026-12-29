@@ -820,6 +820,39 @@ module Lowering (U : Univ)
         aOK (Once.LinCore.VCode.Compile.While.armV fmt bw c₁) Data.Bool.∧ aOK (Once.LinCore.VCode.Compile.While.armV fmt bw c₂)
       rOK Once.LinCore.VCode.Compile.While.rno = false
 
+  -- ★ (G4) the two loops' plan: the arm round again (`just true`: the case's first) allocating one cell and freeing
+  -- nothing (Once.LinCore.VCode.Compile.While.oneRoll), the other arm out of the loop; else none
+  twoPlan : ∀ {sh T} → Codeᴵ sh T → Maybe Bool
+  twoPlan c = tp (Once.LinCore.VCode.Compile.While.roundV fmt bw c)
+    where
+      pickT : ∀ {sh₁ sh₂ T} (c₁ : Codeᴵ sh₁ T) (c₂ : Codeᴵ sh₂ T) → Once.LinCore.VCode.Compile.While.ArmV fmt bw c₁ → Once.LinCore.VCode.Compile.While.ArmV fmt bw c₂ → Maybe Bool
+      pickT c₁ c₂ (Once.LinCore.VCode.Compile.While.around _ _) (Once.LinCore.VCode.Compile.While.aout _ _) = if Once.LinCore.VCode.Compile.While.oneRoll fmt bw c₁ then just true else nothing
+      pickT c₁ c₂ (Once.LinCore.VCode.Compile.While.aout _ _) (Once.LinCore.VCode.Compile.While.around _ _) = if Once.LinCore.VCode.Compile.While.oneRoll fmt bw c₂ then just false else nothing
+      {-# CATCHALL #-}
+      pickT c₁ c₂ a₁ a₂ = nothing
+      tp : ∀ {sh T} {c : Codeᴵ sh T} → Once.LinCore.VCode.Compile.While.RoundV fmt bw c → Maybe Bool
+      tp (Once.LinCore.VCode.Compile.While.rnd _ c₁ c₂) = pickT c₁ c₂ (Once.LinCore.VCode.Compile.While.armV fmt bw c₁) (Once.LinCore.VCode.Compile.While.armV fmt bw c₂)
+      tp Once.LinCore.VCode.Compile.While.rno = nothing
+
+  -- the arm round again's blocks, as two loops where its code allocates one cell and frees nothing: its block `l` the
+  -- free list's head taken and tested (null: the bumping round `lb`), the popping round `lp` (the cell the head, the
+  -- head its link), the bumping round (`Once.LinCore.VCode.Compile.While.bumpK`: the cell bumped, its back edge to itself); else one block
+  twoFill : ℕ → ℕ → ℕ → Nm → VCode ℕ → St → St
+  twoFill l lp lb ps a σ = go (Once.LinCore.VCode.Compile.While.allocsK fmt bw a) (Once.LinCore.VCode.Compile.While.freesK fmt bw a)
+    where
+      go : List (ℕ × ℕ) → Bool → St
+      go ((d , k) ∷ []) false =
+        let rh = freshN 1 σ ; h = hd (proj₁ rh) ; rn = freshN 1 (proj₂ rh) ; nx = hd (proj₁ rn)
+            σ₁ = fill l (vblock ps (vtake h k ⨾ brt h lb ps lp (ps ++ h ∷ []))) (proj₂ rn)
+            σ₂ = fill lp (vblock (ps ++ h ∷ []) (vld nx h 0 ⨾ vgive nx k ⨾ Once.LinCore.VCode.Compile.While.popK fmt bw h a)) σ₁
+            ns = Data.List.filterᵇ (λ d → Data.Bool.not (any (_≡ᵇ_ d) ps)) (Once.LinCore.VCode.Compile.While.defsK fmt bw a)
+            rb = freshN (length ns) σ₂
+            ρ = Once.LinCore.VCode.Compile.While.renTo fmt bw ns (proj₁ rb)
+        in fill lb (vblock ps
+                     (Once.LinCore.VCode.Compile.Simplify.renK fmt ρ (Once.LinCore.VCode.Compile.While.bumpK fmt bw l lb a))) (proj₂ rb)
+      {-# CATCHALL #-}
+      go _ _ = fill l (vblock ps a) σ
+
   dispK : ∀ {E Es A B S} → ℕ → ℕ → Kont (E ∷ Es ∣ (B ⊕t A) ∷ S)
   dispK {A = A} {B = B} h x nT σ′ =
     brt (hd (topO nT)) x (flatN (withTop {B = B} nT (payload B (topO nT)))) h (flatN (withTop {B = A} nT (payload A (topO nT)))) , σ′
@@ -924,15 +957,15 @@ module Lowering (U : Univ)
          → Kont (E ∷ Es ∣ B ∷ S) → St → VCode ℕ × St
   whileL : ∀ {E Es A B S} → Nms (E ∷ Es ∣ A ∷ S) → (c : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn c
          → Kont (E ∷ Es ∣ B ∷ S) → St → VCode ℕ × St
-  lowT₁ : ∀ {E Es A B S sh} → ℕ → ℕ → ℕ → (cR : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn cR
-        → Nms sh → (c : Codeᴵ sh (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn c → St → VCode ℕ × St
+  lowT₁ : ∀ {E Es A B S sh} → Maybe (ℕ × ℕ × Bool) → ℕ → ℕ → ℕ → (cR : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn cR
+        → Nms (E ∷ Es ∣ A ∷ S) → Nms sh → (c : Codeᴵ sh (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn c → St → VCode ℕ × St
   lowT₂ : ∀ {sh T} → ℕ → ℕ → Nms sh → (c : Codeᴵ sh T) → CIn c → St → VCode ℕ × St
   lowArm : ∀ {E Es A B S sh} → ℕ → ℕ → ℕ → (cR : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn cR
-         → Nms sh → (c : Codeᴵ sh (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn c → St → VCode ℕ × St
+         → Nms (E ∷ Es ∣ A ∷ S) → Nms sh → (c : Codeᴵ sh (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn c → St → VCode ℕ × St
   lowArmI : ∀ {E Es A B S sh sh′} → ℕ → ℕ → ℕ → (cR : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn cR
-          → Nms sh → (i : Insᴵ sh sh′) → (c : Codeᴵ sh′ (E ∷ Es ∣ (B ⊕t A) ∷ S)) → IIn i → CIn c → FinS i → St → VCode ℕ × St
+          → Nms (E ∷ Es ∣ A ∷ S) → Nms sh → (i : Insᴵ sh sh′) → (c : Codeᴵ sh′ (E ∷ Es ∣ (B ⊕t A) ∷ S)) → IIn i → CIn c → FinS i → St → VCode ℕ × St
   lowArmJ : ∀ {E Es A B S sh sh′} → ℕ → ℕ → ℕ → (cR : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn cR
-          → Nms sh → (i : Insᴵ sh sh′) → (c : Codeᴵ sh′ (E ∷ Es ∣ (B ⊕t A) ∷ S)) → IIn i → CIn c → InjV i c → St → VCode ℕ × St
+          → Nms (E ∷ Es ∣ A ∷ S) → Nms sh → (i : Insᴵ sh sh′) → (c : Codeᴵ sh′ (E ∷ Es ∣ (B ⊕t A) ∷ S)) → IIn i → CIn c → InjV i c → St → VCode ℕ × St
   siteAV : ∀ {Es A B S T} → Nms (Es ∣ (A ⊗t B) ∷ S) → (c : Codeᴵ (Es ∣ A ∷ B ∷ S) T) → CIn c → Kont T → St → VCode ℕ × St
          → CaV c → VCode ℕ × St
   siteBV : ∀ {Es B S T σ} → Nms (BSig.top σ ⊳ Es ∣ _ ∷ S) → (κ : Key σ) → (σ , κ) ∈ allK U
@@ -1049,56 +1082,86 @@ module Lowering (U : Univ)
   -- blocks (`lowT₁`); an arm out of the loop its code, then the exit block; an arm round again its code, then the
   -- test again at the next state's names, the branch to the arms' blocks (`lowT₂`: the loop rotated). Each arm
   -- without its injection (`lowArmI`). The exit block over the shape after, `k` on it
-  whileL {E} {Es} {A} {B} {S} nm c ev k σ =
-    let r₁ = reserve σ ; l₁ = proj₁ r₁ ; r₂ = reserve (proj₂ r₁) ; l₂ = proj₁ r₂ ; r₃ = reserve (proj₂ r₂) ; x = proj₁ r₃
-        r₄ = lowT₁ l₁ l₂ x c ev nm c ev (proj₂ r₃)
-        r₅ = freshS (withTop {B = B} nm (Data.List.replicate (wsz B) 0)) (proj₂ r₄) ; xn = proj₁ r₅
-        r₆ = k xn (proj₂ r₅)
-    in proj₁ r₄ , fill x (vblock (flatN xn) (proj₁ r₆)) (proj₂ r₆)
+  whileL {E} {Es} {A} {B} {S} nm c ev k σ = wl (twoPlan c)
+    where
+      xK : ℕ → (St → VCode ℕ × St) → VCode ℕ × St
+      xK x lw =
+        let r₄ = lw σ
+            r₅ = freshS (withTop {B = B} nm (Data.List.replicate (wsz B) 0)) (proj₂ r₄) ; xn = proj₁ r₅
+            r₆ = k xn (proj₂ r₅)
+        in proj₁ r₄ , fill x (vblock (flatN xn) (proj₁ r₆)) (proj₂ r₆)
+      wl : Maybe Bool → VCode ℕ × St
+      wl nothing =
+        let r₁ = reserve σ ; l₁ = proj₁ r₁ ; r₂ = reserve (proj₂ r₁) ; l₂ = proj₁ r₂ ; r₃ = reserve (proj₂ r₂) ; x = proj₁ r₃
+        in xK x (λ _ → lowT₁ nothing l₁ l₂ x c ev nm nm c ev (proj₂ r₃))
+      -- (G4) laid out: the popping round's test, the popping round, the arm out, the bumping round, the exit block
+      wl (just cf) =
+        let r = reserveN 5 σ ; L0 = length (St.blks σ)
+            L1 = 1 + L0 ; L2 = 2 + L0 ; L3 = 3 + L0 ; L4 = 4 + L0
+            l₁ = if cf then L0 else L2 ; l₂ = if cf then L2 else L0
+        in xK L4 (λ _ → lowT₁ (just (L1 , L3 , cf)) l₁ l₂ L4 c ev nm nm c ev (proj₂ r))
 
-  lowT₁ l₁ l₂ x cR evR nm (i ⨾ c) (ei , ec) σ = lowI nm i ei (λ nm′ σ′ → lowT₁ l₁ l₂ x cR evR nm′ c ec σ′) σ
-  lowT₁ l₁ l₂ x cR evR nm (case {A = X} {B = Y} c₁ c₂) (e₁ , e₂) σ =
-    let r₁ = freshS (withTop {B = X} nm (Data.List.replicate (wsz X) 0)) σ ; n₁ = proj₁ r₁
-        b₁ = lowArm l₁ l₂ x cR evR n₁ c₁ e₁ (proj₂ r₁)
-        σ₁ = fill l₁ (vblock (flatN n₁) (sinkA (proj₁ b₁))) (proj₂ b₁)
-        r₂ = freshS (withTop {B = Y} nm (Data.List.replicate (wsz Y) 0)) σ₁ ; n₂ = proj₁ r₂
-        b₂ = lowArm l₁ l₂ x cR evR n₂ c₂ e₂ (proj₂ r₂)
-        σ₂ = fill l₂ (vblock (flatN n₂) (sinkA (proj₁ b₂))) (proj₂ b₂)
+  lowT₁ tw l₁ l₂ x cR evR nC nm (i ⨾ c) (ei , ec) σ = lowI nm i ei (λ nm′ σ′ → lowT₁ tw l₁ l₂ x cR evR nC nm′ c ec σ′) σ
+  lowT₁ tw l₁ l₂ x cR evR nC nm (case {A = X} {B = Y} c₁ c₂) (e₁ , e₂) σ =
+    let r₁ = (withTop {B = X} nm (payload X (topO nm)) , σ) ; n₁ = proj₁ r₁
+        b₁ = lowArm l₁ l₂ x cR evR nC n₁ c₁ e₁ (proj₂ r₁)
+        σ₁ = fillA true l₁ (flatN n₁) (sinkA (proj₁ b₁)) (proj₂ b₁)
+        r₂ = (withTop {B = Y} nm (payload Y (topO nm)) , σ₁) ; n₂ = proj₁ r₂
+        b₂ = lowArm l₁ l₂ x cR evR nC n₂ c₂ e₂ (proj₂ r₂)
+        σ₂ = fillA false l₂ (flatN n₂) (sinkA (proj₁ b₂)) (proj₂ b₂)
     in whileK {X = X} {Y = Y} l₁ l₂ nm σ₂
     where
       -- (G3) an arm's pure words each made where it is first read, if that lengthens no live range
       -- (`Compile.Sink`): the next state past the cell's stores, in place
       sinkA : VCode ℕ → VCode ℕ
       sinkA c = Once.LinCore.VCode.Compile.Sink.sinkC fmt (Once.LinCore.VCode.Compile.Sink.constK fmt c) c
+      -- (G4) the arm round again as two loops where planned
+      fillA : Bool → ℕ → Nm → VCode ℕ → St → St
+      fillA side l ps a σ′ = fa tw
+        where
+          fa : Maybe (ℕ × ℕ × Bool) → St
+          fa (just (lp , lb , cf)) = if cf Data.Bool.∧ side Data.Bool.∨ Data.Bool.not cf Data.Bool.∧ Data.Bool.not side
+                                     then twoFill l lp lb ps a σ′ else fill l (vblock ps a) σ′
+          fa nothing = fill l (vblock ps a) σ′
   {-# CATCHALL #-}
-  lowT₁ l₁ l₂ x cR evR nm c ec σ = leave , σ
+  lowT₁ tw l₁ l₂ x cR evR nC nm c ec σ = leave , σ
 
   lowT₂ l₁ l₂ nm (i ⨾ c) (ei , ec) σ = lowI nm i ei (λ nm′ σ′ → lowT₂ l₁ l₂ nm′ c ec σ′) σ
   lowT₂ l₁ l₂ nm (case c₁ c₂) ec σ = whileK l₁ l₂ nm σ
   {-# CATCHALL #-}
   lowT₂ l₁ l₂ nm c ec σ = leave , σ
 
-  lowArm l₁ l₂ x cR evR n (i ⨾ c) (ei , ec) σ = lowArmI l₁ l₂ x cR evR n i c ei ec (finS i) σ
+  lowArm l₁ l₂ x cR evR nC n (i ⨾ c) (ei , ec) σ = lowArmI l₁ l₂ x cR evR nC n i c ei ec (finS i) σ
   {-# CATCHALL #-}
-  lowArm l₁ l₂ x cR evR n c ec σ = leave , σ
+  lowArm l₁ l₂ x cR evR nC n c ec σ = leave , σ
 
   -- the injection, then only pops: the payload's names stay where the sum's would be
-  lowArmI {B = B} l₁ l₂ x cR evR n i c ei ec fin-l σ =
+  lowArmI {B = B} l₁ l₂ x cR evR nC n i c ei ec fin-l σ =
     if isPops c
     then lowC (withTop n (topO n)) c ec (λ nE σ′ → jmp x (flatN (withTop {B = B} nE (topO nE))) , σ′) σ
-    else lowArmJ l₁ l₂ x cR evR n i c ei ec (injV i c) σ
-  lowArmI {A = A} l₁ l₂ x cR evR n i c ei ec fin-r σ =
+    else lowArmJ l₁ l₂ x cR evR nC n i c ei ec (injV i c) σ
+  lowArmI {E} {Es} {A} {B} {S} l₁ l₂ x cR evR nC n i c ei ec fin-r σ =
     if isPops c
-    then lowC (withTop n (topO n)) c ec (λ nA σ′ → lowT₂ l₁ l₂ (withTop {B = A} nA (topO nA)) cR evR σ′) σ
-    else lowArmJ l₁ l₂ x cR evR n i c ei ec (injV i c) σ
-  lowArmI l₁ l₂ x cR evR n i c ei ec fin-o σ = lowI n i ei (λ n′ σ′ → lowArm l₁ l₂ x cR evR n′ c ec σ′) σ
+    then lowC (withTop n (topO n)) c ec (λ nA σ′ → movesT (flatN (withTop {B = A} nA (topO nA))) (withTop {B = A} nA (topO nA)) σ′) σ
+    else lowArmJ l₁ l₂ x cR evR nC n i c ei ec (injV i c) σ
+    where
+      -- the next state moved to the loop's own names, then the test again there (its branch then passes the arms'
+      -- blocks their own names: no moves on the back edge); a move that would overwrite a name still to be read: the
+      -- test at the next state's names
+      movesT : Nm → Nms (E ∷ Es ∣ A ∷ S) → St → VCode ℕ × St
+      movesT as nA σ′ =
+        let cs = flatN nC ; mv = Data.List.filterᵇ (λ p → Data.Bool.not (proj₁ p ≡ᵇ proj₂ p)) (Data.List.zip cs as)
+            clash = any (λ p → any (λ q → proj₁ q ≡ᵇ proj₂ p) mv) mv
+        in if clash then lowT₂ l₁ l₂ nA cR evR σ′
+           else pre (Data.List.map (λ p → vmov (proj₁ p) (proj₂ p)) mv) (lowT₂ l₁ l₂ nC cR evR σ′)
+  lowArmI l₁ l₂ x cR evR nC n i c ei ec fin-o σ = lowI n i ei (λ n′ σ′ → lowArm l₁ l₂ x cR evR nC n′ c ec σ′) σ
 
   -- an injection inside the arm: a roll of it the node it picks (`rollAt`), as `lowSI`'s
-  lowArmJ l₁ l₂ x cR evR n i c@(_ ⨾ c′) ei (et , ec′) (iv-in {s = s} {t = t} _) σ =
-    rollAt t (rollV t) s (hdA (Nms.opdN n)) (λ r σ′ → lowArm l₁ l₂ x cR evR (Nms.envN n ∥ₙ (r ∷ tlA (Nms.opdN n))) c′ ec′ σ′)
-      (lowI n i ei (λ n′ σ′ → lowArm l₁ l₂ x cR evR n′ c (et , ec′) σ′)) σ
+  lowArmJ l₁ l₂ x cR evR nC n i c@(_ ⨾ c′) ei (et , ec′) (iv-in {s = s} {t = t} _) σ =
+    rollAt t (rollV t) s (hdA (Nms.opdN n)) (λ r σ′ → lowArm l₁ l₂ x cR evR nC (Nms.envN n ∥ₙ (r ∷ tlA (Nms.opdN n))) c′ ec′ σ′)
+      (lowI n i ei (λ n′ σ′ → lowArm l₁ l₂ x cR evR nC n′ c (et , ec′) σ′)) σ
   {-# CATCHALL #-}
-  lowArmJ l₁ l₂ x cR evR n i c ei ec v σ = lowI n i ei (λ n′ σ′ → lowArm l₁ l₂ x cR evR n′ c ec σ′) σ
+  lowArmJ l₁ l₂ x cR evR nC n i c ei ec v σ = lowI n i ei (λ n′ σ′ → lowArm l₁ l₂ x cR evR nC n′ c ec σ′) σ
 
   siteA nm c ec k σ dflt = siteAV nm c ec k σ dflt (caV c)
 

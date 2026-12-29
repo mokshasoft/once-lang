@@ -21,8 +21,19 @@ module Once.LinCore.VCode.Compile.While
   (bw : Base → ℕ)
   where
 
-open import Data.List using (List; _∷_)
+open import Data.List using (List; []; _∷_)
 open import Data.Product using (_×_; _,_)
+open import Data.Bool using (Bool; true; false; if_then_else_; _∨_)
+open import Data.Nat using (_+_; _≡ᵇ_)
+open import Once.LinCore.VCode.Syntax fmt using (VIns; VCode; valloc; vfree; vfreec; vcall; vcallc; vcallt; vbump; jmp; brt; ret; leave)
+import Once.LinCore.VCode.Syntax
+import Once.LinCore.VCode.Compile.Simplify
+open import Once.LinCore.CoreOpt.Rewrite fmt using (wordsOnly)
+import Once.LinCore.VCode.Compile.Alloc
+
+-- VCode's sequencing (the Image's `_⨾_` is in scope)
+pattern _⨾ᵛ_ i c = Once.LinCore.VCode.Syntax.VCode._⨾_ i c
+infixr 4 _⨾ᵛ_
 open import Data.Unit using (⊤; tt)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_)
@@ -36,6 +47,99 @@ open import Once.LinCore.Image.Universe fmt bw
 data Pre : Sh → Sh → Set where
   []  : ∀ {sh} → Pre sh sh
   _∷_ : ∀ {sh sh′ sh″} → Insᴵ sh sh′ → Pre sh′ sh″ → Pre sh sh″
+
+------------------------------------------------------------------------
+-- ★ (G4) THE TWO LOOPS: an arm round again that allocates one cell and frees nothing, decided on its code here
+-- (`oneRoll`); its loop then runs twice over (`Lower.lowT₁`): popping cells while the free list has one, then
+-- bumping them (the list empty stays empty: the round frees nothing) — `hand/build.s`'s SPLITFL
+------------------------------------------------------------------------
+
+-- an instruction: nothing allocated or freed (0), a cell rolled (1), anything else (2: a call, a closure, a loop)
+rollI : ∀ {sh sh′} → Insᴵ sh sh′ → Data.Nat.ℕ
+rollI (prim ds lIn)            = 1
+rollI (prim ds (lclo F p))     = 2
+rollI (prim ds (llam b γ))     = 2
+rollI (prim ds (llamω b γ))    = 2
+rollI (prim ds (llamωᶜ b₀ γ))  = 2
+rollI (prim ds lzero)          = 2
+rollI (prim ds lout)           = 2
+{-# CATCHALL #-}
+rollI (prim ds t)              = 0
+-- a copy or free of words only: renaming, no call (`Lower.flatK?`)
+rollI (call (kcopy A)) = if wordsOnly A then 0 else 2
+rollI (call (kfree A)) = if wordsOnly A then 0 else 2
+rollI unpair  = 0
+rollI pair    = 0
+rollI swap    = 0
+rollI unit    = 0
+rollI untag   = 0
+rollI elend   = 0
+rollI eunlend = 0
+rollI elift   = 0
+rollI efst    = 0
+rollI esnd    = 0
+rollI epop    = 0
+rollI eword   = 0
+{-# CATCHALL #-}
+rollI i       = 2
+
+rollC : ∀ {sh T} → Codeᴵ sh T → Data.Nat.ℕ
+rollC end     = 0
+rollC (i ⨾ c) = rollI i + rollC c
+{-# CATCHALL #-}
+rollC c       = 2
+
+oneRoll : ∀ {sh T} → Codeᴵ sh T → Bool
+oneRoll c = rollC c ≡ᵇ 1
+
+-- the code's allocations (name, size), and whether it frees or calls
+allocsK : VCode Data.Nat.ℕ → List (Data.Nat.ℕ × Data.Nat.ℕ)
+allocsK (valloc d k ⨾ᵛ c) = (d , k) ∷ allocsK c
+{-# CATCHALL #-}
+allocsK (i ⨾ᵛ c)          = allocsK c
+{-# CATCHALL #-}
+allocsK _                = []
+
+freesK : VCode Data.Nat.ℕ → Bool
+freesK (vfree p k ⨾ᵛ c)        = true
+freesK (vfreec f l k ⨾ᵛ c)     = true
+freesK (vcall f as rs ⨾ᵛ c)    = true
+freesK (vcallc p w as rs ⨾ᵛ c) = true
+freesK (vcallt f as rs ⨾ᵛ c)   = true
+{-# CATCHALL #-}
+freesK (i ⨾ᵛ c)                = freesK c
+{-# CATCHALL #-}
+freesK _                      = false
+
+-- the names a code defines; a renaming of names `as` to `bs` (a copy of a code with names of its own, so each name is
+-- still read where it is made: the emitter's fusions, `once`)
+defsK : VCode Data.Nat.ℕ → List Data.Nat.ℕ
+defsK (i ⨾ᵛ c) = Once.LinCore.VCode.Compile.Alloc.defI fmt i Data.List.++ defsK c
+{-# CATCHALL #-}
+defsK c        = []
+
+renTo : List Data.Nat.ℕ → List Data.Nat.ℕ → Data.Nat.ℕ → Data.Nat.ℕ
+renTo (a ∷ as) (b ∷ bs) n = if n ≡ᵇ a then b else renTo as bs n
+{-# CATCHALL #-}
+renTo as bs n = n
+
+-- the popping round: its cell the block `h` taken off the list (the allocation's name renamed to it)
+popK : Data.Nat.ℕ → VCode Data.Nat.ℕ → VCode Data.Nat.ℕ
+popK h (valloc d k ⨾ᵛ c) = Once.LinCore.VCode.Compile.Simplify.renK fmt (λ n → if n ≡ᵇ d then h else n) c
+{-# CATCHALL #-}
+popK h (i ⨾ᵛ c)          = i ⨾ᵛ popK h c
+{-# CATCHALL #-}
+popK h c                = c
+
+-- the bumping round: its cell bumped, its back edge to itself (`l` the popping round's head, `l′` its own)
+bumpK : Data.Nat.ℕ → Data.Nat.ℕ → VCode Data.Nat.ℕ → VCode Data.Nat.ℕ
+bumpK l l′ (valloc d k ⨾ᵛ c)    = vbump d k ⨾ᵛ bumpK l l′ c
+{-# CATCHALL #-}
+bumpK l l′ (i ⨾ᵛ c)             = i ⨾ᵛ bumpK l l′ c
+bumpK l l′ (jmp m as)          = jmp (if m ≡ᵇ l then l′ else m) as
+bumpK l l′ (brt t l₀ a₀ l₁ a₁) = brt t (if l₀ ≡ᵇ l then l′ else l₀) a₀ (if l₁ ≡ᵇ l then l′ else l₁) a₁
+{-# CATCHALL #-}
+bumpK l l′ c                   = c
 
 infixr 5 _▹_
 _▹_ : ∀ {sh sh′ T} → Pre sh sh′ → Codeᴵ sh′ T → Codeᴵ sh T
