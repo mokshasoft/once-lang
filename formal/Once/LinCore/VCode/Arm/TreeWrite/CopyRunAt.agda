@@ -107,7 +107,7 @@ module CRA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Arm.Recursion.Expr.EX fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (OpC; plainE)
   open Once.LinCore.VCode.Arm.TreeWrite.CopyAlloc.CA fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (bumpN)
 
-  open Once.LinCore.VCode.Arm.TreeWrite.CopyListEnd.CLE fmt ans bw {FS} ds f ldConst fr wordOf Pv using (module Place; listEnd)
+  open Once.LinCore.VCode.Arm.TreeWrite.CopyListEnd.CLE fmt ans bw {FS} ds f ldConst fr wordOf Pv using (module Place; module Tv; listEnd)
 
   -- ★ a view of the walked tree read at the walked tree's words: the view's names to the walked tree's
   module View {G : LF} (fG : Flat G) (θ : Id → ℕ) (v v° w : MV (μt (Kone ⊕f G))) {hp al wl}
@@ -185,7 +185,8 @@ module CRA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         module OR = CO.Ord {FS} U ncty wordOf ldConst fr Pv (FN.SC stF) θ° hp₀ al₀ csK kc (λ _ _ _ → refl)
         φ = OR.K.φOf θ° nx (v° , n)
 
-        open Place fG θ θ° φ v° w nx k TV° (λ i → subst (_≤ 1) (sym (CNT i)) (U1 i)) (λ i h → subst (1 ≤_) (sym (CNT i)) h)
+        open Place fG θ θ° φ v° w nx k (cs v°) TV° (λ i → subst (_≤ 1) (sym (CNT i)) (U1 i)) (λ i → Data.Nat.Properties.≤-refl)
+               (Tv.occ-pos fG θ° v° TV° w φ (λ i h → subst (1 ≤_) (sym (CNT i)) h) (OR.φ-off θ° nx (v° , n)))
                (OR.φ-off θ° nx (v° , n)) (OR.φ-in θ° nx (v° , n)) (OR.φ-inj θ° nx (v° , n))
           using (U1°; φ0; φ1; injW; plc)
 

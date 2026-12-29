@@ -92,14 +92,8 @@ module CLE {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     ; g-size = λ y lt → size-old w k al₀ y lt
     ; g-free = λ y _ → freed-bumpN w k al₀ y }
 
-  -- ★ the answer's placement φ, from the copies' order's facts: the walk's ids at the copies' blocks, every other id
-  -- where the caller has it
-  module Place {G : LF} (fG : Flat G) (θ θ° φ : Id → ℕ) (v° w : MV (μt (Kone ⊕f G))) (nx k : ℕ) {hp al ws}
-               (tv : VV (θ° , hp , al) v° ws)
-               (U1v : ∀ i → cnt v° i ≤ 1) (SUB : ∀ i → 1 ≤ cnt w i → 1 ≤ cnt v° i)
-               (φoff : ∀ i → occ i (TCs.cs fG v°) ≡ 0 → φ i ≡ θ° i)
-               (φin : ∀ i → 1 ≤ occ i (TCs.cs fG v°) → φ i ∈ rng nx k)
-               (φinj : ∀ i i′ → 1 ≤ occ i (TCs.cs fG v°) → 1 ≤ occ i′ (TCs.cs fG v°) → φ i ≡ φ i′ → i ≡ i′) where
+  -- (a view's tree related: its nodes' blocks live, its node ids its cells')
+  module Tv {G : LF} (fG : Flat G) (θ° : Id → ℕ) (v° : MV (μt (Kone ⊕f G))) {hp al ws} (tv : VV (θ° , hp , al) v° ws) where
     open Once.LinCore.VCode.Arm.Recursion.Cells.TC fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG using (tids; vv-tlive)
     open Once.LinCore.VCode.Arm.TreeWrite.MapRen.MR fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG using (nids; cnt-tree)
     open TCs fG using (cs)
@@ -111,29 +105,14 @@ module CLE {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     occ-le i = subst (_≤ cnt v° i) (cong (occ i) (sym CS))
                  (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (occ i (tids v°)) (occ i (nids v°))) (Data.Nat.Properties.≤-reflexive (sym (cnt-tree v° i))))
 
-    U1° : ∀ i → occ i (cs v°) ≤ 1
-    U1° i = Data.Nat.Properties.≤-trans (occ-le i) (U1v i)
-
     -- (a node's copy: its block at least one)
     pos : ∀ i → 1 ≤ occ i (cs v°) → 1 ≤ θ° i
     pos i o = proj₂ (proj₂ (proj₂ (occ-all (cs v°) (subst (All _) (sym CS) (vv-tlive tv)) i o)))
 
-    φ0 : ∀ i → θ° i ≡ 0 → φ i ≡ 0
-    φ0 i z = by (occ i (cs v°)) refl
-      where
-        by : ∀ m → occ i (cs v°) ≡ m → φ i ≡ 0
-        by zero    o = trans (φoff i o) z
-        by (suc m) o = ⊥-elim (one≰0 (subst (1 ≤_) z (pos i (subst (1 ≤_) (sym o) (s≤s z≤n)))))
-
-    φ1 : ∀ i → 1 ≤ φ i → 1 ≤ θ° i
-    φ1 i q = by (occ i (cs v°)) refl
-      where
-        by : ∀ m → occ i (cs v°) ≡ m → 1 ≤ θ° i
-        by zero    o = subst (1 ≤_) (φoff i o) q
-        by (suc m) o = pos i (subst (1 ≤_) (sym o) (s≤s z≤n))
-
-    occ-pos : ∀ i → 1 ≤ cnt w i → 1 ≤ φ i → 1 ≤ occ i (cs v°)
-    occ-pos i hi q = by (occ i (cs v°)) refl
+    -- ★ every node copied (the lent map's, the copy's): an answer's id placed live, a node of the view
+    occ-pos : ∀ (w : MV (μt (Kone ⊕f G))) (φ : Id → ℕ) → (∀ i → 1 ≤ cnt w i → 1 ≤ cnt v° i) → (∀ i → occ i (cs v°) ≡ 0 → φ i ≡ θ° i)
+            → ∀ i → 1 ≤ cnt w i → 1 ≤ φ i → 1 ≤ occ i (cs v°)
+    occ-pos w φ SUB φoff i hi q = by (occ i (cs v°)) refl
       where
         by : ∀ m → occ i (cs v°) ≡ m → 1 ≤ occ i (cs v°)
         by zero    o = ⊥-elim (one≰0 (subst (1 ≤_) o (subst (λ l → 1 ≤ occ i l) (sym CS)
@@ -142,11 +121,43 @@ module CLE {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                              (SUB i hi) (subst (1 ≤_) (φoff i o) q))))))
         by (suc m) o = subst (1 ≤_) (sym o) (s≤s z≤n)
 
+  -- ★ the answer's placement φ, from the copies' order's facts (`ord` the copied ids, the view's nodes'): the copies at
+  -- the copies' blocks, every other id where the caller has it
+  module Place {G : LF} (fG : Flat G) (θ θ° φ : Id → ℕ) (v° w : MV (μt (Kone ⊕f G))) (nx k : ℕ) (ord : List Id) {hp al ws}
+               (tv : VV (θ° , hp , al) v° ws)
+               (U1v : ∀ i → cnt v° i ≤ 1) (ordC : ∀ i → occ i ord ≤ occ i (TCs.cs fG v°))
+               (copied : ∀ i → 1 ≤ cnt w i → 1 ≤ φ i → 1 ≤ occ i ord)
+               (φoff : ∀ i → occ i ord ≡ 0 → φ i ≡ θ° i)
+               (φin : ∀ i → 1 ≤ occ i ord → φ i ∈ rng nx k)
+               (φinj : ∀ i i′ → 1 ≤ occ i ord → 1 ≤ occ i′ ord → φ i ≡ φ i′ → i ≡ i′) where
+    open TCs fG using (cs)
+    open Tv fG θ° v° tv using (occ-le; pos)
+
+    U1° : ∀ i → occ i (cs v°) ≤ 1
+    U1° i = Data.Nat.Properties.≤-trans (occ-le i) (U1v i)
+
+    pos′ : ∀ i → 1 ≤ occ i ord → 1 ≤ θ° i
+    pos′ i o = pos i (Data.Nat.Properties.≤-trans o (ordC i))
+
+    φ0 : ∀ i → θ° i ≡ 0 → φ i ≡ 0
+    φ0 i z = by (occ i ord) refl
+      where
+        by : ∀ m → occ i ord ≡ m → φ i ≡ 0
+        by zero    o = trans (φoff i o) z
+        by (suc m) o = ⊥-elim (one≰0 (subst (1 ≤_) z (pos′ i (subst (1 ≤_) (sym o) (s≤s z≤n)))))
+
+    φ1 : ∀ i → 1 ≤ φ i → 1 ≤ θ° i
+    φ1 i q = by (occ i ord) refl
+      where
+        by : ∀ m → occ i ord ≡ m → 1 ≤ θ° i
+        by zero    o = subst (1 ≤_) (φoff i o) q
+        by (suc m) o = pos′ i (subst (1 ≤_) (sym o) (s≤s z≤n))
+
     injW : ∀ i i′ → 1 ≤ cnt w i → 1 ≤ cnt w i′ → 1 ≤ φ i → φ i ≡ φ i′ → i ≡ i′
-    injW i i′ hi hj q e′ = φinj i i′ (occ-pos i hi q) (occ-pos i′ hj (subst (1 ≤_) e′ q)) e′
+    injW i i′ hi hj q e′ = φinj i i′ (copied i hi q) (copied i′ hj (subst (1 ≤_) e′ q)) e′
 
     plc : ∀ i → 1 ≤ cnt w i → 1 ≤ φ i → OldOrNew θ mone nx (φ i)
-    plc i hi q = inj₂ (proj₁ (rng-in nx k (φin i (occ-pos i hi q))))
+    plc i hi q = inj₂ (proj₁ (rng-in nx k (φin i (copied i hi q))))
 
   -- ★ the end's placement: the copies' at the answer's ids, the caller's elsewhere
   pick : ℕ → ℕ → ℕ → ℕ
