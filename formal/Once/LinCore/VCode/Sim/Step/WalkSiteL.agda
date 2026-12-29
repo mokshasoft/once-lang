@@ -146,7 +146,7 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) v (xw ∷ [])
     → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) a (wa ∷ [])
     → Cells wG (Mem.alloc m₀) (map (place θ) (idsG v)) → Cells (wL b₂) (Mem.alloc m₀) (map (place θ) (ids a))
-    → Off θ a (map θ (idsG v)) → InjV θ a
+    → Off θ a (map θ (idsG v)) → InjV θ a → Ctr (Mem.alloc m₀)
     → (∀ i → cnt (WalkOut.w (orun e v a n)) i ≤ 1)
     → LocState.halted (Mem.loc m₀) ≡ false
     → Σ ℕ λ N → Σ Mem λ m′ → Σ W λ wR → stepsS Pv N (vstate frm₀ bl₀ (vcall g as (c ∷ []) ⨾ cK) e₀ m₀ st₀)
@@ -327,9 +327,9 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 → WalkFnRunG ds′ wG idsG pa alg orun (nameA (idx p)))
              → is-just (accFn₀ (kfold {at = pa} ds′ G alg)) ≡ true
              → (V : VRelated (compᴵ ds′ (site pa owns alg) c) r (es ∥ mpair v a ∷ˢ os) n σ)
-             → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh
+             → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh → FrameOK σ
              → WalkCall V c r es os (WalkOut.w (orun (see es) v a n))
-  walk-callG wG idsG {c = k} {r = r} {es = es} {v = v} {a = a} {os = os} {n = n} {σ = σ} {hh = hh} cellsG idsG-cnt orun fn ej V inv inj n″ inv″ =
+  walk-callG wG idsG {c = k} {r = r} {es = es} {v = v} {a = a} {os = os} {n = n} {σ = σ} {hh = hh} cellsG idsG-cnt orun fn ej V inv inj fok n″ inv″ =
     case CR of λ where
       (N , m′ , wR , RUN , LE , T) → list-call V AS inv inj (WalkOut.w (orun (see es) v a n)) n″ inv″ N m′ wR RUN LE T
     where
@@ -357,7 +357,7 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       OFA i p pos = Data.List.Relation.Unary.All.Properties.map⁺
                       (Data.List.Relation.Unary.All.tabulate (λ {k′} m e → apart es v a os r inv inj i k′ p (idsG-cnt v m) pos e))
       CR = fn κ∈ (VState.frame σ) (VState.blocks σ) cK (VState.stack σ) (VState.env σ) (VState.vmem σ) (aE ++ aV) cc
-             wsE xw wa θ (see es) v a n gA (proj₂ (proj₂ argE)) vvV vvA CL CLA OFA (injA es v a os r inv inj) (once inv″) (VRelated.v-run V)
+             wsE xw wa θ (see es) v a n gA (proj₂ (proj₂ argE)) vvV vvA CL CLA OFA (injA es v a os r inv inj) (proj₁ fok) (once inv″) (VRelated.v-run V)
 
   -- the owned list site's: a list's cells
   walk-callL : ∀ {Γ′} {ds′ : Defs Γ′} {b₁ b₂ E Es S U′ g} {pa : SrcPath}
@@ -369,9 +369,9 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 → WalkFnRunL ds′ pa alg orun (nameA (idx p)))
              → is-just (accFn₀ (kfold {at = pa} ds′ (LIST b₁) alg)) ≡ true
              → (V : VRelated (compᴵ ds′ (site pa owns alg) c) r (es ∥ mpair v a ∷ˢ os) n σ)
-             → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh
+             → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh → FrameOK σ
              → WalkCall V c r es os (WalkOut.w (orun (see es) v a n))
-  walk-callL {b₁ = b₁} orun fn ej V inv inj = walk-callG (wL b₁) ids cells-of ids-cnt orun fn ej V inv inj
+  walk-callL {b₁ = b₁} orun fn ej V inv inj fok = walk-callG (wL b₁) ids cells-of ids-cnt orun fn ej V inv inj fok
 
   -- ★★ THE LENT LIST SITE'S CALL (the frame's counter in order: what an allocation takes)
   walk-callBL : ∀ {Γ′} {ds′ : Defs Γ′} {G : LF} {b₂ E Es S U′ g} {pa : SrcPath} {p : lentOn ≡ true}

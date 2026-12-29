@@ -128,7 +128,7 @@ module FR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                    (C : CovR ds′ alg)
                → WalkFnRunL ds′ pa alg (orunR (CovR.R C)) (nameA (idx p))
     walkFnRunR {ds′ = ds′} {b = b} {E = E} {g = g} {pa = pa} {alg = alg} p C
-               frm₀ bl₀ cK st₀ e₀ m₀ as c wsE xw wa θ e v a n eg vE vX vA CLv CLa OFF IA U1 hm =
+               frm₀ bl₀ cK st₀ e₀ m₀ as c wsE xw wa θ e v a n eg vE vX vA CLv CLa OFF IA _ U1 hm =
       N , mF , wR , RUN , LE , TR
       where
         open PushReadAt (CovR.R C)

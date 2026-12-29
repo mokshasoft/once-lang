@@ -107,7 +107,7 @@ module CV {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                    (walk-call ow-int (orunF (CovO.R C)) (λ p′ → walkFnRun p′ C) ej V inv inj) }
     siteOwed {alg = alg} p ej (cov-r C) = record
       { o-run  = orunR (CovR.R C)
-      ; o-call = λ V inv inj _ _ → walk-callL (orunR (CovR.R C)) (λ p′ → walkFnRunR p′ C) ej V inv inj }
+      ; o-call = λ V inv inj fok _ → walk-callL (orunR (CovR.R C)) (λ p′ → walkFnRunR p′ C) ej V inv inj fok }
 
     siteOwedB : ∀ {Γ′} {ds′ : Defs Γ′} {F E g B R} {pa : SrcPath} {p : lentOn ≡ true}
                   {alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) (Fn many g B R)) (Fn many g B R)}
