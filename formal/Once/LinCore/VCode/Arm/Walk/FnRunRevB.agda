@@ -61,7 +61,7 @@ open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (elems)
 open import Once.LinCore.VCode.Arm.Walk.CorePush fmt ans bw using (walk-push; elems-er; elemsE; revOnto; revOnto-map; revOnto-length; ∈-revOnto; all-revOnto; uniq-revOnto)
 open import Once.LinCore.VCode.Arm.Walk.Assign fmt ans bw using (assign; sel; sel-yes; sel-δ; occ; assign-map; assign-off; assign-in; assign-inj;
   nilId; occ-le1; nil-off; held-nil; off-held; ids-held; ids-length)
-open import Once.LinCore.VCode.Arm.Walk.CoverRev fmt bw using (PushRead; module PushRead)
+open import Once.LinCore.VCode.Arm.Walk.CoverRev fmt bw using (PushRead; module PushReadAt)
 open import Once.LinCore.VCode.Arm.Monoid.Segment fmt ans bw using (ids)
 import Once.LinCore.VCode.Arm.Walk.CoverRev
 import Once.LinCore.VCode.Arm.Monoid.Segment
@@ -121,7 +121,7 @@ module FB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          → PushRead ds′ alg → ∀ ev v a n → WalkOut ds′ pa (borrows p) alg ev v a n
   orunRB {ds′ = ds′} {pa = pa} {p = p} {alg = alg} R (mpair vl e) mone a n =
     InductionB.SiteOutB.wo (InductionB.siteRunB ds′ pa {p} alg nilA nilL nilO consA consL consO refl tt e vl a n)
-    where open PushRead R
+    where open PushReadAt R
 
   -- ★★ THE LENT REVERSING WALK'S RUN at its name
   module Lent (fPa : ∀ {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U) {g} → accFn₀ κ ≡ just g
@@ -136,7 +136,7 @@ module FB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 frm₀ bl₀ cK st₀ e₀ m₀ as c .(wl ++ we) wa θ (mpair vl e) a n eg (vpair {wa = wl} {we} vL vE) vA CLa IA CT U1 hm =
       N , mF , wR , RUN , LE , TR
       where
-        open PushRead (CovR.R C)
+        open PushReadAt (CovR.R C)
         xN = wsz E
         module K = CodeR b false xN
         acc = K.AW.acc
