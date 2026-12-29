@@ -71,11 +71,12 @@ module CF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
     module B (st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr)) = K.MB {FS} wordOf ldConst fr P {G} (fr F) st is
 
-    -- ★ the function's blocks: the copy's
-    SC : ∀ st → CSetup Cd (fr F) (VFun.blocks F) st
-    SC st = record { bp = B.bp st ; bt = B.bt st ; b1 = B.b1 st ; bh = B.bh st
-                   ; b2 = trans (B.b2 st) (cong (λ k → just (vblock [] (seqI is k))) (B.next-eq st))
-                   ; wb = B.wbW st }
+    -- ★ the function's blocks: the copy's (opaque: a record of block proofs, compared by name — PruneBCode.SC's note)
+    opaque
+      SC : ∀ st → CSetup Cd (fr F) (VFun.blocks F) st
+      SC st = record { bp = B.bp st ; bt = B.bt st ; b1 = B.b1 st ; bh = B.bh st
+                     ; b2 = trans (B.b2 st) (cong (λ k → just (vblock [] (seqI is k))) (B.next-eq st))
+                     ; wb = B.wbW st }
 
     module CL = Once.LinCore.VCode.Arm.TreeWrite.CopyCall.CC.Call fmt ans bw {FS} U ncty wordOf ldConst fr P
                   Cd F (nameOf j) fF K.afterL 0 refl (B.b0 []) (B.ba []) (B.be []) SC (CCN.startOf {FS} U ncty wordOf ldConst fr P Cd) (B.b0 [])

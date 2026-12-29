@@ -87,15 +87,18 @@ module PBV {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   open TreeNames x using (d; flds)
   open CSU {FS} U ncty wordOf ldConst fr P using (CCode; CSetup; module Loop)
 
-  module PB0 = Once.LinCore.VCode.Arm.TreeWrite.PruneBCode.PBC fmt ans bw {FS} U ncty wordOf ldConst fr P x CP nA M nodeC
   open Once.LinCore.VCode.Arm.TreeWrite.CoverPrune.CP.CovP CP using (inr; p; qs; fs; ts; g; fr₁; tsE; rs; rg; rsE; tOwn)
-  open PB0 using (tst; wC; up₁; testC; keep; module PB; module PMm; module RDc)
-  module PA = PB0.At lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j ps
-  open PA using (F; Cd; SC)
-  module KB = PA.B st
+  open Once.LinCore.VCode.Arm.TreeWrite.PruneBCode.PBC fmt ans bw {FS} U ncty wordOf ldConst fr P x CP nA M nodeC using (tst; wC; up₁; testC; keep; module PB; module PMm; module RDc)
+  -- (the prune's code by its path, not a module copy: the caller's VRun names the same terms)
+  F : VFun ℕ
+  F = Once.LinCore.VCode.Arm.TreeWrite.PruneBCode.PBC.At.F fmt ans bw {FS} U ncty wordOf ldConst fr P x CP nA M nodeC lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j ps
+  Cd : CCode
+  Cd = Once.LinCore.VCode.Arm.TreeWrite.PruneBCode.PBC.At.Cd fmt ans bw {FS} U ncty wordOf ldConst fr P x CP nA M nodeC lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j ps
+  afterL : ℕ
+  afterL = Once.LinCore.VCode.Arm.TreeWrite.PruneBCode.PBC.At.K.afterL fmt ans bw {FS} U ncty wordOf ldConst fr P x CP nA M nodeC lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j ps
 
   S : CSetup Cd (fr F) (VFun.blocks F) st
-  S = SC st
+  S = Once.LinCore.VCode.Arm.TreeWrite.PruneBCode.PBC.At.SC fmt ans bw {FS} U ncty wordOf ldConst fr P x CP nA M nodeC lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j ps st
 
   frm : ℕ
   frm = fr F
@@ -104,9 +107,6 @@ module PBV {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   bl = VFun.blocks F
 
   open Loop S θ hp₀ al₀ using (module NodeAt; ansW; ansW-keep; ansW-cut; CMeaning)
-  module R = Once.LinCore.VCode.Arm.TreeWrite.CopyOut.CO.Run fmt ans bw {FS} U ncty wordOf ldConst fr P S θ hp₀ al₀
-  open R using (popC; module BK)
-  open BK using (headC)
 
   -- (the node's register below the fields')
   xlt : x < flds
@@ -139,10 +139,10 @@ module PBV {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
 
   -- the cut blocks: a node's null to the pop, the root's returned
   bc : blockAt bl PB.cutL ≡ just (vblock [] (vtag x nullTag ⨾ jmp PB.W.popL []))
-  bc = trans (cong (blockAt bl) (sym (Data.Nat.Properties.+-comm (suc PA.K.afterL) 1))) (KB.bmore 1)
+  bc = trans (cong (blockAt bl) (sym (Data.Nat.Properties.+-comm (suc afterL) 1))) (Once.LinCore.VCode.Arm.TreeWrite.PruneBCode.PBC.At.B.bmore fmt ans bw {FS} U ncty wordOf ldConst fr P x CP nA M nodeC lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j ps st 1)
 
   brc : blockAt bl PB.rcutL ≡ just (vblock [] (vtag x nullTag ⨾ ret (x ∷ [])))
-  brc = trans (cong (blockAt bl) (sym (Data.Nat.Properties.+-comm (suc PA.K.afterL) 2))) (KB.bmore 2)
+  brc = trans (cong (blockAt bl) (sym (Data.Nat.Properties.+-comm (suc afterL) 2))) (Once.LinCore.VCode.Arm.TreeWrite.PruneBCode.PBC.At.B.bmore fmt ans bw {FS} U ncty wordOf ldConst fr P x CP nA M nodeC lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j ps st 2)
 
   -- (the root's test's names after the node's fields)
   rflc : flds + proj₂ (layIn G 0) ≤ flds + wC
@@ -151,8 +151,8 @@ module PBV {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   module V {B : LTy} (φ : Id → ℕ) (ansOf : MV (SlotsOf.T {G}) × ℕ → MV B) (Good : MV (SlotsOf.T {G}) × ℕ → Set)
            (alF : AllocState {FS}) (Mn : CMeaning φ ansOf Good alF)
            (csK : ∀ pv nv → TCs.csL (CCode.fG Cd) (CCode.fG Cd) pv ≡ TCs.css (CCode.fG Cd) (SM.LayerSem.kidsN (CCode.LS Cd) pv nv))
-           (M : ℕ → Bool) (N₀ NF : ℕ) where
-    open R.At φ ansOf Good alF Mn csK M N₀ NF using (VRun; VRunAt; VOutAt; module VOutAt)
+           (Mk : ℕ → Bool) (N₀ NF : ℕ) where
+    open Once.LinCore.VCode.Arm.TreeWrite.CopyOut.CO.Run.At fmt ans bw {FS} U ncty wordOf ldConst fr P S θ hp₀ al₀ φ ansOf Good alF Mn csK Mk N₀ NF using (VRun; VRunAt; VOutAt; module VOutAt)
 
     -- ★★ A TEST'S RUN at a node: on to the kept block `Bk`, or the cut block's null and then `k`
     wayRun : ∀ ts′ g′ c {c′} → svCE tst (envF flds) c ≡ just (ts′ , g′ ∷ [] , c′) → flds + proj₂ (layIn G 0) ≤ c
@@ -232,8 +232,8 @@ module PBV {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     -- ★★ THE VISIT: the test, then the head (kept) or the null and the pop (cut)
     visit : VRun
     visit i pv nv vvp at gd e₀ m ex nodeI hm =
-      jmpOn PB.W.popL (CSetup.bp S) (wayRun ts g fr₁ tsE tflc 2 PB.cutL (jmp PB.W.popL []) KB.bh bc i pv nv vvp at gd e₀ m ex nodeI hm)
+      jmpOn PB.W.popL (CSetup.bp S) (wayRun ts g fr₁ tsE tflc 2 PB.cutL (jmp PB.W.popL []) (Once.LinCore.VCode.Arm.TreeWrite.PruneBCode.PBC.At.B.bh fmt ans bw {FS} U ncty wordOf ldConst fr P x CP nA M nodeC lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j ps st) bc i pv nv vvp at gd e₀ m ex nodeI hm)
 
     -- ★★ THE ROOT'S RUN: its test, then the start block (kept) or the null returned (cut)
     root : VRunAt (PB.test rs rg 0 PB.rcutL) _ (ret (x ∷ []))
-    root = wayRun rs rg (flds + wC) rsE rflc 0 PB.rcutL (ret (x ∷ [])) (KB.b0) brc
+    root = wayRun rs rg (flds + wC) rsE rflc 0 PB.rcutL (ret (x ∷ [])) (Once.LinCore.VCode.Arm.TreeWrite.PruneBCode.PBC.At.B.b0 fmt ans bw {FS} U ncty wordOf ldConst fr P x CP nA M nodeC lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j ps st) brc

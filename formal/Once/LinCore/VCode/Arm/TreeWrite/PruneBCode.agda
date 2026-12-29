@@ -120,8 +120,10 @@ module PBC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
 
     module B (st : List Susp) = K.MB {FS} wordOf ldConst fr P {G} (fr F) st is
 
-    -- ★ the function's blocks: the lent copy's at one test
-    SC : ∀ st → CSetup Cd (fr F) (VFun.blocks F) st
-    SC st = record { bp = B.bp st ; bt = B.bt st ; b1 = B.b1 st ; bh = B.bh st
-                   ; b2 = trans (B.b2 st) (cong (λ k → just (vblock [] (Lowering.seqI U ncty is k))) (B.next-eq st))
-                   ; wb = B.wbW st }
+    -- ★ the function's blocks: the lent copy's at one test (opaque: a record of block proofs, compared by name, never
+    -- eta-expanded field by field where two spellings of it meet)
+    opaque
+      SC : ∀ st → CSetup Cd (fr F) (VFun.blocks F) st
+      SC st = record { bp = B.bp st ; bt = B.bt st ; b1 = B.b1 st ; bh = B.bh st
+                     ; b2 = trans (B.b2 st) (cong (λ k → just (vblock [] (Lowering.seqI U ncty is k))) (B.next-eq st))
+                     ; wb = B.wbW st }
