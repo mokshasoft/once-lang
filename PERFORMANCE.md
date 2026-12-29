@@ -75,6 +75,10 @@ The patterns and their fixes:
     Move them to top level.
 12. **Imports.** Load only what is used. Interface loading alone can take 45–60 s; slimming the imports
     helps, and splitting the module does not. No renaming, hiding or `public` (`scripts/public-gate.sh`).
+13. **A record of proofs built by a transparent definition.** A setup such as `SC st = record { bp = … ;
+    b2 = trans … }` is eta-expanded field by field wherever two spellings of it meet (the callee's and the
+    caller's), and the proof terms are compared. Make the builder `opaque`: the users read only the fields'
+    types. (PruneBCode.SC, CopyFn.SC: PruneRunAt 137 s → 81 s.)
 
 Write new code in these forms from the start. A new module of a known kind (a call, a loop, a land) starts from
 the shape of an existing fast one (`CallFresh`, `FnMap`, `CopyRunAt`, …), not from a blank page.
