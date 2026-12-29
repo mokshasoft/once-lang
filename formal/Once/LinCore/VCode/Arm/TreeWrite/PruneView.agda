@@ -25,6 +25,9 @@ open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List using (List; []; _∷_; _++_; map)
 import Data.List.Properties
+open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
+open import Data.List.Relation.Unary.AllPairs using ([]; _∷_)
+import Data.List.Relation.Unary.All
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Relation.Nullary using (¬_; Dec; yes; no)
@@ -41,12 +44,12 @@ open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Syntax fmt using (LTy; LF; LF∙; μt; Kone; _⊕f_; _⊗f_; inμ; coh)
 open import Once.LinCore.VCode.Syntax fmt using (VFun)
 open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minl; minr; mone; mpair; mbase; _≟ᵢ_; δd)
-open import Once.LinCore.Events.Semantics fmt ans bw using (cnt; δ; δ-≢; er)
+open import Once.LinCore.Events.Semantics fmt ans bw using (cnt; δ; δ-≢; δ-same; er)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; f-id; f-one; f-b; f-pair)
 open import Once.LinCore.VCode.Arm.Walk.Assign fmt ans bw using (occ)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyAlloc fmt ans bw using (rng)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyOrder fmt ans bw using (rng-++)
-open import Once.LinCore.VCode.Arm.TreeWrite.RenTree fmt ans bw using (occ-++; ρOf; ρ-map2; module RN; module RT)
+open import Once.LinCore.VCode.Arm.TreeWrite.RenTree fmt ans bw using (occ-++; in-occ; ρOf; ρ-map2; module RN; module RT)
 open import Once.LinCore.VCode.Arm.Recursion.Cells fmt ans bw using (module TC)
 open import Once.LinCore.VCode.Arm.TreeWrite.Relab fmt ans bw using (module RL)
 open import Once.LinCore.VCode.Arm.TreeWrite.PruneNil fmt ans bw using (hasK; module NL)
@@ -72,6 +75,15 @@ private
       by : (d : Dec (x ≡ y)) → 1 ≤ δd d → x ≡ y
       by (yes e) _ = e
       by (no _) ()
+
+-- ★ ids each at most once: apart
+occ-uniq : ∀ (is : List Id) → (∀ i → occ i is ≤ 1) → Unique is
+occ-uniq []       le = []
+occ-uniq (j ∷ js) le = Data.List.Relation.Unary.All.tabulate (λ {y} m → two y m) ∷ occ-uniq js (λ i → Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n+m (occ i js) (δ j i)) (le i))
+  where
+    two : ∀ y → y ∈ js → ¬ j ≡ y
+    two y m refl = Data.Nat.Properties.<-irrefl refl
+                     (Data.Nat.Properties.≤-trans (s≤s (in-occ js m)) (subst (λ z → z + occ j js ≤ 1) (δ-same j) (le j)))
 
 -- ★ past every first part of a list of ids (the view's fresh ids' `K`)
 mx : List Id → ℕ

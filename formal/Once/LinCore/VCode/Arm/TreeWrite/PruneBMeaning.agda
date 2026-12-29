@@ -62,6 +62,7 @@ open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoverRead fmt ans bw using (module CR)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyCore fmt ans bw using (MapCore; NodeMt; module CA)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyMeaning fmt ans bw using (module CM)
+open import Once.LinCore.VCode.Arm.TreeWrite.CopyNode fmt ans bw using (module CN)
 open import Once.LinCore.VCode.Arm.TreeWrite.PruneNil fmt ans bw using (module NL; kids-hasK)
 import Once.LinCore.VCode.Arm.TreeWrite.CoverPrune
 import Once.LinCore.VCode.Arm.TreeWrite.PruneBCode
@@ -222,3 +223,8 @@ module PBM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
                        ; i pv nv kk (vmuC () _ _ _ , u) }
         ; mc-cells = cells
         }
+
+      -- ★★ ... its kept nodes' cells the lent copy's (`CopyNode.CN.At′`), at the prune's own blocks
+      meaningN : (csK : ∀ pv nv → TCs.csL fG fG pv ≡ TCs.css fG (SM.LayerSem.kidsN LS pv nv)) → CMeaning φ ansOf Good alF
+      meaningN csK = meaning csK (CN.At′.mnode {FS} U ncty wordOf ldConst fr P C M nA cutP lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) PA.A plWB
+                                    (PA.SC st) θ hp₀ al₀ φ alF φ0 φ1 nmK)
