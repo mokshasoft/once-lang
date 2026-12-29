@@ -33995,3 +33995,26 @@ A (D918) and B (D919) hold. The arm's one gate:
 
 Plan 0.159's lent list-map is DONE. Next: the other tree walks (`hand/tree-*.s`), then ana finished (the user,
 2026-12-24). No Spec change.
+
+### D921 — Plan 0.159, the other tree walks DONE: the gate (2026-12-29)
+
+Every walk of `bench/cata/hand/tree-*.s` closed end to end, each landed on 0.146-linear-core-4 per piece: tree-sum
+(2026-12-24), the owned and the lent tree map (2026-12-25/26), height (679810840, 2026-12-27; the pick and the
+comparisons in a node), mirror (owned and lent), drop (the copy, 0c4d1dce0; the owned list's free, 77a514d28), prune
+(owned eae408bf2, lent aa250bf2e), flatten (owned and lent together, 81d578839). Each piece's root `VCodeCorrect/X86-64`
+exit 0 and its B program's `decided-check` on the root's path `yes` in every allocator setting, plain and `--inline`.
+The arm's one gate (at b1e389168):
+
+- **Freeze** `--build`: 11,184 rows, no NOBUILD, no compiler exit status changed against the lent list-map's gate
+  (D920, 10,655 rows; the 529 new rows the tree walks' B programs and bool-and's borrowed row). The rows' hashes differ
+  from D920's by the landed codegen changes, each recorded at its landing with its asm diff (the bump check's layout and
+  the free chain of one, 8f0571335; the list's free, 77a514d28; the tree accumulator walk's ALLOC2 and vfits, F0 in
+  81d578839). Not approved; the freeze files untouched.
+- **Exit tests** 292/292 on x86-64, x86-32 and riscv64; **seL4** on all three.
+- Over the module cap under load (to re-measure quiet): TreeLoop, TreeTake, FnRunFlat, Cover, PruneRunAt, CopyRunAt.
+- Open for the hand-gap sweep (the user, 2026-12-29, option 4): tree-height owned +0.5/node, flatten's walk +0.5, the
+  borrow inference making a flatten read by `% 256` lent. Open for the master merge: the emitted-code changes above and
+  D920's list.
+
+Plan 0.159's other tree walks are DONE. Next: ana, finished (its hand loop, `hand/build.s`, from 0.159-ana-3's
+`Compile.AnaLoop`; then its proof). No Spec change.
