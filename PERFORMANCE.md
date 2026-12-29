@@ -63,10 +63,16 @@ The patterns and their fixes:
      `opaque` (`C8 : ℕ`, with `C8≡ : C8 ≡ 8` proved by `refl` under `unfolding`). The lemma's own run moves to `C8`
      with `subst` on the count. Users spell the count `C8`, which stays stuck, so the two copies compare argument by
      argument (`Walk.TreeTake`: the take block's 8 steps, 600 s+ and over 4.4 GB → 48 s / 1.7 GB).
+   - **Blocks that share a prefix: one lemma at a variable continuation.** State the common steps once over `k`
+     (`TreeTake.TT.Blocks.pre-run`: `stepsS P C6 (vstate … (preC k) …) ≡ vstate … k …`), and compose each block from it
+     (`steps-∘`, `tr-∘`). A run spelled over a concrete tail is compared against other spellings of that tail, and
+     each mismatch runs the steps (the owned take written out whole: over 300 s, heap exhausted).
 6. **`_` solved through a defined function.** An explicit argument given as `_`, or a continuation typed
    `→ _`, makes Agda infer the term by unfolding. Write the term. Name the goal type (`Goal = …`) and use
    `→ Goal`.
    - Exception: block evidence given as `ev` may stay `_`, because unification assigns it from the other side.
+   - Also a step chain's counts and states: `step+ _ _ _ A1 (step+ _ _ _ L2 …)` took 240 s+, the same chain with each
+     count and state written out 110 s (`TreeTake.TT.Blocks.pre-run`, under load).
 7. **Splitting a big inductive** (`StepI`, `Run`) at a known index, or inside a big parameterised module.
    Split once, in a small module, as an eliminator or a view (`VPRun.prun`), with cases bundled in one record.
    Give explicit absurd clauses.

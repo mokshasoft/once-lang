@@ -20,6 +20,7 @@ import Data.Nat
 import Data.Nat.Properties
 open import Data.Bool.Base using (Bool)
 open import Data.List using (List; []; _∷_; _++_; length)
+open import Data.List.Relation.Unary.All using (All; [])
 open import Data.Maybe.Base using (Maybe; just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
@@ -79,8 +80,9 @@ module TL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               (b4 : blockAt bl 4 ≡ just (vblock [] endC))
               (θ : Id → ℕ) (hp₀ : Heap) (al₀ : AllocState {FS}) where
     open Once.LinCore.VCode.Arm.Walk.TreeTake.TT.Blocks fmt ans bw {FS} U ncty wordOf ldConst fr P frm bl st x t m h acc
-           d-xm d-mh d-ah d-am d-xa d-xh d-ax d-at b1 b2 b3 θ
-      using (nodeC; popC; takeC; atC; node-at; DOut; module DOut; down-run; TOut; module TOut; take-run)
+           d-xm d-mh d-ah d-am d-xa d-xh d-ax d-at b1 b2 θ
+      using (nodeC; popC; takeC; atC; node-at; DOut; module DOut; down-run; TOutG; module TOutG; module Take)
+    open Take b3 using (take-run)
 
     N₀ : ℕ
     N₀ = AllocState.next-heap-ref al₀
@@ -160,19 +162,19 @@ module TL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         ltm = Data.Nat.Properties.<-≤-trans (Data.Nat.Properties.<-≤-trans lt n≤) nx≤
         a5 : e3 acc ≡ just yr
         a5 = trans (set-miss (Out.e′ O1) x ptr acc d-ax) (Out.accE O1)
-        TK : TOut e3 m3 a2 M rs yr ww l
+        TK : TOutG takeC C8 [] e3 m3 a2 M rs yr ww l
         TK = take-run e3 m3 a2 M rs (place θ i) ww l (set-hit (Out.e′ O1) x ptr) a5 S3 (fz nm nx≤) ltm
                (trans (rd3 _ lt) (proj₂ (proj₂ NA))) (trans (rd3 _ lt) (proj₁ (proj₂ NA)))
-        e8 = TOut.e′ TK
-        m8 = TOut.m′ TK
+        e8 = TOutG.e′ TK
+        m8 = TOutG.m′ TK
         -- the left child's walk
         nxm : nx ≤ suc (AllocState.next-heap-ref a2)
         nxm = Data.Nat.Properties.≤-trans nx≤ (subst (_≤ suc (AllocState.next-heap-ref a2)) (sym (next-stk S3)) (Data.Nat.Properties.n≤1+n _))
         H5 = LocState.heapMem (Mem.loc m3)
         rd8 : ∀ l′ → ref-of {FS} l′ < N₀ → LocState.heapMem (Mem.loc m8) l′ ≡ hp₀ l′
-        rd8 l′ q = trans (TOut.heap TK l′) (trans (miss2 H5 nm ww yr l′ (Data.Nat.Properties.<-≤-trans q (Data.Nat.Properties.≤-trans n≤ nx≤))) (rd3 l′ q))
+        rd8 l′ q = trans (TOutG.heap TK l′ []) (trans (miss2 H5 nm ww yr l′ (Data.Nat.Properties.<-≤-trans q (Data.Nat.Properties.≤-trans n≤ nx≤))) (rd3 l′ q))
         O2 : Out (atC l) e8 m8 (bump 2 a2) M rs cA hl
-        O2 = IHl e8 m8 (bump 2 a2) M rs cA (TOut.xE TK) (TOut.accE TK) (TOut.stk TK)
+        O2 = IHl e8 m8 (bump 2 a2) M rs cA (TOutG.xE TK) (TOutG.accE TK) (TOutG.stk TK)
                (Data.Nat.Properties.≤-trans n≤ nxm) (λ b q → fz b (Data.Nat.Properties.≤-trans nxm q)) rd8
         -- ★ the whole: each run met at the spelling of its own start
         RUN : stepsS P (C3 + (Out.N O1 + (2 + (C8 + Out.N O2))))
@@ -186,7 +188,7 @@ module TL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                       (vstate frm bl (vpop x ⨾ brt x 4 [] 3 []) (Out.e′ O1) (Out.m′ O1) st) (vstate frm bl takeC e3 m3 st)
                       (vstate frm bl popC (Out.e′ O2) (Out.m′ O2) st) (proj₁ PR)
                       (steps-∘ C8 (Out.N O2) (vstate frm bl takeC e3 m3 st)
-                         (vstate frm bl (atC l) e8 m8 st) (vstate frm bl popC (Out.e′ O2) (Out.m′ O2) st) (TOut.run TK) (Out.run O2))))
+                         (vstate frm bl (atC l) e8 m8 st) (vstate frm bl popC (Out.e′ O2) (Out.m′ O2) st) (TOutG.run TK) (Out.run O2))))
         TR : Tr (C3 + (Out.N O1 + (2 + (C8 + Out.N O2))))
                (vstate frm bl nodeC e₀ mm st)
         TR = tr-∘ C3 (Out.N O1 + (2 + (C8 + Out.N O2)))
@@ -197,7 +199,7 @@ module TL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                      (vstate frm bl (vpop x ⨾ brt x 4 [] 3 []) (Out.e′ O1) (Out.m′ O1) st) (vstate frm bl takeC e3 m3 st)
                      (proj₁ PR) (proj₂ (proj₂ (proj₂ PR)))
                      (tr-∘ C8 (Out.N O2) (vstate frm bl takeC e3 m3 st)
-                        (vstate frm bl (atC l) e8 m8 st) (TOut.run TK) (TOut.tr TK) (Out.tr O2))))
+                        (vstate frm bl (atC l) e8 m8 st) (TOutG.run TK) (TOutG.tr TK) (Out.tr O2))))
         n2E : AllocState.next-heap-ref a2 ≡ length hr + nx
         n2E = alK-next hr a
         ACC : Out.e′ O2 acc ≡ just (lastF nx y (hr ++ ww ∷ hl))
@@ -205,7 +207,7 @@ module TL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         G : HeapLocation → ℕ → ℕ → Maybe W
         G l′ p q = pushH (writeHeapMem (writeHeapMem Hr (cellLoc (0 , q) hd) ww) (cellLoc (0 , q) cellLink) yr) (suc p) (cellPtr (0 , q)) hl l′
         H8E : ∀ l′ → LocState.heapMem (Mem.loc m8) l′ ≡ writeHeapMem (writeHeapMem Hr (cellLoc (0 , nm) hd) ww) (cellLoc (0 , nm) cellLink) yr l′
-        H8E l′ = trans (TOut.heap TK l′) (wh-cong (writeHeapMem H5 (cellLoc (0 , nm) hd) ww) (writeHeapMem Hr (cellLoc (0 , nm) hd) ww)
+        H8E l′ = trans (TOutG.heap TK l′ []) (wh-cong (writeHeapMem H5 (cellLoc (0 , nm) hd) ww) (writeHeapMem Hr (cellLoc (0 , nm) hd) ww)
                    (cellLoc (0 , nm) cellLink) yr l′ (wh-cong H5 Hr (cellLoc (0 , nm) hd) ww l′ (H3E l′)))
         HP : ∀ l′ → LocState.heapMem (Mem.loc (Out.m′ O2)) l′ ≡ pushH Hm nx y (hr ++ ww ∷ hl) l′
         HP l′ = trans (Out.heap O2 l′)
@@ -215,7 +217,7 @@ module TL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         STK : Stk (alK (hr ++ ww ∷ hl) a) M rs (Out.m′ O2)
         STK = subst (λ a′ → Stk a′ M rs (Out.m′ O2)) (sym (alK-++ hr (ww ∷ hl) a)) (Out.stk O2)
         LOG : LocState.ev-log (Mem.loc (Out.m′ O2)) ≡ LocState.ev-log (Mem.loc mm)
-        LOG = trans (Out.log O2) (trans (TOut.log TK) (trans (Same.s-log SP3) (trans (Out.log O1) (DOut.log D))))
+        LOG = trans (Out.log O2) (trans (TOutG.log TK) (trans (Same.s-log SP3) (trans (Out.log O1) (DOut.log D))))
 
     -- ★★ THE LOOP: by the tree
     run-tree : ∀ v {ws} → VV R₀ v ws → RT v
