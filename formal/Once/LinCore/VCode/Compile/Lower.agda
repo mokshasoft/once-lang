@@ -764,6 +764,22 @@ module Lowering (U : Univ)
   {-# CATCHALL #-}
   upV i      = up-o
 
+  -- ★ (plan 0.159, ana Part B, G1) AN INJECTION THEN A CASE IS THE ARM IT PICKS: the arm lowered in line at the
+  -- injection's own names (its payload is them), no tag written, no branch (compᴵ's CPS puts a case after every
+  -- injection whose sum a case reads next: a loop's round's dispatch, copied into each arm)
+  data InjV : ∀ {sh sh′ T} → Insᴵ sh sh′ → Codeᴵ sh′ T → Set where
+    iv-l : ∀ {Γ} {ds : Defs Γ} {Es A B S T} {c₁ : Codeᴵ (Es ∣ A ∷ S) T} {c₂ : Codeᴵ (Es ∣ B ∷ S) T}
+         → InjV (prim ds (linl {A = A} {B = B})) (case c₁ c₂)
+    iv-r : ∀ {Γ} {ds : Defs Γ} {Es A B S T} {c₁ : Codeᴵ (Es ∣ A ∷ S) T} {c₂ : Codeᴵ (Es ∣ B ∷ S) T}
+         → InjV (prim ds (linr {A = A} {B = B})) (case c₁ c₂)
+    iv-o : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} → InjV i c
+
+  injV : ∀ {sh sh′ T} (i : Insᴵ sh sh′) (c : Codeᴵ sh′ T) → InjV i c
+  injV (prim ds linl) (case c₁ c₂) = iv-l
+  injV (prim ds linr) (case c₁ c₂) = iv-r
+  {-# CATCHALL #-}
+  injV i c = iv-o
+
   data CaV : ∀ {sh T} → Codeᴵ sh T → Set where
     ca-k : ∀ {σ Es S T} (κ : Key σ) (c : Codeᴵ (BSig.top σ ⊳ Es ∣ BSig.cod σ ∷ S) T) → CaV (call κ ⨾ c)
     ca-o : ∀ {sh T} {c : Codeᴵ sh T} → CaV c
@@ -824,6 +840,7 @@ module Lowering (U : Univ)
   siteC : ∀ {Es X C B S T σ} → Nms (Es ∣ (X ⊗t B) ∷ S) → Nm → Key σ → ℕ
         → (c : Codeᴵ (Es ∣ C ∷ B ∷ S) T) → CIn c → Kont T → St → VCode ℕ × St → VCode ℕ × St
   lowSV : ∀ {sh sh′ T} → Nms sh → (i : Insᴵ sh sh′) → (c : Codeᴵ sh′ T) → IIn i → CIn c → Kont T → St → UpV i → VCode ℕ × St
+  lowSI : ∀ {sh sh′ T} → Nms sh → (i : Insᴵ sh sh′) → (c : Codeᴵ sh′ T) → IIn i → CIn c → Kont T → St → InjV i c → VCode ℕ × St
   siteAV : ∀ {Es A B S T} → Nms (Es ∣ (A ⊗t B) ∷ S) → (c : Codeᴵ (Es ∣ A ∷ B ∷ S) T) → CIn c → Kont T → St → VCode ℕ × St
          → CaV c → VCode ℕ × St
   siteBV : ∀ {Es B S T σ} → Nms (BSig.top σ ⊳ Es ∣ _ ∷ S) → (κ : Key σ) → (σ , κ) ∈ allK U
@@ -927,7 +944,11 @@ module Lowering (U : Univ)
   lowS nm i c ei ec k σ = lowSV nm i c ei ec k σ (upV i)
 
   lowSV nm _ c e₀ ec k σ up-u = siteA nm c ec k σ (lowI nm unpair e₀ (λ nm′ σ′ → lowC nm′ c ec k σ′) σ)
-  lowSV nm i c ei ec k σ up-o = lowI nm i ei (λ nm′ σ′ → lowC nm′ c ec k σ′) σ
+  lowSV nm i c ei ec k σ up-o = lowSI nm i c ei ec k σ (injV i c)
+
+  lowSI nm _ _ ei (e₁ , e₂) k σ (iv-l {c₁ = c₁}) = lowC nm c₁ e₁ k σ
+  lowSI nm _ _ ei (e₁ , e₂) k σ (iv-r {c₂ = c₂}) = lowC nm c₂ e₂ k σ
+  lowSI nm i c ei ec k σ iv-o = lowI nm i ei (λ nm′ σ′ → lowC nm′ c ec k σ′) σ
 
   siteA nm c ec k σ dflt = siteAV nm c ec k σ dflt (caV c)
 
