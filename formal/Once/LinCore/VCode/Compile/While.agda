@@ -1,0 +1,145 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.VCode.Compile.While — PROTOTYPE (plan 0.159, ana Part B, G2): a loop's round read as a WHILE, by the
+-- lowering (`Lower.lowI`'s loop), as the cata arms read a fold's block where it is lowered.
+--
+-- A round is a straight test prefix `p` (to a sum), then a `case`; each arm a straight prefix, then the injection
+-- that sends it out of the loop (`linl`) or round again (`linr`), then the environment pops of its lifts. The
+-- lowering then lowers the test at the entry and again at the end of the arm that goes round (the loop rotated, as
+-- the cata walks' loops are: the test at the back edge), each arm without its injection (the side known where the
+-- arm is lowered, no sum built for the loop's dispatch).
+------------------------------------------------------------------------
+
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.LinCore.Core.FlatTypes using (Base)
+open import Data.Nat using (ℕ)
+
+module Once.LinCore.VCode.Compile.While
+  (fmt : TargetNum)
+  (bw : Base → ℕ)
+  where
+
+open import Data.List using (List; _∷_)
+open import Data.Product using (_×_; _,_)
+open import Data.Unit using (⊤; tt)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_)
+open import Once.LinCore.Image.Machine fmt bw
+open import Once.LinCore.Image.Universe fmt bw
+
+------------------------------------------------------------------------
+-- straight code: instructions, no case
+------------------------------------------------------------------------
+
+data Pre : Sh → Sh → Set where
+  []  : ∀ {sh} → Pre sh sh
+  _∷_ : ∀ {sh sh′ sh″} → Insᴵ sh sh′ → Pre sh′ sh″ → Pre sh sh″
+
+infixr 5 _▹_
+_▹_ : ∀ {sh sh′ T} → Pre sh sh′ → Codeᴵ sh′ T → Codeᴵ sh T
+[] ▹ c      = c
+(i ∷ p) ▹ c = i ⨾ (p ▹ c)
+
+-- environment pops (an arm's lifts closed after its injection), at any operand stack
+data Pops : List LTy → List LTy → Set where
+  p0 : ∀ {Es} → Pops Es Es
+  p1 : ∀ {E Es Es′} → Pops Es Es′ → Pops (E ∷ Es) Es′
+
+popsC : ∀ {Es Es′ O} → Pops Es Es′ → Codeᴵ (Es ∣ O) (Es′ ∣ O)
+popsC p0     = end
+popsC (p1 q) = epop ⨾ popsC q
+
+------------------------------------------------------------------------
+-- ★ the round: a test prefix, then a case
+------------------------------------------------------------------------
+
+data RoundV {sh T} : Codeᴵ sh T → Set where
+  rnd : ∀ {Es X Y S} (p : Pre sh (Es ∣ (X ⊕t Y) ∷ S)) (c₁ : Codeᴵ (Es ∣ X ∷ S) T) (c₂ : Codeᴵ (Es ∣ Y ∷ S) T)
+      → RoundV (p ▹ case c₁ c₂)
+  rno : ∀ {c} → RoundV c
+
+consR : ∀ {sh sh′ T} (i : Insᴵ sh sh′) {c : Codeᴵ sh′ T} → RoundV c → RoundV (i ⨾ c)
+consR i (rnd p c₁ c₂) = rnd (i ∷ p) c₁ c₂
+consR i rno           = rno
+
+roundV : ∀ {sh T} (c : Codeᴵ sh T) → RoundV c
+roundV (case c₁ c₂) = rnd [] c₁ c₂
+roundV (i ⨾ c)      = consR i (roundV c)
+{-# CATCHALL #-}
+roundV c            = rno
+
+------------------------------------------------------------------------
+-- ★ an arm: a prefix, its injection, the pops
+------------------------------------------------------------------------
+
+data PopsV {Es O} : ∀ {T} → Codeᴵ (Es ∣ O) T → Set where
+  pv  : ∀ {Es′} (q : Pops Es Es′) → PopsV (popsC {O = O} q)
+  pvn : ∀ {T} {c : Codeᴵ (Es ∣ O) T} → PopsV c
+
+consP : ∀ {E Es O T} {c : Codeᴵ (Es ∣ O) T} → PopsV c → PopsV {E ∷ Es} (epop ⨾ c)
+consP (pv q) = pv (p1 q)
+consP pvn    = pvn
+
+popsV : ∀ {Es O T} (c : Codeᴵ (Es ∣ O) T) → PopsV c
+popsV end          = pv p0
+popsV (epop ⨾ c)   = consP (popsV c)
+{-# CATCHALL #-}
+popsV c            = pvn
+
+-- the arm out of the loop (`linl`) or round again (`linr`), at its payload's code `q ▹ popsC pp`
+data ArmV {sh} : ∀ {T} → Codeᴵ sh T → Set where
+  aout  : ∀ {Γ} {ds : Defs Γ} {Es Es′ L R S} (q : Pre sh (Es ∣ L ∷ S)) (pp : Pops Es Es′)
+        → ArmV (q ▹ (prim ds (linl {A = L} {B = R}) ⨾ popsC pp))
+  around : ∀ {Γ} {ds : Defs Γ} {Es Es′ L R S} (q : Pre sh (Es ∣ R ∷ S)) (pp : Pops Es Es′)
+        → ArmV (q ▹ (prim ds (linr {A = L} {B = R}) ⨾ popsC pp))
+  ano   : ∀ {T} {c : Codeᴵ sh T} → ArmV c
+
+consA : ∀ {sh sh′ T} (i : Insᴵ sh sh′) {c : Codeᴵ sh′ T} → ArmV c → ArmV (i ⨾ c)
+consA i (aout q pp)   = aout (i ∷ q) pp
+consA i (around q pp) = around (i ∷ q) pp
+consA i ano           = ano
+
+mutual
+  armV : ∀ {sh T} (c : Codeᴵ sh T) → ArmV c
+  armV (i ⨾ c) = armI i c
+  {-# CATCHALL #-}
+  armV c       = ano
+
+  armI : ∀ {sh sh′ T} (i : Insᴵ sh sh′) (c : Codeᴵ sh′ T) → ArmV (i ⨾ c)
+  armI (prim ds linl) c = outP c (popsV c) (armV c)
+  armI (prim ds linr) c = roundP c (popsV c) (armV c)
+  {-# CATCHALL #-}
+  armI i c = consA i (armV c)
+
+  -- the injection last but for pops: the arm; else the injection is inside the prefix
+  outP : ∀ {Γ} {ds : Defs Γ} {Es L R S T} (c : Codeᴵ (Es ∣ (L ⊕t R) ∷ S) T) → PopsV c → ArmV c
+       → ArmV (prim ds (linl {A = L} {B = R}) ⨾ c)
+  outP _ (pv pp) _ = aout [] pp
+  outP c pvn a     = consA _ a
+
+  roundP : ∀ {Γ} {ds : Defs Γ} {Es L R S T} (c : Codeᴵ (Es ∣ (L ⊕t R) ∷ S) T) → PopsV c → ArmV c
+         → ArmV (prim ds (linr {A = L} {B = R}) ⨾ c)
+  roundP _ (pv pp) _ = around [] pp
+  roundP c pvn a     = consA _ a
+
+------------------------------------------------------------------------
+-- what is lowered: the coverage of the pieces
+------------------------------------------------------------------------
+
+module Cov (U : Univ) where
+  open In U
+
+  cinPre : ∀ {sh sh′ T} (p : Pre sh sh′) {c : Codeᴵ sh′ T} → CIn (p ▹ c) → CIn (p ▹ end) × CIn c
+  cinPre []      e        = tt , e
+  cinPre (i ∷ p) (ei , e) = let r = cinPre p e in (ei , Data.Product.proj₁ r) , Data.Product.proj₂ r
+
+  cinPops : ∀ {Es Es′ O} (pp : Pops Es Es′) → CIn (popsC {O = O} pp)
+  cinPops p0     = tt
+  cinPops (p1 q) = tt , cinPops q
+
+  -- the arm without its injection
+  cinArm : ∀ {sh sh′ T T′} (q : Pre sh sh′) {c : Codeᴵ sh′ T} {c′ : Codeᴵ sh′ T′} → CIn (q ▹ c) → CIn c′ → CIn (q ▹ c′)
+  cinArm []      e        e′ = e′
+  cinArm (i ∷ q) (ei , e) e′ = ei , cinArm q e e′
