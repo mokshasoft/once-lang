@@ -1,0 +1,241 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+------------------------------------------------------------------------
+-- Once.LinCore.VCode.Arm.Walk.TreeCallLent — plan 0.159, FLATTEN B F3(d): ★★ THE LENT TREE ACCUMULATOR WALK'S CALL
+-- (`Lowering.AccWalkCode.fn`'s tree case, borrowed). The entry tests the tree: a nil goes to the end block (`vfits`,
+-- `ret acc`); a node goes to block 0, which pushes the null marker (`vtag t 0`, `vpush t`) and enters the node block.
+-- There the loop runs (`Walk.TreeLoopLent.TL.Loop.run-tree`), then the marker is popped (its tag test true) and the
+-- end block runs. The body's run concludes the lent rev's facts (`Walk.CallReuse.CR.CallL.callRunL`'s): the heap
+-- gains the fresh cells of the tree's words right to left (`pushH`), the allocator is bumped a cell each (`alK`),
+-- the accumulator is the last cell. The call around it is `CR.Wrap.wrap`.
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Data.Nat using (ℕ; zero; suc; _+_; _≤_)
+import Data.Nat
+import Data.Nat.Properties
+open import Data.List using (List; []; _∷_)
+open import Data.Maybe.Base using (Maybe; just)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Bool.Base using (true; false)
+import Data.Unit.Base
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Nullary.Negation.Core using (¬_)
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.IR.Semantics.Trace using (FFIAnswers)
+open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit; int)
+open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; LocState; module LocState; AllocState; module AllocState; SV-Tag)
+open import Once.CCC.Machine.Flat using (module FlatMachine)
+
+module Once.LinCore.VCode.Arm.Walk.TreeCallLent (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
+
+open import Data.List.Membership.Propositional using (_∈_)
+open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
+open import Once.LinCore.Core.Syntax fmt using (_⊗f_; Kb; Idf)
+open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minl; minr; mone)
+open import Once.LinCore.Words fmt ans bw using (module Rel)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VCode; vld; vst; vmov; vbumpt; vpush; vpop; vtag; vfits;
+  brt; jmp; ret; vcall; _⨾_; module Step; module Machine)
+open import Once.Spec.Name using (CanonicalName)
+open import Once.CCC.Label using (e-fn)
+open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
+import Once.LinCore.VCode.Sim.Names
+import Once.LinCore.VCode.Machine.LoadCell
+import Once.LinCore.VCode.Arm.Monoid.Loop
+import Once.LinCore.VCode.Arm.Recursion.Push
+import Once.LinCore.VCode.Arm.TreeWalk.Steps
+import Once.LinCore.VCode.Arm.TreeWalk.Pushes
+import Once.LinCore.VCode.Arm.Walk.CallReuse
+import Once.LinCore.VCode.Arm.Walk.LoopLent
+import Once.LinCore.VCode.Arm.Walk.TreeTake
+import Once.LinCore.VCode.Arm.Walk.TreeLoopLent
+import Once.LinCore.VCode.Trace.Residue
+
+module TC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
+          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
+          (P : List (VFun ℕ)) where
+  open Rel {FS} U wordOf using (W)
+  open VRelW {FS} U wordOf using (VV)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; set; sets; gets; pushM; popM)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; stepsS; blockAt; findFn; Susp; susp; ∅; enterM)
+  open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-miss; set-hit)
+  open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (tag-step; tagM; fits-step)
+  open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (brt-step; jump-eq; jmp-step; step+)
+  open Once.LinCore.VCode.Arm.Recursion.Push.PP fmt ans bw {FS} U ncty wordOf ldConst fr P using (Stk; module Stk; Same; module Same; stk-push)
+  open Once.LinCore.VCode.Arm.TreeWalk.Steps.TS fmt ans bw {FS} U ncty wordOf ldConst fr P using (push-step; steps-∘; pop-runH)
+  open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {Idf ⊗f (Kb int ⊗f Idf)} using (treeW; tag-tree)
+  open Once.LinCore.VCode.Arm.Walk.CallReuse.CR fmt ans bw {FS} U ncty wordOf ldConst fr P using (module Wrap; alK-leave)
+  open Once.LinCore.VCode.Arm.Walk.LoopLent.LL fmt ans bw {FS} U ncty wordOf ldConst fr P using (hd; pushH; lastF; alK; alK-slots; alK-marks)
+  open Once.LinCore.VCode.Arm.Walk.TreeTake.TT fmt ans bw {FS} U ncty wordOf ldConst fr P using (T; cellLink; wordsT; pushH-cong; same-push; tr-then; tr-∘)
+  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; tr-0)
+
+  -- the allocator bumped, its freed blocks as they were: the stack's record update (`Stk.al`) is `alK` itself
+  alK-upd : ∀ hs a → record (alK hs a) { freed = AllocState.freed a } ≡ alK hs a
+  alK-upd []       a = refl
+  alK-upd (h ∷ hs) a = alK-upd hs _
+
+  -- ★ the body's run: from the entry to `ret acc`, the lent rev's facts
+  record BOut (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (x acc : ℕ) (eP : Env) (mE : Mem) (y : W) (hs : List W) : Set where
+    field
+      N    : ℕ
+      e′   : Env
+      m′   : Mem
+      run  : stepsS P N (vstate frm bl (brt x 4 [] 0 []) eP mE st) ≡ vstate frm bl (ret (acc ∷ [])) e′ m′ st
+      accE : e′ acc ≡ just (lastF (AllocState.next-heap-ref (Mem.alloc mE)) y hs)
+      heap : ∀ l → LocState.heapMem (Mem.loc m′) l ≡ pushH (LocState.heapMem (Mem.loc mE)) (AllocState.next-heap-ref (Mem.alloc mE)) y hs l
+      al   : Mem.alloc m′ ≡ alK hs (Mem.alloc mE)
+      hlt  : LocState.halted (Mem.loc m′) ≡ false
+      log  : LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc mE)
+      tr   : Tr N (vstate frm bl (brt x 4 [] 0 []) eP mE st)
+
+  module Body (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (x t m h acc : ℕ)
+              (d-xm : ¬ x ≡ m) (d-mh : ¬ m ≡ h) (d-ah : ¬ acc ≡ h) (d-am : ¬ acc ≡ m) (d-xa : ¬ x ≡ acc) (d-xh : ¬ x ≡ h)
+              (d-ax : ¬ acc ≡ x) (d-at : ¬ acc ≡ t) (d-xt : ¬ x ≡ t)
+              (b0 : blockAt bl 0 ≡ just (vblock [] (vtag t 0 ⨾ vpush t ⨾ jmp 1 [])))
+              (b1 : blockAt bl 1 ≡ just (vblock [] (vpush x ⨾ vld x x cellLink ⨾ brt x 2 [] 1 [])))
+              (b2 : blockAt bl 2 ≡ just (vblock [] (vpop x ⨾ brt x 4 [] 3 [])))
+              (b3 : blockAt bl 3 ≡ just (vblock [] (vbumpt m 2 ⨾ vld h x 2 ⨾ vst m hd h ⨾ vst m cellLink acc ⨾ vmov acc m
+                                                    ⨾ vld t x hd ⨾ vmov x t ⨾ brt x 2 [] 1 [])))
+              (b4 : blockAt bl 4 ≡ just (vblock [] (vfits ⨾ ret (acc ∷ [])))) where
+
+    endC nodeC takeC : VCode ℕ
+    endC  = vfits ⨾ ret (acc ∷ [])
+    nodeC = vpush x ⨾ vld x x cellLink ⨾ brt x 2 [] 1 []
+    takeC = vbumpt m 2 ⨾ vld h x 2 ⨾ vst m hd h ⨾ vst m cellLink acc ⨾ vmov acc m ⨾ vld t x hd ⨾ vmov x t ⨾ brt x 2 [] 1 []
+
+    -- ★★ the body, at the tree's view in the caller's heap
+    body : ∀ (θ : Id → ℕ) (m₀ : Mem) (v : MV T) {wsv} → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) v wsv
+         → ∀ (eP : Env) {y} → eP x ≡ just (treeW θ v) → eP acc ≡ just y
+         → (∀ b → AllocState.next-heap-ref (Mem.alloc m₀) ≤ b → AllocState.freed (Mem.alloc m₀) b ≡ false)
+         → LocState.halted (Mem.loc m₀) ≡ false
+         → BOut frm bl st x acc eP (enterM (frm) m₀) y (wordsT v)
+    body θ m₀ (mmu i (minl mone)) vv eP {y} ex ea fz hm = record
+      { N = suc (suc zero) ; e′ = eP ; m′ = mE ; run = RN ; accE = ea ; heap = λ _ → refl ; al = refl ; hlt = hm ; log = refl ; tr = TRN }
+      where
+        mE = enterM frm m₀
+        σ0 = vstate frm bl (brt x 4 [] 0 []) eP mE st
+        σ1 = vstate frm bl endC eP mE st
+        σ2 = vstate frm bl (ret (acc ∷ [])) eP mE st
+        B0 : stepS P σ0 ≡ σ1
+        B0 = trans (brt-step frm bl st x 4 [] 0 [] eP mE ex (tag-tree θ (mmu i (minl mone))) hm) (jump-eq σ0 4 [] b4 refl)
+        F0 : stepS P σ1 ≡ σ2
+        F0 = fits-step frm bl (ret (acc ∷ [])) st eP mE hm
+        RN : stepsS P (suc (suc zero)) σ0 ≡ σ2
+        RN = step+ (suc zero) σ0 σ1 B0 (step+ zero σ1 σ2 F0 refl)
+        TRN : Tr (suc (suc zero)) σ0
+        TRN = tr-then B0 (λ _ → Data.Unit.Base.tt) (tr-then F0 (λ _ → Data.Unit.Base.tt) tr-0)
+    body θ m₀ (mmu i (minr p)) vv eP {y} ex ea fz hm = record
+      { N = suc (suc (suc (suc zero))) + (Out.N O + (2 + 1)) ; e′ = e5 ; m′ = m5 ; run = RUN ; accE = ACC ; heap = HP
+      ; al = trans (Stk.al S5) (alK-upd (wordsT v) aE) ; hlt = Stk.hlt S5 ; log = LOG ; tr = TRB }
+      where
+        v = mmu i (minr p)
+        mE = enterM frm m₀
+        aE = Mem.alloc mE
+        M = AllocState.freed aE
+        nx = AllocState.next-heap-ref aE
+        hs = wordsT v
+        open Once.LinCore.VCode.Arm.Walk.TreeLoopLent.TL.Loop fmt ans bw {FS} U ncty wordOf ldConst fr P frm bl st x t m h acc
+               d-xm d-mh d-ah d-am d-xa d-xh d-ax d-at endC b1 b2 b3 b4 θ (LocState.heapMem (Mem.loc m₀)) (Mem.alloc m₀)
+          using (Out; module Out; run-tree)
+        -- the entry, block 0: the null marker pushed, the node block entered
+        K0 = vtag t 0 ⨾ vpush t ⨾ jmp 1 []
+        e1 = set eP t (SV-Tag 0)
+        m1 = tagM mE 0
+        m2 = pushM (SV-Tag 0) m1
+        σ0 = vstate frm bl (brt x 4 [] 0 []) eP mE st
+        σa = vstate frm bl K0 eP mE st
+        σb = vstate frm bl (vpush t ⨾ jmp 1 []) e1 m1 st
+        σc = vstate frm bl (jmp 1 []) e1 m2 st
+        σN = vstate frm bl nodeC e1 m2 st
+        S1 : Stk aE M [] m1
+        S1 = record { al = refl ; sf = Data.Unit.Base.tt ; hlt = hm }
+        S2 : Stk aE M (SV-Tag 0 ∷ []) m2
+        S2 = stk-push (SV-Tag 0) S1
+        B0 : stepS P σ0 ≡ σa
+        B0 = trans (brt-step frm bl st x 4 [] 0 [] eP mE ex (tag-tree θ v) hm) (jump-eq σ0 0 [] b0 refl)
+        T1 : stepS P σa ≡ σb
+        T1 = tag-step frm bl (vpush t ⨾ jmp 1 []) st t 0 eP mE hm
+        P1 : stepS P σb ≡ σc
+        P1 = push-step frm bl (jmp 1 []) st t e1 m1 (set-hit eP t (SV-Tag 0)) hm
+        J1 : stepS P σc ≡ σN
+        J1 = jmp-step frm bl st 1 [] e1 m2 b1 refl (Stk.hlt S2)
+        PFX : stepsS P (suc (suc (suc (suc zero)))) σ0 ≡ σN
+        PFX = step+ (suc (suc (suc zero))) σ0 σa B0 (step+ (suc (suc zero)) σa σb T1 (step+ (suc zero) σb σc P1 (step+ zero σc σN J1 refl)))
+        TP : Tr (suc (suc (suc (suc zero)))) σ0
+        TP = tr-then B0 (λ _ → Data.Unit.Base.tt) (tr-then T1 (λ _ → Data.Unit.Base.tt) (tr-then P1 (λ _ → Data.Unit.Base.tt)
+               (tr-then J1 (λ _ → Data.Unit.Base.tt) tr-0)))
+        -- the loop
+        H2 : ∀ l → LocState.heapMem (Mem.loc m2) l ≡ LocState.heapMem (Mem.loc mE) l
+        H2 l = Same.s-heap (same-push (SV-Tag 0) m1) l
+        O : Out nodeC e1 m2 aE M (SV-Tag 0 ∷ []) y hs
+        O = run-tree v vv e1 m2 aE M (SV-Tag 0 ∷ []) y (trans (set-miss eP t (SV-Tag 0) x d-xt) ex) (trans (set-miss eP t (SV-Tag 0) acc d-at) ea)
+              S2 Data.Nat.Properties.≤-refl fz (λ l _ → H2 l)
+        -- the marker popped, the end block
+        PR = pop-runH frm bl st x 4 3 endC takeC b4 b3 (Out.e′ O) (Out.m′ O) (Out.stk O) refl
+        e5 = set (Out.e′ O) x (SV-Tag 0)
+        m5 = popM (Out.m′ O)
+        S5 : Stk (alK hs aE) M [] m5
+        S5 = proj₁ (proj₂ PR)
+        SP = proj₁ (proj₂ (proj₂ PR))
+        σP = vstate frm bl (vpop x ⨾ brt x 4 [] 3 []) (Out.e′ O) (Out.m′ O) st
+        σ5 = vstate frm bl endC e5 m5 st
+        σE = vstate frm bl (ret (acc ∷ [])) e5 m5 st
+        FT : stepS P σ5 ≡ σE
+        FT = fits-step frm bl (ret (acc ∷ [])) st e5 m5 (Stk.hlt S5)
+        RUN : stepsS P (suc (suc (suc (suc zero))) + (Out.N O + (2 + 1))) σ0 ≡ σE
+        RUN = steps-∘ (suc (suc (suc (suc zero)))) (Out.N O + (2 + 1)) σ0 σN σE PFX
+                (steps-∘ (Out.N O) (2 + 1) σN σP σE (Out.run O)
+                   (steps-∘ 2 1 σP σ5 σE (proj₁ PR) (step+ zero σ5 σE FT refl)))
+        TRB : Tr (suc (suc (suc (suc zero))) + (Out.N O + (2 + 1))) σ0
+        TRB = tr-∘ (suc (suc (suc (suc zero)))) (Out.N O + (2 + 1)) σ0 σN PFX TP
+                (tr-∘ (Out.N O) (2 + 1) σN σP (Out.run O) (Out.tr O)
+                   (tr-∘ 2 1 σP σ5 (proj₁ PR) (proj₂ (proj₂ (proj₂ PR))) (tr-then FT (λ _ → Data.Unit.Base.tt) tr-0)))
+        ACC : e5 acc ≡ just (lastF nx y hs)
+        ACC = trans (set-miss (Out.e′ O) x (SV-Tag 0) acc d-ax) (Out.accE O)
+        HP : ∀ l → LocState.heapMem (Mem.loc m5) l ≡ pushH (LocState.heapMem (Mem.loc mE)) nx y hs l
+        HP l = trans (Same.s-heap SP l) (trans (Out.heap O l) (pushH-cong (LocState.heapMem (Mem.loc m2)) (LocState.heapMem (Mem.loc mE)) nx y hs H2 l))
+        LOG : LocState.ev-log (Mem.loc m5) ≡ LocState.ev-log (Mem.loc mE)
+        LOG = trans (Same.s-log SP) (trans (Out.log O) (Same.s-log (same-push (SV-Tag 0) m1)))
+
+  -- ★★ THE CALL OF THE LENT TREE ACCUMULATOR WALK
+  module CallT (F : VFun ℕ) (g : CanonicalName) (x t m h acc : ℕ)
+               (d-xm : ¬ x ≡ m) (d-mh : ¬ m ≡ h) (d-ah : ¬ acc ≡ h) (d-am : ¬ acc ≡ m) (d-xa : ¬ x ≡ acc) (d-xh : ¬ x ≡ h)
+               (d-ax : ¬ acc ≡ x) (d-at : ¬ acc ≡ t) (d-xt : ¬ x ≡ t)
+               (fF : findFn P (e-fn g) ≡ just F)
+               (eF : VFun.entry F ≡ brt x 4 [] 0 [])
+               (b0 : blockAt (VFun.blocks F) 0 ≡ just (vblock [] (vtag t 0 ⨾ vpush t ⨾ jmp 1 [])))
+               (b1 : blockAt (VFun.blocks F) 1 ≡ just (vblock [] (vpush x ⨾ vld x x cellLink ⨾ brt x 2 [] 1 [])))
+               (b2 : blockAt (VFun.blocks F) 2 ≡ just (vblock [] (vpop x ⨾ brt x 4 [] 3 [])))
+               (b3 : blockAt (VFun.blocks F) 3 ≡ just (vblock [] (vbumpt m 2 ⨾ vld h x 2 ⨾ vst m hd h ⨾ vst m cellLink acc ⨾ vmov acc m
+                                                                ⨾ vld t x hd ⨾ vmov x t ⨾ brt x 2 [] 1 [])))
+               (b4 : blockAt (VFun.blocks F) 4 ≡ just (vblock [] (vfits ⨾ ret (acc ∷ [])))) where
+    open Wrap F g acc fF using (wrap)
+
+    callRunT : ∀ (θ : Id → ℕ) frm₀ bl₀ cK st₀ (e₀ : Env) m₀ as r ws (v : MV T) {wsv y}
+             → gets e₀ as ≡ just ws → sets ∅ (VFun.params F) ws x ≡ just (treeW θ v) → sets ∅ (VFun.params F) ws acc ≡ just y
+             → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) v wsv
+             → (∀ b → AllocState.next-heap-ref (Mem.alloc m₀) ≤ b → AllocState.freed (Mem.alloc m₀) b ≡ false)
+             → LocState.halted (Mem.loc m₀) ≡ false
+             → Σ ℕ λ N → Σ Mem λ m′ → stepsS P N (vstate frm₀ bl₀ (vcall g as (r ∷ []) ⨾ cK) e₀ m₀ st₀)
+                 ≡ vstate frm₀ bl₀ cK (set e₀ r (lastF (AllocState.next-heap-ref (Mem.alloc m₀)) y (wordsT v))) m′ st₀
+                 × (∀ l → LocState.heapMem (Mem.loc m′) l ≡ pushH (LocState.heapMem (Mem.loc m₀)) (AllocState.next-heap-ref (Mem.alloc m₀)) y (wordsT v) l)
+                 × Mem.alloc m′ ≡ alK (wordsT v) (Mem.alloc m₀) × LocState.halted (Mem.loc m′) ≡ false
+                 × LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc m₀)
+                 × Tr N (vstate frm₀ bl₀ (vcall g as (r ∷ []) ⨾ cK) e₀ m₀ st₀)
+    callRunT θ frm₀ bl₀ cK st₀ e₀ m₀ as r ws v {wsv} {y} eg ex ea vv fz hm =
+      suc (BOut.N B + 1) , mem (Mem.loc (BOut.m′ B)) (FlatMachine.leave-frame {FS} (Mem.alloc (BOut.m′ B))) , proj₁ WR , BOut.heap B
+      , trans (cong (FlatMachine.leave-frame {FS}) (BOut.al B)) (alK-leave (wordsT v) (Mem.alloc mE) refl) , BOut.hlt B , BOut.log B , proj₂ WR
+      where
+        stF = susp frm₀ bl₀ e₀ cK (r ∷ []) ∷ st₀
+        eP = sets ∅ (VFun.params F) ws
+        mE = enterM (fr F) m₀
+        open Body (fr F) (VFun.blocks F) stF x t m h acc d-xm d-mh d-ah d-am d-xa d-xh d-ax d-at d-xt b0 b1 b2 b3 b4 using (body)
+        B : BOut (fr F) (VFun.blocks F) stF x acc eP mE y (wordsT v)
+        B = body θ m₀ v vv eP ex ea fz hm
+        WR = wrap frm₀ bl₀ cK st₀ e₀ m₀ as r ws eg hm (BOut.N B) (BOut.e′ B) (BOut.m′ B)
+               (trans (cong (λ cd → stepsS P (BOut.N B) (vstate (fr F) (VFun.blocks F) cd eP mE stF)) eF) (BOut.run B)) (BOut.accE B) (BOut.hlt B)
+               (trans (cong AllocState.frame-slots (BOut.al B)) (alK-slots (wordsT v) (Mem.alloc mE)))
+               (trans (cong (λ a → FlatMachine.by-call {FS} (AllocState.marks a)) (BOut.al B)) (cong (FlatMachine.by-call {FS}) (alK-marks (wordsT v) (Mem.alloc mE))))
+               (subst (λ cd → Tr (BOut.N B) (vstate (fr F) (VFun.blocks F) cd eP mE stF)) (sym eF) (BOut.tr B))
