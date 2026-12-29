@@ -17,6 +17,10 @@ import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; _++_)
 open import Data.List.Relation.Unary.All using (All; [])
 import Data.List.Relation.Unary.All
+import Data.List.Relation.Unary.All.Properties
+open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
+import Data.List.Relation.Unary.AllPairs
 open import Data.Unit.Base using (⊤; tt)
 open import Data.Maybe.Base using (Maybe; just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
@@ -39,7 +43,7 @@ open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Syntax fmt using (_⊗f_; Kb; Idf)
 open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minl; minr; mone; mpair; mbase; serial)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VCode; vld; vst; vmov; vbumpt; vpush; vpop; vtag; vfits;
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VCode; vld; vst; vmov; vbumpt; vpush; vpop; vtag; vfits; vfreec;
   brt; jmp; ret; vcall; _⨾_; module Step; module Machine)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Label using (e-fn)
@@ -69,7 +73,8 @@ module TB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Arm.TreeWalk.Steps.TS fmt ans bw {FS} U ncty wordOf ldConst fr P using (push-step; steps-∘; pop-runH)
   open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {Idf ⊗f (Kb int ⊗f Idf)} using (treeW; tag-tree)
   open Once.LinCore.VCode.Arm.Walk.LoopLent.LL fmt ans bw {FS} U ncty wordOf ldConst fr P using (hd; pushH; lastF; alK; alK-upd)
-  open Once.LinCore.VCode.Arm.Walk.TreeTake.TT fmt ans bw {FS} U ncty wordOf ldConst fr P using (T; Heap; cellLink; wordsT; pushH-cong; same-push; tr-then; tr-∘; C8; module Blocks)
+  open Once.LinCore.VCode.Arm.Walk.TreeLoop.TL fmt ans bw {FS} U ncty wordOf ldConst fr P using (wT)
+  open Once.LinCore.VCode.Arm.Walk.TreeTake.TT fmt ans bw {FS} U ncty wordOf ldConst fr P using (T; Heap; cellLink; wordsT; pushH-cong; same-push; tr-then; tr-∘; C8; C9; module Blocks)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; tr-0)
 
   -- ★ the body's run: from the entry to `ret acc`, the heap and the marks off the blocks freed (`FBv`)
@@ -250,3 +255,70 @@ module TB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     al-lent θ m₀ v {mE = mE} B = trans (BOut.al B)
       (trans (cong (λ M′ → record (alK (wordsT v) (Mem.alloc mE)) { freed = M′ }) (BOut.mNo B (fb-nil θ (LocState.heapMem (Mem.loc m₀)) (Mem.alloc m₀) v)))
         (alK-upd (wordsT v) (Mem.alloc mE)))
+
+  -- ★ the owned instance: the take frees the node's own block, the walk's node blocks apart (`Unique`)
+  module Owned (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (x t m h acc : ℕ)
+               (d-xm : ¬ x ≡ m) (d-mh : ¬ m ≡ h) (d-ah : ¬ acc ≡ h) (d-am : ¬ acc ≡ m) (d-xa : ¬ x ≡ acc) (d-xh : ¬ x ≡ h)
+               (d-ax : ¬ acc ≡ x) (d-at : ¬ acc ≡ t) (d-xt : ¬ x ≡ t) (pw : 0 Data.Nat.< wT)
+               (b0 : blockAt bl 0 ≡ just (vblock [] (vtag t 0 ⨾ vpush t ⨾ jmp 1 [])))
+               (b1 : blockAt bl 1 ≡ just (vblock [] (vpush x ⨾ vld x x cellLink ⨾ brt x 2 [] 1 [])))
+               (b2 : blockAt bl 2 ≡ just (vblock [] (vpop x ⨾ brt x 4 [] 3 [])))
+               (b3 : blockAt bl 3 ≡ just (vblock [] (vbumpt m 2 ⨾ vld h x 2 ⨾ vst m hd h ⨾ vst m cellLink acc ⨾ vmov acc m
+                                                     ⨾ vld t x hd ⨾ vfreec x x wT ⨾ vmov x t ⨾ brt x 2 [] 1 [])))
+               (b4 : blockAt bl 4 ≡ just (vblock [] (vfits ⨾ ret (acc ∷ [])))) where
+    FNo : Id → List ℕ
+    FNo ci = serial ci ∷ []
+
+    fn-subO : ∀ ci b → b Data.List.Membership.Propositional.∈ FNo ci → b ≡ serial ci
+    fn-subO ci b (here e) = e
+    fn-subO ci b (there ())
+
+    takeO : ∀ θ (hp : Heap) (al : AllocState {FS}) → Once.LinCore.VCode.Arm.Walk.TreeLoop.TL.Loop.TakeT fmt ans bw {FS} U ncty wordOf ldConst fr P
+              frm bl st x t m h acc d-xm d-mh d-ah d-am d-xa d-xh d-ax d-at (vfits ⨾ ret (acc ∷ [])) b1 b2 b4 θ hp al
+              (vbumpt m 2 ⨾ vld h x 2 ⨾ vst m hd h ⨾ vst m cellLink acc ⨾ vmov acc m ⨾ vld t x hd ⨾ vfreec x x wT ⨾ vmov x t ⨾ brt x 2 [] 1 []) C9 FNo
+    takeO θ hp al =
+      Blocks.TakeO.take-runO frm bl st x t m h acc d-xm d-mh d-ah d-am d-xa d-xh d-ax d-at b1 b2 θ wT pw d-xt b3
+
+    -- the node blocks in the walk's order, at θ alone
+    NBo : (Id → ℕ) → MV T → List ℕ
+    NBo θ (mmu i (minl _))                      = []
+    NBo θ (mmu i (minr (mpair l (mpair _ r)))) = NBo θ r ++ θ i ∷ NBo θ l
+
+    nb-eq : ∀ θ (hp : Heap) (al : AllocState {FS}) v
+          → Once.LinCore.VCode.Arm.Walk.TreeLoop.TL.Loop.NB fmt ans bw {FS} U ncty wordOf ldConst fr P
+              frm bl st x t m h acc d-xm d-mh d-ah d-am d-xa d-xh d-ax d-at (vfits ⨾ ret (acc ∷ [])) b1 b2 b4 θ hp al v ≡ NBo θ v
+    nb-eq θ hp al (mmu i (minl _))                      = refl
+    nb-eq θ hp al (mmu i (minr (mpair l (mpair _ r)))) = cong₂ (λ a c → a ++ θ i ∷ c) (nb-eq θ hp al r) (nb-eq θ hp al l)
+
+    SpO : (Id → ℕ) → MV T → Set
+    SpO θ v = Unique (NBo θ v)
+
+    -- a list apart split: both halves apart, and each of the first off the second
+    uniq-++ : ∀ (xs : List ℕ) {ys} → Unique (xs ++ ys) → Unique xs × Unique ys × All (λ a → All (λ b → ¬ a ≡ b) ys) xs
+    uniq-++ []       u = Data.List.Relation.Unary.AllPairs.[] , u , []
+    uniq-++ (a ∷ xs) (ha Data.List.Relation.Unary.AllPairs.∷ u) =
+      let (ux , uy , d) = uniq-++ xs u
+          (h1 , h2) = Data.List.Relation.Unary.All.Properties.++⁻ xs ha
+      in (h1 Data.List.Relation.Unary.AllPairs.∷ ux) , uy , (h2 Data.List.Relation.Unary.All.∷ d)
+
+    module LPO (θ : Id → ℕ) (hp : Heap) (al : AllocState {FS}) =
+      Once.LinCore.VCode.Arm.Walk.TreeLoop.TL.Loop.Run fmt ans bw {FS} U ncty wordOf ldConst fr P frm bl st x t m h acc
+        d-xm d-mh d-ah d-am d-xa d-xh d-ax d-at (vfits ⨾ ret (acc ∷ [])) b1 b2 b4 θ hp al _ C9 b3 FNo fn-subO (takeO θ hp al)
+
+    sepO : ∀ θ hp al → LPO.SepNode θ hp al (SpO θ)
+    sepO θ hp al i l w r u = ur , ul
+      , subst (All (λ b → All (λ b′ → ¬ b ≡ b′) (LPO.FB θ hp al r))) (sym (cong (θ i ∷_) (nb-eq θ hp al l)))
+          (Data.List.Relation.Unary.All.tabulate λ {b} mb → Data.List.Relation.Unary.All.tabulate λ {b′} mb′ e →
+             Data.List.Relation.Unary.All.lookup (Data.List.Relation.Unary.All.lookup d (subst (b′ Data.List.Membership.Propositional.∈_) (nb-eq θ hp al r) (LPO.fb-sub θ hp al r b′ mb′))) mb (sym e))
+      , subst (All (λ b → All (λ b′ → ¬ b ≡ b′) (FNo (0 , θ i)))) (sym (nb-eq θ hp al l))
+          (Data.List.Relation.Unary.All.tabulate λ {b} mb → Data.List.Relation.Unary.All.tabulate λ {b′} mb′ e →
+             Data.List.Relation.Unary.All.lookup hi mb (sym (trans e (fn-subO (0 , θ i) b′ mb′))))
+      where
+        sp = uniq-++ (NBo θ r) u
+        ur = proj₁ sp
+        d = proj₂ (proj₂ sp)
+        hi = Data.List.Relation.Unary.AllPairs.head (proj₁ (proj₂ sp))
+        ul = Data.List.Relation.Unary.AllPairs.tail (proj₁ (proj₂ sp))
+
+    open Body frm bl st x t m h acc d-xm d-mh d-ah d-am d-xa d-xh d-ax d-at d-xt b0 b1 b2 b4 _ C9 b3 FNo fn-subO takeO SpO sepO
+      using (body; FBt)
