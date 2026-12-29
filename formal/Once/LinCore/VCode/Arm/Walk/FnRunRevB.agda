@@ -132,7 +132,7 @@ module FB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                     {alg : Tm Γ′ (LF∙ (LIST b) (μt (LIST b)) ⊗t E) (LF∙ (shapeF (LIST b)) (Fn many g (μt (LIST b)) (μt (LIST b)))) (Fn many g (μt (LIST b)) (μt (LIST b)))}
                     (q : (bsig (just (μt (LIST b) ⊗t E)) One (Fn many g (μt (LIST b)) (μt (LIST b))) , kbfold {at = pa} ds′ (LIST b) p alg) ∈ allK U)
                     (C : CovR ds′ alg)
-                → WalkFnRunBL ds′ pa p alg (orunRB (CovR.R C)) (nameA (idx q))
+                → WalkFnRunBL ds′ {G = LIST b} pa p alg (orunRB (CovR.R C)) (nameA (idx q))
     walkFnRunRB {ds′ = ds′} {b = b} {E = E} {g = g} {pa = pa} {p = p} {alg = alg} q C
                 frm₀ bl₀ cK st₀ e₀ m₀ as c .(wl ++ we) wa θ (mpair vl e) a n eg (vpair {wa = wl} {we} vL vE) vA CLa IA CT U1 hm =
       N , mF , wR , RUN , LE , TR
