@@ -50,7 +50,6 @@ open import Once.LinCore.VCode.Arm.TreeWrite.LoopSetup fmt ans bw using (module 
 import Once.LinCore.VCode.Arm.Recursion.Push
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Arm.TreeWalk.Steps
-import Once.LinCore.VCode.Arm.TreeWalk.NodeLent
 import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
 import Once.LinCore.VCode.Arm.TreeWrite.ChildK
 import Once.LinCore.VCode.Arm.TreeWrite.Waits
@@ -80,7 +79,6 @@ import Once.LinCore.VCode.Arm.TreeWrite.PruneBody
 import Once.LinCore.VCode.Arm.TreeWrite.PruneSetup
 import Once.LinCore.VCode.Arm.TreeWalk.Loads
 import Once.LinCore.VCode.Arm.TreeWalk.Steps
-import Once.LinCore.VCode.Arm.TreeWalk.NodeLent
 import Once.LinCore.VCode.Arm.Recursion.Push
 import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Sim.Names
@@ -139,7 +137,7 @@ module PRt {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     LS = Once.LinCore.VCode.Arm.TreeWrite.MapSem.layerSem fmt ans bw fG cntM e
     open SM.LayerSem LS using (kidsN; syms; kids-len)
     open SM fG using (szL)
-    open Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (steps-∘)
+    open Once.LinCore.VCode.Arm.TreeWalk.Steps.TS fmt ans bw {FS} U ncty wordOf ldConst fr P using (steps-∘)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG LS using (TV)
     m h : ℕ
     m = acc

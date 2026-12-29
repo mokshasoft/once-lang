@@ -59,7 +59,6 @@ import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Arm.Recursion.Push
 import Once.LinCore.VCode.Arm.TreeWalk.Steps
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
-import Once.LinCore.VCode.Arm.TreeWalk.NodeLent
 import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
 import Once.LinCore.VCode.Arm.TreeWalk.LoopOwn
 import Once.LinCore.VCode.Arm.TreeWalk.TermsRun
@@ -162,7 +161,7 @@ module PF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       open TCs fG using (cs)
       open Once.LinCore.VCode.Arm.Recursion.Cells.TC fmt ans bw {FS} U ncty wordOf ldConst fr P fG using (tids)
       open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW)
-      open Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (steps-∘; pop-runH)
+      open Once.LinCore.VCode.Arm.TreeWalk.Steps.TS fmt ans bw {FS} U ncty wordOf ldConst fr P using (steps-∘; pop-runH)
       open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG (SM.layerOf fG (freeSem fG)) using (TV)
       open Once.LinCore.VCode.Arm.TreeWalk.ChainFree.CF.Walked fmt ans bw {FS} U ncty wordOf ldConst fr P fG θ using (perm-w; uniq-w; off-w)
 

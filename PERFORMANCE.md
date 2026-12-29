@@ -57,6 +57,12 @@ The patterns and their fixes:
    - State each round's run at a **variable** count (`∀ n → stepsS P n σ ≡ …`).
    - Make a lemma's literal count a record field and make the record `opaque` at each use.
    - Destructure a run result with `case R of λ where (N , m′ , RUN , …) → …`, so that `N` stays a variable.
+   - **A run from another module never meets at a literal count.** Each module's `open Machine … using
+     (stepsS)` is its own copy, so one module's `stepsS P 8 σ` is never syntactically another's: Agda reduces both
+     sides, running the block symbolically, even when the two terms are spelled identically. Make a block lemma's count
+     `opaque` (`C8 : ℕ`, with `C8≡ : C8 ≡ 8` proved by `refl` under `unfolding`). The lemma's own run moves to `C8`
+     with `subst` on the count. Users spell the count `C8`, which stays stuck, so the two copies compare argument by
+     argument (`Walk.TreeTake`: the take block's 8 steps, 600 s+ and over 4.4 GB → 48 s / 1.7 GB).
 6. **`_` solved through a defined function.** An explicit argument given as `_`, or a continuation typed
    `→ _`, makes Agda infer the term by unfolding. Write the term. Name the goal type (`Goal = …`) and use
    `→ Goal`.

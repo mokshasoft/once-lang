@@ -24,6 +24,7 @@ open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.Memory.HeapAddress using (HeapLocation)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; LocState; module LocState; AllocState; SV-Tag)
+open import Once.CCC.Machine.Flat using (module FlatMachine)
 
 module Once.LinCore.VCode.Arm.TreeWalk.Pushes (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
@@ -51,6 +52,7 @@ module PZ {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Arm.TreeWalk.Steps.TS fmt ans bw {FS} U ncty wordOf ldConst fr P using (pushz-null; pushz-ptr)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; tr-step)
   open Lowering U ncty using (cellOff)
+  open FlatMachine {FS} using (tag-test)
 
   T = μt (Kone ⊕f G)
 
@@ -67,6 +69,11 @@ module PZ {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   isNil : MV T → Bool
   isNil (mmu i (minl _)) = true
   isNil (mmu i (minr _)) = false
+
+  -- the tag test of a tree's word: whether it is nil
+  tag-tree : ∀ θ (v : MV T) → tag-test (just (treeW θ v)) ≡ just (isNil v)
+  tag-tree θ (mmu i (minl _)) = refl
+  tag-tree θ (mmu i (minr _)) = refl
 
   -- the children that are nodes, pushed in turn onto `pend` (the last on top)
   pushK : List (MV T × ℕ) → List (MV T × ℕ) → List (MV T × ℕ)
