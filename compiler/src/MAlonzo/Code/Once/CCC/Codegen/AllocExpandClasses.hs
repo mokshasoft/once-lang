@@ -417,128 +417,255 @@ d_no_308 ::
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   AgdaAny -> MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20
 d_no_308 = erased
+-- Once.CCC.Codegen.AllocExpandClasses.insZ
+d_insZ_314 :: Integer -> [Integer] -> [Integer]
+d_insZ_314 v0 v1
+  = case coe v1 of
+      []
+        -> coe
+             MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe v0) (coe v1)
+      (:) v2 v3
+        -> coe
+             MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
+             (coe
+                MAlonzo.Code.Data.Nat.Base.d__'8804''7495'__14 (coe v0) (coe v2))
+             (coe
+                MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe v0) (coe v1))
+             (coe
+                MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe v2)
+                (coe d_insZ_314 (coe v0) (coe v3)))
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.CCC.Codegen.AllocExpandClasses.sortZ
+d_sortZ_324 :: [Integer] -> [Integer]
+d_sortZ_324 v0
+  = case coe v0 of
+      [] -> coe v0
+      (:) v1 v2 -> coe d_insZ_314 (coe v1) (coe d_sortZ_324 (coe v2))
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.CCC.Codegen.AllocExpandClasses.∈-insZ
+d_'8712''45'insZ_336 ::
+  Integer ->
+  Integer ->
+  [Integer] ->
+  MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34 ->
+  MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34
+d_'8712''45'insZ_336 v0 v1 v2 v3
+  = case coe v2 of
+      (:) v4 v5
+        -> coe
+             du_by_352 (coe v0) (coe v1) (coe v5)
+             (coe
+                MAlonzo.Code.Data.Nat.Base.d__'8804''7495'__14 (coe v1) (coe v4))
+             (coe v3)
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.CCC.Codegen.AllocExpandClasses._.by
+d_by_352 ::
+  Integer ->
+  Integer ->
+  Integer ->
+  [Integer] ->
+  MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34 ->
+  Bool ->
+  MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34 ->
+  MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34
+d_by_352 v0 v1 ~v2 v3 ~v4 v5 v6 = du_by_352 v0 v1 v3 v5 v6
+du_by_352 ::
+  Integer ->
+  Integer ->
+  [Integer] ->
+  Bool ->
+  MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34 ->
+  MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34
+du_by_352 v0 v1 v2 v3 v4
+  = if coe v3
+      then coe MAlonzo.Code.Data.List.Relation.Unary.Any.C_there_54 v4
+      else (case coe v4 of
+              MAlonzo.Code.Data.List.Relation.Unary.Any.C_here_46 v7
+                -> coe MAlonzo.Code.Data.List.Relation.Unary.Any.C_here_46 v7
+              MAlonzo.Code.Data.List.Relation.Unary.Any.C_there_54 v7
+                -> coe
+                     MAlonzo.Code.Data.List.Relation.Unary.Any.C_there_54
+                     (d_'8712''45'insZ_336 (coe v0) (coe v1) (coe v2) (coe v7))
+              _ -> MAlonzo.RTE.mazUnreachableError)
+-- Once.CCC.Codegen.AllocExpandClasses.∈-insZ-k
+d_'8712''45'insZ'45'k_364 ::
+  Integer ->
+  [Integer] -> MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34
+d_'8712''45'insZ'45'k_364 v0 v1
+  = case coe v1 of
+      []
+        -> coe MAlonzo.Code.Data.List.Relation.Unary.Any.C_here_46 erased
+      (:) v2 v3
+        -> coe
+             du_by_380 (coe v0) (coe v3)
+             (coe
+                MAlonzo.Code.Data.Nat.Base.d__'8804''7495'__14 (coe v0) (coe v2))
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.CCC.Codegen.AllocExpandClasses._.by
+d_by_380 ::
+  Integer ->
+  Integer ->
+  [Integer] ->
+  Bool -> MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34
+d_by_380 v0 ~v1 v2 v3 = du_by_380 v0 v2 v3
+du_by_380 ::
+  Integer ->
+  [Integer] ->
+  Bool -> MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34
+du_by_380 v0 v1 v2
+  = if coe v2
+      then coe MAlonzo.Code.Data.List.Relation.Unary.Any.C_here_46 erased
+      else coe
+             MAlonzo.Code.Data.List.Relation.Unary.Any.C_there_54
+             (d_'8712''45'insZ'45'k_364 (coe v0) (coe v1))
+-- Once.CCC.Codegen.AllocExpandClasses.∈-sortZ
+d_'8712''45'sortZ_386 ::
+  Integer ->
+  [Integer] ->
+  MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34 ->
+  MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34
+d_'8712''45'sortZ_386 v0 v1 v2
+  = case coe v1 of
+      (:) v3 v4
+        -> case coe v2 of
+             MAlonzo.Code.Data.List.Relation.Unary.Any.C_here_46 v7
+               -> coe
+                    d_'8712''45'insZ'45'k_364 (coe v3) (coe d_sortZ_324 (coe v4))
+             MAlonzo.Code.Data.List.Relation.Unary.Any.C_there_54 v7
+               -> coe
+                    d_'8712''45'insZ_336 (coe v0) (coe v3) (coe d_sortZ_324 (coe v4))
+                    (coe d_'8712''45'sortZ_386 (coe v0) (coe v4) (coe v7))
+             _ -> MAlonzo.RTE.mazUnreachableError
+      _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.AllocExpandClasses.dsizes
-d_dsizes_314 ::
+d_dsizes_398 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   [Integer]
-d_dsizes_314 v0
+d_dsizes_398 v0
   = coe
-      MAlonzo.Code.Data.List.Base.du_deduplicate_882
-      (coe MAlonzo.Code.Data.Nat.Properties.d__'8799'__2796)
-      (coe d_sizes_24 (coe v0))
+      d_sortZ_324
+      (coe
+         MAlonzo.Code.Data.List.Base.du_deduplicate_882
+         (coe MAlonzo.Code.Data.Nat.Properties.d__'8799'__2796)
+         (coe d_sizes_24 (coe v0)))
 -- Once.CCC.Codegen.AllocExpandClasses.slab-of
-d_slab'45'of_318 ::
+d_slab'45'of_402 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   Bool -> MAlonzo.Code.Once.CCC.Codegen.AllocExpand.T_Classes_8
-d_slab'45'of_318 v0 v1
+d_slab'45'of_402 v0 v1
   = if coe v1
       then coe
              MAlonzo.Code.Once.CCC.Codegen.AllocExpand.C_constructor_22
              (coe
                 addInt (coe (1 :: Integer))
                 (coe
-                   MAlonzo.Code.Data.List.Base.du_length_268 (d_dsizes_314 (coe v0))))
+                   MAlonzo.Code.Data.List.Base.du_length_268 (d_dsizes_398 (coe v0))))
              (coe
-                (\ v2 -> d_idx'45'of_212 (coe v2) (coe d_dsizes_314 (coe v0))))
+                (\ v2 -> d_idx'45'of_212 (coe v2) (coe d_dsizes_398 (coe v0))))
              (coe (\ v2 -> v2))
       else coe d_pool_172 (coe v0)
 -- Once.CCC.Codegen.AllocExpandClasses.fits-slab
-d_fits'45'slab_328 :: Integer -> Bool
-d_fits'45'slab_328 v0
+d_fits'45'slab_412 :: Integer -> Bool
+d_fits'45'slab_412 v0
   = coe
       MAlonzo.Code.Data.Nat.Base.d__'8804''7495'__14 (coe v0)
       (coe (60 :: Integer))
 -- Once.CCC.Codegen.AllocExpandClasses.slab
-d_slab_332 ::
+d_slab_416 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   MAlonzo.Code.Once.CCC.Codegen.AllocExpand.T_Classes_8
-d_slab_332 v0
+d_slab_416 v0
   = coe
-      d_slab'45'of_318 (coe v0)
+      d_slab'45'of_402 (coe v0)
       (coe
-         d_fits'45'slab_328
+         d_fits'45'slab_412
          (coe
-            MAlonzo.Code.Data.List.Base.du_length_268 (d_dsizes_314 (coe v0))))
+            MAlonzo.Code.Data.List.Base.du_length_268 (d_dsizes_398 (coe v0))))
 -- Once.CCC.Codegen.AllocExpandClasses.Slab.∈-dd
-d_'8712''45'dd_344 ::
+d_'8712''45'dd_428 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   [Integer] ->
   Integer ->
   MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34 ->
   MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34
-d_'8712''45'dd_344 ~v0 v1 v2 = du_'8712''45'dd_344 v1 v2
-du_'8712''45'dd_344 ::
+d_'8712''45'dd_428 ~v0 v1 v2 v3 = du_'8712''45'dd_428 v1 v2 v3
+du_'8712''45'dd_428 ::
   [Integer] ->
   Integer ->
   MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34 ->
   MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34
-du_'8712''45'dd_344 v0 v1
+du_'8712''45'dd_428 v0 v1 v2
   = coe
-      MAlonzo.Code.Data.List.Membership.Propositional.Properties.du_'8712''45'deduplicate'8314'_614
-      (coe MAlonzo.Code.Data.Nat.Properties.d__'8799'__2796) (coe v0)
-      (coe v1)
+      d_'8712''45'sortZ_386 (coe v1)
+      (coe
+         MAlonzo.Code.Data.List.Base.du_deduplicate_882
+         (coe MAlonzo.Code.Data.Nat.Properties.d__'8799'__2796) (coe v0))
+      (coe
+         MAlonzo.Code.Data.List.Membership.Propositional.Properties.du_'8712''45'deduplicate'8314'_614
+         (coe MAlonzo.Code.Data.Nat.Properties.d__'8799'__2796) (coe v0)
+         (coe v1) (coe v2))
 -- Once.CCC.Codegen.AllocExpandClasses.Slab.b
-d_b_346 ::
+d_b_434 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] -> Bool
-d_b_346 v0
+d_b_434 v0
   = coe
       MAlonzo.Code.Data.Nat.Base.d__'8804''7495'__14
       (coe
-         MAlonzo.Code.Data.List.Base.du_length_268 (d_dsizes_314 (coe v0)))
+         MAlonzo.Code.Data.List.Base.du_length_268 (d_dsizes_398 (coe v0)))
       (coe (60 :: Integer))
 -- Once.CCC.Codegen.AllocExpandClasses.Slab.C
-d_C_348 ::
+d_C_436 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   MAlonzo.Code.Once.CCC.Codegen.AllocExpand.T_Classes_8
-d_C_348 v0 = coe d_slab_332 (coe v0)
+d_C_436 v0 = coe d_slab_416 (coe v0)
 -- Once.CCC.Codegen.AllocExpandClasses.Slab.Asks
-d_Asks_352 a0 a1 = ()
-data T_Asks_352
-  = C_constructor_388 MAlonzo.Code.Data.Nat.Base.T__'8804'__22
+d_Asks_440 a0 a1 = ()
+data T_Asks_440
+  = C_constructor_476 MAlonzo.Code.Data.Nat.Base.T__'8804'__22
                       (Integer -> MAlonzo.Code.Data.Nat.Base.T__'8804'__22)
                       (Integer -> MAlonzo.Code.Data.Nat.Base.T__'8804'__22)
 -- Once.CCC.Codegen.AllocExpandClasses.Slab.Asks.small
-d_small_372 ::
-  T_Asks_352 -> MAlonzo.Code.Data.Nat.Base.T__'8804'__22
-d_small_372 v0
+d_small_460 ::
+  T_Asks_440 -> MAlonzo.Code.Data.Nat.Base.T__'8804'__22
+d_small_460 v0
   = case coe v0 of
-      C_constructor_388 v1 v2 v3 -> coe v1
+      C_constructor_476 v1 v2 v3 -> coe v1
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.AllocExpandClasses.Slab.Asks.in-range
-d_in'45'range_376 ::
-  T_Asks_352 -> Integer -> MAlonzo.Code.Data.Nat.Base.T__'8804'__22
-d_in'45'range_376 v0
+d_in'45'range_464 ::
+  T_Asks_440 -> Integer -> MAlonzo.Code.Data.Nat.Base.T__'8804'__22
+d_in'45'range_464 v0
   = case coe v0 of
-      C_constructor_388 v1 v2 v3 -> coe v2
+      C_constructor_476 v1 v2 v3 -> coe v2
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.AllocExpandClasses.Slab.Asks.fits
-d_fits_380 ::
-  T_Asks_352 -> Integer -> MAlonzo.Code.Data.Nat.Base.T__'8804'__22
-d_fits_380 v0
+d_fits_468 ::
+  T_Asks_440 -> Integer -> MAlonzo.Code.Data.Nat.Base.T__'8804'__22
+d_fits_468 v0
   = case coe v0 of
-      C_constructor_388 v1 v2 v3 -> coe v3
+      C_constructor_476 v1 v2 v3 -> coe v3
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.AllocExpandClasses.Slab.Asks.uniform
-d_uniform_386 ::
-  T_Asks_352 ->
+d_uniform_474 ::
+  T_Asks_440 ->
   Integer ->
   Integer ->
   MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34 ->
   MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_uniform_386 = erased
+d_uniform_474 = erased
 -- Once.CCC.Codegen.AllocExpandClasses.Slab.asks
-d_asks_392 ::
+d_asks_480 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   Bool ->
-  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 -> T_Asks_352
-d_asks_392 v0 v1
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 -> T_Asks_440
+d_asks_480 v0 v1
   = if coe v1
       then coe
              (\ v2 ->
                 coe
-                  C_constructor_388
+                  C_constructor_476
                   (coe
                      MAlonzo.Code.Data.Nat.Base.C_s'8804's_34
                      (coe
@@ -557,45 +684,47 @@ d_asks_392 v0 v1
                                         coe (coe (\ v4 -> v3)))
                                        (coe (0 :: Integer))
                                        (coe
-                                          MAlonzo.Code.Data.List.Base.du_deduplicate_882
-                                          (coe MAlonzo.Code.Data.Nat.Properties.d__'8799'__2796)
-                                          (coe d_sizes_24 (coe v0))))))
+                                          d_sortZ_324
+                                          (coe
+                                             MAlonzo.Code.Data.List.Base.du_deduplicate_882
+                                             (coe MAlonzo.Code.Data.Nat.Properties.d__'8799'__2796)
+                                             (coe d_sizes_24 (coe v0)))))))
                               (coe
                                  MAlonzo.Code.Data.Nat.Properties.du_'8804''45'reflexive_2896
                                  (coe (61 :: Integer)))))))
                   (\ v3 ->
                      coe
                        MAlonzo.Code.Data.Nat.Base.C_s'8804's_34
-                       (d_idx'45''8804'_226 (coe v3) (coe d_dsizes_314 (coe v0))))
+                       (d_idx'45''8804'_226 (coe v3) (coe d_dsizes_398 (coe v0))))
                   (\ v3 ->
                      MAlonzo.Code.Data.Nat.Properties.d_'8804''45'refl_2900 (coe v3)))
       else coe
              (\ v2 ->
                 coe
-                  C_constructor_388 (coe du_small_186)
+                  C_constructor_476 (coe du_small_186)
                   (\ v3 -> coe du_in'45'range_190) (d_fits_194 (coe v0)))
 -- Once.CCC.Codegen.AllocExpandClasses.Slab.A
-d_A_410 ::
+d_A_498 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
-  T_Asks_352
-d_A_410 v0 = coe d_asks_392 v0 (d_b_346 (coe v0)) erased
+  T_Asks_440
+d_A_498 v0 = coe d_asks_480 v0 (d_b_434 (coe v0)) erased
 -- Once.CCC.Codegen.AllocExpandClasses.Slab.small
-d_small_412 ::
+d_small_500 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   MAlonzo.Code.Data.Nat.Base.T__'8804'__22
-d_small_412 v0 = coe d_small_372 (coe d_A_410 (coe v0))
+d_small_500 v0 = coe d_small_460 (coe d_A_498 (coe v0))
 -- Once.CCC.Codegen.AllocExpandClasses.Slab.in-range
-d_in'45'range_416 ::
+d_in'45'range_504 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   Integer -> MAlonzo.Code.Data.Nat.Base.T__'8804'__22
-d_in'45'range_416 v0 = coe d_in'45'range_376 (coe d_A_410 (coe v0))
+d_in'45'range_504 v0 = coe d_in'45'range_464 (coe d_A_498 (coe v0))
 -- Once.CCC.Codegen.AllocExpandClasses.Slab.fits
-d_fits_420 ::
+d_fits_508 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   Integer -> MAlonzo.Code.Data.Nat.Base.T__'8804'__22
-d_fits_420 v0 = coe d_fits_380 (coe d_A_410 (coe v0))
+d_fits_508 v0 = coe d_fits_468 (coe d_A_498 (coe v0))
 -- Once.CCC.Codegen.AllocExpandClasses.Slab.uniform
-d_uniform_426 ::
+d_uniform_514 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   Integer ->
   Integer ->
@@ -603,67 +732,67 @@ d_uniform_426 ::
   MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_uniform_426 = erased
+d_uniform_514 = erased
 -- Once.CCC.Codegen.AllocExpandClasses.Alloc
-d_Alloc_428 = ()
-data T_Alloc_428 = C_alloc'45'slab_430 | C_alloc'45'pool_432
+d_Alloc_516 = ()
+data T_Alloc_516 = C_alloc'45'slab_518 | C_alloc'45'pool_520
 -- Once.CCC.Codegen.AllocExpandClasses.classes
-d_classes_434 ::
-  T_Alloc_428 ->
+d_classes_522 ::
+  T_Alloc_516 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   MAlonzo.Code.Once.CCC.Codegen.AllocExpand.T_Classes_8
-d_classes_434 v0 v1
+d_classes_522 v0 v1
   = case coe v0 of
-      C_alloc'45'slab_430 -> coe d_slab_332 (coe v1)
-      C_alloc'45'pool_432 -> coe d_pool_172 (coe v1)
+      C_alloc'45'slab_518 -> coe d_slab_416 (coe v1)
+      C_alloc'45'pool_520 -> coe d_pool_172 (coe v1)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.AllocExpandClasses.Choice.C
-d_C_446 ::
-  T_Alloc_428 ->
+d_C_534 ::
+  T_Alloc_516 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   MAlonzo.Code.Once.CCC.Codegen.AllocExpand.T_Classes_8
-d_C_446 v0 v1 = coe d_classes_434 (coe v0) (coe v1)
+d_C_534 v0 v1 = coe d_classes_522 (coe v0) (coe v1)
 -- Once.CCC.Codegen.AllocExpandClasses.Choice.asks
-d_asks_450 ::
-  T_Alloc_428 ->
+d_asks_538 ::
+  T_Alloc_516 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
-  T_Alloc_428 -> T_Asks_352
-d_asks_450 ~v0 v1 v2 = du_asks_450 v1 v2
-du_asks_450 ::
+  T_Alloc_516 -> T_Asks_440
+d_asks_538 ~v0 v1 v2 = du_asks_538 v1 v2
+du_asks_538 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
-  T_Alloc_428 -> T_Asks_352
-du_asks_450 v0 v1
+  T_Alloc_516 -> T_Asks_440
+du_asks_538 v0 v1
   = case coe v1 of
-      C_alloc'45'slab_430 -> coe d_A_410 (coe v0)
-      C_alloc'45'pool_432
+      C_alloc'45'slab_518 -> coe d_A_498 (coe v0)
+      C_alloc'45'pool_520
         -> coe
-             C_constructor_388 (coe du_small_186)
+             C_constructor_476 (coe du_small_186)
              (\ v2 -> coe du_in'45'range_190) (d_fits_194 (coe v0))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.AllocExpandClasses.Choice.small
-d_small_452 ::
-  T_Alloc_428 ->
+d_small_540 ::
+  T_Alloc_516 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   MAlonzo.Code.Data.Nat.Base.T__'8804'__22
-d_small_452 v0 v1
-  = coe d_small_372 (coe du_asks_450 (coe v1) (coe v0))
+d_small_540 v0 v1
+  = coe d_small_460 (coe du_asks_538 (coe v1) (coe v0))
 -- Once.CCC.Codegen.AllocExpandClasses.Choice.in-range
-d_in'45'range_456 ::
-  T_Alloc_428 ->
+d_in'45'range_544 ::
+  T_Alloc_516 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   Integer -> MAlonzo.Code.Data.Nat.Base.T__'8804'__22
-d_in'45'range_456 v0 v1
-  = coe d_in'45'range_376 (coe du_asks_450 (coe v1) (coe v0))
+d_in'45'range_544 v0 v1
+  = coe d_in'45'range_464 (coe du_asks_538 (coe v1) (coe v0))
 -- Once.CCC.Codegen.AllocExpandClasses.Choice.fits
-d_fits_460 ::
-  T_Alloc_428 ->
+d_fits_548 ::
+  T_Alloc_516 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   Integer -> MAlonzo.Code.Data.Nat.Base.T__'8804'__22
-d_fits_460 v0 v1
-  = coe d_fits_380 (coe du_asks_450 (coe v1) (coe v0))
+d_fits_548 v0 v1
+  = coe d_fits_468 (coe du_asks_538 (coe v1) (coe v0))
 -- Once.CCC.Codegen.AllocExpandClasses.Choice.uniform
-d_uniform_466 ::
-  T_Alloc_428 ->
+d_uniform_554 ::
+  T_Alloc_516 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   Integer ->
   Integer ->
@@ -671,4 +800,4 @@ d_uniform_466 ::
   MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_uniform_466 = erased
+d_uniform_554 = erased

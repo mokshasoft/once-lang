@@ -147,9 +147,41 @@ private
                   no refl ()
           tl f (there p) = p
 
--- the program's sizes, once each
+-- ★ (plan 0.159) the sizes smallest first: a class's index (its list's head, `head-word`) by its size, so the first
+-- list, whose head an arch may keep in a register (x86-64 `%r14`, `AbstractToX86.head-reg-word`), is the smallest
+-- blocks' (a list's cells), whatever order the program's code allocates in
+insZ : ℕ → List ℕ → List ℕ
+insZ k []       = k ∷ []
+insZ k (x ∷ xs) = if k Data.Nat.≤ᵇ x then k ∷ x ∷ xs else x ∷ insZ k xs
+
+sortZ : List ℕ → List ℕ
+sortZ []       = []
+sortZ (x ∷ xs) = insZ x (sortZ xs)
+
+private
+  ∈-insZ : ∀ {z} k ys → z ∈ ys → z ∈ insZ k ys
+  ∈-insZ k (y ∷ ys) m = by (k Data.Nat.≤ᵇ y) m
+    where
+      by : ∀ b → _ ∈ (y ∷ ys) → _ ∈ (if b then k ∷ y ∷ ys else y ∷ insZ k ys)
+      by true  m′          = there m′
+      by false (here e)    = here e
+      by false (there m′)  = there (∈-insZ k ys m′)
+
+  ∈-insZ-k : ∀ k ys → k ∈ insZ k ys
+  ∈-insZ-k k []       = here refl
+  ∈-insZ-k k (y ∷ ys) = by (k Data.Nat.≤ᵇ y)
+    where
+      by : ∀ b → k ∈ (if b then k ∷ y ∷ ys else y ∷ insZ k ys)
+      by true  = here refl
+      by false = there (∈-insZ-k k ys)
+
+  ∈-sortZ : ∀ {z} xs → z ∈ xs → z ∈ sortZ xs
+  ∈-sortZ (x ∷ xs) (here refl) = ∈-insZ-k x (sortZ xs)
+  ∈-sortZ (x ∷ xs) (there m)   = ∈-insZ x (sortZ xs) (∈-sortZ xs m)
+
+-- the program's sizes, once each, smallest first
 dsizes : AbstractTrace → List ℕ
-dsizes P = deduplicate Data.Nat.Properties._≟_ (sizes P)
+dsizes P = sortZ (deduplicate Data.Nat.Properties._≟_ (sizes P))
 
 slab-of : AbstractTrace → Bool → Classes
 slab-of P true  = record { count = suc (length (dsizes P)) ; cls = λ k → idx-of k (dsizes P) ; bsz = λ k → k }
@@ -164,8 +196,8 @@ slab P = slab-of P (fits-slab (length (dsizes P)))
 
 module Slab (P : AbstractTrace) where
   private
-    ∈-dd : ∀ {xs z} → z ∈ xs → z ∈ deduplicate Data.Nat.Properties._≟_ xs
-    ∈-dd = Data.List.Membership.Propositional.Properties.∈-deduplicate⁺ Data.Nat.Properties._≟_
+    ∈-dd : ∀ {xs z} → z ∈ xs → z ∈ sortZ (deduplicate Data.Nat.Properties._≟_ xs)
+    ∈-dd {xs} m = ∈-sortZ (deduplicate Data.Nat.Properties._≟_ xs) (Data.List.Membership.Propositional.Properties.∈-deduplicate⁺ Data.Nat.Properties._≟_ m)
     b = length (dsizes P) ≤ᵇ 60
 
   C = slab P
