@@ -51,8 +51,20 @@ open import Once.LinCore.Lower fmt bw using (idx; nameOf; nameA)
 res-< : ∀ a → length (St.blks a) < length (St.blks (proj₂ (reserve a)))
 res-< a = subst (length (St.blks a) <_) (sym (len-reserve a)) (n<1+n _)
 
+-- (plan 0.159, ana Part B, G1) an instruction not fused with the code after it (`Lower.injV`: an injection then a case
+-- or a roll is lowered as one)
+module Fu (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
+  open Lowering U ncty using (InjV; iv-l; iv-r; iv-in; iv-o)
+
+  unfused : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} → InjV i c → Bool
+  unfused iv-l       = false
+  unfused iv-r       = false
+  unfused (iv-in _)  = false
+  unfused iv-o       = true
+
 module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (F : St) where
   open Lowering U ncty
+  open Fu U ncty using (unfused)
   open G U ncty
   open In U using (CIn; PrimIn)
 
@@ -183,6 +195,13 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       ; l₁ = ArmsAt.l₀ R ; l₂ = ArmsAt.l₁ R ; at = ArmsAt.at R ; blk₁ = ArmsAt.blk₀ R ; blk₂ = ArmsAt.blk₁ R
       ; nm₁ = refl ; nm₂ = refl ; fr₁ = ≤-refl ; fr₂ = ArmsAt.fr₁ R ; k₁ = refl ; k₂ = refl }
 
+  -- a test decided
+  if-false : ∀ {X : Set} b {x y : X} → b ≡ false → (if b then x else y) ≡ y
+  if-false b refl = refl
+
+  if-true : ∀ {X : Set} b {x y : X} → b ≡ true → (if b then x else y) ≡ x
+  if-true b refl = refl
+
   ----------------------------------------------------------------------
   -- ★ a loop: its head block (the round, over fresh names; its end the dispatch) and its exit block (what follows,
   -- over fresh names), entered by a jump on the operand's names
@@ -206,10 +225,14 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       -- (D720) the state the exit's fresh names are drawn from
       tx   : St
 
+  -- (plan 0.159, ana Part B) the plain loop: its round no while (`Lower.canWhile`), or no `iter`
   loopAt : ∀ {E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
-           (L : VLow (loop {cnt = cnt} b ⨾ k′)) → LoopAt L
-  loopAt {E} {Es} {A} {B} {S} {b = b} {k′} (vlow nm (eb , ek) k kg σ fi) =
-    let s₁ = proj₂ (reserve σ) ; s₂ = proj₂ (reserve s₁)
+           (L : VLow (loop {cnt = cnt} b ⨾ k′)) → (cnt Data.Bool.Base.∧ canWhile b) ≡ false → LoopAt L
+  loopAt {E} {Es} {A} {B} {S} {cnt = cnt} {b = b} {k′} (vlow nm (eb , ek) k kg σ fi₀) pl =
+    let eqP = if-false (cnt Data.Bool.Base.∧ canWhile b) {x = whileL nm b eb (λ nm′ σ′ → lowC nm′ k′ ek k σ′) σ}
+                       {y = plainL nm b eb (λ nm′ σ′ → lowC nm′ k′ ek k σ′) σ} pl
+        fi = subst (λ q → Fin σ (proj₂ q) F) eqP fi₀
+        s₁ = proj₂ (reserve σ) ; s₂ = proj₂ (reserve s₁)
         r₃ = freshS nm s₂ ; hn = proj₁ r₃
         r₄ = lowC hn b eb (dispK {A = A} {B = B} (length (St.blks σ)) (suc (length (St.blks σ)))) (proj₂ r₃)
         bh = vblock (flatN hn) (proj₁ r₄)
@@ -241,7 +264,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       { Lb = vlow hn eb (dispK {A = A} {B = B} (length (St.blks σ)) (suc (length (St.blks σ))))
                   (dispK-g {A = A} {B = B} (length (St.blks σ)) (suc (length (St.blks σ)))) (proj₂ r₃) f₃
       ; Lx = vlow xn ek k kg (proj₂ r₅) f₄
-      ; h = length (St.blks σ) ; x = length (St.blks s₁) ; x≡ = len-reserve σ ; at = refl
+      ; h = length (St.blks σ) ; x = length (St.blks s₁) ; x≡ = len-reserve σ ; at = cong proj₁ eqP
       ; blkh = fill-final₂ (length (St.blks s₁)) bx (length (St.blks σ)) bh fi ≤-refl σ≢s₁
                  (<-≤-trans (<-≤-trans σ<s₂ s₂≤r₃) r₃≤r₄) g₆
       ; blkx = fill-final (length (St.blks s₁)) bx {a = proj₂ r₆} fi (<⇒≤ σ<s₁)
@@ -294,19 +317,19 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   nk-of (just _) _ = Data.Unit.tt
   nk-of nothing  e = e
 
-  -- a test decided
-  if-false : ∀ {X : Set} b {x y : X} → b ≡ false → (if b then x else y) ≡ y
-  if-false b refl = refl
-
-  if-true : ∀ {X : Set} b {x y : X} → b ≡ true → (if b then x else y) ≡ x
-  if-true b refl = refl
-
   record Next {sh T} (q : VCode ℕ × St) (c : Codeᴵ sh T) (k : Kont T) : Set where
     field
       L′  : VLow c
       ins : List (VIns ℕ)
       at  : proj₁ q ≡ seqI ins (codeOf L′)
       kk  : VLow.k L′ ≡ k
+
+  -- a point's next point through an equation of its code
+  nextBy : ∀ {sh T} {c : Codeᴵ sh T} {k : Kont T} {σ} {X Y : VCode ℕ × St} → X ≡ Y → Fin σ (proj₂ X) F
+         → (Fin σ (proj₂ Y) F → Next Y c k) → Next X c k
+  nextBy {σ = σ} {X} {Y} e f h =
+    let N = h (subst (λ q → Fin σ (proj₂ q) F) e f)
+    in record { L′ = Next.L′ N ; ins = Next.ins N ; at = trans (cong proj₁ e) (Next.at N) ; kk = Next.kk N }
 
   -- some code, then a point lowered at a state with the same blocks
   preNext : ∀ {sh T} {c : Codeᴵ sh T} {k : Kont T} (kg : KG k) is (nm′ : Nms sh) (ec : CIn c) σ′ {σ}
@@ -392,9 +415,21 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   siteAV-off nm _ ec k σ d (ca-k {σ = s} κ c) e = siteBV-off nm κ (proj₁ ec) c (proj₂ ec) k σ d (sgV s) e
   siteAV-off nm c ec k σ d ca-o               e = refl
 
+  -- …is lowered as the instruction, then the rest
+  lowSI-o : ∀ {sh sh′ T} (nm : Nms sh) (i : Insᴵ sh sh′) (c : Codeᴵ sh′ T) ei ec k σ (v : InjV i c) → unfused v ≡ true
+          → lowSI nm i c ei ec k σ v ≡ lowI nm i ei (λ nm′ σ′ → lowC nm′ c ec k σ′) σ
+  lowSI-o nm i c ei ec k σ iv-o refl = refl
+
+
+  -- (plan 0.159, ana Part B, G1) a point whose instruction is lowered as itself, then the rest (not fused with it)
+  PlainAt : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} → VLow (i ⨾ c) → Set
+  PlainAt {i = i} {c = c} (vlow nm (ei , ec) k kg σ fi) = lowC nm (i ⨾ c) (ei , ec) k σ ≡ lowI nm i ei (λ nm′ σ′ → lowC nm′ c ec k σ′) σ
+
   -- an instruction lowered straight at a point: `Straight`, and at an `unpair` the accumulator site off
   StraightL : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} → VLow (i ⨾ c) → Set
   StraightL {i = unpair} {c = c} L = siteOn? c (proj₂ (VLow.ev L)) ≡ false
+  -- (plan 0.159, ana Part B, G1) a prim not fused with what follows (`Lower.injV`: an injection then a case or a roll)
+  StraightL {i = i@(prim ds g)} {c = c} L = Straight i × PlainAt L
   {-# CATCHALL #-}
   StraightL {i = i} L = Straight i
 
@@ -421,7 +456,8 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   nextAt {i = eword} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow _ ec k kg σ fi ; ins = [] ; at = refl ; kk = refl }
   nextAt {i = epair p q} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow _ ec k kg σ fi ; ins = [] ; at = refl ; kk = refl }
   -- a prim: a renaming, or its code then the result's fresh names
-  nextAt {i = prim ds g} {c = c} (vlow nm (ei , ec) k kg σ fi) stg = primNext (renP g a) fi
+  nextAt {i = prim ds g} {c = c} (vlow nm (ei , ec) k kg σ fi) (stg , pa) =
+    nextBy pa fi (primNext (renP g a))
     where
       a = hdA (Nms.opdN nm)
       kk : Nm → St → VCode ℕ × St
@@ -726,3 +762,16 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     where
       w = wsz (LF∙ F₁ (μt F₁))
       p = hd (hdA (Nms.envN nm))
+
+-- (plan 0.159, ana Part B, G1) code whose first instruction is lowered as itself at every point of it
+module Pk (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
+  open Lowering U ncty using (injV)
+  open Fu U ncty using (unfused)
+
+  PlainK : ∀ {sh sh′ T} → Insᴵ sh sh′ → Codeᴵ sh′ T → Set
+  PlainK i c = ∀ {F} (L : At.VLow U ncty F (i ⨾ c)) → At.PlainAt U ncty F L
+
+  -- …a prim fused with nothing
+  plain-uf : ∀ {Γ} {ds : Defs Γ} {Es A B S T} {g : LTm Γ A B} {c : Codeᴵ (Es ∣ B ∷ S) T}
+           → unfused (injV (prim ds g) c) ≡ true → PlainK (prim ds g) c
+  plain-uf {ds = ds} {g = g} {c = c} uf {F} (At.vlow nm (ei , ec) k kg σ fi) = At.lowSI-o U ncty F nm (prim ds g) c ei ec k σ (injV (prim ds g) c) uf

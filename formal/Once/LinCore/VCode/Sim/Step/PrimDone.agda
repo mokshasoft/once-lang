@@ -32,6 +32,7 @@ open import Once.LinCore.Events.Semantics fmt ans bw using (Run; gives)
 open import Once.LinCore.VCode.Syntax fmt using (VFun)
 open import Once.LinCore.Image.Universe fmt bw using (module ProgramW; univ)
 open import Relation.Binary.PropositionalEquality.Core using (refl)
+open import Once.LinCore.VCode.Lowering.PointLowering fmt bw using (module Pk)
 open import Once.LinCore.VCode.Sim.PrimDone fmt bw using (PrimDone; cell-in; cell-out; d-inl; d-inr; d-const; d-lam; d-lamω; d-lamωᶜ; d-unf; d-op; d-bsw)
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Base.Relation
@@ -59,6 +60,7 @@ module SP {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; module L)
   open L P using (Land)
   open ProgramW ds f (univ ds f) refl using (U; ncty)
+  open Pk U ncty using (PlainK)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (LitOK)
   open Once.LinCore.VCode.Machine.FrameCoversCode.F fmt bw {FS} ldConst fr using (FitS)
   open Agree {FS} U wordOf using (PrimOk)
@@ -71,18 +73,18 @@ module SP {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- this one, so opens here cost VBase their modules' copies)
   land-done : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
                 {es : Slots Es} {v : MV A} {w : MV B} {os : Stk S} {n n′ t σ h k₀}
-            → LitOK → PrimDone g → (R : Run ds′ g mone v n (gives w n′) t)
+            → LitOK → PrimDone g → PlainK (prim ds′ g) k → (R : Run ds′ g mone v n (gives w n′) t)
             → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc (VState.vmem σ)) → PrimOk g v w t fs) → FitS σ
             → InvI (es ∥ v ∷ˢ os) r n h → BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀
             → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
-  land-done lok (cell-in q) R ag fit inv b = Once.LinCore.VCode.Sim.Step.NodeIn.SI.land-in-cell fmt ans bw {FS} ds f ldConst fr wordOf P q R inv b
-  land-done lok (cell-out q) R ag fit inv b = Once.LinCore.VCode.Sim.Step.NodeOut.SM.land-outμ-cell fmt ans bw {FS} ds f ldConst fr wordOf P q R inv b
-  land-done lok d-inl       R ag fit inv b = Once.LinCore.VCode.Sim.Step.SumTag.ST.land-inl fmt ans bw {FS} ds f ldConst fr wordOf P R inv b
-  land-done lok d-lam       R ag fit inv b = Once.LinCore.VCode.Sim.Step.Header.SH.land-lam fmt ans bw {FS} ds f ldConst fr wordOf P R inv b
-  land-done lok d-lamω      R ag fit inv b = Once.LinCore.VCode.Sim.Step.HeaderManyUse.SW.land-lamω fmt ans bw {FS} ds f ldConst fr wordOf P R inv b
-  land-done lok d-lamωᶜ     R ag fit inv b = Once.LinCore.VCode.Sim.Step.HeaderManyUse.SW.land-lamωᶜ fmt ans bw {FS} ds f ldConst fr wordOf P R inv b
-  land-done lok d-unf       R ag fit inv b = Once.LinCore.VCode.Sim.Step.HeaderUnfold.SU.land-unf fmt ans bw {FS} ds f ldConst fr wordOf P R inv b
-  land-done lok d-inr       R ag fit inv b = Once.LinCore.VCode.Sim.Step.SumTag.ST.land-inr fmt ans bw {FS} ds f ldConst fr wordOf P R inv b
-  land-done lok d-const     R ag fit inv b = Once.LinCore.VCode.Sim.Step.SumTag.ST.land-lit fmt ans bw {FS} ds f ldConst fr wordOf P lok R inv b
-  land-done lok d-op        R ag fit inv b = Once.LinCore.VCode.Sim.Land.Op.LO.land-op fmt ans bw {FS} ds f ldConst fr wordOf P R ag fit inv b
-  land-done lok d-bsw       R ag fit inv b = Once.LinCore.VCode.Sim.Step.BoolSwap.BS.land-bsw fmt ans bw {FS} ds f ldConst fr wordOf P R inv b
+  land-done lok (cell-in q) uf R ag fit inv b = Once.LinCore.VCode.Sim.Step.NodeIn.SI.land-in-cell fmt ans bw {FS} ds f ldConst fr wordOf P q R inv b
+  land-done lok (cell-out q) uf R ag fit inv b = Once.LinCore.VCode.Sim.Step.NodeOut.SM.land-outμ-cell fmt ans bw {FS} ds f ldConst fr wordOf P q R inv b
+  land-done lok d-inl       uf R ag fit inv b = Once.LinCore.VCode.Sim.Step.SumTag.ST.land-inl fmt ans bw {FS} ds f ldConst fr wordOf P R uf inv b
+  land-done lok d-lam       uf R ag fit inv b = Once.LinCore.VCode.Sim.Step.Header.SH.land-lam fmt ans bw {FS} ds f ldConst fr wordOf P R inv b
+  land-done lok d-lamω      uf R ag fit inv b = Once.LinCore.VCode.Sim.Step.HeaderManyUse.SW.land-lamω fmt ans bw {FS} ds f ldConst fr wordOf P R inv b
+  land-done lok d-lamωᶜ     uf R ag fit inv b = Once.LinCore.VCode.Sim.Step.HeaderManyUse.SW.land-lamωᶜ fmt ans bw {FS} ds f ldConst fr wordOf P R inv b
+  land-done lok d-unf       uf R ag fit inv b = Once.LinCore.VCode.Sim.Step.HeaderUnfold.SU.land-unf fmt ans bw {FS} ds f ldConst fr wordOf P R inv b
+  land-done lok d-inr       uf R ag fit inv b = Once.LinCore.VCode.Sim.Step.SumTag.ST.land-inr fmt ans bw {FS} ds f ldConst fr wordOf P R uf inv b
+  land-done lok d-const     uf R ag fit inv b = Once.LinCore.VCode.Sim.Step.SumTag.ST.land-lit fmt ans bw {FS} ds f ldConst fr wordOf P lok R inv b
+  land-done lok d-op        uf R ag fit inv b = Once.LinCore.VCode.Sim.Land.Op.LO.land-op fmt ans bw {FS} ds f ldConst fr wordOf P R ag fit inv b
+  land-done lok d-bsw       uf R ag fit inv b = Once.LinCore.VCode.Sim.Step.BoolSwap.BS.land-bsw fmt ans bw {FS} ds f ldConst fr wordOf P R inv b

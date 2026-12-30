@@ -60,6 +60,7 @@ module SU {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open In U using (inCc; inFc; inO)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
+  open Pk U ncty using (plain-uf)
   open At U ncty using (VLow; vlow; module VLow; Next; module Next; nextAt; codeOf)
   open VRelW {FS} U wordOf using (vnu; vv-len)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem)
@@ -81,7 +82,7 @@ module SU {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     HdrOut.N O , _ , HdrOut.EQ O , (rel′ , refl) , HdrOut.fh O , HdrOut.lg O , HdrOut.fo O , HdrOut.tr O
     where
       c   = St.fresh σL
-      Nx  = nextAt F L tt
+      Nx  = nextAt F L (tt , plain-uf refl L)
       L′  = Next.L′ Nx
       cK  = codeOf F L′
       pz  = hdrPs c (idx (inO o nS)) (idx (inCc (ncty nS))) (idx (inFc (ncty nS))) (idx (inO o nS))

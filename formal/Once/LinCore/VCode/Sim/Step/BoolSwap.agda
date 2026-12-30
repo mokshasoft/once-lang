@@ -62,6 +62,7 @@ module BS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (P : List (VFun ℕ)) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
+  open Pk U ncty using (plain-uf)
   open At U ncty using (VLow; vlow; module VLow; Next; module Next; nextAt; codeOf)
   open Lowering U ncty using (seqI)
   open Rel {FS} U wordOf using (W)
@@ -126,7 +127,7 @@ module BS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       , tr-seq (vz c (hd na) ∷ []) cK σ (trans hc (Next.at Nx)) (tt , tt)
     where
       c   = St.fresh σL
-      Nx  = nextAt F L tt
+      Nx  = nextAt F L (tt , plain-uf refl L)
       L′  = Next.L′ Nx
       cK  = codeOf F L′
       e   = VState.env σ

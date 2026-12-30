@@ -12,6 +12,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat.Base using (ℕ)
+open import Data.Bool.Base using (true)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using ([]; _∷_)
 open import Data.Product.Base using (_,_; proj₁; proj₂)
@@ -47,12 +48,22 @@ module SP {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
   open At U ncty using (VLow; vlow; module VLow; codeOf)
-  open Lowering U ncty using (primK; topO; lowC)
+  open Lowering U ncty using (primK; topO; lowC; InjV; iv-l; iv-r; iv-in; iv-o; injV; is-l; is-r)
+  open Fu U ncty using (unfused)
   open Once.LinCore.VCode.Sim.PrimRenaming.PR fmt ans bw {FS} U wordOf ldConst using (ren-vals)
 
   -- the related point's prim, lowered
   ptRen : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} → VPnt (prim ds′ g ⨾ k) → Ren
   ptRen {g = g} (vp-low ρ L) = renP g (topO (VLow.nm L))
+
+  -- (plan 0.159, ana Part B, G1) a prim lowered to a renaming is fused with nothing: the injections have code
+  ren-uf : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {a rn} (v : InjV (prim ds′ g) k)
+         → renP g a ≡ ren rn → unfused v ≡ true
+  ren-uf iv-l         ()
+  ren-uf iv-r         ()
+  ren-uf (iv-in is-l) ()
+  ren-uf (iv-in is-r) ()
+  ren-uf iv-o         _ = refl
 
   -- ★ a renaming: no VCode step, the point the continuation's at the renamed names
   step-prim-ren : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
@@ -64,11 +75,13 @@ module SP {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            ; v-here = (hc , hb , hf , (pe , pa , po) , (be , ba , bo)) ; v-kr = kr ; v-run = ru } eq =
     let KK  = λ (r′ : Nm) (σ′ : St) → lowC (ev ∥ₙ (r′ ∷ o)) k ec kk σ′
         rv  = ren-vals R ei a eq pa ba
-        fi′ = subst (λ x → Fin σL (proj₂ (primK ds′ g ei a KK σL x)) F) eq fi
+        eqO = At.lowSI-o U ncty F (ev ∥ₙ (a ∷ o)) (prim ds′ g) k ei ec kk σL (injV (prim ds′ g) k) (ren-uf (injV (prim ds′ g) k) eq)
+        fi₁ = subst (λ q → Fin σL (proj₂ q) F) eqO fi
+        fi′ = subst (λ x → Fin σL (proj₂ (primK ds′ g ei a KK σL x)) F) eq fi₁
     in record
       { v-θ    = θ
       ; v-pt   = vp-low ρ (vlow (ev ∥ₙ (rn ∷ o)) ec kk kg σL fi′)
-      ; v-here = trans hc (cong (λ x → proj₁ (primK ds′ g ei a KK σL x)) eq) , hb , hf
+      ; v-here = trans hc (trans (cong proj₁ eqO) (cong (λ x → proj₁ (primK ds′ g ei a KK σL x)) eq)) , hb , hf
                  , (pe , proj₁ rv , po) , (be , proj₁ (proj₂ rv) , bo)
       ; v-kr   = kr
       ; v-run  = ru }

@@ -138,6 +138,7 @@ module SI {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (P : List (VFun ℕ)) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
+  open Pk U ncty using (plain-uf)
   open At U ncty using (VLow; vlow; module VLow; Next; module Next; nextAt; codeOf)
   open Lowering U ncty using (seqI)
   open Rel {FS} U wordOf using (W; At; cellPtr)
@@ -183,7 +184,7 @@ module SI {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       NW  = wsz (LF∙ F₁ (μt F₁))
       K   = cellW lay-cell NW
       j   = (szμ F₁ , n)
-      Nx  = nextAt F L lc
+      Nx  = nextAt F L (lc , plain-uf refl L)
       L′  = Next.L′ Nx
       cK  = codeOf F L′
       e   = VState.env σ
