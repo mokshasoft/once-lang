@@ -898,6 +898,20 @@ module Lowering (U : Univ)
     in if clash then t nA σ′
        else pre (Data.List.map (λ p → vmov (proj₁ p) (proj₂ p)) mv) (t nC σ′)
 
+  -- a while's arm blocks, reserved at its test's case (`L0` the first): two, else (G4, `just cf`) four — the popping
+  -- round's test, the popping round, the other arm, the bumping round (`cf`: the round the first arm)
+  rsvW : Maybe Bool → St → St
+  rsvW nothing  σ = proj₂ (reserve (proj₂ (reserve σ)))
+  rsvW (just _) σ = proj₂ (reserve (proj₂ (reserve (proj₂ (reserve (proj₂ (reserve σ)))))))
+
+  armLs : Maybe Bool → ℕ → ℕ × ℕ
+  armLs nothing   L0 = L0 , suc L0
+  armLs (just cf) L0 = (if cf then L0 else 2 + L0) , (if cf then 2 + L0 else L0)
+
+  planA : Maybe Bool → ℕ → Maybe (ℕ × ℕ × Bool)
+  planA nothing   L0 = nothing
+  planA (just cf) L0 = just (1 + L0 , 3 + L0 , cf)
+
   dispK : ∀ {E Es A B S} → ℕ → ℕ → Kont (E ∷ Es ∣ (B ⊕t A) ∷ S)
   dispK {A = A} {B = B} h x nT σ′ =
     brt (hd (topO nT)) x (flatN (withTop {B = B} nT (payload B (topO nT)))) h (flatN (withTop {B = A} nT (payload A (topO nT)))) , σ′
@@ -1004,7 +1018,7 @@ module Lowering (U : Univ)
          → Kont (E ∷ Es ∣ B ∷ S) → St → VCode ℕ × St
   whileW : ∀ {E Es A B S} → Nms (E ∷ Es ∣ A ∷ S) → (c : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn c
          → Kont (E ∷ Es ∣ B ∷ S) → St → Maybe Bool → Bool → VCode ℕ × St
-  lowT₁ : ∀ {E Es A B S sh} → Maybe (ℕ × ℕ × Bool) → ℕ → ℕ → Kont (E ∷ Es ∣ B ∷ S) → (cR : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn cR
+  lowT₁ : ∀ {E Es A B S sh} → Maybe Bool → Kont (E ∷ Es ∣ B ∷ S) → (cR : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn cR
         → Nms (E ∷ Es ∣ A ∷ S) → Nms sh → (c : Codeᴵ sh (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn c → St → VCode ℕ × St
   lowT₂ : ∀ {sh T} → ℕ → ℕ → Nms sh → (c : Codeᴵ sh T) → CIn c → St → VCode ℕ × St
   lowArm : ∀ {E Es A B S sh} → ℕ → ℕ → Kont (E ∷ Es ∣ B ∷ S) → (cR : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn cR
@@ -1132,34 +1146,30 @@ module Lowering (U : Univ)
   whileL nm c ev k σ = whileW nm c ev k σ (twoPlan c) (outsC c ≡ᵇ 1)
 
   -- one arm out: it goes on into `k` itself
-  whileW nm c ev k σ nothing true =
-    let r₁ = reserve σ ; l₁ = proj₁ r₁ ; r₂ = reserve (proj₂ r₁) ; l₂ = proj₁ r₂
-    in lowT₁ nothing l₁ l₂ k c ev nm nm c ev (proj₂ r₂)
+  whileW nm c ev k σ nothing true = lowT₁ nothing k c ev nm nm c ev σ
   -- else each to the exit block, over the shape after; `k` there
   whileW {B = B} nm c ev k σ nothing false =
-    let r₁ = reserve σ ; l₁ = proj₁ r₁ ; r₂ = reserve (proj₂ r₁) ; l₂ = proj₁ r₂ ; r₃ = reserve (proj₂ r₂) ; x = proj₁ r₃
-        r₄ = lowT₁ nothing l₁ l₂ (λ nB σ′ → jmp x (flatN nB) , σ′) c ev nm nm c ev (proj₂ r₃)
+    let r₃ = reserve σ ; x = proj₁ r₃
+        r₄ = lowT₁ nothing (λ nB σ′ → jmp x (flatN nB) , σ′) c ev nm nm c ev (proj₂ r₃)
         r₅ = freshS (withTop {B = B} nm (Data.List.replicate (wsz B) 0)) (proj₂ r₄) ; xn = proj₁ r₅
         r₆ = k xn (proj₂ r₅)
     in proj₁ r₄ , fill x (vblock (flatN xn) (proj₁ r₆)) (proj₂ r₆)
-  -- (G4) laid out: the popping round's test, the popping round, the arm out (on into `k`), the bumping round
-  whileW nm c ev k σ (just cf) _ =
-    let r = reserveN 4 σ ; L0 = length (St.blks σ)
-        L1 = 1 + L0 ; L2 = 2 + L0 ; L3 = 3 + L0
-        l₁ = if cf then L0 else L2 ; l₂ = if cf then L2 else L0
-    in lowT₁ (just (L1 , L3 , cf)) l₁ l₂ k c ev nm nm c ev (proj₂ r)
+  -- (G4) two loops
+  whileW nm c ev k σ (just cf) _ = lowT₁ (just cf) k c ev nm nm c ev σ
 
-  lowT₁ tw l₁ l₂ x cR evR nC nm (i ⨾ c) (ei , ec) σ = lowI nm i ei (λ nm′ σ′ → lowT₁ tw l₁ l₂ x cR evR nC nm′ c ec σ′) σ
-  lowT₁ {E} {Es} {A} {B} {S} tw l₁ l₂ x cR evR nC nm (case {A = X} {B = Y} c₁ c₂) (e₁ , e₂) σ =
-    let r₁ = armNames c₁ (withTop {B = X} nm (payload X (topO nm))) σ ; n₁ = proj₁ r₁
+  lowT₁ tw x cR evR nC nm (i ⨾ c) (ei , ec) σ = lowI nm i ei (λ nm′ σ′ → lowT₁ tw x cR evR nC nm′ c ec σ′) σ
+  -- the test's case: its arms' blocks reserved here (as `lowC`'s case), each arm lowered, its block filled
+  lowT₁ {E} {Es} {A} {B} {S} tw x cR evR nC nm (case {A = X} {B = Y} c₁ c₂) (e₁ , e₂) σ =
+    let L0 = length (St.blks σ) ; l₁ = proj₁ (armLs tw L0) ; l₂ = proj₂ (armLs tw L0)
+        r₁ = armNames c₁ (withTop {B = X} nm (payload X (topO nm))) (rsvW tw σ) ; n₁ = proj₁ r₁
         b₁ = lowArm l₁ l₂ x cR evR nC n₁ c₁ e₁ (proj₂ r₁)
-        σ₁ = fillA tw true l₁ (flatN n₁) (sinkA (proj₁ b₁)) (proj₂ b₁)
+        σ₁ = fillA (planA tw L0) true l₁ (flatN n₁) (sinkA (proj₁ b₁)) (proj₂ b₁)
         r₂ = armNames c₂ (withTop {B = Y} nm (payload Y (topO nm))) σ₁ ; n₂ = proj₁ r₂
         b₂ = lowArm l₁ l₂ x cR evR nC n₂ c₂ e₂ (proj₂ r₂)
-        σ₂ = fillA tw false l₂ (flatN n₂) (sinkA (proj₁ b₂)) (proj₂ b₂)
+        σ₂ = fillA (planA tw L0) false l₂ (flatN n₂) (sinkA (proj₁ b₂)) (proj₂ b₂)
     in whileK {X = X} {Y = Y} l₁ l₂ nm σ₂
   {-# CATCHALL #-}
-  lowT₁ tw l₁ l₂ x cR evR nC nm c ec σ = leave , σ
+  lowT₁ tw x cR evR nC nm c ec σ = leave , σ
 
   lowT₂ l₁ l₂ nm (i ⨾ c) (ei , ec) σ = lowI nm i ei (λ nm′ σ′ → lowT₂ l₁ l₂ nm′ c ec σ′) σ
   lowT₂ l₁ l₂ nm (case c₁ c₂) ec σ = whileK l₁ l₂ nm σ

@@ -679,6 +679,12 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
       (twoFill-ok l lp lb ps a σ g aa) (fill-ok l (vblock ps a) σ g aa)
   fillA-ok nothing side l ps a σ g aa = fill-ok l (vblock ps a) σ g aa
 
+  rsvW-ok : ∀ tw σ → Gs σ → Gs (rsvW tw σ)
+  rsvW-ok nothing  σ g = res-ok (proj₂ (reserve σ)) (res-ok σ g)
+  rsvW-ok (just _) σ g =
+    let s₁ = proj₂ (reserve σ) ; s₂ = proj₂ (reserve s₁) ; s₃ = proj₂ (reserve s₂)
+    in res-ok s₃ (res-ok s₂ (res-ok s₁ (res-ok σ g)))
+
   vmovs-ok : ∀ (ps : List (ℕ × ℕ)) → All RI (Data.List.map (λ p → vmov (proj₁ p) (proj₂ p)) ps)
   vmovs-ok []       = []
   vmovs-ok (p ∷ ps) = tt ∷ vmovs-ok ps
@@ -717,9 +723,9 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
               (k : Kont (E ∷ Es ∣ B ∷ S)) σ → KS k → Gs σ → Ok (plainL nm c ev k σ)
   whileW-ok : ∀ {E Es A B S} (nm : Nms (E ∷ Es ∣ A ∷ S)) (c : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) (ev : CIn c)
               (k : Kont (E ∷ Es ∣ B ∷ S)) σ → KS k → Gs σ → ∀ tp b → Ok (whileW nm c ev k σ tp b)
-  lowT₁-ok : ∀ {E Es A B S sh} (tw : Maybe (ℕ × ℕ × Bool)) (l₁ l₂ : ℕ) (x : Kont (E ∷ Es ∣ B ∷ S))
+  lowT₁-ok : ∀ {E Es A B S sh} (tw : Maybe Bool) (x : Kont (E ∷ Es ∣ B ∷ S))
              (cR : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) (evR : CIn cR) (nC : Nms (E ∷ Es ∣ A ∷ S)) (nm : Nms sh)
-             (c : Codeᴵ sh (E ∷ Es ∣ (B ⊕t A) ∷ S)) (ec : CIn c) σ → KS x → Gs σ → Ok (lowT₁ tw l₁ l₂ x cR evR nC nm c ec σ)
+             (c : Codeᴵ sh (E ∷ Es ∣ (B ⊕t A) ∷ S)) (ec : CIn c) σ → KS x → Gs σ → Ok (lowT₁ tw x cR evR nC nm c ec σ)
   lowT₂-ok : ∀ {sh T} (l₁ l₂ : ℕ) (nm : Nms sh) (c : Codeᴵ sh T) (ec : CIn c) σ → Gs σ → Ok (lowT₂ l₁ l₂ nm c ec σ)
   lowArm-ok : ∀ {E Es A B S sh} (l₁ l₂ : ℕ) (x : Kont (E ∷ Es ∣ B ∷ S))
               (cR : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) (evR : CIn cR) (nC : Nms (E ∷ Es ∣ A ∷ S)) (n : Nms sh)
@@ -845,41 +851,36 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
         o₆ = ks xn (proj₂ r₅) g₅
     in tt , fill-ok x (vblock (flatN xn) (proj₁ r₆)) (proj₂ r₆) (proj₂ o₆) (proj₁ o₆)
 
-  whileW-ok nm c ev k σ ks gd nothing true =
-    lowT₁-ok nothing (proj₁ (reserve σ)) (proj₁ (reserve (proj₂ (reserve σ)))) k c ev nm nm c ev (proj₂ (reserve (proj₂ (reserve σ))))
-             ks (res-ok (proj₂ (reserve σ)) (res-ok σ gd))
+  whileW-ok nm c ev k σ ks gd nothing true = lowT₁-ok nothing k c ev nm nm c ev σ ks gd
   whileW-ok {B = B} nm c ev k σ ks gd nothing false =
-    let r₁ = reserve σ ; l₁ = proj₁ r₁ ; r₂ = reserve (proj₂ r₁) ; l₂ = proj₁ r₂ ; r₃ = reserve (proj₂ r₂) ; x = proj₁ r₃
-        r₄ = lowT₁ nothing l₁ l₂ (λ nB σ′ → jmp x (flatN nB) , σ′) c ev nm nm c ev (proj₂ r₃)
-        o₄ = lowT₁-ok nothing l₁ l₂ (λ nB σ′ → jmp x (flatN nB) , σ′) c ev nm nm c ev (proj₂ r₃) (λ nB σ′ g′ → tt , g′)
-                      (res-ok (proj₂ r₂) (res-ok (proj₂ r₁) (res-ok σ gd)))
+    let r₃ = reserve σ ; x = proj₁ r₃
+        r₄ = lowT₁ nothing (λ nB σ′ → jmp x (flatN nB) , σ′) c ev nm nm c ev (proj₂ r₃)
+        o₄ = lowT₁-ok nothing (λ nB σ′ → jmp x (flatN nB) , σ′) c ev nm nm c ev (proj₂ r₃) (λ nB σ′ g′ → tt , g′) (res-ok σ gd)
         r₅ = freshS (withTop {B = B} nm (replicate (wsz B) 0)) (proj₂ r₄) ; xn = proj₁ r₅
         g₅ = freshS-ok (withTop {B = B} nm (replicate (wsz B) 0)) (proj₂ r₄) (proj₂ o₄)
         r₆ = k xn (proj₂ r₅)
         o₆ = ks xn (proj₂ r₅) g₅
     in proj₁ o₄ , fill-ok x (vblock (flatN xn) (proj₁ r₆)) (proj₂ r₆) (proj₂ o₆) (proj₁ o₆)
-  whileW-ok nm c ev k σ ks gd (just cf) b =
-    let L0 = length (St.blks σ) in
-    lowT₁-ok (just (1 + L0 , 3 + L0 , cf)) (if cf then L0 else 2 + L0) (if cf then 2 + L0 else L0) k c ev nm nm c ev
-             (proj₂ (reserveN 4 σ)) ks (resN-ok 4 σ gd)
+  whileW-ok nm c ev k σ ks gd (just cf) b = lowT₁-ok (just cf) k c ev nm nm c ev σ ks gd
 
-  lowT₁-ok tw l₁ l₂ x cR evR nC nm (i ⨾ c) (ei , ec) σ kx gd =
-    lowI-ok nm i ei (λ nm′ σ′ → lowT₁ tw l₁ l₂ x cR evR nC nm′ c ec σ′) σ (λ nm′ σ′ g′ → lowT₁-ok tw l₁ l₂ x cR evR nC nm′ c ec σ′ kx g′) gd
-  lowT₁-ok tw l₁ l₂ x cR evR nC nm (case {A = X} {B = Y} c₁ c₂) (e₁ , e₂) σ kx gd =
-    let r₁ = armNames c₁ (withTop {B = X} nm (payload X (topO nm))) σ ; n₁ = proj₁ r₁
-        g₁ = armNames-ok c₁ (withTop {B = X} nm (payload X (topO nm))) σ gd
+  lowT₁-ok tw x cR evR nC nm (i ⨾ c) (ei , ec) σ kx gd =
+    lowI-ok nm i ei (λ nm′ σ′ → lowT₁ tw x cR evR nC nm′ c ec σ′) σ (λ nm′ σ′ g′ → lowT₁-ok tw x cR evR nC nm′ c ec σ′ kx g′) gd
+  lowT₁-ok tw x cR evR nC nm (case {A = X} {B = Y} c₁ c₂) (e₁ , e₂) σ kx gd =
+    let L0 = length (St.blks σ) ; l₁ = proj₁ (armLs tw L0) ; l₂ = proj₂ (armLs tw L0)
+        r₁ = armNames c₁ (withTop {B = X} nm (payload X (topO nm))) (rsvW tw σ) ; n₁ = proj₁ r₁
+        g₁ = armNames-ok c₁ (withTop {B = X} nm (payload X (topO nm))) (rsvW tw σ) (rsvW-ok tw σ gd)
         b₁ = lowArm l₁ l₂ x cR evR nC n₁ c₁ e₁ (proj₂ r₁)
         o₁ = lowArm-ok l₁ l₂ x cR evR nC n₁ c₁ e₁ (proj₂ r₁) kx g₁
-        σ₁ = fillA tw true l₁ (flatN n₁) (sinkA (proj₁ b₁)) (proj₂ b₁)
-        h₁ = fillA-ok tw true l₁ (flatN n₁) (sinkA (proj₁ b₁)) (proj₂ b₁) (proj₂ o₁) (sinkA-ok (proj₁ b₁) (proj₁ o₁))
+        σ₁ = fillA (planA tw L0) true l₁ (flatN n₁) (sinkA (proj₁ b₁)) (proj₂ b₁)
+        h₁ = fillA-ok (planA tw L0) true l₁ (flatN n₁) (sinkA (proj₁ b₁)) (proj₂ b₁) (proj₂ o₁) (sinkA-ok (proj₁ b₁) (proj₁ o₁))
         r₂ = armNames c₂ (withTop {B = Y} nm (payload Y (topO nm))) σ₁ ; n₂ = proj₁ r₂
         g₂ = armNames-ok c₂ (withTop {B = Y} nm (payload Y (topO nm))) σ₁ h₁
         b₂ = lowArm l₁ l₂ x cR evR nC n₂ c₂ e₂ (proj₂ r₂)
         o₂ = lowArm-ok l₁ l₂ x cR evR nC n₂ c₂ e₂ (proj₂ r₂) kx g₂
-    in tt , fillA-ok tw false l₂ (flatN n₂) (sinkA (proj₁ b₂)) (proj₂ b₂) (proj₂ o₂) (sinkA-ok (proj₁ b₂) (proj₁ o₂))
-  lowT₁-ok tw l₁ l₂ x cR evR nC nm end ec σ kx gd = tt , gd
-  lowT₁-ok tw l₁ l₂ x cR evR nC nm halted ec σ kx gd = tt , gd
-  lowT₁-ok tw l₁ l₂ x cR evR nC nm (ecase c₁ c₂) ec σ kx gd = tt , gd
+    in tt , fillA-ok (planA tw L0) false l₂ (flatN n₂) (sinkA (proj₁ b₂)) (proj₂ b₂) (proj₂ o₂) (sinkA-ok (proj₁ b₂) (proj₁ o₂))
+  lowT₁-ok tw x cR evR nC nm end ec σ kx gd = tt , gd
+  lowT₁-ok tw x cR evR nC nm halted ec σ kx gd = tt , gd
+  lowT₁-ok tw x cR evR nC nm (ecase c₁ c₂) ec σ kx gd = tt , gd
 
   lowT₂-ok l₁ l₂ nm (i ⨾ c) (ei , ec) σ gd =
     lowI-ok nm i ei (λ nm′ σ′ → lowT₂ l₁ l₂ nm′ c ec σ′) σ (λ nm′ σ′ g′ → lowT₂-ok l₁ l₂ nm′ c ec σ′ g′) gd
