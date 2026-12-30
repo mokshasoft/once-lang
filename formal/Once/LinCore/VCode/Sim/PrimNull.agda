@@ -127,7 +127,7 @@ module PN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             (V : VRelated (prim ds′ g ⨾ k) r m n σ)
           → ptRen (VRelated.v-pt V) ≡ code
           → PrimIn ds′ g × Σ Nm λ ns → renP g ns ≡ code
-  pointOf record { v-pt = vp-low ρ (vlow nm (ei , ec) kk kg σL fi) } q = ei , topO nm , q
+  pointOf record { v-pt = vp-low ρ (vlow nm (ei , ec) kk ok σL fi) } q = ei , topO nm , q
 
   -- ★★ o-prim-code: a prim lowered to code, its step not done (`¬ PrimDone`), lands
   land-null : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}

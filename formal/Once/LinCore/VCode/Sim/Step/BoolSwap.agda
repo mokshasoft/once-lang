@@ -121,13 +121,13 @@ module BS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                × Σ (VRelated k r (es ∥ bnot v ∷ˢ os) n σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
                × logOf σ′ ≡ logOf σ × FrameKeep σ σ′ × Tr N σ
   step-bsw {k = k} {r} {es} {os} {v} {n} {σ}
-    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk kg σL fi)
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , (be , (bv , bo))) ; v-kr = kr ; v-run = ru } =
     1 , σ′ , EQ , (rel′ , refl) , refl , fk refl refl refl refl refl (λ _ _ → refl)
       , tr-seq (vz c (hd na) ∷ []) cK σ (trans hc (Next.at Nx)) (tt , tt)
     where
       c   = St.fresh σL
-      Nx  = nextAt F L (tt , plain-uf refl L)
+      Nx  = nextAt F L (tt , plain-uf refl refl L)
       L′  = Next.L′ Nx
       cK  = codeOf F L′
       e   = VState.env σ

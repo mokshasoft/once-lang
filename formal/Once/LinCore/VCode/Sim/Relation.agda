@@ -34,6 +34,7 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (⊤; tt)
+open import Data.Empty using (⊥)
 open import Data.Bool.Base using (false)
 import Data.Bool.Base
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst; subst₂)
@@ -80,6 +81,7 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open In U using (CIn)
   open G U ncty using (KG)
   open At U ncty using (VLow; vlow; module VLow; codeOf)
+  open Md U ncty using (Mode; mK; dispM; IsK; IsT)
   open Rel {FS} U wordOf using (W)
   open VRelW {FS} U wordOf using (VV; Rd)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; module VState; Susp; module Susp; susp)
@@ -105,6 +107,13 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   retK : ∀ {Es B S} → Kont (Es ∣ B ∷ S)
   retK nT σ = ret (topO nT) , σ
 
+  -- (B2) their walks: the function's, ending in them
+  mainM : Mode (One ∷ [] ∣ One ∷ [])
+  mainM = mK mainK (λ _ _ → grows-refl)
+
+  retM : ∀ {Es B S} → Mode (Es ∣ B ∷ S)
+  retM = mK retK (λ _ _ → grows-refl)
+
   private
     mainQ : VCode ℕ × St
     mainQ = lowC (([] ∷ []) ∥ₙ ([] ∷ [])) (compᴵ ds f {[]} {[]} end) (start-in {[]} {[]} tt) mainK st₀
@@ -113,7 +122,7 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   mainF = proj₂ mainQ
 
   mainL : VLow mainF (compᴵ ds f {[]} {[]} end)
-  mainL = vlow _ (start-in {[]} {[]} tt) mainK (λ _ _ → grows-refl) st₀ fin-root
+  mainL = vlow _ (start-in {[]} {[]} tt) mainM refl st₀ fin-root
 
   -- a block's root: its final state, its point, its function's blocks those
   record BlkRoot {σ} (j : ℕ) (κ : Key σ) (ev : CIn (blockᴵ κ)) : Set where
@@ -126,11 +135,11 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   blkRoot : ∀ {σ} (j : ℕ) (κ : Key σ) (ev : CIn (blockᴵ κ)) → BlkRoot j κ ev
   blkRoot {bsig nothing A B} j κ ev =
     let r = freshN (wsz A) st₀ ; q = lowC ([] ∥ₙ (proj₁ r ∷ [])) (blockᴵ κ) ev retK (proj₂ r)
-    in record { F = proj₂ q ; L = vlow _ ev retK (λ _ _ → grows-refl) (proj₂ r) fin-root ; blks = refl ; entry = refl }
+    in record { F = proj₂ q ; L = vlow _ ev retM refl (proj₂ r) fin-root ; blks = refl ; entry = refl }
   blkRoot {bsig (just E) A B} j κ ev =
     let r = freshN (wsz E) st₀ ; s = freshN (wsz A) (proj₂ r)
         q = lowC ((proj₁ r ∷ []) ∥ₙ (proj₁ s ∷ [])) (blockᴵ κ) ev retK (proj₂ s)
-    in record { F = proj₂ q ; L = vlow _ ev retK (λ _ _ → grows-refl) (proj₂ s) fin-root ; blks = refl ; entry = refl }
+    in record { F = proj₂ q ; L = vlow _ ev retM refl (proj₂ s) fin-root ; blks = refl ; entry = refl }
 
   blkF : ∀ {σ} {κ : Key σ} → (σ , κ) ∈ allK U → St
   blkF {κ = κ} p = BlkRoot.F (blkRoot (idx p) κ (blocks-in p))
@@ -173,6 +182,18 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   PlainP : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} → VPnt (i ⨾ c) → Set
   PlainP (vp-low {F} ρ L) = At.PlainAt U ncty F L
 
+  -- (B2) a lowered point in the function's walk (`Md.IsK`): where an injection is fused with what follows
+  InK : ∀ {sh T} {c : Codeᴵ sh T} → VPnt c → Set
+  InK (vp-low ρ L) = IsK (VLow.m L)
+  InK (vp-disp ρ L pl nT) = ⊥
+  InK vp-halt = ⊥
+
+  -- …in a while's round (`Md.IsT`)
+  InT : ∀ {sh T} {c : Codeᴵ sh T} → VPnt c → Set
+  InT (vp-low ρ L) = IsT (VLow.m L)
+  InT (vp-disp ρ L pl nT) = ⊥
+  InT vp-halt = ⊥
+
   ----------------------------------------------------------------------
   -- 4. ★ THE CONTINUATION AND THE RETURN STACK
   ----------------------------------------------------------------------
@@ -191,14 +212,14 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → BelowA c′ (Nms.envN (VLow.nm L)) → BelowA c′ (tlA (Nms.opdN (VLow.nm L)))
             → Rsm L rs (jmp J rs)
 
-  data KR (rd : Rd) : Σ St Root → ∀ {U′} → Kont U′ → Ret U′ T₀ → List Susp → Set where
-    kr-main : KR rd (mainF , r-main) mainK []ʳ []
+  data KR (rd : Rd) : Σ St Root → ∀ {U′} → Mode U′ → Ret U′ T₀ → List Susp → Set where
+    kr-main : KR rd (mainF , r-main) mainM []ʳ []
     -- a round's end: the dispatch, the loop's frame; below it, what the loop continues with
     kr-loop : ∀ {F E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
                 {r : Ret T T₀} {st}
             → (ρ : Root F) → (L : VLow F (loop {cnt = cnt} b ⨾ k′)) → (cnt Data.Bool.Base.∧ canWhile b) ≡ false
-            → SizedN (VLow.nm L) → KR rd (F , ρ) (VLow.k L) r st
-            → KR rd (F , ρ) (dispK {A = A} {B = B} (length (St.blks (VLow.σ L))) (suc (length (St.blks (VLow.σ L)))))
+            → SizedN (VLow.nm L) → KR rd (F , ρ) (VLow.m L) r st
+            → KR rd (F , ρ) (dispM {A = A} {B = B} (length (St.blks (VLow.σ L))) (suc (length (St.blks (VLow.σ L)))))
                     (case k′ (loop {cnt = cnt} b ⨾ k′) ∷ⁱ r) st
     -- a block's end: the return to the caller, suspended at its next point
     kr-call : ∀ {F t Es B S V} {k′ : Codeᴵ (t ⊳ Es ∣ B ∷ S) V} {es : Slots (t ⊳ Es)} {os : Stk S} {r : Ret V T₀}
@@ -209,8 +230,8 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             -- (D723) the results' names fresh at `c`, the caller's others below it; the point's names below its counter
             → ∀ c → rs ≡ proj₁ (freshV (wsz B) c) → BelowA c (Nms.envN (VLow.nm L)) → BelowA c (tlA (Nms.opdN (VLow.nm L)))
             → BelowN (St.fresh (VLow.σ L)) (VLow.nm L)
-            → KR rd (F , ρ) (VLow.k L) r st
-            → ∀ {ρ′ : Σ St Root} → KR rd ρ′ (retK {Es = t ⊳ []} {B = B} {S = []}) (frm k′ es os r) (susp fb bl e cs rs ∷ st)
+            → KR rd (F , ρ) (VLow.m L) r st
+            → ∀ {ρ′ : Σ St Root} → KR rd ρ′ (retM {Es = t ⊳ []} {B = B} {S = []}) (frm k′ es os r) (susp fb bl e cs rs ∷ st)
 
   ----------------------------------------------------------------------
   -- 5. ★★ THE RELATION
@@ -241,10 +262,10 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   ptF vp-halt              = mainF , r-main
 
   -- the continuation a point's code ends in
-  ptK : ∀ {sh U′} {c : Codeᴵ sh U′} → VPnt c → Kont U′
-  ptK (vp-low ρ L)      = VLow.k L
-  ptK (vp-disp ρ L _ nT)  = VLow.k L
-  ptK vp-halt           = λ _ σ → leave , σ
+  ptK : ∀ {sh U′} {c : Codeᴵ sh U′} → VPnt c → Mode U′
+  ptK (vp-low ρ L)       = VLow.m L
+  ptK (vp-disp ρ L _ nT) = VLow.m L
+  ptK vp-halt            = mK (λ _ σ → leave , σ) (λ _ _ → grows-refl)
 
   ----------------------------------------------------------------------
   -- ★ (D722) THE FRAMES: the reservation in force is the current function's (a `ret`'s gate,

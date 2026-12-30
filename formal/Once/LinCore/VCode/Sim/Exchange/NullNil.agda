@@ -88,7 +88,7 @@ module XN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open In U using (CIn)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
-  open At U ncty using (VLow; vlow; module VLow; codeOf; JoinAt; module JoinAt; joinAt; bjJ; outZ; outNZ)
+  open At U ncty using (VLow; vlow; module VLow; codeOf; JoinAt; module JoinAt; joinAt; bjJ; outZ; outNZ; plainAt; plainCode; plainFin; plainOk)
   open Lowering U ncty using (seqI; muIn; muOut; lowC; branchJ)
   open G U ncty using (KG; KGN; lowC-g; muIn-g)
   open Rel {FS} U wordOf using (W; At; cellPtr)
@@ -135,12 +135,13 @@ module XN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  → InvH (es ∥ (mmu i v ∷ˢ a ∷ˢ os)) r n h → Inj (VRelated.v-θ V) h → FrameOK σ
                  → XRes k r (es ∥ mmu i a ∷ˢ v ∷ˢ os) n σ h
   step-xchg-null {G} {r = r} {es = es} {os = os} {i = i} {v = v} {a = a} {σ = σ} {h = h}
-    record { v-θ = θ ; v-pt = vp-low {F} ρ (vlow (en ∥ₙ (np ∷ nl ∷ nr)) (ei , ec) kk kg σL fi)
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (np ∷ nl ∷ nr)) (ei , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , (px , (pa , pr))) , (be , (bp , (bl , br)))) ; v-kr = kr ; v-run = ru } inv inj fok =
-    XCS.xd ρ en np nl nr ec kg σL fi hc hb hf pe pr be bp bl br kr ru inj fok
+    XCS.xd ρ en np nl nr ec kk (plainOk F L pp) σL (plainFin F L pp) (trans hc (plainCode F L pp)) hb hf pe pr be bp bl br kr ru inj fok
           (proj₁ GD) (proj₂ (proj₁ (proj₂ GD))) (proj₂ (proj₂ GD)) FH hi
           vh (InvH.i-le1 inv i) (proj₁ (proj₂ px)) (proj₂ (proj₂ px)) (proj₁ (proj₂ pa)) (proj₂ (proj₂ pa)) (proj₁ (proj₁ (proj₂ GD)))
     where
+      pp = plainAt F L refl refl refl
       one≤ : 1 ≤ cnt (mmu i v) i
       one≤ = subst (λ d → 1 ≤ d + cnt v i) (sym (δ-same i)) (s≤s z≤n)
       vh : ∀ x → cnt (mmu i v) x ≤ h x

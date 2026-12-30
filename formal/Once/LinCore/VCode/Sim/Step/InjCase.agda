@@ -40,7 +40,7 @@ open import Once.LinCore.Image.HoldsImage fmt ans bw using (InvI)
 open import Once.LinCore.Events.Semantics fmt ans bw using (Run; gives; ios)
 open import Once.LinCore.VCode.Sim.Base.Relation fmt ans bw using (Mute; mute-nio)
 open import Once.LinCore.VCode.Syntax fmt using (VFun)
-open import Once.LinCore.VCode.Lowering.PointLowering fmt bw using (module At)
+open import Once.LinCore.VCode.Lowering.PointLowering fmt bw using (module At; module Md)
 open import Once.LinCore.Image.Universe fmt bw using (module ProgramW; univ)
 open import Once.LinCore.VCode.Sim.PrimRunView fmt ans bw using (prun; inl-inv; inr-inv)
 import Once.LinCore.VCode.Sim.Relation
@@ -52,10 +52,11 @@ module IC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (Pv : List (VFun ℕ)) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
-  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; T₀; vp-low)
-  open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
+  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; vp-low; InK)
+  open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module BaseR; module L)
   open L Pv using (Land; land)
   open At U ncty using (vlow)
+  open Md U ncty using (mK; mT₁; mT₂; mArm; isK)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (tr-0)
 
   private
@@ -67,41 +68,49 @@ module IC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     injL-core : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {c₁ : Codeᴵ (Es ∣ A ∷ S) U′} {c₂ : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
                   {es : Slots Es} {os : Stk S} {a : MV A} {w : MV (A ⊕t B)} {n n′ t σ k₀}
               → (R : Run ds′ (linl {A = A} {B = B}) mone a n (gives w n′) t) → (w ≡ minl a) × (n′ ≡ n) × All Mute t
-              → BaseR (prim ds′ (linl {A = A} {B = B}) ⨾ case c₁ c₂) r (es ∥ a ∷ˢ os) n σ k₀
+              → (b : BaseR (prim ds′ (linl {A = A} {B = B}) ⨾ case c₁ c₂) r (es ∥ a ∷ˢ os) n σ k₀) → InK (VRelated.v-pt (BaseR.rel b))
               → Land (StepI.i-prim {k = case c₁ c₂} {r = r} {es = es} {os = os} R) σ k₀
     injL-core {σ = σ} {k₀ = k₀} R (refl , refl , mt)
-      (base record { v-θ = θ ; v-pt = vp-low ρ (vlow nm (ei , (e₁ , e₂)) kk kg σL fi) ; v-here = H ; v-kr = kr ; v-run = ru }
-            (_ , (h₁ , _)) inj hfr fok) =
+      (base record { v-θ = θ ; v-pt = vp-low ρ (vlow nm (ei , (e₁ , e₂)) kk@(mK _ _) ok σL fi) ; v-here = H ; v-kr = kr ; v-run = ru }
+            (_ , (h₁ , _)) inj hfr fok) isK =
       land 0 k₀ (StepI.i-case₁ ⟫ done) refl
-           (base (record { v-θ = θ ; v-pt = vp-low ρ (vlow nm e₁ kk kg σL fi) ; v-here = H ; v-kr = kr ; v-run = ru })
+           (base (record { v-θ = θ ; v-pt = vp-low ρ (vlow nm e₁ kk ok σL fi) ; v-here = H ; v-kr = kr ; v-run = ru })
                  h₁ inj hfr fok)
            refl (log-mute _ mt) ≤-refl (tr-0 {σ})
+    injL-core R _ (base record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) _ _ _) } _ _ _ _) ()
+    injL-core R _ (base record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _) _ _ _) } _ _ _ _) ()
+    injL-core R _ (base record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) _ _ _) } _ _ _ _) ()
 
     injR-core : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {c₁ : Codeᴵ (Es ∣ A ∷ S) U′} {c₂ : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
                   {es : Slots Es} {os : Stk S} {b′ : MV B} {w : MV (A ⊕t B)} {n n′ t σ k₀}
               → (R : Run ds′ (linr {A = A} {B = B}) mone b′ n (gives w n′) t) → (w ≡ minr b′) × (n′ ≡ n) × All Mute t
-              → BaseR (prim ds′ (linr {A = A} {B = B}) ⨾ case c₁ c₂) r (es ∥ b′ ∷ˢ os) n σ k₀
+              → (b : BaseR (prim ds′ (linr {A = A} {B = B}) ⨾ case c₁ c₂) r (es ∥ b′ ∷ˢ os) n σ k₀) → InK (VRelated.v-pt (BaseR.rel b))
               → Land (StepI.i-prim {k = case c₁ c₂} {r = r} {es = es} {os = os} R) σ k₀
     injR-core {σ = σ} {k₀ = k₀} R (refl , refl , mt)
-      (base record { v-θ = θ ; v-pt = vp-low ρ (vlow nm (ei , (e₁ , e₂)) kk kg σL fi) ; v-here = H ; v-kr = kr ; v-run = ru }
-            (_ , (_ , h₂)) inj hfr fok) =
+      (base record { v-θ = θ ; v-pt = vp-low ρ (vlow nm (ei , (e₁ , e₂)) kk@(mK _ _) ok σL fi) ; v-here = H ; v-kr = kr ; v-run = ru }
+            (_ , (_ , h₂)) inj hfr fok) isK =
       land 0 k₀ (StepI.i-case₂ ⟫ done) refl
-           (base (record { v-θ = θ ; v-pt = vp-low ρ (vlow nm e₂ kk kg σL fi) ; v-here = H ; v-kr = kr ; v-run = ru })
+           (base (record { v-θ = θ ; v-pt = vp-low ρ (vlow nm e₂ kk ok σL fi) ; v-here = H ; v-kr = kr ; v-run = ru })
                  h₂ inj hfr fok)
            refl (log-mute _ mt) ≤-refl (tr-0 {σ})
+    injR-core R _ (base record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) _ _ _) } _ _ _ _) ()
+    injR-core R _ (base record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _) _ _ _) } _ _ _ _) ()
+    injR-core R _ (base record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) _ _ _) } _ _ _ _) ()
 
   -- ★ `inl` then a case: the machine still, the image's case on the path to the first arm
   land-injL : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {c₁ : Codeᴵ (Es ∣ A ∷ S) U′} {c₂ : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
                 {es : Slots Es} {os : Stk S} {a : MV A} {w : MV (A ⊕t B)} {n n′ t σ h k₀}
             → (R : Run ds′ (linl {A = A} {B = B}) mone a n (gives w n′) t)
-            → InvI (es ∥ a ∷ˢ os) r n h → BaseR (prim ds′ (linl {A = A} {B = B}) ⨾ case c₁ c₂) r (es ∥ a ∷ˢ os) n σ k₀
+            → InvI (es ∥ a ∷ˢ os) r n h → (b : BaseR (prim ds′ (linl {A = A} {B = B}) ⨾ case c₁ c₂) r (es ∥ a ∷ˢ os) n σ k₀)
+            → InK (VRelated.v-pt (BaseR.rel b))
             → Land (StepI.i-prim {k = case c₁ c₂} {r = r} {es = es} {os = os} R) σ k₀
-  land-injL R inv b = injL-core R (inl-inv (prun R)) b
+  land-injL R inv b k = injL-core R (inl-inv (prun R)) b k
 
   -- ★ `inr` then a case: the second arm
   land-injR : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {c₁ : Codeᴵ (Es ∣ A ∷ S) U′} {c₂ : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
                 {es : Slots Es} {os : Stk S} {b′ : MV B} {w : MV (A ⊕t B)} {n n′ t σ h k₀}
             → (R : Run ds′ (linr {A = A} {B = B}) mone b′ n (gives w n′) t)
-            → InvI (es ∥ b′ ∷ˢ os) r n h → BaseR (prim ds′ (linr {A = A} {B = B}) ⨾ case c₁ c₂) r (es ∥ b′ ∷ˢ os) n σ k₀
+            → InvI (es ∥ b′ ∷ˢ os) r n h → (b : BaseR (prim ds′ (linr {A = A} {B = B}) ⨾ case c₁ c₂) r (es ∥ b′ ∷ˢ os) n σ k₀)
+            → InK (VRelated.v-pt (BaseR.rel b))
             → Land (StepI.i-prim {k = case c₁ c₂} {r = r} {es = es} {os = os} R) σ k₀
-  land-injR R inv b = injR-core R (inr-inv (prun R)) b
+  land-injR R inv b k = injR-core R (inr-inv (prun R)) b k

@@ -77,12 +77,12 @@ module SU {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            → (V : VRelated (prim ds′ (lunf {F = F₁} {S = S₁}) ⨾ k) r (es ∥ p ∷ˢ os) n σ) → InvH (es ∥ (p ∷ˢ os)) r n h → FrameOK σ
            → BuiltT k r (es ∥ mnu (szν F₁ S₁ , n) p ∷ˢ os) (suc n) σ (VRelated.v-θ V) (szν F₁ S₁ , n) h
   step-unf {F₁ = F₁} {S₁} {k = k} {r} {es} {os} {p} {n} {σ} {h}
-    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) ((nS , o) , ec) kk kg σL fi)
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) ((nS , o) , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , (be , (bv , bo))) ; v-kr = kr ; v-run = ru } inv fok =
     HdrOut.N O , _ , HdrOut.EQ O , (rel′ , refl) , HdrOut.fh O , HdrOut.lg O , HdrOut.fo O , HdrOut.tr O
     where
       c   = St.fresh σL
-      Nx  = nextAt F L (tt , plain-uf refl L)
+      Nx  = nextAt F L (tt , plain-uf refl refl L)
       L′  = Next.L′ Nx
       cK  = codeOf F L′
       pz  = hdrPs c (idx (inO o nS)) (idx (inCc (ncty nS))) (idx (inFc (ncty nS))) (idx (inO o nS))

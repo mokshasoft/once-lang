@@ -70,6 +70,7 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
   open At U ncty using (VLow; vlow; module VLow; LoopAt; module LoopAt; loopAt; codeOf)
+  open Md U ncty using (mK; mT₁; mT₂; mArm; isK)
   open Lowering U ncty using (catA; flatN; freshA; freshS; withTop; payload; canWhile)
   open G U ncty using (freshA-≤)
   open VRelW {FS} U wordOf using (vv-len; vinl; vinr)
@@ -236,8 +237,8 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 → VRelated.v-θ W′ ≡ VRelated.v-θ V × logOf (stepsS P 1 σ) ≡ logOf σ × vctrl {FS} ldConst fr σ ≡ 1 × FrameKeep σ (stepsS P 1 σ)
                   × Tr 1 σ
   step-loop {b = b} {k′} {r} {m = m} {n} {σ}
-    record { v-θ = θ ; v-pt = vp-low {F} ρ (vlow nm ev k kg σL fi) ; v-here = (hc , hb , hf , hn , hbl) ; v-kr = kr ; v-run = ru } pl =
-    let L = vlow nm ev k kg σL fi
+    record { v-θ = θ ; v-pt = vp-low {F} ρ (vlow nm ev k ok σL fi) ; v-here = (hc , hb , hf , hn , hbl) ; v-kr = kr ; v-run = ru } pl =
+    let L = vlow nm ev k ok σL fi
         La = loopAt F L pl
         s₂ = proj₂ (reserve (proj₂ (reserve σL)))
         CG = cfgN-gets nm m hn
@@ -284,7 +285,7 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → InvI m (k ∷ⁱ r) n h → BaseR end (k ∷ⁱ r) m n σ k₀
             → Land (StepI.i-reti {k = k} {r = r} {m = m} {n = n}) σ k₀
   land-reti {k = k} {r} {m} {n} inv
-    (base record { v-θ = θ ; v-pt = vp-low ρ₁ (vlow nm ev k₁ kg σL fi) ; v-here = (hc , hb , hf , hn , _)
+    (base record { v-θ = θ ; v-pt = vp-low ρ₁ (vlow nm ev k₁ ok σL fi) ; v-here = (hc , hb , hf , hn , _)
                  ; v-kr = kr-loop ρ L pl sz kr ; v-run = ru } _ inj (hfk , hfr) fok) =
     stayL (StepI.i-reti {k = k} {r = r} {m = m} {n = n})
           (base record { v-θ = θ ; v-pt = vp-disp ρ L pl nm ; v-here = hc , hb , hf , hn , sz ; v-kr = kr ; v-run = ru }
@@ -307,14 +308,26 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     cnt-le₂ true  k = ≤-refl
     cnt-le₂ false k = n≤1+n k
 
+  -- (plan 0.159, ana Part B, B2) OWED TO B3: a while's round's test (`Lower.whileK`), proved there
+  postulate
+    owed-while-test₂ : ∀ {Es A B S U′} {c₁ : Codeᴵ (Es ∣ A ∷ S) U′} {c₂ : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
+                         {es : Slots Es} {b′ : MV B} {os : Stk S} {n σ h k₀}
+                     → InvI (es ∥ minr {A = A} b′ ∷ˢ os) r n h → (bb : BaseR (case c₁ c₂) r (es ∥ minr {A = A} b′ ∷ˢ os) n σ k₀)
+                     → InT (VRelated.v-pt (BaseR.rel bb))
+                     → Land (StepI.i-case₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {b = b′} {os = os} {n = n}) σ k₀
+
   land-disp₂ : ∀ {Es A B S U′} {c₁ : Codeᴵ (Es ∣ A ∷ S) U′} {c₂ : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
                  {es : Slots Es} {b′ : MV B} {os : Stk S} {n σ h k₀}
              → InvI (es ∥ minr {A = A} b′ ∷ˢ os) r n h → (bb : BaseR (case c₁ c₂) r (es ∥ minr {A = A} b′ ∷ˢ os) n σ k₀)
              → (LowPt (VRelated.v-pt (BaseR.rel bb)) → ⊥)
              → Land (StepI.i-case₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {b = b′} {os = os} {n = n}) σ k₀
-  land-disp₂ inv (base record { v-pt = vp-low ρ L } _ _ _ _) d = ⊥-elim (d low)
+  land-disp₂ inv (base record { v-pt = vp-low ρ (vlow _ _ (mK _ _) _ _ _) } _ _ _ _) d = ⊥-elim (d (low isK))
+  -- (B3) a while's round's case: its test
+  land-disp₂ inv bb@(base record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) _ _ _) } _ _ _ _) d = owed-while-test₂ inv bb tt
+  land-disp₂ inv bb@(base record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _) _ _ _) } _ _ _ _) d = owed-while-test₂ inv bb tt
+  land-disp₂ inv (base record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) () _ _) } _ _ _ _) d
   land-disp₂ {A = A} {B} {c₁ = k′} {c₂} {r} {es} {b′} {os} {n} {σ} {k₀ = k₀} inv
-    (base record { v-θ = θ ; v-pt = vp-disp {F} {cnt = cnt} {b = body} ρ L@(vlow nm ev k kg σL fi) pl (v ∥ₙ (ab ∷ o))
+    (base record { v-θ = θ ; v-pt = vp-disp {F} {cnt = cnt} {b = body} ρ L@(vlow nm ev k ok σL fi) pl (v ∥ₙ (ab ∷ o))
                  ; v-here = (hc , hb , hf , (pe , (_ , gab , vinr vb _) , po) , sz) ; v-kr = kr ; v-run = ru } hfc@(_ , (hfb , _)) inj hfr fok) d =
     let La = loopAt F L pl
         s₂ = proj₂ (reserve (proj₂ (reserve σL)))

@@ -97,8 +97,9 @@ module XKN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open In U using (CIn)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
   open At U ncty using (VLow; vlow; module VLow; codeOf; JoinAt; module JoinAt; joinAt; bjJ; outZ; outNZ)
-  open Lowering U ncty using (seqI; muIn; muOut; lowC; branchJ; xchgL)
-  open G U ncty using (KG; KGN; lowC-g; muIn-g)
+  open Md U ncty using (Mode; lowM; lowM-g; okM)
+  open Lowering U ncty using (seqI; muIn; muOut; branchJ; xchgL)
+  open G U ncty using (KGN; muIn-g)
   open Rel {FS} U wordOf using (W; At; cellPtr)
   open VRelW {FS} U wordOf using (VV; vone; vinl; vinr; vv-len; place; vmuC; vnil; vcons; LiveB)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; set; sets; Mem; mem; module Mem; withI)
@@ -132,9 +133,9 @@ module XKN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- ★ the four cases (old nil/cons × new nil/cons) and their dispatch, over XC's helpers (split off for the time cap)
   module XCN {G : LF} {Es S U′} {c : Codeᴵ (Es ∣ μt (Kone ⊕f G) ∷ LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ∷ S) U′} {r : Ret U′ T₀}
             {es : Slots Es} {os : Stk S} {i : Id} {n : ℕ} {σ : VState} {θ : Id → ℕ} {F : St} {h : (Id → ℕ)}
-            (ρ : Root F) (en : All (λ _ → Nm) Es) (np nl : Nm) (nr : All (λ _ → Nm) S) (ec : CIn c) {kk : Kont U′} (kg : KG kk) (σL : St)
-            (fi : Fin σL (proj₂ (xchgL lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) np nl (λ p′ old σ₂ → lowC (en ∥ₙ (p′ ∷ old ∷ nr)) c ec kk σ₂) σL)) F)
-            (hc : VState.code σ ≡ proj₁ (xchgL lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) np nl (λ p′ old σ₂ → lowC (en ∥ₙ (p′ ∷ old ∷ nr)) c ec kk σ₂) σL))
+            (ρ : Root F) (en : All (λ _ → Nm) Es) (np nl : Nm) (nr : All (λ _ → Nm) S) (ec : CIn c) (kk : Mode U′) (ok : okM kk c ≡ true) (σL : St)
+            (fi : Fin σL (proj₂ (xchgL lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) np nl (λ p′ old σ₂ → lowM (en ∥ₙ (p′ ∷ old ∷ nr)) c ec kk σ₂) σL)) F)
+            (hc : VState.code σ ≡ proj₁ (xchgL lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) np nl (λ p′ old σ₂ → lowM (en ∥ₙ (p′ ∷ old ∷ nr)) c ec kk σ₂) σL))
             (hb : VState.blocks σ ≡ St.blks F) (hf : VState.frame σ ≡ fr (rootFun ρ))
             (pe : EnvN (rdOf θ σ) (VState.env σ) en es) (pr : StkN (rdOf θ σ) (VState.env σ) nr os)
             (be : BelowA (St.fresh σL) en) (bp : Below (St.fresh σL) np) (bl : Below (St.fresh σL) nl) (br : BelowA (St.fresh σL) nr)
@@ -142,7 +143,7 @@ module XKN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             (inj : Inj θ h) (fok : FrameOK σ)
             (GE : AllE (Good i h) es) (GS : AllS (Good i h) os) (GR : AllR (Good i h) r)
             (FH : Fresh θ (AllocState.next-heap-ref (Mem.alloc (VState.vmem σ))) h) (hi : 1 ≤ h i) where
-    open XC {G = G} {Es} {S} {U′} {c} {r} {es} {os} {i} {n} {σ} {θ} {F} {h} ρ en np nl nr ec {kk} kg σL fi hc hb hf pe pr be bp bl br kr ru inj fok GE GS GR FH hi
+    open XC {G = G} {Es} {S} {U′} {c} {r} {es} {os} {i} {n} {σ} {θ} {F} {h} ρ en np nl nr ec kk ok σL fi hc hb hf pe pr be bp bl br kr ru inj fok GE GS GR FH hi
 
     ------------------------------------------------------------------
     -- the old node null: its head (the old layer the tag 0), a build of the new node, the join

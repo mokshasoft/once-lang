@@ -50,8 +50,8 @@ module TC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- ★ a lowered case: the branch
   case-tr : ∀ {Es A B S U′} {c₁ : Codeᴵ (Es ∣ A ∷ S) U′} {c₂ : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀} {m n σ}
           → (V : VRelated (case c₁ c₂) r m n σ) → LowPt (VRelated.v-pt V) → Tr 1 σ
-  case-tr {σ = σ} record { v-pt = vp-low {F} ρ L ; v-here = (hc , _) } low =
-    tr-1 (λ _ → res-code σ (trans hc (CaseAt.at (caseAt F L))) tt)
+  case-tr {σ = σ} record { v-pt = vp-low {F} ρ L ; v-here = (hc , _) } (low k) =
+    tr-1 (λ _ → res-code σ (trans hc (CaseAt.at (caseAt F L k))) tt)
 
   -- ★ an environment case: the branch
   ecase-tr : ∀ {E₁ E₂ Es S U′} {c₁ : Codeᴵ (E₁ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U′} {c₂ : Codeᴵ (E₂ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U′}

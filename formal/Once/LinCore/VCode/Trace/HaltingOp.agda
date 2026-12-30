@@ -125,12 +125,12 @@ module HT {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           → (∀ fs → LocState.ev-log (floc fs) ≡ logOf σ → OpHalt s x E fs)
           → Tr 1 σ
   halt-tr {ds′ = ds′} {s = s} {k = k} {r} {es} {os} {x} {E} {n} {σ}
-    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk kg σL fi)
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , (be , (bv , bo))) ; v-kr = kr ; v-run = ru } fit fok C =
     go (cmpOf s) refl
     where
       c   = St.fresh σL
-      Nx  = nextAt F L (tt , plain-uf refl L)
+      Nx  = nextAt F L (tt , plain-uf refl refl L)
       cK  = codeOf F (Next.L′ Nx)
       e   = VState.env σ
       m   = VState.vmem σ

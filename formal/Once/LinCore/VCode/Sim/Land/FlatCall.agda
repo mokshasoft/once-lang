@@ -60,7 +60,7 @@ open import Once.LinCore.VCode.Sim.TopOperandOwned fmt ans bw using (Inj)
 open import Once.LinCore.VCode.Arm.Monoid.Step fmt ans bw using (uncons; uc; clen)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (FlatK; fcopy; ffree; flatK?; _∥ₙ_; module Lowering)
-open import Once.LinCore.VCode.Lowering.PointLowering fmt bw using (module At)
+open import Once.LinCore.VCode.Lowering.PointLowering fmt bw using (module At; module Md)
 open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw using (Fin)
 open import Once.LinCore.Lower fmt bw using (idx)
 import Once.LinCore.VCode.Sim.Relation
@@ -110,7 +110,8 @@ module LF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open In U using (CIn)
   open Lowering U ncty using (callJ; callN; lowC)
-  open At U ncty using (vlow; callJNext; callNNext; module Next)
+  open At U ncty using (vlow; callJNext; callNNext; module Next; plainAt; plainCode; plainFin; plainOk)
+  open Md U ncty using (lowM)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; T₀; vp-low)
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open L Pv using (Land; land)
@@ -150,13 +151,14 @@ module LF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → InvI (es ∥ a ∷ˢ os) r n h → CIn (call (kcopy A) ⨾ k) → BaseR (call (kcopy A) ⨾ k) r (es ∥ a ∷ˢ os) n σ k₀
             → Land (StepI.i-call {κ = kcopy A} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
   land-copy {A = A} {k = k} {r = r} {es = es} {a = mone} {os = os} {n = n} {σ = σ} {h = h} {k₀ = k₀} w e inv C
-    (base record { v-θ = θ ; v-pt = vp-low {F} ρ (vlow ((nE ∷ nEs) ∥ₙ (nV ∷ nOs)) (p , ec) kk kg σL fi)
+    (base record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nE ∷ nEs) ∥ₙ (nV ∷ nOs)) (p , ec) kk ok σL fi)
                  ; v-here = (hc , hb , hf , (pe , (_ , pOs)) , ((bE , bEs) , (_ , bOs)))
                  ; v-kr = kr ; v-run = ru }
           (_ , hfk) inj hfr fok) =
     land 0 (loops (Rest.path R) + 0) (Rest.path R) (Rest.nio R) (base V′ hfk inj′ hfr fok) refl
          (sym (++-identityʳ _)) (subst (λ z → z + 0 ≤ _) (sym (Rest.zl R)) z≤n) (tr-0 {σ})
     where
+      pp = plainAt F L refl refl refl
       v = see es
       P : OutI (call (kcopy A) ⨾ k) r (es ∥ mone ∷ˢ os) n [] k r (es ∥ v ∷ˢ os) n 0
       P = subst (λ q → OutI (call (kcopy A) ⨾ k) r (es ∥ mone ∷ˢ os) n (proj₂ (proj₂ q)) k r (es ∥ proj₁ q ∷ˢ os) (proj₁ (proj₂ q)) 0)
@@ -164,14 +166,14 @@ module LF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       R = path-of C (hf-nh hfk) (OutI.steps P) (trans (ios-weave (OutI.woven P)) (ios-erase [])) (OutI.lp P)
                   (StepI.i-call {κ = kcopy A} {k = k} {r = r} {es = es} {a = mone} {os = os} {n = n})
       nm = (nE ∷ nEs) ∥ₙ (nV ∷ nOs)
-      K = λ nm′ σ′ → lowC nm′ k ec kk σ′
+      K = λ nm′ σ′ → lowM nm′ k ec kk σ′
       fi′ : Fin σL (proj₂ (callJ nm (kcopy A) (idx p) K σL (just (fcopy w)))) F
-      fi′ = subst (λ q → Fin σL (proj₂ (callJ nm (kcopy A) (idx p) K σL q)) F) e fi
-      L′ = Next.L′ (callJNext F nm (kcopy A) (idx p) ec kg σL (just (fcopy w)) tt fi′)
+      fi′ = subst (λ q → Fin σL (proj₂ (callJ nm (kcopy A) (idx p) K σL q)) F) e (plainFin F L pp)
+      L′ = Next.L′ (callJNext F nm (kcopy A) (idx p) ec kk (plainOk F L pp) σL (just (fcopy w)) tt fi′)
       V′ : VRelated k r (es ∥ v ∷ˢ os) n σ
       V′ = record
         { v-θ = θ ; v-pt = vp-low ρ L′
-        ; v-here = trans hc (cong (λ q → proj₁ (callJ nm (kcopy A) (idx p) K σL q)) e) , hb , hf
+        ; v-here = trans hc (trans (plainCode F L pp) (cong (λ q → proj₁ (callJ nm (kcopy A) (idx p) K σL q)) e)) , hb , hf
                  , (pe , (envN-see nE nEs es pe , pOs)) , ((bE , bEs) , (bE , bOs))
         ; v-kr = kr ; v-run = ru }
       inj′ : ∀ {h′} → InvH (es ∥ v ∷ˢ os) r n h′ → Inj θ h′
@@ -187,26 +189,27 @@ module LF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → InvI (es ∥ a ∷ˢ os) r n h → CIn (call (kfree A) ⨾ k) → BaseR (call (kfree A) ⨾ k) r (es ∥ a ∷ˢ os) n σ k₀
             → Land (StepI.i-call {κ = kfree A} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
   land-free {A = A} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n} {σ = σ} {h = h} {k₀ = k₀} w e inv C
-    (base record { v-θ = θ ; v-pt = vp-low {F} ρ (vlow (en ∥ₙ (nV ∷ nOs)) (p , ec) kk kg σL fi)
+    (base record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (nV ∷ nOs)) (p , ec) kk ok σL fi)
                  ; v-here = (hc , hb , hf , (pe , (_ , pOs)) , (be , (_ , bOs)))
                  ; v-kr = kr ; v-run = ru }
           (_ , hfk) inj hfr fok) =
     land 0 (loops (Rest.path R) + 0) (Rest.path R) (Rest.nio R) (base V′ hfk inj′ hfr fok) refl
          (sym (++-identityʳ _)) (subst (λ z → z + 0 ≤ _) (sym (Rest.zl R)) z≤n) (tr-0 {σ})
     where
+      pp = plainAt F L refl refl refl
       P = freeS a os {k = k} {r = r} n
       R = path-of C (hf-nh hfk) (OutI.steps P)
                   (trans (ios-weave (OutI.woven P)) (trans (ios-erase (freeAll a)) (ios-freeAll a))) (OutI.lp P)
                   (StepI.i-call {κ = kfree A} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n})
       nm = en ∥ₙ (nV ∷ nOs)
-      K = λ nm′ σ′ → lowC nm′ k ec kk σ′
+      K = λ nm′ σ′ → lowM nm′ k ec kk σ′
       fi′ : Fin σL (proj₂ (callN nm (kfree A) (idx p) K σL (just (ffree w)))) F
-      fi′ = subst (λ q → Fin σL (proj₂ (callN nm (kfree A) (idx p) K σL q)) F) e fi
-      L′ = Next.L′ (callNNext F nm (kfree A) (idx p) ec kg σL (just (ffree w)) tt fi′)
+      fi′ = subst (λ q → Fin σL (proj₂ (callN nm (kfree A) (idx p) K σL q)) F) e (plainFin F L pp)
+      L′ = Next.L′ (callNNext F nm (kfree A) (idx p) ec kk (plainOk F L pp) σL (just (ffree w)) tt fi′)
       V′ : VRelated k r (es ∥ mone ∷ˢ os) n σ
       V′ = record
         { v-θ = θ ; v-pt = vp-low ρ L′
-        ; v-here = trans hc (cong (λ q → proj₁ (callN nm (kfree A) (idx p) K σL q)) e) , hb , hf
+        ; v-here = trans hc (trans (plainCode F L pp) (cong (λ q → proj₁ (callN nm (kfree A) (idx p) K σL q)) e)) , hb , hf
                  , (pe , (([] , refl , vone) , pOs)) , (be , ([] , bOs))
         ; v-kr = kr ; v-run = ru }
       inj′ : ∀ {h′} → InvH (es ∥ mone ∷ˢ os) r n h′ → Inj θ h′

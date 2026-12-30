@@ -114,6 +114,12 @@ module CT {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           → Tr (suc N) (vstate fb bl (vcallc x w as rs ⨾ c) e m st)
   tr-cell fb bl c st e m x w as rs {N} eq ok t = tr-step (λ _ → ok) (subst (Tr N) (sym eq) t)
 
+  -- (plan 0.159, ana Part B, B2) …at a code equal to it (a point's code, read through its walk: `At.Next.at`)
+  tr-cellAt : ∀ fb bl c st (e : Env) m x w as rs {N σ₁ cd} → cd ≡ vcallc x w as rs ⨾ c
+            → stepS P (vstate fb bl cd e m st) ≡ σ₁ → CallOK e m x w as rs → Tr N σ₁
+            → Tr (suc N) (vstate fb bl cd e m st)
+  tr-cellAt fb bl c st e m x w as rs refl eq ok t = tr-cell fb bl c st e m x w as rs eq ok t
+
   ----------------------------------------------------------------------
   -- 3. ★ CallOK from the cell call's premises
   ----------------------------------------------------------------------

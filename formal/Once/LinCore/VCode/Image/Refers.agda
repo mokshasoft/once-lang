@@ -62,6 +62,7 @@ open import Once.LinCore.Lower fmt bw using (nameOf; nameA; tl; idx; lentW; cmpO
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave;
   vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc; vpush; vpop; vpushz; vkeep; vtake; vgive; vbump; vbumpt; vfits; vroom; vcallt)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
+open import Once.LinCore.VCode.Compile.While fmt bw using (FinS; finS; fin-l; fin-r; fin-o)
 open import Once.LinCore.Core.BoolSwap fmt using (sw; nsw; swapV)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAddSem)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (g-head; g-lit)

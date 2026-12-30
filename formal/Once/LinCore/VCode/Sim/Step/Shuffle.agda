@@ -14,7 +14,7 @@ open import Data.Nat.Base using (ℕ)
 open import Data.List.Base using (List; _∷_)
 open import Data.Product.Base using (_,_; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
-open import Data.Bool.Base using (Bool; true; false)
+open import Data.Bool.Base using (Bool; true; false; not)
 open import Data.Empty using (⊥)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Relation.Binary.PropositionalEquality using (refl; trans)
@@ -51,14 +51,34 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
   open At U ncty using (VLow; vlow; module VLow; Next; module Next; nextAt; StraightL; codeOf)
   open Lowering U ncty using (seqI; siteOn?)
+  open Md U ncty using (mK; mT₁; mT₂; mArm; plainB)
 
   -- ★ a plumbing shuffle is straight, but at an `unpair` the accumulator site (plan 0.159 arm 3, foldl) is decided on
   -- the point's evidence: off, straight; on, the entry's landing (`VCode.Sim.Base.Assembly`)
   StraightV : ∀ {sh sh′ U′} {i : Insᴵ sh sh′} {k : Codeᴵ sh′ U′} {r : Ret U′ T₀} {m n σ} → VRelated (i ⨾ k) r m n σ → Set
   StraightV record { v-pt = vp-low {F} ρ L } = StraightL F L
 
+  -- (B2) a site is the function's walk's: a while's walks lower an `unpair` as itself
   SiteOnV : ∀ {Es A B S U′} {k : Codeᴵ (Es ∣ A ∷ B ∷ S) U′} {r : Ret U′ T₀} {m n σ} → VRelated (unpair ⨾ k) r m n σ → Set
-  SiteOnV {k = k} record { v-pt = vp-low ρ L } = siteOn? k (proj₂ (VLow.ev L)) ≡ true
+  SiteOnV {k = k} record { v-pt = vp-low ρ (vlow _ (_ , ec) (mK _ _) _ _ _) } = siteOn? k ec ≡ true
+  SiteOnV record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) _ _ _) }      = ⊥
+  SiteOnV record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _) _ _ _) }            = ⊥
+  SiteOnV record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) _ _ _) } = ⊥
+
+  not-f : ∀ b → not b ≡ false → b ≡ true
+  not-f true _ = refl
+  not-f false ()
+
+  -- the point's instruction lowered as itself, in its walk
+  PlainV : ∀ {sh sh′ U′} {i : Insᴵ sh sh′} {k : Codeᴵ sh′ U′} {r : Ret U′ T₀} {m n σ} → VRelated (i ⨾ k) r m n σ → Bool
+  PlainV {i = i} {k = k} record { v-pt = vp-low ρ L } = plainB (VLow.m L) i k (proj₂ (VLow.ev L))
+
+  site-on : ∀ {Es A B S U′} {k : Codeᴵ (Es ∣ A ∷ B ∷ S) U′} {r : Ret U′ T₀} {m n σ} (V : VRelated (unpair ⨾ k) r m n σ)
+          → PlainV V ≡ false → SiteOnV V
+  site-on {k = k} record { v-pt = vp-low ρ (vlow _ (_ , ec) (mK _ _) _ _ _) } e = not-f (siteOn? k ec) e
+  site-on record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) _ _ _) } ()
+  site-on record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _) _ _ _) } ()
+  site-on record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) _ _ _) } ()
 
   data SiteAt : ∀ {sh sh′ U′} {i : Insᴵ sh sh′} {k : Codeᴵ sh′ U′} {r : Ret U′ T₀} {m m′ n t σ} → Shuffle i m m′ t
               → VRelated (i ⨾ k) r m n σ → Set where
@@ -66,14 +86,15 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 {s : Shuffle (unpair {Es = Es} {A = A} {B = B} {S = S}) m m′ t} {V : VRelated (unpair ⨾ k) r m n σ}
             → SiteOnV V → SiteAt s V
 
-  bsplit : ∀ {P Q : Set} (b : Bool) → (b ≡ false → P) → (b ≡ true → Q) → P ⊎ Q
-  bsplit false p q = inj₁ (p refl)
-  bsplit true  p q = inj₂ (q refl)
+  bsplitT : ∀ {P Q : Set} (b : Bool) → (b ≡ true → P) → (b ≡ false → Q) → P ⊎ Q
+  bsplitT true  p q = inj₁ (p refl)
+  bsplitT false p q = inj₂ (q refl)
 
   shuffle-straight : ∀ {sh sh′ U′} {i : Insᴵ sh sh′} {k : Codeᴵ sh′ U′} {r : Ret U′ T₀} {m m′ n t σ} (s : Shuffle i m m′ t)
                    → Once.LinCore.VCode.Sim.ShuffleRenaming.Plumb fmt ans bw i → (V : VRelated (i ⨾ k) r m n σ)
                    → StraightV V ⊎ SiteAt s V
-  shuffle-straight {k = k} sh-unpair _ record { v-pt = vp-low ρ L } = bsplit (siteOn? k (proj₂ (VLow.ev L))) (λ e → e) site-up
+  shuffle-straight {k = k} sh-unpair _ V@(record { v-pt = vp-low ρ L }) =
+    bsplitT (PlainV V) (λ e → e) (λ e → site-up (site-on V e))
   shuffle-straight sh-pair       _ record { v-pt = vp-low ρ L } = inj₁ tt
   shuffle-straight sh-swap       _ record { v-pt = vp-low ρ L } = inj₁ tt
   shuffle-straight sh-unit       _ record { v-pt = vp-low ρ L } = inj₁ tt

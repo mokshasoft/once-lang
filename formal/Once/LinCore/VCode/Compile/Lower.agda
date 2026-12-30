@@ -60,6 +60,7 @@ import Once.LinCore.VCode.Compile.InPlace
 import Once.LinCore.VCode.Compile.ListBack
 import Once.LinCore.VCode.Compile.Simplify
 import Once.LinCore.VCode.Compile.While
+open Once.LinCore.VCode.Compile.While fmt bw using (FinS; fin-l; fin-r; fin-o; finS; popsOK; roundOK)
 import Once.LinCore.VCode.Compile.Sink
 open import Once.LinCore.CoreOpt.Silent fmt using (silent)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (wordsOnly)
@@ -788,37 +789,12 @@ module Lowering (U : Univ)
   whileK {X = X} {Y = Y} l₁ l₂ nT σ′ =
     brt (hd (topO nT)) l₁ (flatN (withTop {B = X} nT (payload X (topO nT)))) l₂ (flatN (withTop {B = Y} nT (payload Y (topO nT)))) , σ′
 
-  -- an arm's last injection, else any instruction
-  data FinS : ∀ {sh sh′} → Insᴵ sh sh′ → Set where
-    fin-l : ∀ {Γ} {ds : Defs Γ} {Es L R S} → FinS (prim ds {Es = Es} {S = S} (linl {A = L} {B = R}))
-    fin-r : ∀ {Γ} {ds : Defs Γ} {Es L R S} → FinS (prim ds {Es = Es} {S = S} (linr {A = L} {B = R}))
-    fin-o : ∀ {sh sh′} {i : Insᴵ sh sh′} → FinS i
-
-  finS : ∀ {sh sh′} (i : Insᴵ sh sh′) → FinS i
-  finS (prim ds linl) = fin-l
-  finS (prim ds linr) = fin-r
-  {-# CATCHALL #-}
-  finS i = fin-o
-
   isPops : ∀ {Es O T} → Codeᴵ (Es ∣ O) T → Bool
-  isPops c = isPV (Once.LinCore.VCode.Compile.While.popsV fmt bw c)
-    where
-      isPV : ∀ {Es O T} {c : Codeᴵ (Es ∣ O) T} → Once.LinCore.VCode.Compile.While.PopsV fmt bw c → Bool
-      isPV (Once.LinCore.VCode.Compile.While.pv _) = true
-      isPV Once.LinCore.VCode.Compile.While.pvn    = false
+  isPops c = popsOK (Once.LinCore.VCode.Compile.While.popsV fmt bw c)
 
   -- a round lowered as a while: a test prefix, then a case whose arms each end in an injection (then pops)
   canWhile : ∀ {sh T} → Codeᴵ sh T → Bool
-  canWhile c = rOK (Once.LinCore.VCode.Compile.While.roundV fmt bw c)
-    where
-      aOK : ∀ {sh T} {c : Codeᴵ sh T} → Once.LinCore.VCode.Compile.While.ArmV fmt bw c → Bool
-      aOK (Once.LinCore.VCode.Compile.While.aout _ _)   = true
-      aOK (Once.LinCore.VCode.Compile.While.around _ _) = true
-      aOK Once.LinCore.VCode.Compile.While.ano          = false
-      rOK : ∀ {sh T} {c : Codeᴵ sh T} → Once.LinCore.VCode.Compile.While.RoundV fmt bw c → Bool
-      rOK (Once.LinCore.VCode.Compile.While.rnd _ c₁ c₂) =
-        aOK (Once.LinCore.VCode.Compile.While.armV fmt bw c₁) Data.Bool.∧ aOK (Once.LinCore.VCode.Compile.While.armV fmt bw c₂)
-      rOK Once.LinCore.VCode.Compile.While.rno = false
+  canWhile c = roundOK (Once.LinCore.VCode.Compile.While.roundV fmt bw c)
 
   -- the arms out of a while's loop: one goes on into its `k` itself; else each to the exit block, `k` there
   outsC : ∀ {sh T} → Codeᴵ sh T → ℕ

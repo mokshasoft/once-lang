@@ -26,7 +26,7 @@ import Data.List.Relation.Unary.All
 open import Data.Maybe.Base using (Maybe; just)
 open import Data.Product.Base using (_,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
-open import Data.Bool.Base using (false)
+open import Data.Bool.Base using (true; false)
 open import Data.Unit.Base using (tt)
 open import Function.Base using (case_of_)
 open import Relation.Nullary.Negation.Core using (¬_)
@@ -109,8 +109,9 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open In U using (CIn)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
   open At U ncty using (VLow; vlow; module VLow; codeOf)
-  open Lowering U ncty using (lowC)
-  open G U ncty using (KG)
+  open Md U ncty using (Mode; lowM; lowM-g; okM)
+
+
   open Rel {FS} U wordOf using (W; At; cellPtr)
   open VRelW {FS} U wordOf using (VV)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; Mem; mem; module Mem)
@@ -214,8 +215,8 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           → ios t₀ ≡ [] → ios mt ≡ [] → isLoop stI ≡ 0 → loops path ≡ 0
           → (∀ {h′} → InvH (vw t es′ ∥ v ∷ˢ os) r nv h′ → ∀ i → h′ i ≤ play tr h i)
           → (ρ : Root F)
-          → (na : Nm) (en : All (λ _ → Nm) Es) (o : Nm) (ns₀ : All (λ _ → Nm) S) (ec : CIn k) {K : Kont U′} (kg : KG K)
-          → (cL x : ℕ) (σX : St) (finX : Fin σX (proj₂ (lowC ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) k ec K σX)) F)
+          → (na : Nm) (en : All (λ _ → Nm) Es) (o : Nm) (ns₀ : All (λ _ → Nm) S) (ec : CIn k) (K : Mode U′) (ok : okM K k ≡ true)
+          → (cL x : ℕ) (σX : St) (finX : Fin σX (proj₂ (lowM ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) k ec K σX)) F)
           → cL ≤ St.fresh σX → x < St.fresh σX
           → VState.blocks σ ≡ St.blks F → VState.frame σ ≡ fr (rootFun ρ)
           → (cfg : CfgN (rdOf θ σ) (VState.env σ) ((na ∷ en) ∥ₙ (o ∷ ns₀)) (vw t es′ ∥ mone ∷ˢ os))
@@ -223,10 +224,10 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           → KR (rdOf θ σ) (F , ρ) K r (VState.stack σ)
           → InvI (vw t es′ ∥ mone ∷ˢ os) r n h → Inj θ h → FrameOK σ
           → HFree k → HFreeR r
-          → End σ θ h v tr cL x (proj₁ (lowC ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) k ec K σX))
+          → End σ θ h v tr cL x (proj₁ (lowM ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) k ec K σX))
           → Land stI σ k₀
   rebuildBy {G} {Es} {k = k} {r} {t} {es′} {os} {n} {h} {σ} {F} {θ} {k₀} {t₀ = t₀} {v = v} {tr} {nv} stI path io₀ nio il lz hfin
-          ρ na en o ns₀ ec {K} kg cL x σX finX cX≤ xlt hb hf cfg bn be bo kr inv inj fok hfk hfr E =
+          ρ na en o ns₀ ec K ok cL x σX finX cX≤ xlt hb hf cfg bn be bo kr inv inj fok hfk hfr E =
     case moved (End.eq E) WR of λ where
       (W′ , θW′) →
         land (End.N E) (loops path + k₀) path nio
@@ -262,10 +263,10 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (End.wrt E)
       fm = End.fm E
       gr = End.gr E
-      cX = proj₁ (lowC ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) k ec K σX)
+      cX = proj₁ (lowM ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) k ec K σX)
       σ′ = vstate (VState.frame σ) (VState.blocks σ) cX e′ m′ (VState.stack σ)
       L′ : VLow F k
-      L′ = vlow ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) ec K kg σX finX
+      L′ = vlow ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) ec K ok σX finX
       kp = End.keep E
       pe₀ = proj₁ cfg
       po₀ = proj₂ (proj₂ cfg)
@@ -299,8 +300,8 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   rebuild : ∀ {G Es S U′} {l : LoopL (Kone ⊕f G)} {k : Codeᴵ (μt (Kone ⊕f G) ∷ Es ∣ μt (Kone ⊕f G) ∷ S) U′} {r : Ret U′ T₀}
               {t : MV (μt (Kone ⊕f G))} {es′ : Slots Es} {os : Stk S} {n h} {σ : VState} {F} {θ} {k₀}
           → (q : copyPick (Kone ⊕f G) ≡ just l) (ρ : Root F)
-          → (na : Nm) (en : All (λ _ → Nm) Es) (o : Nm) (ns₀ : All (λ _ → Nm) S) (ec : CIn k) {K : Kont U′} (kg : KG K)
-          → (cL x : ℕ) (σX : St) (finX : Fin σX (proj₂ (lowC ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) k ec K σX)) F)
+          → (na : Nm) (en : All (λ _ → Nm) Es) (o : Nm) (ns₀ : All (λ _ → Nm) S) (ec : CIn k) (K : Mode U′) (ok : okM K k ≡ true)
+          → (cL x : ℕ) (σX : St) (finX : Fin σX (proj₂ (lowM ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) k ec K σX)) F)
           → cL ≤ St.fresh σX → x < St.fresh σX
           → VState.blocks σ ≡ St.blks F → VState.frame σ ≡ fr (rootFun ρ)
           → (cfg : CfgN (rdOf θ σ) (VState.env σ) ((na ∷ en) ∥ₙ (o ∷ ns₀)) (vw t es′ ∥ mone ∷ˢ os))
@@ -308,11 +309,11 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           → KR (rdOf θ σ) (F , ρ) K r (VState.stack σ)
           → InvI (vw t es′ ∥ mone ∷ˢ os) r n h → Inj θ h → FrameOK σ
           → HFree k → HFreeR r
-          → End σ θ h (proj₁ (copy t n)) (proj₂ (proj₂ (copy t n))) cL x (proj₁ (lowC ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) k ec K σX))
+          → End σ θ h (proj₁ (copy t n)) (proj₂ (proj₂ (copy t n))) cL x (proj₁ (lowM ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) k ec K σX))
           → Land (StepI.i-lcopy {k = k} {r = r} {es = vw t es′} {os = os} {n = n} q) σ k₀
-  rebuild {k = k} {r} {t} {es′} {os} {n} {h} q ρ na en o ns₀ ec kg cL x σX finX cX≤ xlt hb hf cfg bn be bo kr inv inj fok hfk hfr E =
+  rebuild {k = k} {r} {t} {es′} {os} {n} {h} q ρ na en o ns₀ ec K ok cL x σX finX cX≤ xlt hb hf cfg bn be bo kr inv inj fok hfk hfr E =
     rebuildBy stp done (ios-copy t n) refl refl refl
       (λ inv′ i → ≤-reflexive (invH-unique inv′ (proj₂ (inv-stepH stp (InvI.i-h inv))) i))
-      ρ na en o ns₀ ec kg cL x σX finX cX≤ xlt hb hf cfg bn be bo kr inv inj fok hfk hfr E
+      ρ na en o ns₀ ec K ok cL x σX finX cX≤ xlt hb hf cfg bn be bo kr inv inj fok hfk hfr E
     where
       stp = StepI.i-lcopy {k = k} {r = r} {es = vw t es′} {os = os} {n = n} q

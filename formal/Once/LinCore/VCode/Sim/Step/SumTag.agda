@@ -121,7 +121,7 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                × Σ (VRelated k r (es ∥ minl {B = B} a ∷ˢ os) n σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
                × logOf σ′ ≡ logOf σ × FrameKeep σ σ′ × Tr N σ
   step-inl {A = A} {B} {k = k} {r} {es} {os} {a} {n} {σ}
-    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk kg σL fi)
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , (be , (bv , bo))) ; v-kr = kr ; v-run = ru } uf =
     1 , σ′ , EQ , (rel′ , refl) , refl , fk refl refl refl refl refl (λ _ _ → refl)
       , tr-seq (vtag c 0 ∷ []) cK σ (trans hc (Next.at Nx)) (tt , tt)
@@ -172,7 +172,7 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                × Σ (VRelated k r (es ∥ minr {A = A} a ∷ˢ os) n σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
                × logOf σ′ ≡ logOf σ × FrameKeep σ σ′ × Tr N σ
   step-inr {A = A} {B} {k = k} {r} {es} {os} {a} {n} {σ}
-    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk kg σL fi)
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , (be , (bv , bo))) ; v-kr = kr ; v-run = ru } uf =
     1 , σ′ , EQ , (rel′ , refl) , refl , fk refl refl refl refl refl (λ _ _ → refl)
       , tr-seq (vtag c 1 ∷ []) cK σ (trans hc (Next.at Nx)) (tt , tt)
@@ -223,13 +223,13 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                × Σ (VRelated k r (es ∥ mbase (lit lv) ∷ˢ os) n σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
                × logOf σ′ ≡ logOf σ × FrameKeep σ σ′ × Tr N σ
   step-lit {lv = lv} {k = k} {r} {es} {os} {n = n} {σ} lok
-    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk kg σL fi)
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , (be , (bv , bo))) ; v-kr = kr ; v-run = ru } =
     1 , σ′ , EQ , (rel′ , refl) , refl , fk refl refl refl refl refl (λ _ _ → refl)
       , tr-seq (vlit c lv ∷ []) cK σ (trans hc (Next.at Nx)) (tt , tt)
     where
       c   = St.fresh σL
-      Nx  = nextAt F L (tt , plain-uf refl L)
+      Nx  = nextAt F L (tt , plain-uf refl refl L)
       L′  = Next.L′ Nx
       cK  = codeOf F L′
       e   = VState.env σ

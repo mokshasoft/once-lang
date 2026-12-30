@@ -47,6 +47,7 @@ import Data.Bool
 import Data.Bool.ListAction
 import Once.LinCore.VCode.Compile.While
 open import Once.LinCore.VCode.Compile.Lower fmt bw
+open import Once.LinCore.VCode.Compile.While fmt bw using (FinS; finS; fin-l; fin-r; fin-o)
 open import Once.LinCore.Lower fmt bw using (nameOf; nameA; idx; cmpOf)
 
 ------------------------------------------------------------------------

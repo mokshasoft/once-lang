@@ -106,8 +106,9 @@ module XK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open In U using (CIn)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
   open At U ncty using (VLow; vlow; module VLow; codeOf; JoinAt; module JoinAt; joinAt; bjJ; outZ; outNZ)
-  open Lowering U ncty using (seqI; muIn; muOut; lowC; branchJ; xchgL)
-  open G U ncty using (KG; KGN; lowC-g; muIn-g)
+  open Md U ncty using (Mode; lowM; lowM-g; okM)
+  open Lowering U ncty using (seqI; muIn; muOut; branchJ; xchgL)
+  open G U ncty using (KGN; muIn-g)
   open Rel {FS} U wordOf using (W; At; cellPtr)
   open VRelW {FS} U wordOf using (VV; vone; vinl; vinr; vv-len; place; vmuC; vnil; vcons; LiveB)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; set; sets; Mem; mem; module Mem; withI)
@@ -210,7 +211,7 @@ module XK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     stkT : ∀ {e S} (ns : All (λ _ → Nm) S) (os : Stk S) → AllS (Good i h) os → StkN (θ , H , al) e ns os → StkN (θ′ , H₂ , al₃) e ns os
     stkT ns os G po = stkN-frame fm2 ns os (allS-map O2 os G) (stkN-grow gr ns os (allS-map AG os G) (stkN-frame fm1 ns os (allS-map O1 os G) po))
 
-    krT : ∀ {Fρ U′} {κ : Kont U′} {r : Ret U′ T₀} {sk} → AllR (Good i h) r → KR (θ , H , al) Fρ κ r sk → KR (θ′ , H₂ , al₃) Fρ κ r sk
+    krT : ∀ {Fρ U′} {κ : Mode U′} {r : Ret U′ T₀} {sk} → AllR (Good i h) r → KR (θ , H , al) Fρ κ r sk → KR (θ′ , H₂ , al₃) Fρ κ r sk
     krT {r = r} G kr = kr-frame fm2 (allR-map O2 r G) (kr-grow gr (allR-map AG r G) (kr-frame fm1 (allR-map O1 r G) kr))
 
   -- the placements' conditions
@@ -238,9 +239,9 @@ module XK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   module XC {G : LF} {Es S U′} {c : Codeᴵ (Es ∣ μt (Kone ⊕f G) ∷ LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ∷ S) U′} {r : Ret U′ T₀}
             {es : Slots Es} {os : Stk S} {i : Id} {n : ℕ} {σ : VState} {θ : Id → ℕ} {F : St} {h : (Id → ℕ)}
-            (ρ : Root F) (en : All (λ _ → Nm) Es) (np nl : Nm) (nr : All (λ _ → Nm) S) (ec : CIn c) {kk : Kont U′} (kg : KG kk) (σL : St)
-            (fi : Fin σL (proj₂ (xchgL lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) np nl (λ p′ old σ₂ → lowC (en ∥ₙ (p′ ∷ old ∷ nr)) c ec kk σ₂) σL)) F)
-            (hc : VState.code σ ≡ proj₁ (xchgL lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) np nl (λ p′ old σ₂ → lowC (en ∥ₙ (p′ ∷ old ∷ nr)) c ec kk σ₂) σL))
+            (ρ : Root F) (en : All (λ _ → Nm) Es) (np nl : Nm) (nr : All (λ _ → Nm) S) (ec : CIn c) (kk : Mode U′) (ok : okM kk c ≡ true) (σL : St)
+            (fi : Fin σL (proj₂ (xchgL lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) np nl (λ p′ old σ₂ → lowM (en ∥ₙ (p′ ∷ old ∷ nr)) c ec kk σ₂) σL)) F)
+            (hc : VState.code σ ≡ proj₁ (xchgL lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) np nl (λ p′ old σ₂ → lowM (en ∥ₙ (p′ ∷ old ∷ nr)) c ec kk σ₂) σL))
             (hb : VState.blocks σ ≡ St.blks F) (hf : VState.frame σ ≡ fr (rootFun ρ))
             (pe : EnvN (rdOf θ σ) (VState.env σ) en es) (pr : StkN (rdOf θ σ) (VState.env σ) nr os)
             (be : BelowA (St.fresh σL) en) (bp : Below (St.fresh σL) np) (bl : Below (St.fresh σL) nl) (br : BelowA (St.fresh σL) nr)
@@ -268,10 +269,10 @@ module XK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
     -- the exchange's continuation (what follows, on the new node's and the old layer's names), its runs
     kX : Nm → Nm → St → VCode ℕ × St
-    kX p′ old σ₂ = lowC (en ∥ₙ (p′ ∷ old ∷ nr)) c ec kk σ₂
+    kX p′ old σ₂ = lowM (en ∥ₙ (p′ ∷ old ∷ nr)) c ec kk σ₂
 
     kXg : ∀ a b σ′ → Grows σ′ (proj₂ (kX a b σ′))
-    kXg a b σ′ = lowC-g (en ∥ₙ (a ∷ b ∷ nr)) c ec kg σ′
+    kXg a b σ′ = lowM-g (en ∥ₙ (a ∷ b ∷ nr)) c ec kk σ′
 
     module X = XS {F} w′ np nl kX kXg σL fi
 
@@ -313,7 +314,7 @@ module XK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           Wf : VRelated c r (es ∥ mmu i a ∷ˢ v ∷ˢ os) n (vstate frm bl₀ X.cJ e′ mX sk)
           Wf = record
             { v-θ    = θ′
-            ; v-pt   = vp-low ρ (vlow nm′ ec kk kg X.σJ (JoinAt.finJ X.JA))
+            ; v-pt   = vp-low ρ (vlow nm′ ec kk ok X.σJ (JoinAt.finJ X.JA))
             ; v-here = refl , hb , hf , cfgR
                      , ( belowA-up en be cJ≤
                        , ( below-up (Data.List.take 1 X.js) (Data.List.Relation.Unary.All.head bjs ∷ []) (JoinAt.frJ X.JA)

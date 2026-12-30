@@ -96,6 +96,23 @@ popsV (epop ⨾ c)   = consP (popsV c)
 popsV c            = pvn
 
 -- the arm out of the loop (`linl`) or round again (`linr`), at its payload's code `q ▹ popsC pp`
+-- (plan 0.159, ana Part B, B2: moved here from `Lower`) an arm's last injection, else any instruction
+data FinS : ∀ {sh sh′} → Insᴵ sh sh′ → Set where
+  fin-l : ∀ {Γ} {ds : Defs Γ} {Es L R S} → FinS (prim ds {Es = Es} {S = S} (linl {A = L} {B = R}))
+  fin-r : ∀ {Γ} {ds : Defs Γ} {Es L R S} → FinS (prim ds {Es = Es} {S = S} (linr {A = L} {B = R}))
+  fin-o : ∀ {sh sh′} {i : Insᴵ sh sh′} → FinS i
+
+finS : ∀ {sh sh′} (i : Insᴵ sh sh′) → FinS i
+finS (prim ds linl) = fin-l
+finS (prim ds linr) = fin-r
+{-# CATCHALL #-}
+finS i = fin-o
+
+-- the views read as tests (`Lower.isPops`, `Lower.canWhile`)
+popsOK : ∀ {Es O T} {c : Codeᴵ (Es ∣ O) T} → PopsV c → Bool
+popsOK (pv _) = true
+popsOK pvn    = false
+
 data ArmV {sh} : ∀ {T} → Codeᴵ sh T → Set where
   aout  : ∀ {Γ} {ds : Defs Γ} {Es Es′ L R S} (q : Pre sh (Es ∣ L ∷ S)) (pp : Pops Es Es′)
         → ArmV (q ▹ (prim ds (linl {A = L} {B = R}) ⨾ popsC pp))
@@ -114,11 +131,14 @@ mutual
   {-# CATCHALL #-}
   armV c       = ano
 
+  -- (plan 0.159, ana Part B, B2) read through `finS`, the view the lowering's arm walk (`Lower.lowArm`) reads
   armI : ∀ {sh sh′ T} (i : Insᴵ sh sh′) (c : Codeᴵ sh′ T) → ArmV (i ⨾ c)
-  armI (prim ds linl) c = outP c (popsV c) (armV c)
-  armI (prim ds linr) c = roundP c (popsV c) (armV c)
-  {-# CATCHALL #-}
-  armI i c = consA i (armV c)
+  armI i c = armF i c (finS i)
+
+  armF : ∀ {sh sh′ T} (i : Insᴵ sh sh′) (c : Codeᴵ sh′ T) → FinS i → ArmV (i ⨾ c)
+  armF _ c fin-l = outP c (popsV c) (armV c)
+  armF _ c fin-r = roundP c (popsV c) (armV c)
+  armF i c fin-o = consA i (armV c)
 
   -- the injection last but for pops: the arm; else the injection is inside the prefix
   outP : ∀ {Γ} {ds : Defs Γ} {Es L R S T} (c : Codeᴵ (Es ∣ (L ⊕t R) ∷ S) T) → PopsV c → ArmV c
@@ -134,6 +154,17 @@ mutual
 ------------------------------------------------------------------------
 -- what is lowered: the coverage of the pieces
 ------------------------------------------------------------------------
+
+-- a while's arm: an injection last, but for pops
+armOK : ∀ {sh T} {c : Codeᴵ sh T} → ArmV c → Bool
+armOK (aout _ _)   = true
+armOK (around _ _) = true
+armOK ano          = false
+
+-- a round lowered as a while: a test prefix, then a case whose arms each end in an injection (then pops)
+roundOK : ∀ {sh T} {c : Codeᴵ sh T} → RoundV c → Bool
+roundOK (rnd _ c₁ c₂) = armOK (armV c₁) ∧ armOK (armV c₂)
+roundOK rno           = false
 
 module Cov (U : Univ) where
   open In U

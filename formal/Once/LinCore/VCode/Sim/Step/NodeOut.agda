@@ -126,7 +126,7 @@ module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 × Σ (VRelated k r (es ∥ v ∷ˢ os) n σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
                 × logOf σ′ ≡ logOf σ × FrameKeep σ σ′ × Tr N σ
   step-outμ{F₁ = F₁} {k = k} {r} {es} {os} {i} {v} {n} {σ} {h} lc
-    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (np ∷ ns₀)) (ei , ec) kk kg σL fi)
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (np ∷ ns₀)) (ei , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , (px , po)) , (be , (bp , bo))) ; v-kr = kr ; v-run = ru } inv inj =
     length dn + 1 , σ′ , EQ , (rel′ , refl) , trans (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R1))))) refl
     , fk (cong AllocState.frame-slots AL1) (cong savedOf AL1) refl refl (cong AllocState.next-heap-ref AL1) KFREE
@@ -136,7 +136,7 @@ module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       NW  = wsz (LF∙ F₁ (μt F₁))
       K   = cellW lay-cell NW
       dn  = proj₁ (freshV NW c)
-      Nx  = nextAt F L (lc , plain-uf refl L)
+      Nx  = nextAt F L (lc , plain-uf refl refl L)
       L′  = Next.L′ Nx
       cK  = codeOf F L′
       e   = VState.env σ

@@ -58,7 +58,8 @@ module SCL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
-  open At U ncty using (VLow; vlow; module VLow; Next; module Next; callJNext; codeOf)
+  open At U ncty using (VLow; vlow; module VLow; Next; module Next; callJNext; codeOf; plainAt; plainCode; plainFin; plainOk)
+  open Md U ncty using (lowM)
   open Lowering U ncty using (callJ; lowC; nullK)
   open Rel {FS} U wordOf using (W)
   open VRelW {FS} U wordOf using (VV)
@@ -98,11 +99,11 @@ module SCL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            → flatK? κ ≡ nothing → nullK κ ≡ false
            → (V : VRelated (call κ ⨾ k) r (es ∥ v ∷ˢ os) n σ) → AtCallL κ k r es v os σ (VRelated.v-θ V)
   at-callL {E = E} {Es = Es} {κ = κ} {k = k} {es = es} {v} {os} {σ = σ} nf nk
-    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nE ∷ nEs) ∥ₙ (nV ∷ nOs)) (ei , ec) kk kg σL fi)
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nE ∷ nEs) ∥ₙ (nV ∷ nOs)) (ei , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , (pV , pOs)) , ((bE , bEs) , (bV , bOs))) ; v-kr = kr ; v-run = ru } =
     record
       { κ∈ = ei ; aE = nE ; aV = nV ; c = c₀ ; cK = codeOf F (Next.L′ Nx)
-      ; at-code = trans hc (trans (cong (λ q → proj₁ (callJ nm κ (idx ei) K σL q)) nf) (Next.at Nx))
+      ; at-code = trans hc (trans (plainCode F L pp) (trans (cong (λ q → proj₁ (callJ nm κ (idx ei) K σL q)) nf) (Next.at Nx)))
       ; argE = envN-see nE nEs es pe
       ; argV = pV
       ; afterL = λ θ′ gr ae as ar x w m′ {L} n′ vv fm oe os′ or hm′ → record
@@ -119,9 +120,10 @@ module SCL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           ; v-run  = hm′ }
       ; afterL-θ = λ θ′ gr ae as ar x w m′ {L} n′ vv fm oe os′ or hm′ → refl }
     where
+      pp = plainAt F L refl refl refl
       c₀ = St.fresh σL
       nm = (nE ∷ nEs) ∥ₙ (nV ∷ nOs)
-      K = λ nm′ σ′ → lowC nm′ k ec kk σ′
-      Nx = callJNext F nm κ (idx ei) ec kg σL nothing nk (subst (λ q → Fin σL (proj₂ (callJ nm κ (idx ei) K σL q)) F) nf fi)
+      K = λ nm′ σ′ → lowM nm′ k ec kk σ′
+      Nx = callJNext F nm κ (idx ei) ec kk (plainOk F L pp) σL nothing nk (subst (λ q → Fin σL (proj₂ (callJ nm κ (idx ei) K σL q)) F) nf (plainFin F L pp))
       up : c₀ ≤ suc c₀
       up = Data.Nat.Properties.n≤1+n c₀

@@ -74,7 +74,7 @@ module LO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → (V : VRelated (oncify ⨾ k) r (es ∥ mpair (mfn i lam x) a ∷ˢ os) n σ)
               → Σ (VRelated k r (es ∥ mpair (mfn i (once-of lam) x) a ∷ˢ os) n σ) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
   step-oncify
-    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk kg σL fi)
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , bl) ; v-kr = kr ; v-run = ru } =
     record
       { v-θ    = θ

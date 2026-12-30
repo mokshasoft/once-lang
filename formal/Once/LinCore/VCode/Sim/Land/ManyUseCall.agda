@@ -98,7 +98,7 @@ module LW {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Machine.CellOpen.CO fmt ans bw {FS} U ncty wordOf ldConst fr P using (open-keep)
   open L P using (Land; land)
   open Once.LinCore.VCode.Sim.Land.CellKit.CK fmt ans bw {FS} ds f ldConst fr wordOf P using (OTfn; hd-get; up-fresh; rebase)
-  open Once.LinCore.VCode.Trace.CellCall.CT fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-cell; tr-ldN; callOK-cell; retF-of; retC-seqI; ≡ᵇ-eq)
+  open Once.LinCore.VCode.Trace.CellCall.CT fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-cellAt; tr-ldN; callOK-cell; retF-of; retC-seqI; ≡ᵇ-eq)
 
   private
     -- the prologue's facts, over the widths only (not elaborated in the landing's context)
@@ -121,7 +121,7 @@ module LW {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  → Land st σ k₀
   land-icallω-at {Δ} {Es} {g} {X} {A} {B} {S} {U′} dz b γ {lam} {k} {r} {es} {i} {x} {a} {os} {n} {σ@(vstate fb₀ bl₀ cd e (mem s al) sk)} {h} {k₀}
     W1 stp oT inv
-    (base record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nc ∷ en) ∥ₙ (na ∷ ns₀)) (ei , ec) kk kg σL fi)
+    (base record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nc ∷ en) ∥ₙ (na ∷ ns₀)) (ei , ec) kk ok σL fi)
                  ; v-here = (refl , hb , hf , (((_ , gV , vfn {wx = wx} {wb = wb} w1 cc cf co vx at lb) , pe) , ((wa , gA , va) , pOs))
                                 , ((bc , be) , (bA , bOs)))
                  ; v-kr = kr ; v-run = ru }
@@ -170,7 +170,7 @@ module LW {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       as = as₁ wA
       xs = xs₁ wA wX
       e₀ = sets (set ∅ 0 ptr) as wa
-      S1 = cell-call fb₀ bl₀ cK sk e (mem s al) (hd nc) 1 (nc ++ na) rs₀ ι (tl j) (ptr ∷ wa) gT ep hw (gets-++⁺ e nc na gV gA) fg ru
+      S1 = trans (cong (λ cd′ → stepS P (vstate fb₀ bl₀ cd′ e (mem s al) sk)) (Next.at Nx)) (cell-call fb₀ bl₀ cK sk e (mem s al) (hd nc) 1 (nc ++ na) rs₀ ι (tl j) (ptr ∷ wa) gT ep hw (gets-++⁺ e nc na gV gA) fg ru)
       -- ★ (D744) the trace: the cell call (its arity, its return count), then the prologue
       ar : length (ptr ∷ wa) ≡ length (VFun.params gT)
       ar = trans (cong suc (trans (vv-len va) (sym (freshV-len wA 1)))) (cong length (sym (paramsω dz b γ j)))
@@ -179,7 +179,7 @@ module LW {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                     (≡ᵇ-eq (length (rs₁ wA wX wB)) (length rs₀) (trans (freshV-len wB (c₂ wA wX)) (sym (freshV-len wB c₀)))))
       OKc = callOK-cell e (mem s al) (hd nc) 1 (nc ++ na) rs₀ ι (tl j) gT wX (ptr ∷ wa) ep (s≤s z≤n) (s≤s z≤n)
                         hw (proj₁ (proj₂ lb)) fg (gets-++⁺ e nc na gV gA) ar rt
-      TR = tr-cell fb₀ bl₀ cK sk e (mem s al) (hd nc) 1 (nc ++ na) rs₀ S1 OKc
+      TR = tr-cellAt fb₀ bl₀ cK sk e (mem s al) (hd nc) 1 (nc ++ na) rs₀ (Next.at Nx) S1 OKc
                    (tr-ldN 0 hdr xs (codeTω dz b γ j) _ (entryω dz b γ j) tt)
       -- the prologue: the contents loaded, the cell kept
       nd : All (λ d → ¬ 0 ≡ d) xs

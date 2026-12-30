@@ -292,14 +292,22 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     -- (D739) a prim not landed by VPrimDone: lIn/lOutμ at a null layout (VPrimNull), the rest refuted
     prim-code run inv kin b pc ag fσ pp (no nc) = Once.LinCore.VCode.Sim.PrimNull.PN.prim-code-null fmt ans bw {FS} ds f ldConst fr wordOf Pv run inv b pc nc
 
-    -- ★ (plan 0.159, ana Part B) a loop: the plain loop's entry (LoopEntry), else a while (B3, open)
+    -- (plan 0.159, ana Part B, B2) OWED TO B3: a loop lowered as a while (`Lower.whileL`): its entry, proved there
+    postulate
+      owed-while-entry : ∀ {E Es A B S U′} {cnt} {body : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)}
+                           {k : Codeᴵ (E ∷ Es ∣ B ∷ S) U′} {r : Ret U′ T₀} {m n σ h k₀}
+                       → InvI m r n h → BaseR (loop {cnt = cnt} body ⨾ k) r m n σ k₀
+                       → (cnt Data.Bool.Base.∧ Lowering.canWhile (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) body) ≡ Data.Bool.Base.true
+                       → Land (StepI.i-loop {cnt = cnt} {body = body} {k = k} {r = r} {m = m} {n = n}) σ k₀
+
+    -- ★ (plan 0.159, ana Part B) a loop: the plain loop's entry (LoopEntry), else a while (B3: owed)
     loop-dec : ∀ {E Es A B S U′} {cnt} {body : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)}
                  {k : Codeᴵ (E ∷ Es ∣ B ∷ S) U′} {r : Ret U′ T₀} {m n σ h k₀}
              → InvI m r n h → BaseR (loop {cnt = cnt} body ⨾ k) r m n σ k₀
              → (c : Data.Bool.Base.Bool) → (cnt Data.Bool.Base.∧ Lowering.canWhile (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) body) ≡ c
              → Land (StepI.i-loop {cnt = cnt} {body = body} {k = k} {r = r} {m = m} {n = n}) σ k₀
     loop-dec inv b false pl = land-loop pl inv b
-    loop-dec inv b true  wl = {!!}
+    loop-dec inv b true  wl = owed-while-entry inv b wl
 
     -- (D738) an op whose block halts: the machine's one step halts it, the contract's events logged (VHaltOp)
     halt-case : ∀ {Δ} {ds′ : Defs Δ} {Es} {s : Sig} {S U} {k : Codeᴵ (Es ∣ ⌜ scod s ⌝ ∷ S) U} {r : Ret U T₀} {es}

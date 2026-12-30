@@ -109,15 +109,15 @@ module CV {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              → CovK (kfold {at = pa} ds′ F alg) → SiteOwed ds′ pa owns alg
     siteOwed {alg = alg} p ej (cov-f C) = record
       { o-run  = orunF (CovO.R C)
-      ; o-call = λ {es = es} {v = v} {a = a} {n = n} V inv inj _ _ → call-kept V inv inj (c0i (WalkOut.w (orunF (CovO.R C) (see es) v a n)))
-                   (walk-call ow-int (orunF (CovO.R C)) (λ p′ → walkFnRun p′ C) ej V inv inj) }
+      ; o-call = λ {es = es} {v = v} {a = a} {n = n} V inv inj _ _ kin → call-kept V inv inj (c0i (WalkOut.w (orunF (CovO.R C) (see es) v a n)))
+                   (walk-call ow-int (orunF (CovO.R C)) (λ p′ → walkFnRun p′ C) ej V inv inj kin) }
     siteOwed {alg = alg} p ej (cov-r C) = record
       { o-run  = orunR (CovR.R C)
-      ; o-call = λ V inv inj fok _ → walk-callL (orunR (CovR.R C)) (λ p′ → walkFnRunR p′ C) ej V inv inj fok }
+      ; o-call = λ V inv inj fok _ kin → walk-callL (orunR (CovR.R C)) (λ p′ → walkFnRunR p′ C) ej V inv inj fok kin }
 
     siteOwed {alg = alg} p ej (cov-t C) = record
       { o-run  = orunT (CovT.R C)
-      ; o-call = λ V inv inj fok _ → walk-callG wC tids tcells-of tids-cnt (orunT (CovT.R C)) (λ p′ → walkFnRunT p′ C) ej V inv inj fok }
+      ; o-call = λ V inv inj fok _ kin → walk-callG wC tids tcells-of tids-cnt (orunT (CovT.R C)) (λ p′ → walkFnRunT p′ C) ej V inv inj fok kin }
 
     siteOwedB : ∀ {Γ′} {ds′ : Defs Γ′} {F E g B R} {pa : SrcPath} {p : lentOn ≡ true}
                   {alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) (Fn many g B R)) (Fn many g B R)}
@@ -126,11 +126,11 @@ module CV {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → CovK (kbfold {at = pa} ds′ F p alg) → SiteOwed ds′ pa (borrows p) alg
     siteOwedB {alg = alg} q ej (cov-b C) = record
       { o-run  = orunB (CovO.R C)
-      ; o-call = λ {es = es} {v = v} {a = a} {n = n} V inv inj _ _ → call-kept V inv inj (c0i (WalkOut.w (orunB (CovO.R C) (see es) v a n)))
-                   (walk-callB ow-int (orunB (CovO.R C)) (λ q′ → walkFnRunB q′ C) ej V inv inj) }
+      ; o-call = λ {es = es} {v = v} {a = a} {n = n} V inv inj _ _ kin → call-kept V inv inj (c0i (WalkOut.w (orunB (CovO.R C) (see es) v a n)))
+                   (walk-callB ow-int (orunB (CovO.R C)) (λ q′ → walkFnRunB q′ C) ej V inv inj kin) }
     siteOwedB {alg = alg} q ej (cov-rb C) = record
       { o-run  = orunRB (CovR.R C)
-      ; o-call = λ V inv inj fok _ → walk-callBL (orunRB (CovR.R C)) (λ q′ → walkFnRunRB q′ C) ej V inv inj fok }
+      ; o-call = λ V inv inj fok _ kin → walk-callBL (orunRB (CovR.R C)) (λ q′ → walkFnRunRB q′ C) ej V inv inj fok kin }
     siteOwedB {alg = alg} q ej (cov-tb C) = record
       { o-run  = orunTB (CovT.R C)
-      ; o-call = λ V inv inj fok _ → walk-callBL (orunTB (CovT.R C)) (λ q′ → walkFnRunTB q′ C) ej V inv inj fok }
+      ; o-call = λ V inv inj fok _ kin → walk-callBL (orunTB (CovT.R C)) (λ q′ → walkFnRunTB q′ C) ej V inv inj fok kin }

@@ -85,7 +85,7 @@ module OneShot {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Lowering U ncty using (tramp; seqI; tfun; liveT; liveIdx; trampFm; freeTail)
   open In U using (inCc; inFc)
-  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (retK; Root; r-tr; rootFun)
+  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (retK; retM; Root; r-tr; rootFun)
   open At U ncty using (VLow; vlow; module VLow; codeOf)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (Below; below-up; freshV-ge; freshV-below; freshV-end; freshV-len)
   open Once.LinCore.VCode.Sim.Names.V fmt ans bw {FS} U wordOf ldConst using (BelowN)
@@ -194,7 +194,7 @@ module OneShot {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
     module _ (p : (_ , κ1) ∈ allK U) where
       Lt1 : VLow (st F1 []) (call κ1 ⨾ end)
-      Lt1 = vlow nm1 (p , tt) retK (λ _ _ → grows-refl) (st (c₂ (wsz A) (wsz X)) []) fin-root
+      Lt1 = vlow nm1 (p , tt) retM refl (st (c₂ (wsz A) (wsz X)) []) fin-root
 
       at1 : codeOf (st F1 []) Lt1 ≡ vcall (nameOf (idx p)) (xs₁ (wsz A) (wsz X) ++ as₁ (wsz A)) (rs₁ (wsz A) (wsz X) (wsz B))
                                       ⨾ ret (rs₁ (wsz A) (wsz X) (wsz B))
@@ -264,7 +264,7 @@ module OneShot {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
     module _ (p : (_ , κO) ∈ allK U) where
       LtO : VLow (st FO []) (call κO ⨾ end)
-      LtO = vlow nmO (p , tt) retK (λ _ _ → grows-refl) (st cO []) fin-root
+      LtO = vlow nmO (p , tt) retM refl (st cO []) fin-root
 
       belowO : BelowN cO nmO
       belowO = tt , (freshV-below wP 1 , tt)
@@ -336,7 +336,7 @@ module OneShot {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   -- ★ the point: `call (kfree X) ⨾ end` in the r-tr root, at the trampoline's names
   LtF : ∀ X (p : (_ , kfree X) ∈ allK U) → VLow (stF X (idx p) (flatK? (kfree X))) (call (kfree X) ⨾ end)
-  LtF X p = vlow (nmF X (idx p)) (p , tt) retK (λ _ _ → grows-refl) (st (FF X (idx p)) []) fin-root
+  LtF X p = vlow (nmF X (idx p)) (p , tt) retM refl (st (FF X (idx p)) []) fin-root
 
   -- its returns: no word (`Shape.CellTrampolines`, which reads the program in the call's check alone)
   retTF : ∀ X (p : (_ , kfree X) ∈ allK U) m → retF (just 0) (gF X (idx p) m) ≡ true
@@ -351,7 +351,7 @@ module ManyUse {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Lowering U ncty using (tramp; seqI)
-  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (retK)
+  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (retK; retM)
   open At U ncty using (VLow; vlow; module VLow; codeOf)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (below-up; freshV-below; freshV-end)
   open Once.LinCore.VCode.Sim.Names.V fmt ans bw {FS} U wordOf ldConst using (BelowN)
@@ -402,7 +402,7 @@ module ManyUse {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
     module _ (p : (_ , κω) ∈ allK U) where
       Ltω : VLow (st Fω []) (call κω ⨾ epop ⨾ end)
-      Ltω = vlow nmω (p , tt , tt) retK (λ _ _ → grows-refl) (st (c₂ (wsz A) (wsz X)) []) fin-root
+      Ltω = vlow nmω (p , tt , tt) retM refl (st (c₂ (wsz A) (wsz X)) []) fin-root
 
       atω : codeOf (st Fω []) Ltω ≡ vcall (nameOf (idx p)) (xs₁ (wsz A) (wsz X) ++ as₁ (wsz A)) (rs₁ (wsz A) (wsz X) (wsz B))
                                       ⨾ ret (rs₁ (wsz A) (wsz X) (wsz B))
@@ -424,7 +424,7 @@ module Copy {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Lowering U ncty using (tramp; seqI; tfun; liveT; liveIdx; trampCm; copyTail; callJ; lowC)
   open In U using (inCc; inFc)
-  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (retK)
+  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (retK; retM)
   open At U ncty using (VLow; vlow; codeOf)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (freshV-below; freshV-end; freshV-len)
   open Once.LinCore.VCode.Sim.Names.V fmt ans bw {FS} U wordOf ldConst using (BelowN)
@@ -503,7 +503,7 @@ module Copy {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   module _ (X C : LTy) (p : (_ , kcopy X) ∈ allK U) where
     LtC : VLow (stC X (idx p) (flatK? (kcopy X))) (call (kcopy X) ⨾ epop ⨾ reclose {X = X} {C = C} ⨾ end)
-    LtC = vlow (nmC X C) (p , tt , tt , tt) retK (λ _ _ → grows-refl) (st (c₂C (wsz X)) [])
+    LtC = vlow (nmC X C) (p , tt , tt , tt) retM refl (st (c₂C (wsz X)) [])
             (subst (λ q → Fin (st (c₂C (wsz X)) []) (proj₂ q) (stC X (idx p) (flatK? (kcopy X)))) (sym (tailC X C (idx p) (flatK? (kcopy X)))) fin-root)
 
     atC : codeOf (stC X (idx p) (flatK? (kcopy X))) LtC ≡ codeTC X (idx p) (flatK? (kcopy X))

@@ -71,8 +71,8 @@ open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; jmp; brt; vcall; _⨾_; module Machine; module Step)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
-  using (Nm; Nms; module Nms; _∥ₙ_; St; module St; hd; freshV; freshN; flatK?; nullL; muLay; lay-null; lay-cell; Kont; module Lowering)
-open import Once.LinCore.VCode.Lowering.PointLowering fmt bw using (module At)
+  using (Nm; Nms; module Nms; _∥ₙ_; St; module St; hd; freshV; freshN; flatK?; nullL; muLay; lay-null; lay-cell; module Lowering)
+open import Once.LinCore.VCode.Lowering.PointLowering fmt bw using (module At; module Md)
 open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw using (Fin; bAt; module G)
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Base.Relation
@@ -92,10 +92,10 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open In U using (CIn)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
-  open Lowering U ncty using (callJ; callN; lowC; nullK; withTop; topO; topE; nullZ; nullNZ)
+  open Lowering U ncty using (callJ; callN; nullK; withTop; topO; topE; nullZ; nullNZ)
   open NK U ncty using (nullV)
-  open G U ncty using (KG)
-  open At U ncty using (VLow; vlow; module VLow; codeOf; JoinAt; module JoinAt; callNNull; callJNull; bjJ; bjS₃; if-true)
+  open At U ncty using (VLow; vlow; module VLow; codeOf; JoinAt; module JoinAt; callNNull; callJNull; bjJ; bjS₃; plainAt; plainCode; plainFin; plainOk)
+  open Md U ncty using (Mode; lowM; okM; if-true)
   open Rel {FS} U wordOf using (W; cellPtr)
   open VRelW {FS} U wordOf using (VV; vnil; vcons; vmuC; vone; vv-len; θR; place)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; sets; set; Mem; mem; module Mem)
@@ -188,14 +188,14 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- ★ a null list's free: the image frees it whole (`freeS`); the machine takes the null side, then the join
   -- with no word; every name kept, the placement kept
   nilN : ∀ {G Es S U′} {k : Codeᴵ (Es ∣ One ∷ S) U′} {r : Ret U′ T₀} {es : Slots Es} {os : Stk S} {n h k₀} {i : Id}
-           {F} {kk : Kont U′} {fb₀ bl₀ cd} {e : Env} {m sk} {wsV}
-       → (θ : Id → ℕ) (ρ : Root F) (ec : CIn k) (kg : KG kk)
+           {F} {kk : Mode U′} {fb₀ bl₀ cd} {e : Env} {m sk} {wsV}
+       → (θ : Id → ℕ) (ρ : Root F) (ec : CIn k) (ok : okM kk k ≡ true)
        → (en : All (λ _ → Nm) Es) (nV : Nm) (nOs : All (λ _ → Nm) S) (σL : St)
        → ∀ l₀ l₁ J (σJ : St) (js : Nm) → js ≡ []
        → cd ≡ brt (hd nV) l₀ [] l₁ []
        → bAt (St.blks F) l₀ ≡ just (vblock [] (jmp J []))
-       → bAt (St.blks F) J ≡ just (vblock js (proj₁ (lowC (en ∥ₙ (js ∷ nOs)) k ec kk σJ)))
-       → Fin σJ (proj₂ (lowC (en ∥ₙ (js ∷ nOs)) k ec kk σJ)) F
+       → bAt (St.blks F) J ≡ just (vblock js (proj₁ (lowM (en ∥ₙ (js ∷ nOs)) k ec kk σJ)))
+       → Fin σJ (proj₂ (lowM (en ∥ₙ (js ∷ nOs)) k ec kk σJ)) F
        → St.fresh σL ≤ St.fresh σJ
        → bl₀ ≡ St.blks F → fb₀ ≡ fr (rootFun ρ)
        → EnvN (rdOf θ (vstate fb₀ bl₀ cd e m sk)) e en es → gets e nV ≡ just wsV
@@ -208,11 +208,11 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
        → Land (StepI.i-call {κ = kfree (μt (Kone ⊕f G))} {k = k} {r = r} {es = es} {a = mmu {F = Kone ⊕f G} i (minl mone)} {os = os} {n = n})
               (vstate fb₀ bl₀ cd e m sk) k₀
   nilN {G} {Es} {S} {U′} {k} {r} {es} {os} {n} {h} {k₀} {i} {F} {kk} {fb₀} {bl₀} {cd} {e} {m} {sk}
-       θ ρ ec kg en nV nOs σL l₀ l₁ J σJ _ refl hcode b₀ bJ finJ upJ hb hf pe gV vvV pOs be bOs kr ru inv C hfk inj hfr fok =
+       θ ρ ec ok en nV nOs σL l₀ l₁ J σJ _ refl hcode b₀ bJ finJ upJ hb hf pe gV vvV pOs be bOs kr ru inv C hfk inj hfr fok =
     land 2 (loops (Rest.path R) + k₀) (Rest.path R) (Rest.nio R) BASE refl LOG BOUND (proj₂ NR)
     where
       σ₀ = vstate fb₀ bl₀ cd e m sk
-      L′ = vlow (en ∥ₙ ([] ∷ nOs)) ec kk kg σJ finJ
+      L′ = vlow (en ∥ₙ ([] ∷ nOs)) ec kk ok σJ finJ
       NR = nullRun fb₀ bl₀ cd e m sk hcode (hd-get e nV (trans gV (cong just (proj₁ (nil-w vvV)))))
                    (blk {F} bl₀ hb l₀ b₀) (blk {F} bl₀ hb J bJ) refl ru
       V′ : VRelated k r (es ∥ mone ∷ˢ os) n (vstate fb₀ bl₀ (codeOf F L′) e m sk)
@@ -241,14 +241,14 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- ★ a null list's copy: the image copies it whole (a fresh nil, `copyS`); the machine takes the null side, then
   -- the join with the list's own word (the null word); the copy placed at 0, its word the tag 0 (`rebuildBy`)
   nilJ : ∀ {G Es S U′} {k : Codeᴵ (μt (Kone ⊕f G) ∷ Es ∣ μt (Kone ⊕f G) ∷ S) U′} {r : Ret U′ T₀} {es′ : Slots Es}
-           {os : Stk S} {n h k₀} {i : Id} {F} {kk : Kont U′} {fb₀ bl₀ cd} {e : Env} {m sk}
-       → (θ : Id → ℕ) (ρ : Root F) (ec : CIn k) (kg : KG kk)
+           {os : Stk S} {n h k₀} {i : Id} {F} {kk : Mode U′} {fb₀ bl₀ cd} {e : Env} {m sk}
+       → (θ : Id → ℕ) (ρ : Root F) (ec : CIn k) (ok : okM kk k ≡ true)
        → (nE : Nm) (nEs : All (λ _ → Nm) Es) (nV : Nm) (nOs : All (λ _ → Nm) S) (σL : St)
        → ∀ l₀ l₁ J (σJ : St) (js : Nm) → js ≡ St.fresh σL ∷ []
        → cd ≡ brt (hd nE) l₀ [] l₁ []
        → bAt (St.blks F) l₀ ≡ just (vblock [] (jmp J nE))
-       → bAt (St.blks F) J ≡ just (vblock js (proj₁ (lowC ((nE ∷ nEs) ∥ₙ (js ∷ nOs)) k ec kk σJ)))
-       → Fin σJ (proj₂ (lowC ((nE ∷ nEs) ∥ₙ (js ∷ nOs)) k ec kk σJ)) F
+       → bAt (St.blks F) J ≡ just (vblock js (proj₁ (lowM ((nE ∷ nEs) ∥ₙ (js ∷ nOs)) k ec kk σJ)))
+       → Fin σJ (proj₂ (lowM ((nE ∷ nEs) ∥ₙ (js ∷ nOs)) k ec kk σJ)) F
        → St.fresh σL < St.fresh σJ
        → bl₀ ≡ St.blks F → fb₀ ≡ fr (rootFun ρ)
        → CfgN (rdOf θ (vstate fb₀ bl₀ cd e m sk)) e ((nE ∷ nEs) ∥ₙ (nV ∷ nOs)) (vw (mmu {F = Kone ⊕f G} i (minl mone)) es′ ∥ mone ∷ˢ os)
@@ -260,9 +260,9 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
        → Land (StepI.i-call {κ = kcopy (μt (Kone ⊕f G))} {k = k} {r = r} {es = vw (mmu {F = Kone ⊕f G} i (minl mone)) es′} {a = mone}
                             {os = os} {n = n}) (vstate fb₀ bl₀ cd e m sk) k₀
   nilJ {G} {Es} {S} {U′} {k} {r} {es′} {os} {n} {h} {k₀} {i} {F} {kk} {fb₀} {bl₀} {cd} {e} {m} {sk}
-       θ ρ ec kg nE nEs nV nOs σL l₀ l₁ J σJ _ refl hcode b₀ bJ finJ xlt hb hf cfg bE bEs bOs kr ru inv C hfk inj hfr fok =
+       θ ρ ec ok nE nEs nV nOs σL l₀ l₁ J σJ _ refl hcode b₀ bJ finJ xlt hb hf cfg bE bEs bOs kr ru inv C hfk inj hfr fok =
     rebuildBy {tr = alloc j ∷ []} stI (Rest.path R) refl (Rest.nio R) refl (Rest.zl R) hfin
-              ρ nE nEs nV nOs ec kg x x σJ finJ (Data.Nat.Properties.<⇒≤ xlt) xlt hb hf cfg bE bEs bOs kr inv (inj invh) fok hfk hfr E
+              ρ nE nEs nV nOs ec kk ok x x σJ finJ (Data.Nat.Properties.<⇒≤ xlt) xlt hb hf cfg bE bEs bOs kr inv (inj invh) fok hfk hfr E
     where
       t = mmu {F = Kone ⊕f G} i (minl mone)
       j = (szμ (Kone ⊕f G) , n)
@@ -270,7 +270,7 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       invh = InvI.i-h inv
       gE : gets e nE ≡ just (SV-Tag 0 ∷ [])
       gE = trans (proj₁ (proj₂ (proj₁ (proj₁ cfg)))) (cong just (proj₁ (nil-w (proj₂ (proj₂ (proj₁ (proj₁ cfg)))))))
-      cX = proj₁ (lowC ((nE ∷ nEs) ∥ₙ ((x ∷ []) ∷ nOs)) k ec kk σJ)
+      cX = proj₁ (lowM ((nE ∷ nEs) ∥ₙ ((x ∷ []) ∷ nOs)) k ec kk σJ)
       NR : (stepsS P 2 (vstate fb₀ bl₀ cd e m sk) ≡ vstate fb₀ bl₀ cX (set e x (SV-Tag 0)) m sk) × Tr 2 (vstate fb₀ bl₀ cd e m sk)
       NR = nullRun fb₀ bl₀ cd e m sk hcode (hd-get e nE gE) (blk {F} bl₀ hb l₀ b₀) (blk {F} bl₀ hb J bJ) gE ru
       stI = StepI.i-call {κ = kcopy (μt (Kone ⊕f G))} {k = k} {r = r} {es = vw t es′} {a = mone} {os = os} {n = n}
@@ -297,18 +297,18 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- ★ a cons list's copy: the branch to the cell side, the call (`enterJ`), the caller suspended at the jump to
   -- the join with the call's word (`rsm-jmp`)
   cellJ : ∀ {G Es S U′} {k : Codeᴵ (μt (Kone ⊕f G) ∷ Es ∣ μt (Kone ⊕f G) ∷ S) U′} {r : Ret U′ T₀} {es′ : Slots Es}
-            {os : Stk S} {n h k₀} {i : Id} {q : MV (LF∙ G (μt (Kone ⊕f G)))} {F} {kk : Kont U′} {fb₀ bl₀ cd} {e : Env}
+            {os : Stk S} {n h k₀} {i : Id} {q : MV (LF∙ G (μt (Kone ⊕f G)))} {F} {kk : Mode U′} {fb₀ bl₀ cd} {e : Env}
             {s al sk} {wsV}
         → (θ : Id → ℕ) (ρ : Root F)
           (p : (bsig (just (μt (Kone ⊕f G))) One (μt (Kone ⊕f G)) , kcopy (μt (Kone ⊕f G))) ∈ allK U)
-          (ec : CIn k) (kg : KG kk)
+          (ec : CIn k) (ok : okM kk k ≡ true)
         → findFn P (e-fn (nameOf (idx p))) ≡ just (rootFun (r-blk p))
         → (nE : Nm) (nEs : All (λ _ → Nm) Es) (nV : Nm) (nOs : All (λ _ → Nm) S) (σL : St)
         → ∀ l₀ l₁ J (σJ : St) (js : Nm) → js ≡ St.fresh σL ∷ [] → ∀ c₀
         → cd ≡ brt (hd nE) l₀ [] l₁ []
         → bAt (St.blks F) l₁ ≡ just (vblock [] (vcall (nameOf (idx p)) (nE ++ nV) (proj₁ (freshV 1 c₀)) ⨾ jmp J (proj₁ (freshV 1 c₀))))
-        → bAt (St.blks F) J ≡ just (vblock js (proj₁ (lowC ((nE ∷ nEs) ∥ₙ (js ∷ nOs)) k ec kk σJ)))
-        → Fin σJ (proj₂ (lowC ((nE ∷ nEs) ∥ₙ (js ∷ nOs)) k ec kk σJ)) F
+        → bAt (St.blks F) J ≡ just (vblock js (proj₁ (lowM ((nE ∷ nEs) ∥ₙ (js ∷ nOs)) k ec kk σJ)))
+        → Fin σJ (proj₂ (lowM ((nE ∷ nEs) ∥ₙ (js ∷ nOs)) k ec kk σJ)) F
         → St.fresh σL ≤ c₀ → St.fresh σL < St.fresh σJ
         → bl₀ ≡ St.blks F → fb₀ ≡ fr (rootFun ρ)
         → EnvN (rdOf θ (vstate fb₀ bl₀ cd e (mem s al) sk)) e (nE ∷ nEs) (vw (mmu {F = Kone ⊕f G} i (minr q)) es′)
@@ -322,7 +322,7 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         → Land (StepI.i-call {κ = kcopy (μt (Kone ⊕f G))} {k = k} {r = r} {es = vw (mmu {F = Kone ⊕f G} i (minr q)) es′} {a = mone}
                              {os = os} {n = n}) (vstate fb₀ bl₀ cd e (mem s al) sk) k₀
   cellJ {G} {Es} {S} {U′} {k} {r} {es′} {os} {n} {h} {k₀} {i} {q} {F} {kk} {fb₀} {bl₀} {cd} {e} {s} {al} {sk}
-        θ ρ p ec kg fF nE nEs nV nOs σL l₀ l₁ J σJ _ refl c₀ hcode b₁ bJ finJ upN xlt hb hf pe gV vvV pOs bE bEs bOs kr ru
+        θ ρ p ec ok fF nE nEs nV nOs σL l₀ l₁ J σJ _ refl c₀ hcode b₁ bJ finJ upN xlt hb hf pe gV vvV pOs bE bEs bOs kr ru
         ntr hfk inj hfr (nx , fsl , so) inv =
     land 2 k₀ done refl (enteredBase stI (tt ∷ []) EN Eq (hf-block κ ntr) (hfk , hfr) inv inj) refl
          (trans (cong (λ τ → LocState.ev-log (Mem.loc (VState.vmem τ))) Eq) (sym (++-identityʳ _)))
@@ -336,7 +336,7 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       et = hd-get e nE (trans (proj₁ (proj₂ (proj₁ pe))) (cong just (cons-w (proj₂ (proj₂ (proj₁ pe))))))
       E₁ : stepS P σ ≡ vstate fb₀ bl₀ (vcall (nameOf (idx p)) (nE ++ nV) rs ⨾ jmp J rs) e (mem s al) sk
       E₁ = cellStep fb₀ bl₀ cd e (mem s al) sk {q = place θ i} hcode et (blk {F} bl₀ hb l₁ b₁) ru
-      L′ = vlow ((nE ∷ nEs) ∥ₙ ((x ∷ []) ∷ nOs)) ec kk kg σJ finJ
+      L′ = vlow ((nE ∷ nEs) ∥ₙ ((x ∷ []) ∷ nOs)) ec kk ok σJ finJ
       upJ = Data.Nat.Properties.<⇒≤ xlt
       EN = enterJ θ ρ p fF fb₀ bl₀ e s al sk hf hb ru nx fsl so nE nEs nV pe gV vvV L′ rs (jmp J rs)
                   (rsm-jmp J x bJ refl (bE , bEs) bOs) pe pOs
@@ -350,17 +350,17 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- ★ a cons list's free: the branch to the cell side, the call (`enterN`), the caller suspended at the jump to
   -- the join with no word
   cellN : ∀ {G Es S U′} {k : Codeᴵ (Es ∣ One ∷ S) U′} {r : Ret U′ T₀} {es : Slots Es} {os : Stk S} {n h k₀} {i : Id}
-            {q : MV (LF∙ G (μt (Kone ⊕f G)))} {F} {kk : Kont U′} {fb₀ bl₀ cd} {e : Env} {s al sk} {wsV}
+            {q : MV (LF∙ G (μt (Kone ⊕f G)))} {F} {kk : Mode U′} {fb₀ bl₀ cd} {e : Env} {s al sk} {wsV}
         → (θ : Id → ℕ) (ρ : Root F)
           (p : (bsig nothing (μt (Kone ⊕f G)) One , kfree (μt (Kone ⊕f G))) ∈ allK U)
-          (ec : CIn k) (kg : KG kk)
+          (ec : CIn k) (ok : okM kk k ≡ true)
         → findFn P (e-fn (nameOf (idx p))) ≡ just (rootFun (r-blk p))
         → (en : All (λ _ → Nm) Es) (nV : Nm) (nOs : All (λ _ → Nm) S) (σL : St)
         → ∀ l₀ l₁ J (σJ : St) (js : Nm) → js ≡ []
         → cd ≡ brt (hd nV) l₀ [] l₁ []
         → bAt (St.blks F) l₁ ≡ just (vblock [] (vcall (nameOf (idx p)) nV [] ⨾ jmp J []))
-        → bAt (St.blks F) J ≡ just (vblock js (proj₁ (lowC (en ∥ₙ (js ∷ nOs)) k ec kk σJ)))
-        → Fin σJ (proj₂ (lowC (en ∥ₙ (js ∷ nOs)) k ec kk σJ)) F
+        → bAt (St.blks F) J ≡ just (vblock js (proj₁ (lowM (en ∥ₙ (js ∷ nOs)) k ec kk σJ)))
+        → Fin σJ (proj₂ (lowM (en ∥ₙ (js ∷ nOs)) k ec kk σJ)) F
         → St.fresh σL ≤ St.fresh σJ
         → bl₀ ≡ St.blks F → fb₀ ≡ fr (rootFun ρ)
         → EnvN (rdOf θ (vstate fb₀ bl₀ cd e (mem s al) sk)) e en es → gets e nV ≡ just wsV
@@ -374,7 +374,7 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         → Land (StepI.i-call {κ = kfree (μt (Kone ⊕f G))} {k = k} {r = r} {es = es} {a = mmu {F = Kone ⊕f G} i (minr q)} {os = os} {n = n})
                (vstate fb₀ bl₀ cd e (mem s al) sk) k₀
   cellN {G} {Es} {S} {U′} {k} {r} {es} {os} {n} {h} {k₀} {i} {q} {F} {kk} {fb₀} {bl₀} {cd} {e} {s} {al} {sk}
-        θ ρ p ec kg fF en nV nOs σL l₀ l₁ J σJ _ refl hcode b₁ bJ finJ upJ hb hf pe gV vvV pOs be bOs kr ru
+        θ ρ p ec ok fF en nV nOs σL l₀ l₁ J σJ _ refl hcode b₁ bJ finJ upJ hb hf pe gV vvV pOs be bOs kr ru
         ntr hfk inj hfr (nx , fsl , so) inv =
     land 2 k₀ done refl (enteredBase stI (tt ∷ []) EN Eq (hf-block κ ntr) (hfk , hfr) inv inj) refl
          (trans (cong (λ τ → LocState.ev-log (Mem.loc (VState.vmem τ))) Eq) (sym (++-identityʳ _)))
@@ -387,7 +387,7 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       et = hd-get e nV (trans gV (cong just (cons-w vvV)))
       E₁ : stepS P σ ≡ vstate fb₀ bl₀ (vcall (nameOf (idx p)) nV [] ⨾ jmp J []) e (mem s al) sk
       E₁ = cellStep fb₀ bl₀ cd e (mem s al) sk {q = place θ i} hcode et (blk {F} bl₀ hb l₁ b₁) ru
-      L′ = vlow (en ∥ₙ ([] ∷ nOs)) ec kk kg σJ finJ
+      L′ = vlow (en ∥ₙ ([] ∷ nOs)) ec kk ok σJ finJ
       EN = enterN θ ρ p fF fb₀ bl₀ e s al sk hf hb ru nx fsl so nV gV vvV L′ [] (jmp J [])
                   (rsm-jmp J x bJ refl be bOs) pe pOs x refl be bOs
                   (belowA-up {c = x} {Ts = Es} en be upJ , ([] , belowA-up {c = x} nOs bOs upJ))
@@ -405,19 +405,20 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → BaseR (call (kfree (μt (Kone ⊕f G))) ⨾ k) r (es ∥ mmu {F = Kone ⊕f G} i (minl mone) ∷ˢ os) n σ k₀
               → Land (StepI.i-call {κ = kfree (μt (Kone ⊕f G))} {k = k} {r = r} {es = es} {a = mmu {F = Kone ⊕f G} i (minl mone)} {os = os} {n = n}) σ k₀
   land-nfree0 {G} {k = k} {σ = vstate fb₀ bl₀ cd e m sk} nf inv C
-    (base record { v-θ = θ ; v-pt = vp-low {F} ρ (vlow (en ∥ₙ (nV ∷ nOs)) (p , ec) kk kg σL fi)
+    (base record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (nV ∷ nOs)) (p , ec) kk ok σL fi)
                  ; v-here = (hc , hb , hf , (pe , ((wsV , gV , vvV) , pOs)) , (be , (bV , bOs)))
                  ; v-kr = kr ; v-run = ru }
           (_ , hfk) inj hfr fok) =
-    nilN θ ρ ec kg en nV nOs σL (JoinAt.l₀ JA) (JoinAt.l₁ JA) (bjJ F σL) (JoinAt.σJ JA) (JoinAt.js JA) (JoinAt.js≡ JA)
-         (trans hc (trans (cong (λ q′ → proj₁ (callN nm κ (idx p) K σL q′)) nf) (JoinAt.at JA)))
+    nilN θ ρ ec (plainOk F L pp) en nV nOs σL (JoinAt.l₀ JA) (JoinAt.l₁ JA) (bjJ F σL) (JoinAt.σJ JA) (JoinAt.js JA) (JoinAt.js≡ JA)
+         (trans hc (trans (plainCode F L pp) (trans (cong (λ q′ → proj₁ (callN nm κ (idx p) K σL q′)) nf) (JoinAt.at JA))))
          (JoinAt.blk₀ JA) (JoinAt.blkJ JA) (JoinAt.finJ JA) (≤-trans (frZ JA) (JoinAt.frJ JA))
          hb hf pe gV vvV pOs be bOs kr ru inv C hfk inj hfr fok
     where
+      pp = plainAt F L refl refl refl
       κ = kfree (μt (Kone ⊕f G))
       nm = en ∥ₙ (nV ∷ nOs)
-      K = λ nm′ σ′ → lowC nm′ k ec kk σ′
-      JA = callNNull F {c = k} nm κ (idx p) ec {kk} kg σL refl (subst (λ q′ → Fin σL (proj₂ (callN nm κ (idx p) K σL q′)) F) nf fi)
+      K = λ nm′ σ′ → lowM nm′ k ec kk σ′
+      JA = callNNull F {c = k} nm κ (idx p) ec kk σL refl (subst (λ q′ → Fin σL (proj₂ (callN nm κ (idx p) K σL q′)) F) nf (plainFin F L pp))
 
   land-ncopy0 : ∀ {G Es S U′} {k : Codeᴵ (μt (Kone ⊕f G) ∷ Es ∣ μt (Kone ⊕f G) ∷ S) U′} {r : Ret U′ T₀} {es′ : Slots Es}
                   {os : Stk S} {n σ h k₀} {i : Id}
@@ -427,19 +428,20 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → Land (StepI.i-call {κ = kcopy (μt (Kone ⊕f G))} {k = k} {r = r} {es = vw (mmu {F = Kone ⊕f G} i (minl mone)) es′} {a = mone}
                                    {os = os} {n = n}) σ k₀
   land-ncopy0 {G} {k = k} {σ = vstate fb₀ bl₀ cd e m sk} nf inv C
-    (base record { v-θ = θ ; v-pt = vp-low {F} ρ (vlow ((nE ∷ nEs) ∥ₙ (nV ∷ nOs)) (p , ec) kk kg σL fi)
+    (base record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nE ∷ nEs) ∥ₙ (nV ∷ nOs)) (p , ec) kk ok σL fi)
                  ; v-here = (hc , hb , hf , cfg , ((bE , bEs) , (bV , bOs)))
                  ; v-kr = kr ; v-run = ru }
           (_ , hfk) inj hfr fok) =
-    nilJ θ ρ ec kg nE nEs nV nOs σL (JoinAt.l₀ JA) (JoinAt.l₁ JA) (bjJ F σL) (JoinAt.σJ JA) (JoinAt.js JA) (JoinAt.js≡ JA)
-         (trans hc (trans (cong (λ q′ → proj₁ (callJ nm κ (idx p) K σL q′)) nf) (JoinAt.at JA)))
+    nilJ θ ρ ec (plainOk F L pp) nE nEs nV nOs σL (JoinAt.l₀ JA) (JoinAt.l₁ JA) (bjJ F σL) (JoinAt.σJ JA) (JoinAt.js JA) (JoinAt.js≡ JA)
+         (trans hc (trans (plainCode F L pp) (trans (cong (λ q′ → proj₁ (callJ nm κ (idx p) K σL q′)) nf) (JoinAt.at JA))))
          (JoinAt.blk₀ JA) (JoinAt.blkJ JA) (JoinAt.finJ JA) (≤-trans (≤-reflexive (cong St.fresh (sym (JoinAt.σz≡ JA)))) (JoinAt.frJ JA))
          hb hf cfg bE bEs bOs kr ru inv C hfk inj hfr fok
     where
+      pp = plainAt F L refl refl refl
       κ = kcopy (μt (Kone ⊕f G))
       nm = (nE ∷ nEs) ∥ₙ (nV ∷ nOs)
-      K = λ nm′ σ′ → lowC nm′ k ec kk σ′
-      JA = callJNull F {c = k} nm κ (idx p) ec {kk} kg σL refl (subst (λ q′ → Fin σL (proj₂ (callJ nm κ (idx p) K σL q′)) F) nf fi)
+      K = λ nm′ σ′ → lowM nm′ k ec kk σ′
+      JA = callJNull F {c = k} nm κ (idx p) ec kk σL refl (subst (λ q′ → Fin σL (proj₂ (callJ nm κ (idx p) K σL q′)) F) nf (plainFin F L pp))
 
   land-ncopy1 : ∀ {G Es S U′} {k : Codeᴵ (μt (Kone ⊕f G) ∷ Es ∣ μt (Kone ⊕f G) ∷ S) U′} {r : Ret U′ T₀} {es′ : Slots Es}
                   {os : Stk S} {n σ h k₀} {i : Id} {q : MV (LF∙ G (μt (Kone ⊕f G)))}
@@ -451,21 +453,22 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → Land (StepI.i-call {κ = kcopy (μt (Kone ⊕f G))} {k = k} {r = r} {es = vw (mmu {F = Kone ⊕f G} i (minr q)) es′} {a = mone}
                                    {os = os} {n = n}) σ k₀
   land-ncopy1 {G} {k = k} {σ = vstate fb₀ bl₀ cd e (mem s al) sk} nf fF inv
-    (base record { v-θ = θ ; v-pt = vp-low {F} ρ (vlow ((nE ∷ nEs) ∥ₙ (nV ∷ nOs)) (p , ec) kk kg σL fi)
+    (base record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nE ∷ nEs) ∥ₙ (nV ∷ nOs)) (p , ec) kk ok σL fi)
                  ; v-here = (hc , hb , hf , (pe , ((wsV , gV , vvV) , pOs)) , ((bE , bEs) , (bV , bOs)))
                  ; v-kr = kr ; v-run = ru }
           (ntr , hfk) inj hfr fok) =
-    cellJ θ ρ p ec kg (fF p) nE nEs nV nOs σL (JoinAt.l₀ JA) (JoinAt.l₁ JA) (bjJ F σL) (JoinAt.σJ JA) (JoinAt.js JA) (JoinAt.js≡ JA)
+    cellJ θ ρ p ec (plainOk F L pp) (fF p) nE nEs nV nOs σL (JoinAt.l₀ JA) (JoinAt.l₁ JA) (bjJ F σL) (JoinAt.σJ JA) (JoinAt.js JA) (JoinAt.js≡ JA)
           (St.fresh (JoinAt.σn JA))
-          (trans hc (trans (cong (λ q′ → proj₁ (callJ nm κ (idx p) K σL q′)) nf) (JoinAt.at JA)))
+          (trans hc (trans (plainCode F L pp) (trans (cong (λ q′ → proj₁ (callJ nm κ (idx p) K σL q′)) nf) (JoinAt.at JA))))
           (JoinAt.blk₁ JA) (JoinAt.blkJ JA) (JoinAt.finJ JA)
           (Data.Nat.Properties.<⇒≤ (≤-trans lz (JoinAt.frN JA))) (≤-trans lz (JoinAt.frJ JA))
           hb hf pe gV vvV pOs bE bEs bOs kr ru ntr hfk inj hfr fok inv
     where
+      pp = plainAt F L refl refl refl
       κ = kcopy (μt (Kone ⊕f G))
       nm = (nE ∷ nEs) ∥ₙ (nV ∷ nOs)
-      K = λ nm′ σ′ → lowC nm′ k ec kk σ′
-      JA = callJNull F {c = k} nm κ (idx p) ec {kk} kg σL refl (subst (λ q′ → Fin σL (proj₂ (callJ nm κ (idx p) K σL q′)) F) nf fi)
+      K = λ nm′ σ′ → lowM nm′ k ec kk σ′
+      JA = callJNull F {c = k} nm κ (idx p) ec kk σL refl (subst (λ q′ → Fin σL (proj₂ (callJ nm κ (idx p) K σL q′)) F) nf (plainFin F L pp))
       lz : St.fresh σL < St.fresh (JoinAt.σz JA)
       lz = ≤-reflexive (cong St.fresh (sym (JoinAt.σz≡ JA)))
 
@@ -478,19 +481,20 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → BaseR (call (kfree (μt (Kone ⊕f G))) ⨾ k) r (es ∥ mmu {F = Kone ⊕f G} i (minr q) ∷ˢ os) n σ k₀
               → Land (StepI.i-call {κ = kfree (μt (Kone ⊕f G))} {k = k} {r = r} {es = es} {a = mmu {F = Kone ⊕f G} i (minr q)} {os = os} {n = n}) σ k₀
   land-nfree1 {G} {k = k} {σ = vstate fb₀ bl₀ cd e (mem s al) sk} nf fF inv
-    (base record { v-θ = θ ; v-pt = vp-low {F} ρ (vlow (en ∥ₙ (nV ∷ nOs)) (p , ec) kk kg σL fi)
+    (base record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (nV ∷ nOs)) (p , ec) kk ok σL fi)
                  ; v-here = (hc , hb , hf , (pe , ((wsV , gV , vvV) , pOs)) , (be , (bV , bOs)))
                  ; v-kr = kr ; v-run = ru }
           (ntr , hfk) inj hfr fok) =
-    cellN θ ρ p ec kg (fF p) en nV nOs σL (JoinAt.l₀ JA) (JoinAt.l₁ JA) (bjJ F σL) (JoinAt.σJ JA) (JoinAt.js JA) (JoinAt.js≡ JA)
-          (trans hc (trans (cong (λ q′ → proj₁ (callN nm κ (idx p) K σL q′)) nf) (JoinAt.at JA)))
+    cellN θ ρ p ec (plainOk F L pp) (fF p) en nV nOs σL (JoinAt.l₀ JA) (JoinAt.l₁ JA) (bjJ F σL) (JoinAt.σJ JA) (JoinAt.js JA) (JoinAt.js≡ JA)
+          (trans hc (trans (plainCode F L pp) (trans (cong (λ q′ → proj₁ (callN nm κ (idx p) K σL q′)) nf) (JoinAt.at JA))))
           (JoinAt.blk₁ JA) (JoinAt.blkJ JA) (JoinAt.finJ JA) (≤-trans (frZ JA) (JoinAt.frJ JA))
           hb hf pe gV vvV pOs be bOs kr ru ntr hfk inj hfr fok inv
     where
+      pp = plainAt F L refl refl refl
       κ = kfree (μt (Kone ⊕f G))
       nm = en ∥ₙ (nV ∷ nOs)
-      K = λ nm′ σ′ → lowC nm′ k ec kk σ′
-      JA = callNNull F {c = k} nm κ (idx p) ec {kk} kg σL refl (subst (λ q′ → Fin σL (proj₂ (callN nm κ (idx p) K σL q′)) F) nf fi)
+      K = λ nm′ σ′ → lowM nm′ k ec kk σ′
+      JA = callNNull F {c = k} nm κ (idx p) ec kk σL refl (subst (λ q′ → Fin σL (proj₂ (callN nm κ (idx p) K σL q′)) F) nf (plainFin F L pp))
 
   ----------------------------------------------------------------------
   -- 5. ★ THE DISPATCH: a call tested at the call by the list's value (nil or cons), else `land-callB`

@@ -144,12 +144,12 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           → (∀ fs → LocState.ev-log (floc fs) ≡ logOf σ → OpVal s x y E fs)
           → OpStep {s = s} k r es os y E n σ (VRelated.v-θ V)
   step-op {ds′ = ds′} {s = s} {Es = Es} {S = S} {k = k} {r} {es} {os} {x} {y} {E} {n} {σ}
-    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk kg σL fi)
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , (be , (bv , bo))) ; v-kr = kr ; v-run = ru } fit fok C =
     dec (cmpOf s) refl
     where
       c   = St.fresh σL
-      Nx  = nextAt F L (tt , plain-uf refl L)
+      Nx  = nextAt F L (tt , plain-uf refl refl L)
       L′  = Next.L′ Nx
       cK  = codeOf F L′
       e   = VState.env σ

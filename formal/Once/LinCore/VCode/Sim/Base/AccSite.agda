@@ -68,8 +68,9 @@ module SA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open In U using (CIn)
   open Lowering U ncty using (accFn₀; AccV; av-f; av-b; av-o; accV; accFnV)
+  open Once.LinCore.VCode.Lowering.PointLowering.Md fmt bw U ncty using (mK; mT₁; mT₂; mArm; isK)
   open Once.LinCore.VCode.Lowering.SiteView.SV fmt bw U ncty using (SiteK; sk; site-inv)
-  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; frame-keep; FrameKeep; vp-low; FrameOK)
+  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; frame-keep; FrameKeep; vp-low; FrameOK; InK)
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module BaseR; module L)
   open L Pv using (Land; land)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem)
@@ -120,6 +121,7 @@ module SA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  {os : Stk S} {n σ hh}
              → (V : VRelated (compᴵ ds′ (site pa h alg) c) r (es ∥ mpair v a ∷ˢ os) n σ)
              → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh → FrameOK σ → CIn (compᴵ ds′ (site pa h alg) c)
+             → InK (VRelated.v-pt V)
              → WalkCall V c r es os (WalkOut.w (o-run (see es) v a n))
 
   -- ★ every key with an entry owes it (`Shape.OwedAccLands`: proved per program, or owed)
@@ -142,19 +144,19 @@ module SA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → SiteOwed ds′ pa h alg
             → (st : StepI (compᴵ ds′ (site pa h alg) c) r (es ∥ mpair v a ∷ˢ os) n t c′ r′ m′ n′)
             → InvI (es ∥ mpair v a ∷ˢ os) r n hh → CIn (compᴵ ds′ (site pa h alg) c)
-            → BaseR (compᴵ ds′ (site pa h alg) c) r (es ∥ mpair v a ∷ˢ os) n σ k₀
+            → (b : BaseR (compᴵ ds′ (site pa h alg) c) r (es ∥ mpair v a ∷ˢ os) n σ k₀) → InK (VRelated.v-pt (BaseR.rel b))
             → Land st σ k₀
-  land-walk {h = owns} {σ = σ} {k₀ = k₀} {t = t} O st inv C (base V (_ , _ , _ , _ , _ , hfc) inj hfr fok) =
+  land-walk {h = owns} {σ = σ} {k₀ = k₀} {t = t} O st inv C (base V (_ , _ , _ , _ , _ , hfc) inj hfr fok) kin =
     case walk-step C (hf-nh hfc) st inv (SiteOwed.o-run O _ _ _ _)
-                   (SiteOwed.o-call O V (InvI.i-h inv) (inj (InvI.i-h inv)) fok C) of λ where
+                   (SiteOwed.o-call O V (InvI.i-h inv) (inj (InvI.i-h inv)) fok C kin) of λ where
       S → land (RecStep.N S) (loops (RecStep.rest S) + 0) (RecStep.rest S) (RecStep.nio S)
                (base (RecStep.base S) hfc (RecStep.inj′ S) hfr (frame-keep {σ = σ} {τ = stepsS Pv (RecStep.N S) σ} (RecStep.keep S) fok)) refl
                (trans (RecStep.log S) (sym (trans (cong (λ z → LocState.ev-log (locOf {FS} ldConst fr σ) ++ map ioEvent z) (RecStep.iot S)) (++-identityʳ _))))
                (subst (λ z → z + 0 ≤ _) (sym (RecStep.zl S)) z≤n)
                (RecStep.tr S)
-  land-walk {h = borrows p} {σ = σ} {k₀ = k₀} {t = t} O st inv C (base V (_ , _ , _ , _ , _ , hfc) inj hfr fok) =
+  land-walk {h = borrows p} {σ = σ} {k₀ = k₀} {t = t} O st inv C (base V (_ , _ , _ , _ , _ , hfc) inj hfr fok) kin =
     case walk-step C (hf-nh hfc) st inv (SiteOwed.o-run O _ _ _ _)
-                   (SiteOwed.o-call O V (InvI.i-h inv) (inj (InvI.i-h inv)) fok C) of λ where
+                   (SiteOwed.o-call O V (InvI.i-h inv) (inj (InvI.i-h inv)) fok C kin) of λ where
       S → land (RecStep.N S) (loops (RecStep.rest S) + 0) (RecStep.rest S) (RecStep.nio S)
                (base (RecStep.base S) hfc (RecStep.inj′ S) hfr (frame-keep {σ = σ} {τ = stepsS Pv (RecStep.N S) σ} (RecStep.keep S) fok)) refl
                (trans (RecStep.log S) (sym (trans (cong (λ z → LocState.ev-log (locOf {FS} ldConst fr σ) ++ map ioEvent z) (RecStep.iot S)) (++-identityʳ _))))
@@ -167,25 +169,28 @@ module SA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         → Owes → (ev : CIn (call κ ⨾ pair ⨾ oncify ⨾ icall ⨾ c)) → is-just (accFnV κ vk) ≡ true
         → InvI (es ∥ mpair v a ∷ˢ os) r n hh
         → (C : CIn (unpair ⨾ call κ ⨾ pair ⨾ oncify ⨾ icall ⨾ c))
-        → BaseR (unpair ⨾ call κ ⨾ pair ⨾ oncify ⨾ icall ⨾ c) r (es ∥ mpair v a ∷ˢ os) n σ k₀
+        → (b : BaseR (unpair ⨾ call κ ⨾ pair ⨾ oncify ⨾ icall ⨾ c) r (es ∥ mpair v a ∷ˢ os) n σ k₀) → InK (VRelated.v-pt (BaseR.rel b))
         → Land (StepI.i-shuffle {k = call κ ⨾ pair ⨾ oncify ⨾ icall ⨾ c} {r = r} {n = n} (sh-unpair {es = es} {a = v} {b = a} {os = os})) σ k₀
-  landV _ (av-f {at = pa} ds′ F alg) O ev e inv C b =
-    land-walk {ds′ = ds′} {pa = pa} {h = owns} {alg = alg} (Owes.owes-f O (proj₁ ev) e) (StepI.i-shuffle sh-unpair) inv C b
-  landV _ (av-b {at = pa} ds′ F p alg) O ev e inv C b =
-    land-walk {ds′ = ds′} {pa = pa} {h = borrows p} {alg = alg} (Owes.owes-b O (proj₁ ev) e) (StepI.i-shuffle sh-unpair) inv C b
-  landV κ av-o O ev () inv C b
+  landV _ (av-f {at = pa} ds′ F alg) O ev e inv C b kin =
+    land-walk {ds′ = ds′} {pa = pa} {h = owns} {alg = alg} (Owes.owes-f O (proj₁ ev) e) (StepI.i-shuffle sh-unpair) inv C b kin
+  landV _ (av-b {at = pa} ds′ F p alg) O ev e inv C b kin =
+    land-walk {ds′ = ds′} {pa = pa} {h = borrows p} {alg = alg} (Owes.owes-b O (proj₁ ev) e) (StepI.i-shuffle sh-unpair) inv C b kin
+  landV κ av-o O ev () inv C b kin
 
   -- the site, seen whole
   landK : ∀ {Es A B S U′} {k : Codeᴵ (Es ∣ A ∷ B ∷ S) U′} {r : Ret U′ T₀} {m m′ t n σ hh k₀}
             (s : Shuffle (unpair {Es = Es} {A = A} {B = B} {S = S}) m m′ t) → Owes → (ec : CIn k) → SiteK k ec
-        → InvI m r n hh → (C : CIn (unpair ⨾ k)) → BaseR (unpair ⨾ k) r m n σ k₀
+        → InvI m r n hh → (C : CIn (unpair ⨾ k)) → (b : BaseR (unpair ⨾ k) r m n σ k₀) → InK (VRelated.v-pt (BaseR.rel b))
         → Land (StepI.i-shuffle {k = k} {r = r} {n = n} s) σ k₀
-  landK sh-unpair O ec (sk κ c ev e) inv C b = landV κ (accV κ) O ev e inv C b
+  landK sh-unpair O ec (sk κ c ev e) inv C b kin = landV κ (accV κ) O ev e inv C b kin
 
   -- ★★ THE SITE LANDS (`Sim.Base.Assembly.BB.AccLands`)
   land-acc : Owes → ∀ {Es A B S U′} {k : Codeᴵ (Es ∣ A ∷ B ∷ S) U′} {r : Ret U′ T₀} {m m′ t n σ h k₀}
                (s : Shuffle (unpair {Es = Es} {A = A} {B = B} {S = S}) m m′ t)
            → InvI m r n h → (b : BaseR (unpair ⨾ k) r m n σ k₀) → SiteOnV (BaseR.rel b)
            → Land (StepI.i-shuffle {k = k} {r = r} {n = n} s) σ k₀
-  land-acc O {k = k} s inv b@(base (record { v-pt = vp-low ρ (Once.LinCore.VCode.Lowering.PointLowering.At.vlow nm (ei , ec) k′ kg σ′ fi) }) hf inj hfr fok) e =
-    landK s O ec (site-inv k ec e) inv (ei , ec) b
+  land-acc O {k = k} s inv b@(base (record { v-pt = vp-low ρ (Once.LinCore.VCode.Lowering.PointLowering.At.vlow nm (ei , ec) (mK _ _) ok σ′ fi) }) hf inj hfr fok) e =
+    landK s O ec (site-inv k ec e) inv (ei , ec) b isK
+  land-acc O s inv (base (record { v-pt = vp-low ρ (Once.LinCore.VCode.Lowering.PointLowering.At.vlow _ _ (mT₁ _ _ _ _ _) _ _ _) }) _ _ _ _) ()
+  land-acc O s inv (base (record { v-pt = vp-low ρ (Once.LinCore.VCode.Lowering.PointLowering.At.vlow _ _ (mT₂ _ _) _ _ _) }) _ _ _ _) ()
+  land-acc O s inv (base (record { v-pt = vp-low ρ (Once.LinCore.VCode.Lowering.PointLowering.At.vlow _ _ (mArm _ _ _ _ _ _ _) _ _ _) }) _ _ _ _) ()

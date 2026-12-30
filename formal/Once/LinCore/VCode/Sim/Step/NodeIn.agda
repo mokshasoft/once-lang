@@ -175,7 +175,7 @@ module SI {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                    × Fresh (VRelated.v-θ V) (nextOf σ) h
                    × logOf σ′ ≡ logOf σ × FrameOK σ′ × Tr N σ
   step-in-cell {F₁ = F₁} {k = k} {r} {es} {os} {v} {n} {σ} {h} lc
-    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk kg σL fi)
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , (be , (bv , bo))) ; v-kr = kr ; v-run = ru } inv fok =
     suc (length na) , σ′ , EQ , (rel′ , refl) , FH , proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R2))))) , FO
     , tr-smp (valloc c K ∷ stN c 0 na) cK σ (trans hc (Next.at Nx)) (tt ∷ all-stN c 0 na) (cong suc (len-stN c 0 na))
@@ -184,7 +184,7 @@ module SI {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       NW  = wsz (LF∙ F₁ (μt F₁))
       K   = cellW lay-cell NW
       j   = (szμ F₁ , n)
-      Nx  = nextAt F L (lc , plain-uf refl L)
+      Nx  = nextAt F L (lc , plain-uf refl refl L)
       L′  = Next.L′ Nx
       cK  = codeOf F L′
       e   = VState.env σ

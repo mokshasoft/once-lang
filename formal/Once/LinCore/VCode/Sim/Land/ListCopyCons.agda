@@ -23,7 +23,7 @@ import Data.List.Relation.Unary.All
 open import Data.Maybe.Base using (just)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (inj₁)
-open import Data.Bool.Base using (false)
+open import Data.Bool.Base using (true; false)
 open import Data.Empty using (⊥)
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
@@ -82,8 +82,9 @@ module LL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
     using (VRelated; T₀; vp-low; Root; rootFun; KR; FrameOK; rdOf; Ctr)
   open At U ncty using (VLow; vlow)
-  open Lowering U ncty using (lowC; copyL; nth; withTop; topE)
-  open G U ncty using (KG; KGN; lowC-g)
+  open Md U ncty using (Mode; lowM; lowM-g; okM)
+  open Lowering U ncty using (copyL; nth; withTop; topE)
+  open G U ncty using (KGN)
   open Rel {FS} U wordOf using (W; At; cellLoc; cellPtr)
   open VRelW {FS} U wordOf using (VV; vnil; vcons; vmuC; LiveB)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; set; sets; Mem; module Mem)
@@ -158,9 +159,9 @@ module LL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     goCons : ∀ {Es S U′} {l : LoopL (Kone ⊕f G)} {k : Codeᴵ (μt (Kone ⊕f G) ∷ Es ∣ μt (Kone ⊕f G) ∷ S) U′} {r : Ret U′ T₀}
            {i : Id} {pl : MV (LF∙ G (μt (Kone ⊕f G)))} {es′ : Slots Es} {os : Stk S} {n h} {σ : VState} {k₀} {Fs : St} {θ : Id → ℕ}
        → (q : copyPick (Kone ⊕f G) ≡ just l) (ρ : Root Fs)
-       → (na : Nm) (en : All (λ _ → Nm) Es) (o : Nm) (ns₀ : All (λ _ → Nm) S) (ec : CIn k) {K : Kont U′} (kg : KG K) (σL : St)
-       → Fin σL (proj₂ (copyL lay-null (hd na) w (λ rs σ′ → lowC (withTop {A = One} ((na ∷ en) ∥ₙ (o ∷ ns₀)) rs) k ec K σ′) σL)) Fs
-       → VState.code σ ≡ proj₁ (copyL lay-null (hd na) w (λ rs σ′ → lowC (withTop {A = One} ((na ∷ en) ∥ₙ (o ∷ ns₀)) rs) k ec K σ′) σL)
+       → (na : Nm) (en : All (λ _ → Nm) Es) (o : Nm) (ns₀ : All (λ _ → Nm) S) (ec : CIn k) (K : Mode U′) (ok : okM K k ≡ true) (σL : St)
+       → Fin σL (proj₂ (copyL lay-null (hd na) w (λ rs σ′ → lowM (withTop {A = One} ((na ∷ en) ∥ₙ (o ∷ ns₀)) rs) k ec K σ′) σL)) Fs
+       → VState.code σ ≡ proj₁ (copyL lay-null (hd na) w (λ rs σ′ → lowM (withTop {A = One} ((na ∷ en) ∥ₙ (o ∷ ns₀)) rs) k ec K σ′) σL)
        → VState.blocks σ ≡ St.blks Fs → VState.frame σ ≡ fr (rootFun ρ)
        → ∀ {ws} → gets (VState.env σ) na ≡ just ws → VV (rdOf θ σ) (mmu {F = Kone ⊕f G} i (minr pl)) ws
        → EnvN (rdOf θ σ) (VState.env σ) en es′ → StkN (rdOf θ σ) (VState.env σ) (o ∷ ns₀) (mone ∷ˢ os)
@@ -168,19 +169,19 @@ module LL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
        → KR (rdOf θ σ) (Fs , ρ) K r (VState.stack σ) → LocState.halted (Mem.loc (VState.vmem σ)) ≡ false
        → InvI (vw (mmu {F = Kone ⊕f G} i (minr pl)) es′ ∥ mone ∷ˢ os) r n h → (∀ {h′} → InvH (vw (mmu {F = Kone ⊕f G} i (minr pl)) es′ ∥ mone ∷ˢ os) r n h′ → Inj θ h′) → FrameOK σ
        → HFree k → HFreeR r
-       → Once.LinCore.VCode.Sim.ListCopy.Blocks.CA.CopyAt fmt bw U ncty Fs (hd na) w (λ rs σ′ → lowC (withTop {A = One} ((na ∷ en) ∥ₙ (o ∷ ns₀)) rs) k ec K σ′) σL
+       → Once.LinCore.VCode.Sim.ListCopy.Blocks.CA.CopyAt fmt bw U ncty Fs (hd na) w (λ rs σ′ → lowM (withTop {A = One} ((na ∷ en) ∥ₙ (o ∷ ns₀)) rs) k ec K σ′) σL
        → Land (StepI.i-lcopy {k = k} {r = r} {es = vw (mmu {F = Kone ⊕f G} i (minr pl)) es′} {os = os} {n = n} q) σ k₀
-    goCons q ρ na en o ns₀ ec kg σL fi hc hb hf ga (vmuC () _ _ _) pe po bn be bo kr ru inv inj fok hfk hfr CA
-    goCons {Es} {S} {U′} {l} {k} {r} {i} {pl} {es′} {os} {n} {h} {σ} {k₀} {Fs} {θ} q ρ na en o ns₀ ec {K} kg σL fi hc hb hf {ws} ga
+    goCons q ρ na en o ns₀ ec K ok σL fi hc hb hf ga (vmuC () _ _ _) pe po bn be bo kr ru inv inj fok hfk hfr CA
+    goCons {Es} {S} {U′} {l} {k} {r} {i} {pl} {es′} {os} {n} {h} {σ} {k₀} {Fs} {θ} q ρ na en o ns₀ ec K ok σL fi hc hb hf {ws} ga
        (vcons {wp = wp} qv at lb) pe po bn be bo kr ru inv inj fok hfk hfr CA =
-      rebuild {G} {Es} {S} {U′} {l} {k} {r} {mmu i (minr pl)} {es′} {os} {n} {h} {σ} {Fs} {θ} {k₀} q ρ na en o ns₀ ec {K} kg cL x σX
+      rebuild {G} {Es} {S} {U′} {l} {k} {r} {mmu i (minr pl)} {es′} {os} {n} {h} {σ} {Fs} {θ} {k₀} q ρ na en o ns₀ ec K ok cL x σX
               (CopyAt.finX CA) (CopyAt.frX CA) (CopyAt.xlt CA) hb hf
               (((ws , ga , vcons qv at lb) , pe) , po) bn be bo kr inv (inj (InvI.i-h inv)) fok hfk hfr END
       where
         open Once.LinCore.VCode.Sim.ListCopy.Blocks.CA fmt bw U ncty Fs using (CopyAt; module CopyAt)
         nm = (na ∷ en) ∥ₙ (o ∷ ns₀)
         kk : Nm → St → VCode ℕ × St
-        kk rs σ′ = lowC (withTop {A = One} nm rs) k ec K σ′
+        kk rs σ′ = lowM (withTop {A = One} nm rs) k ec K σ′
         cL = St.fresh σL
         x = CopyAt.x CA
         σX = CopyAt.σX CA
