@@ -92,13 +92,26 @@ rollC c       = 2
 oneRoll : ∀ {sh T} → Codeᴵ sh T → Bool
 oneRoll c = rollC c ≡ᵇ 1
 
+-- an instruction: an allocation, else anything (the view the code's reads below go by, so a proof follows them)
+data AlV : VIns Data.Nat.ℕ → Set where
+  al-a : ∀ d k → AlV (valloc d k)
+  al-o : ∀ {i} → AlV i
+
+alV : ∀ i → AlV i
+alV (valloc d k) = al-a d k
+{-# CATCHALL #-}
+alV i            = al-o
+
 -- the code's allocations (name, size), and whether it frees or calls
 allocsK : VCode Data.Nat.ℕ → List (Data.Nat.ℕ × Data.Nat.ℕ)
-allocsK (valloc d k ⨾ᵛ c) = (d , k) ∷ allocsK c
-{-# CATCHALL #-}
-allocsK (i ⨾ᵛ c)          = allocsK c
-{-# CATCHALL #-}
-allocsK _                = []
+allocsV : ∀ {i} → AlV i → VCode Data.Nat.ℕ → List (Data.Nat.ℕ × Data.Nat.ℕ)
+allocsK (i ⨾ᵛ c)            = allocsV (alV i) c
+allocsK (jmp l as)          = []
+allocsK (brt t l₀ a₀ l₁ a₁) = []
+allocsK (ret xs)            = []
+allocsK leave               = []
+allocsV (al-a d k) c = (d , k) ∷ allocsK c
+allocsV al-o       c = allocsK c
 
 freesK : VCode Data.Nat.ℕ → Bool
 freesK (vfree p k ⨾ᵛ c)        = true
@@ -125,21 +138,25 @@ renTo as bs n = n
 
 -- the popping round: its cell the block `h` taken off the list (the allocation's name renamed to it)
 popK : Data.Nat.ℕ → VCode Data.Nat.ℕ → VCode Data.Nat.ℕ
-popK h (valloc d k ⨾ᵛ c) = Once.LinCore.VCode.Compile.Simplify.renK fmt (λ n → if n ≡ᵇ d then h else n) c
-{-# CATCHALL #-}
-popK h (i ⨾ᵛ c)          = i ⨾ᵛ popK h c
-{-# CATCHALL #-}
-popK h c                = c
+popV : Data.Nat.ℕ → ∀ {i} → AlV i → VCode Data.Nat.ℕ → VCode Data.Nat.ℕ
+popK h (i ⨾ᵛ c)            = popV h (alV i) c
+popK h (jmp l as)          = jmp l as
+popK h (brt t l₀ a₀ l₁ a₁) = brt t l₀ a₀ l₁ a₁
+popK h (ret xs)            = ret xs
+popK h leave               = leave
+popV h (al-a d k)  c = Once.LinCore.VCode.Compile.Simplify.renK fmt (λ n → if n ≡ᵇ d then h else n) c
+popV h {i} al-o    c = i ⨾ᵛ popK h c
 
 -- the bumping round: its cell bumped, its back edge to itself (`l` the popping round's head, `l′` its own)
 bumpK : Data.Nat.ℕ → Data.Nat.ℕ → VCode Data.Nat.ℕ → VCode Data.Nat.ℕ
-bumpK l l′ (valloc d k ⨾ᵛ c)    = vbump d k ⨾ᵛ bumpK l l′ c
-{-# CATCHALL #-}
-bumpK l l′ (i ⨾ᵛ c)             = i ⨾ᵛ bumpK l l′ c
+bumpV : Data.Nat.ℕ → Data.Nat.ℕ → ∀ {i} → AlV i → VCode Data.Nat.ℕ → VCode Data.Nat.ℕ
+bumpK l l′ (i ⨾ᵛ c)            = bumpV l l′ (alV i) c
 bumpK l l′ (jmp m as)          = jmp (if m ≡ᵇ l then l′ else m) as
 bumpK l l′ (brt t l₀ a₀ l₁ a₁) = brt t (if l₀ ≡ᵇ l then l′ else l₀) a₀ (if l₁ ≡ᵇ l then l′ else l₁) a₁
-{-# CATCHALL #-}
-bumpK l l′ c                   = c
+bumpK l l′ (ret xs)            = ret xs
+bumpK l l′ leave               = leave
+bumpV l l′ (al-a d k) c = vbump d k ⨾ᵛ bumpK l l′ c
+bumpV l l′ {i} al-o   c = i ⨾ᵛ bumpK l l′ c
 
 infixr 5 _▹_
 _▹_ : ∀ {sh sh′ T} → Pre sh sh′ → Codeᴵ sh′ T → Codeᴵ sh T
