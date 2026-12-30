@@ -23,7 +23,7 @@ module Once.LinCore.VCode.Compile.While
 
 open import Data.List using (List; []; _∷_)
 open import Data.Product using (_×_; _,_)
-open import Data.Bool using (Bool; true; false; if_then_else_; _∨_)
+open import Data.Bool using (Bool; true; false; if_then_else_; _∨_; _∧_; not)
 open import Data.Nat using (_+_; _≡ᵇ_)
 open import Once.LinCore.VCode.Syntax fmt using (VIns; VCode; valloc; vfree; vfreec; vcall; vcallc; vcallt; vbump; jmp; brt; ret; leave)
 import Once.LinCore.VCode.Syntax
@@ -136,16 +136,21 @@ renTo (a ∷ as) (b ∷ bs) n = if n ≡ᵇ a then b else renTo as bs n
 {-# CATCHALL #-}
 renTo as bs n = n
 
--- the popping round: its cell the block `h` taken off the list (the allocation's name renamed to it)
-popK : Data.Nat.ℕ → VCode Data.Nat.ℕ → VCode Data.Nat.ℕ
-popV : Data.Nat.ℕ → ∀ {i} → AlV i → VCode Data.Nat.ℕ → VCode Data.Nat.ℕ
-popK h (i ⨾ᵛ c)            = popV h (alV i) c
-popK h (jmp l as)          = jmp l as
-popK h (brt t l₀ a₀ l₁ a₁) = brt t l₀ a₀ l₁ a₁
-popK h (ret xs)            = ret xs
-popK h leave               = leave
-popV h (al-a d k)  c = Once.LinCore.VCode.Compile.Simplify.renK fmt (λ n → if n ≡ᵇ d then h else n) c
-popV h {i} al-o    c = i ⨾ᵛ popK h c
+-- the popping round: its first allocation dropped (its cell the block's parameter of that name, taken off the list)
+popK : VCode Data.Nat.ℕ → VCode Data.Nat.ℕ
+popV : ∀ {i} → AlV i → VCode Data.Nat.ℕ → VCode Data.Nat.ℕ
+popK (i ⨾ᵛ c)            = popV (alV i) c
+popK (jmp l as)          = jmp l as
+popK (brt t l₀ a₀ l₁ a₁) = brt t l₀ a₀ l₁ a₁
+popK (ret xs)            = ret xs
+popK leave               = leave
+popV (al-a d k)  c = c
+popV {i} al-o    c = i ⨾ᵛ popK c
+
+-- names all distinct (a block's parameters must be: `Check.Soundness.uniqB`)
+uniqN : List Data.Nat.ℕ → Bool
+uniqN []       = true
+uniqN (p ∷ ps) = not (Once.LinCore.VCode.Compile.Alloc.memN fmt p ps) ∧ uniqN ps
 
 -- the bumping round: its cell bumped, its back edge to itself (`l` the popping round's head, `l′` its own)
 bumpK : Data.Nat.ℕ → Data.Nat.ℕ → VCode Data.Nat.ℕ → VCode Data.Nat.ℕ

@@ -5,7 +5,7 @@
 -- Once.LinCore.VCode.Image.WhileCode — plan 0.159, ana Part B: ★ WHAT THE WHILE'S CODE KEEPS of a property of every
 -- instruction (`AllC P`), for any `P`. The while's lowering (`Compile.Lower.whileL`) writes an arm's block through
 -- three rewrites of lowered code: the sinking (`Compile.Sink.sinkC`: a reordering), the popping round (`While.popK`:
--- the allocation dropped, its name renamed) and the bumping round (`While.bumpK`: the allocation a bump). Each keeps
+-- the allocation dropped) and the bumping round (`While.bumpK`: the allocation a bump). Each keeps
 -- `AllC P` where `P` is closed under the rewrite's change; and an allocation the plan reads (`While.allocsK`) is one
 -- of the code's instructions.
 ------------------------------------------------------------------------
@@ -29,7 +29,6 @@ open import Data.Unit using (tt)
 open import Once.LinCore.VCode.Syntax fmt
 open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (AllC)
 import Once.LinCore.VCode.Compile.Sink
-import Once.LinCore.VCode.Compile.Simplify
 import Once.LinCore.VCode.Compile.While
 
 open Once.LinCore.VCode.Compile.While fmt bw using (AlV; al-a; al-o; alV; allocsK; allocsV; popK; popV; bumpK; bumpV)
@@ -43,32 +42,18 @@ ite-all true  x y ax ay = ax
 ite-all false x y ax ay = ay
 
 ------------------------------------------------------------------------
--- ★ the renaming
-------------------------------------------------------------------------
-
-renK-all : ∀ {P : VIns ℕ → Set} → (∀ ρ i → P i → P (Once.LinCore.VCode.Compile.Simplify.renI fmt ρ i))
-         → ∀ ρ c → AllC P c → AllC P (Once.LinCore.VCode.Compile.Simplify.renK fmt ρ c)
-renK-all r ρ (i ⨾ c)             (p , a) = r ρ i p , renK-all r ρ c a
-renK-all r ρ (jmp l as)          a       = tt
-renK-all r ρ (brt t l₀ a₀ l₁ a₁) a       = tt
-renK-all r ρ (ret xs)            a       = tt
-renK-all r ρ leave               a       = tt
-
-------------------------------------------------------------------------
 -- ★ the popping round, the bumping round
 ------------------------------------------------------------------------
 
-popK-all : ∀ {P : VIns ℕ → Set} → (∀ ρ i → P i → P (Once.LinCore.VCode.Compile.Simplify.renI fmt ρ i))
-         → ∀ h c → AllC P c → AllC P (popK h c)
-popV-all : ∀ {P : VIns ℕ → Set} → (∀ ρ i → P i → P (Once.LinCore.VCode.Compile.Simplify.renI fmt ρ i))
-         → ∀ h {i} (v : AlV i) c → P i → AllC P c → AllC P (popV h v c)
-popK-all r h (i ⨾ c)             (p , a) = popV-all r h (alV i) c p a
-popK-all r h (jmp l as)          a       = tt
-popK-all r h (brt t l₀ a₀ l₁ a₁) a       = tt
-popK-all r h (ret xs)            a       = tt
-popK-all r h leave               a       = tt
-popV-all r h (al-a d k) c p a = renK-all r _ c a
-popV-all r h al-o       c p a = p , popK-all r h c a
+popK-all : ∀ {P : VIns ℕ → Set} c → AllC P c → AllC P (popK c)
+popV-all : ∀ {P : VIns ℕ → Set} {i} (v : AlV i) c → P i → AllC P c → AllC P (popV v c)
+popK-all (i ⨾ c)             (p , a) = popV-all (alV i) c p a
+popK-all (jmp l as)          a       = tt
+popK-all (brt t l₀ a₀ l₁ a₁) a       = tt
+popK-all (ret xs)            a       = tt
+popK-all leave               a       = tt
+popV-all (al-a d k) c p a = a
+popV-all al-o       c p a = p , popK-all c a
 
 bumpK-all : ∀ {P : VIns ℕ → Set} → (∀ d k → P (valloc d k) → P (vbump d k))
           → ∀ l l′ c → AllC P c → AllC P (bumpK l l′ c)

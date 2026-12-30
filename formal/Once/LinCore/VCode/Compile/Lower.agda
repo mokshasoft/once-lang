@@ -837,21 +837,24 @@ module Lowering (U : Univ)
   -- the arm round again's blocks, as two loops where its code allocates one cell and frees nothing: its block `l` the
   -- free list's head taken and tested (null: the bumping round `lb`), the popping round `lp` (the cell the head, the
   -- head its link), the bumping round (`Once.LinCore.VCode.Compile.While.bumpK`: the cell bumped, its back edge to itself); else one block
-  twoGo : ℕ → ℕ → ℕ → Nm → VCode ℕ → St → List (ℕ × ℕ) → Bool → St
-  twoGo l lp lb ps a σ ((d , k) ∷ []) false =
+  -- (`h` the head taken, `nx` its link; the popping round the arm's code over its cell `d` a parameter, the bumping
+  -- round the arm lowered again by `re`, its names its own)
+  twoAt : ℕ → ℕ → ℕ → Nm → VCode ℕ → (St → VCode ℕ × St) → St → ℕ → ℕ → St
+  twoAt l lp lb ps a re σ d k =
     let rh = freshN 1 σ ; h = hd (proj₁ rh) ; rn = freshN 1 (proj₂ rh) ; nx = hd (proj₁ rn)
         σ₁ = fill l (vblock ps (vtake h k ⨾ brt h lb ps lp (ps ++ h ∷ []))) (proj₂ rn)
-        σ₂ = fill lp (vblock (ps ++ h ∷ []) (vld nx h 0 ⨾ vgive nx k ⨾ Once.LinCore.VCode.Compile.While.popK fmt bw h a)) σ₁
-        ns = Data.List.filterᵇ (λ d → Data.Bool.not (any (_≡ᵇ_ d) ps)) (Once.LinCore.VCode.Compile.While.defsK fmt bw a)
-        rb = freshN (length ns) σ₂
-        ρ = Once.LinCore.VCode.Compile.While.renTo fmt bw ns (proj₁ rb)
-    in fill lb (vblock ps
-                 (Once.LinCore.VCode.Compile.Simplify.renK fmt ρ (Once.LinCore.VCode.Compile.While.bumpK fmt bw l lb a))) (proj₂ rb)
-  {-# CATCHALL #-}
-  twoGo l lp lb ps a σ _ _ = fill l (vblock ps a) σ
+        σ₂ = fill lp (vblock (ps ++ d ∷ []) (vld nx d 0 ⨾ vgive nx k ⨾ Once.LinCore.VCode.Compile.While.popK fmt bw a)) σ₁
+        rb = re σ₂
+    in fill lb (vblock ps (Once.LinCore.VCode.Compile.While.bumpK fmt bw l lb (proj₁ rb))) (proj₂ rb)
 
-  twoFill : ℕ → ℕ → ℕ → Nm → VCode ℕ → St → St
-  twoFill l lp lb ps a σ = twoGo l lp lb ps a σ (Once.LinCore.VCode.Compile.While.allocsK fmt bw a) (Once.LinCore.VCode.Compile.While.freesK fmt bw a)
+  twoGo : ℕ → ℕ → ℕ → Nm → VCode ℕ → (St → VCode ℕ × St) → St → List (ℕ × ℕ) → Bool → St
+  twoGo l lp lb ps a re σ ((d , k) ∷ []) false =
+    if Once.LinCore.VCode.Compile.While.uniqN fmt bw (ps ++ d ∷ []) then twoAt l lp lb ps a re σ d k else fill l (vblock ps a) σ
+  {-# CATCHALL #-}
+  twoGo l lp lb ps a re σ _ _ = fill l (vblock ps a) σ
+
+  twoFill : ℕ → ℕ → ℕ → Nm → VCode ℕ → (St → VCode ℕ × St) → St → St
+  twoFill l lp lb ps a re σ = twoGo l lp lb ps a re σ (Once.LinCore.VCode.Compile.While.allocsK fmt bw a) (Once.LinCore.VCode.Compile.While.freesK fmt bw a)
 
   -- the arms out of a while's loop: one goes on into its `k` itself; else each to the exit block, `k` there
   outsC : ∀ {sh T} → Codeᴵ sh T → ℕ
@@ -870,11 +873,16 @@ module Lowering (U : Univ)
   sinkA : VCode ℕ → VCode ℕ
   sinkA c = Once.LinCore.VCode.Compile.Sink.sinkC fmt (Once.LinCore.VCode.Compile.Sink.constK fmt c) c
 
+  -- a lowering, its code sunk
+  sinkR : (St → VCode ℕ × St) → St → VCode ℕ × St
+  sinkR f σ′ = sinkA (proj₁ (f σ′)) , proj₂ (f σ′)
+
   -- an arm round again over the test's own payload names (the back edge then passes them as they are); an arm out
   -- of the loop over fresh names (its code's names apart from the loop's: what it keeps across a call is not kept
   -- so in the loop)
   armNamesV : ∀ {sh T} {c : Codeᴵ sh T} → Once.LinCore.VCode.Compile.While.ArmV fmt bw c → Nms sh → St → Nms sh × St
-  armNamesV (Once.LinCore.VCode.Compile.While.around _ _) nP σ′ = nP , σ′
+  armNamesV (Once.LinCore.VCode.Compile.While.around _ _) nP σ′ =
+    if Once.LinCore.VCode.Compile.While.uniqN fmt bw (flatN nP) then (nP , σ′) else freshS nP σ′
   armNamesV (Once.LinCore.VCode.Compile.While.aout _ _)   nP σ′ = freshS nP σ′
   armNamesV Once.LinCore.VCode.Compile.While.ano          nP σ′ = freshS nP σ′
 
@@ -882,11 +890,11 @@ module Lowering (U : Univ)
   armNames c = armNamesV (Once.LinCore.VCode.Compile.While.armV fmt bw c)
 
   -- (G4) an arm's block, as two loops where planned (the planned side)
-  fillA : Maybe (ℕ × ℕ × Bool) → Bool → ℕ → Nm → VCode ℕ → St → St
-  fillA (just (lp , lb , cf)) side l ps a σ′ =
+  fillA : Maybe (ℕ × ℕ × Bool) → Bool → ℕ → Nm → VCode ℕ → (St → VCode ℕ × St) → St → St
+  fillA (just (lp , lb , cf)) side l ps a re σ′ =
     if cf Data.Bool.∧ side Data.Bool.∨ Data.Bool.not cf Data.Bool.∧ Data.Bool.not side
-    then twoFill l lp lb ps a σ′ else fill l (vblock ps a) σ′
-  fillA nothing side l ps a σ′ = fill l (vblock ps a) σ′
+    then twoFill l lp lb ps a re σ′ else fill l (vblock ps a) σ′
+  fillA nothing side l ps a re σ′ = fill l (vblock ps a) σ′
 
   -- the next state moved to the loop's own names `nC`, then the test `t` there (its branch then passes the arms'
   -- blocks their own names: no moves on the back edge); a move that would overwrite a name still to be read: the
@@ -1163,10 +1171,10 @@ module Lowering (U : Univ)
     let L0 = length (St.blks σ) ; l₁ = proj₁ (armLs tw L0) ; l₂ = proj₂ (armLs tw L0)
         r₁ = armNames c₁ (withTop {B = X} nm (payload X (topO nm))) (rsvW tw σ) ; n₁ = proj₁ r₁
         b₁ = lowArm l₁ l₂ x cR evR nC n₁ c₁ e₁ (proj₂ r₁)
-        σ₁ = fillA (planA tw L0) true l₁ (flatN n₁) (sinkA (proj₁ b₁)) (proj₂ b₁)
+        σ₁ = fillA (planA tw L0) true l₁ (flatN n₁) (sinkA (proj₁ b₁)) (sinkR (lowArm l₁ l₂ x cR evR nC n₁ c₁ e₁)) (proj₂ b₁)
         r₂ = armNames c₂ (withTop {B = Y} nm (payload Y (topO nm))) σ₁ ; n₂ = proj₁ r₂
         b₂ = lowArm l₁ l₂ x cR evR nC n₂ c₂ e₂ (proj₂ r₂)
-        σ₂ = fillA (planA tw L0) false l₂ (flatN n₂) (sinkA (proj₁ b₂)) (proj₂ b₂)
+        σ₂ = fillA (planA tw L0) false l₂ (flatN n₂) (sinkA (proj₁ b₂)) (sinkR (lowArm l₁ l₂ x cR evR nC n₂ c₂ e₂)) (proj₂ b₂)
     in whileK {X = X} {Y = Y} l₁ l₂ nm σ₂
   {-# CATCHALL #-}
   lowT₁ tw x cR evR nC nm c ec σ = leave , σ

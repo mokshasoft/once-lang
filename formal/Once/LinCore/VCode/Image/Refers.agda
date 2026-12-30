@@ -73,8 +73,7 @@ open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (ArmKey; NotArm; arm?)
 import Once.LinCore.VCode.Lowering.BlockChoice
 open import Once.LinCore.VCode.Image.EveryInstruction fmt {FSm} using (AllC; AllF)
-open import Once.LinCore.VCode.Image.WhileCode fmt bw {FSm} using (renK-all; popK-all; bumpK-all; allocs-all; sinkC-all)
-import Once.LinCore.VCode.Compile.Simplify
+open import Once.LinCore.VCode.Image.WhileCode fmt bw {FSm} using (popK-all; bumpK-all; allocs-all; sinkC-all)
 import Once.LinCore.VCode.Compile.Sink
 import Once.LinCore.VCode.Compile.While
 import Once.LinCore.VCode.Arm.Monoid.AddInUniverse
@@ -588,34 +587,10 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   -- ★ (plan 0.159, ana Part B) G1's roll of a known side; the while's pieces
   ----------------------------------------------------------------------
 
-  -- what an instruction refers to is no name: a renaming keeps it
-  ren-RI : ∀ ρ i → RI i → RI (Once.LinCore.VCode.Compile.Simplify.renI fmt ρ i)
-  ren-RI ρ (vmov d s) q = q
-  ren-RI ρ (vld d p k) q = q
-  ren-RI ρ (vst p k s) q = q
-  ren-RI ρ (vaddr d p k) q = q
-  ren-RI ρ (valloc d k) q = q
-  ren-RI ρ (vfree p k) q = q
-  ren-RI ρ (vlit d v) q = q
-  ren-RI ρ (vtag d t) q = q
-  ren-RI ρ (vcode d ℓ) q = q
-  ren-RI ρ (vop s as rs) q = q
-  ren-RI ρ (vnz d s) q = q
-  ren-RI ρ (vz d s) q = q
-  ren-RI ρ (vcall f as rs) q = q
-  ren-RI ρ (vcallc c w as rs) q = q
-  ren-RI ρ (vfreec f l k) q = q
-  ren-RI ρ (vpush s) q = q
-  ren-RI ρ (vpop d) q = q
-  ren-RI ρ (vpushz p k) q = q
-  ren-RI ρ (vtake d k) q = q
-  ren-RI ρ (vgive s k) q = q
-  ren-RI ρ (vbump d k) q = q
-  ren-RI ρ (vbumpt d k) q = q
-  ren-RI ρ vfits q = q
-  ren-RI ρ (vroom n) q = q
-  ren-RI ρ (vkeep s) q = q
-  ren-RI ρ (vcallt f as rs) q = q
+  -- either side, of any property
+  ite-p : ∀ {A : Set} (P : A → Set) b {x y : A} → P x → P y → P (if b then x else y)
+  ite-p P true  px py = px
+  ite-p P false px py = py
 
   ite-ok : ∀ b {x y : VCode ℕ × St} → Ok x → Ok y → Ok (if b then x else y)
   ite-ok true  ox oy = ox
@@ -641,7 +616,8 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   rollAt-ok _ rv-o            s ns kr gen σ kn og g = og σ g
 
   armNamesV-ok : ∀ {sh T} {c : Codeᴵ sh T} (v : Once.LinCore.VCode.Compile.While.ArmV fmt bw c) nP σ → Gs σ → Gs (proj₂ (armNamesV v nP σ))
-  armNamesV-ok (Once.LinCore.VCode.Compile.While.around _ _) nP σ g = g
+  armNamesV-ok (Once.LinCore.VCode.Compile.While.around _ _) nP σ g =
+    ite-p (λ r → Gs (proj₂ r)) (Once.LinCore.VCode.Compile.While.uniqN fmt bw (flatN nP)) g (freshS-ok nP σ g)
   armNamesV-ok (Once.LinCore.VCode.Compile.While.aout _ _)   nP σ g = freshS-ok nP σ g
   armNamesV-ok Once.LinCore.VCode.Compile.While.ano          nP σ g = freshS-ok nP σ g
 
@@ -651,33 +627,39 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   sinkA-ok : ∀ a → AllC RI a → AllC RI (sinkA a)
   sinkA-ok a = sinkC-all (Once.LinCore.VCode.Compile.Sink.constK fmt a) a
 
-  twoGo-ok : ∀ l lp lb ps a σ xs b → All (λ dk → RI (valloc (proj₁ dk) (proj₂ dk))) xs → Gs σ → AllC RI a → Gs (twoGo l lp lb ps a σ xs b)
-  twoGo-ok l lp lb ps a σ ((d , k) ∷ []) false (p ∷ []) g aa =
+  twoAt-ok : ∀ l lp lb ps a re σ d k → Gs σ → AllC RI a → 1 ≤ k → (∀ σ′ → Gs σ′ → Ok (re σ′)) → Gs (twoAt l lp lb ps a re σ d k)
+  twoAt-ok l lp lb ps a re σ d k g aa p rok =
     let rh = freshN 1 σ ; h = hd (proj₁ rh) ; rn = freshN 1 (proj₂ rh) ; nx = hd (proj₁ rn)
         σ₁ = fill l (vblock ps (vtake h k ⨾ brt h lb ps lp (ps ++ h ∷ []))) (proj₂ rn)
         g₁ = fill-ok l (vblock ps (vtake h k ⨾ brt h lb ps lp (ps ++ h ∷ []))) (proj₂ rn) g (p , tt)
-        σ₂ = fill lp (vblock (ps ++ h ∷ []) (vld nx h 0 ⨾ vgive nx k ⨾ Once.LinCore.VCode.Compile.While.popK fmt bw h a)) σ₁
-        g₂ = fill-ok lp (vblock (ps ++ h ∷ []) (vld nx h 0 ⨾ vgive nx k ⨾ Once.LinCore.VCode.Compile.While.popK fmt bw h a)) σ₁ g₁
-                     (tt , (p , popK-all ren-RI h a aa))
-        ns = Data.List.filterᵇ (λ d → Data.Bool.not (any (_≡ᵇ_ d) ps)) (Once.LinCore.VCode.Compile.While.defsK fmt bw a)
-        rb = freshN (length ns) σ₂
-        ρ = Once.LinCore.VCode.Compile.While.renTo fmt bw ns (proj₁ rb)
-    in fill-ok lb (vblock ps (Once.LinCore.VCode.Compile.Simplify.renK fmt ρ (Once.LinCore.VCode.Compile.While.bumpK fmt bw l lb a))) (proj₂ rb) g₂
-               (renK-all ren-RI ρ _ (bumpK-all (λ d′ k′ q → q) l lb a aa))
-  twoGo-ok l lp lb ps a σ []                  b    _ g aa = fill-ok l (vblock ps a) σ g aa
-  twoGo-ok l lp lb ps a σ ((d , k) ∷ [])      true _ g aa = fill-ok l (vblock ps a) σ g aa
-  twoGo-ok l lp lb ps a σ (_ ∷ _ ∷ _)         b    _ g aa = fill-ok l (vblock ps a) σ g aa
+        σ₂ = fill lp (vblock (ps ++ d ∷ []) (vld nx d 0 ⨾ vgive nx k ⨾ Once.LinCore.VCode.Compile.While.popK fmt bw a)) σ₁
+        g₂ = fill-ok lp (vblock (ps ++ d ∷ []) (vld nx d 0 ⨾ vgive nx k ⨾ Once.LinCore.VCode.Compile.While.popK fmt bw a)) σ₁ g₁
+                     (tt , (p , popK-all a aa))
+        o = rok σ₂ g₂
+    in fill-ok lb (vblock ps (Once.LinCore.VCode.Compile.While.bumpK fmt bw l lb (proj₁ (re σ₂)))) (proj₂ (re σ₂)) (proj₂ o)
+               (bumpK-all (λ d′ k′ q → q) l lb _ (proj₁ o))
 
-  twoFill-ok : ∀ l lp lb ps a σ → Gs σ → AllC RI a → Gs (twoFill l lp lb ps a σ)
-  twoFill-ok l lp lb ps a σ g aa =
-    twoGo-ok l lp lb ps a σ (Once.LinCore.VCode.Compile.While.allocsK fmt bw a) (Once.LinCore.VCode.Compile.While.freesK fmt bw a)
-             (allocs-all a aa) g aa
+  twoGo-ok : ∀ l lp lb ps a re σ xs b → All (λ dk → RI (valloc (proj₁ dk) (proj₂ dk))) xs → Gs σ → AllC RI a
+           → (∀ σ′ → Gs σ′ → Ok (re σ′)) → Gs (twoGo l lp lb ps a re σ xs b)
+  twoGo-ok l lp lb ps a re σ ((d , k) ∷ []) false (p ∷ []) g aa rok =
+    ite-gs (Once.LinCore.VCode.Compile.While.uniqN fmt bw (ps ++ d ∷ [])) (twoAt-ok l lp lb ps a re σ d k g aa p rok) (fill-ok l (vblock ps a) σ g aa)
+  twoGo-ok l lp lb ps a re σ []             b    _ g aa rok = fill-ok l (vblock ps a) σ g aa
+  twoGo-ok l lp lb ps a re σ ((d , k) ∷ []) true _ g aa rok = fill-ok l (vblock ps a) σ g aa
+  twoGo-ok l lp lb ps a re σ (_ ∷ _ ∷ _)    b    _ g aa rok = fill-ok l (vblock ps a) σ g aa
 
-  fillA-ok : ∀ tw side l ps a σ → Gs σ → AllC RI a → Gs (fillA tw side l ps a σ)
-  fillA-ok (just (lp , lb , cf)) side l ps a σ g aa =
+  twoFill-ok : ∀ l lp lb ps a re σ → Gs σ → AllC RI a → (∀ σ′ → Gs σ′ → Ok (re σ′)) → Gs (twoFill l lp lb ps a re σ)
+  twoFill-ok l lp lb ps a re σ g aa rok =
+    twoGo-ok l lp lb ps a re σ (Once.LinCore.VCode.Compile.While.allocsK fmt bw a) (Once.LinCore.VCode.Compile.While.freesK fmt bw a)
+             (allocs-all a aa) g aa rok
+
+  sinkR-ok : ∀ f σ → Ok (f σ) → Ok (sinkR f σ)
+  sinkR-ok f σ o = sinkA-ok (proj₁ (f σ)) (proj₁ o) , proj₂ o
+
+  fillA-ok : ∀ tw side l ps a re σ → Gs σ → AllC RI a → (∀ σ′ → Gs σ′ → Ok (re σ′)) → Gs (fillA tw side l ps a re σ)
+  fillA-ok (just (lp , lb , cf)) side l ps a re σ g aa rok =
     ite-gs (cf Data.Bool.∧ side Data.Bool.∨ Data.Bool.not cf Data.Bool.∧ Data.Bool.not side)
-      (twoFill-ok l lp lb ps a σ g aa) (fill-ok l (vblock ps a) σ g aa)
-  fillA-ok nothing side l ps a σ g aa = fill-ok l (vblock ps a) σ g aa
+      (twoFill-ok l lp lb ps a re σ g aa rok) (fill-ok l (vblock ps a) σ g aa)
+  fillA-ok nothing side l ps a re σ g aa rok = fill-ok l (vblock ps a) σ g aa
 
   rsvW-ok : ∀ tw σ → Gs σ → Gs (rsvW tw σ)
   rsvW-ok nothing  σ g = res-ok (proj₂ (reserve σ)) (res-ok σ g)
@@ -871,13 +853,15 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
         g₁ = armNames-ok c₁ (withTop {B = X} nm (payload X (topO nm))) (rsvW tw σ) (rsvW-ok tw σ gd)
         b₁ = lowArm l₁ l₂ x cR evR nC n₁ c₁ e₁ (proj₂ r₁)
         o₁ = lowArm-ok l₁ l₂ x cR evR nC n₁ c₁ e₁ (proj₂ r₁) kx g₁
-        σ₁ = fillA (planA tw L0) true l₁ (flatN n₁) (sinkA (proj₁ b₁)) (proj₂ b₁)
-        h₁ = fillA-ok (planA tw L0) true l₁ (flatN n₁) (sinkA (proj₁ b₁)) (proj₂ b₁) (proj₂ o₁) (sinkA-ok (proj₁ b₁) (proj₁ o₁))
+        σ₁ = fillA (planA tw L0) true l₁ (flatN n₁) (sinkA (proj₁ b₁)) (sinkR (lowArm l₁ l₂ x cR evR nC n₁ c₁ e₁)) (proj₂ b₁)
+        h₁ = fillA-ok (planA tw L0) true l₁ (flatN n₁) (sinkA (proj₁ b₁)) (sinkR (lowArm l₁ l₂ x cR evR nC n₁ c₁ e₁)) (proj₂ b₁) (proj₂ o₁)
+                      (sinkA-ok (proj₁ b₁) (proj₁ o₁)) (λ σ′ g′ → sinkR-ok (lowArm l₁ l₂ x cR evR nC n₁ c₁ e₁) σ′ (lowArm-ok l₁ l₂ x cR evR nC n₁ c₁ e₁ σ′ kx g′))
         r₂ = armNames c₂ (withTop {B = Y} nm (payload Y (topO nm))) σ₁ ; n₂ = proj₁ r₂
         g₂ = armNames-ok c₂ (withTop {B = Y} nm (payload Y (topO nm))) σ₁ h₁
         b₂ = lowArm l₁ l₂ x cR evR nC n₂ c₂ e₂ (proj₂ r₂)
         o₂ = lowArm-ok l₁ l₂ x cR evR nC n₂ c₂ e₂ (proj₂ r₂) kx g₂
-    in tt , fillA-ok (planA tw L0) false l₂ (flatN n₂) (sinkA (proj₁ b₂)) (proj₂ b₂) (proj₂ o₂) (sinkA-ok (proj₁ b₂) (proj₁ o₂))
+    in tt , fillA-ok (planA tw L0) false l₂ (flatN n₂) (sinkA (proj₁ b₂)) (sinkR (lowArm l₁ l₂ x cR evR nC n₂ c₂ e₂)) (proj₂ b₂) (proj₂ o₂)
+                     (sinkA-ok (proj₁ b₂) (proj₁ o₂)) (λ σ′ g′ → sinkR-ok (lowArm l₁ l₂ x cR evR nC n₂ c₂ e₂) σ′ (lowArm-ok l₁ l₂ x cR evR nC n₂ c₂ e₂ σ′ kx g′))
   lowT₁-ok tw x cR evR nC nm end ec σ kx gd = tt , gd
   lowT₁-ok tw x cR evR nC nm halted ec σ kx gd = tt , gd
   lowT₁-ok tw x cR evR nC nm (ecase c₁ c₂) ec σ kx gd = tt , gd

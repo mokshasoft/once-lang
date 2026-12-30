@@ -127,6 +127,11 @@ freshN-≤ n σ = freshV-≤ n (St.fresh σ)
 grows-freshN : ∀ {a b} n → Grows a b → Grows a (proj₂ (freshN n b))
 grows-freshN {b = b} n g = grows-trans g (grows-same refl (freshN-≤ n b))
 
+-- either side, of any property
+ite-p : ∀ {A : Set} (P : A → Set) b {x y : A} → P x → P y → P (if b then x else y)
+ite-p P true  px py = px
+ite-p P false px py = py
+
 -- either state
 ite-st-g : ∀ (b : Bool) {σ} (x y : St) → Grows σ x → Grows σ y → Grows σ (if b then x else y)
 ite-st-g true  x y gx gy = gx
@@ -445,7 +450,8 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   rollAt-g _ rv-o            s ns kg gg σ = gg σ
 
   armNamesV-g : ∀ {sh T} {c : Codeᴵ sh T} (v : Once.LinCore.VCode.Compile.While.ArmV fmt bw c) nP σ → Grows σ (proj₂ (armNamesV v nP σ))
-  armNamesV-g (Once.LinCore.VCode.Compile.While.around _ _) nP σ = grows-refl
+  armNamesV-g (Once.LinCore.VCode.Compile.While.around _ _) nP σ =
+    ite-p (λ r → Grows σ (proj₂ r)) (Once.LinCore.VCode.Compile.While.uniqN fmt bw (flatN nP)) grows-refl (grows-same (freshS-blks nP σ) (freshS-≤ nP σ))
   armNamesV-g (Once.LinCore.VCode.Compile.While.aout _ _)   nP σ = grows-same (freshS-blks nP σ) (freshS-≤ nP σ)
   armNamesV-g Once.LinCore.VCode.Compile.While.ano          nP σ = grows-same (freshS-blks nP σ) (freshS-≤ nP σ)
 
@@ -472,24 +478,29 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   planA-≥ nothing   L0 = tt
   planA-≥ (just cf) L0 = n≤1+n L0 , m≤n+m L0 3
 
-  twoGo-g : ∀ {a} l lp lb ps c σ xs b → length (St.blks a) ≤ l → length (St.blks a) ≤ lp → length (St.blks a) ≤ lb → Grows a σ
-          → Grows a (twoGo l lp lb ps c σ xs b)
-  twoGo-g l lp lb ps c σ ((d , k) ∷ []) false le₁ le₂ le₃ g =
+  twoAt-g : ∀ {a} l lp lb ps c re σ d k → length (St.blks a) ≤ l → length (St.blks a) ≤ lp → length (St.blks a) ≤ lb → Grows a σ
+          → (∀ σ′ → Grows σ′ (proj₂ (re σ′))) → Grows a (twoAt l lp lb ps c re σ d k)
+  twoAt-g l lp lb ps c re σ d k le₁ le₂ le₃ g rg =
     let g₁ = grows-fillAt l _ le₁ (grows-freshN 1 (grows-freshN 1 g))
         g₂ = grows-fillAt lp _ le₂ g₁
-        ns = Data.List.filterᵇ (λ d′ → Data.Bool.not (Data.Bool.ListAction.any (Data.Nat._≡ᵇ_ d′) ps)) (Once.LinCore.VCode.Compile.While.defsK fmt bw c)
-    in grows-fillAt lb _ le₃ (grows-freshN (length ns) g₂)
-  twoGo-g l lp lb ps c σ []             b     le₁ le₂ le₃ g = grows-fillAt l _ le₁ g
-  twoGo-g l lp lb ps c σ ((d , k) ∷ []) true  le₁ le₂ le₃ g = grows-fillAt l _ le₁ g
-  twoGo-g l lp lb ps c σ (_ ∷ _ ∷ _)    b     le₁ le₂ le₃ g = grows-fillAt l _ le₁ g
+    in grows-fillAt lb _ le₃ (grows-trans g₂ (rg _))
 
-  fillA-g : ∀ {a} tw side l ps c σ → length (St.blks a) ≤ l → PlanUp (length (St.blks a)) tw → Grows a σ
-          → Grows a (fillA tw side l ps c σ)
-  fillA-g (just (lp , lb , cf)) side l ps c σ le (le₂ , le₃) g =
+  twoGo-g : ∀ {a} l lp lb ps c re σ xs b → length (St.blks a) ≤ l → length (St.blks a) ≤ lp → length (St.blks a) ≤ lb → Grows a σ
+          → (∀ σ′ → Grows σ′ (proj₂ (re σ′))) → Grows a (twoGo l lp lb ps c re σ xs b)
+  twoGo-g l lp lb ps c re σ ((d , k) ∷ []) false le₁ le₂ le₃ g rg =
+    ite-st-g (Once.LinCore.VCode.Compile.While.uniqN fmt bw (ps ++ d ∷ [])) _ _
+      (twoAt-g l lp lb ps c re σ d k le₁ le₂ le₃ g rg) (grows-fillAt l _ le₁ g)
+  twoGo-g l lp lb ps c re σ []             b     le₁ le₂ le₃ g rg = grows-fillAt l _ le₁ g
+  twoGo-g l lp lb ps c re σ ((d , k) ∷ []) true  le₁ le₂ le₃ g rg = grows-fillAt l _ le₁ g
+  twoGo-g l lp lb ps c re σ (_ ∷ _ ∷ _)    b     le₁ le₂ le₃ g rg = grows-fillAt l _ le₁ g
+
+  fillA-g : ∀ {a} tw side l ps c re σ → length (St.blks a) ≤ l → PlanUp (length (St.blks a)) tw → Grows a σ
+          → (∀ σ′ → Grows σ′ (proj₂ (re σ′))) → Grows a (fillA tw side l ps c re σ)
+  fillA-g (just (lp , lb , cf)) side l ps c re σ le (le₂ , le₃) g rg =
     ite-st-g (cf Data.Bool.∧ side Data.Bool.∨ Data.Bool.not cf Data.Bool.∧ Data.Bool.not side) _ _
-      (twoGo-g l lp lb ps c σ (Once.LinCore.VCode.Compile.While.allocsK fmt bw c) (Once.LinCore.VCode.Compile.While.freesK fmt bw c) le le₂ le₃ g)
+      (twoGo-g l lp lb ps c re σ (Once.LinCore.VCode.Compile.While.allocsK fmt bw c) (Once.LinCore.VCode.Compile.While.freesK fmt bw c) le le₂ le₃ g rg)
       (grows-fillAt l _ le g)
-  fillA-g nothing side l ps c σ le _ g = grows-fillAt l _ le g
+  fillA-g nothing side l ps c re σ le _ g rg = grows-fillAt l _ le g
 
   movesT-g : ∀ {sh} (nC : Nms sh) t as (nA : Nms sh) σ → (∀ n σ′ → Grows σ′ (proj₂ (t n σ′))) → Grows σ (proj₂ (movesT nC t as nA σ))
   movesT-g nC t as nA σ tg =
@@ -681,13 +692,15 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
         g₁ = grows-trans g₀ (armNames-g c₁ (withTop {B = X} nm (payload X (topO nm))) s₀)
         b₁ = lowArm l₁ l₂ x cR evR nC n₁ c₁ e₁ (proj₂ r₁)
         h₁ = grows-trans g₁ (lowArm-g l₁ l₂ kx cR evR nC n₁ c₁ e₁ (proj₂ r₁))
-        σ₁ = fillA (planA tw L0) true l₁ (flatN n₁) (sinkA (proj₁ b₁)) (proj₂ b₁)
-        f₁ = fillA-g (planA tw L0) true l₁ (flatN n₁) (sinkA (proj₁ b₁)) (proj₂ b₁) le₁ pu h₁
+        σ₁ = fillA (planA tw L0) true l₁ (flatN n₁) (sinkA (proj₁ b₁)) (sinkR (lowArm l₁ l₂ x cR evR nC n₁ c₁ e₁)) (proj₂ b₁)
+        f₁ = fillA-g (planA tw L0) true l₁ (flatN n₁) (sinkA (proj₁ b₁)) (sinkR (lowArm l₁ l₂ x cR evR nC n₁ c₁ e₁)) (proj₂ b₁) le₁ pu h₁
+                     (λ σ′ → lowArm-g l₁ l₂ kx cR evR nC n₁ c₁ e₁ σ′)
         r₂ = armNames c₂ (withTop {B = Y} nm (payload Y (topO nm))) σ₁ ; n₂ = proj₁ r₂
         g₂ = grows-trans f₁ (armNames-g c₂ (withTop {B = Y} nm (payload Y (topO nm))) σ₁)
         b₂ = lowArm l₁ l₂ x cR evR nC n₂ c₂ e₂ (proj₂ r₂)
         h₂ = grows-trans g₂ (lowArm-g l₁ l₂ kx cR evR nC n₂ c₂ e₂ (proj₂ r₂))
-    in fillA-g (planA tw L0) false l₂ (flatN n₂) (sinkA (proj₁ b₂)) (proj₂ b₂) le₂ pu h₂
+    in fillA-g (planA tw L0) false l₂ (flatN n₂) (sinkA (proj₁ b₂)) (sinkR (lowArm l₁ l₂ x cR evR nC n₂ c₂ e₂)) (proj₂ b₂) le₂ pu h₂
+               (λ σ′ → lowArm-g l₁ l₂ kx cR evR nC n₂ c₂ e₂ σ′)
   lowT₁-g tw kx cR evR nC nm end ec σ = grows-refl
   lowT₁-g tw kx cR evR nC nm halted ec σ = grows-refl
   lowT₁-g tw kx cR evR nC nm (ecase c₁ c₂) ec σ = grows-refl
