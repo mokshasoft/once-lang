@@ -140,7 +140,7 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     -- every saved frame's values
     kr-below : ∀ {ρ U′} {k} {r : Ret U′ T₀} {st} → KR (θ , H , al) ρ k r st → Fresh θ nx (OwnR r)
     kr-below kr-main i ()
-    kr-below (kr-loop ρ L sz kr) = kr-below kr
+    kr-below (kr-loop ρ L pl sz kr) = kr-below kr
     kr-below {r = frm k′ es os r} (kr-call ρ L _ _ _ pe po c _ _ _ _ kr) i h pos =
       pick (split+ (own es i + held os i) (OwnR r i) h)
       where

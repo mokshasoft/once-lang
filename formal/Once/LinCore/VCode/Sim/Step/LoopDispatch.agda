@@ -98,9 +98,9 @@ module SD {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              → Land (StepI.i-case₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
   land-disp₁ inv (base record { v-pt = vp-low ρ L } _ _ _ _) d = ⊥-elim (d low)
   land-disp₁ {A = A} {B} {c₁ = c₁} {c₂} {r} {es} {a} {os} {n} {σ} {k₀ = k₀} inv
-    (base record { v-θ = θ ; v-pt = vp-disp {F} ρ L@(vlow nm ev k kg σL fi) (v ∥ₙ (ab ∷ o))
+    (base record { v-θ = θ ; v-pt = vp-disp {F} ρ L@(vlow nm ev k kg σL fi) pl (v ∥ₙ (ab ∷ o))
                  ; v-here = (hc , hb , hf , (pe , (_ , gab , vinl va _) , po) , sz) ; v-kr = kr ; v-run = ru } (hf₁ , _) inj hfr fok) d =
-    let La = loopAt F L
+    let La = loopAt F L pl
         hh = length (St.blks σL)
         s₂ = proj₂ (reserve (proj₂ (reserve σL)))
         tg = tag-of (VState.env σ) ab gab

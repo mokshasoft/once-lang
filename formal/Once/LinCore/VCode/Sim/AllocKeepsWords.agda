@@ -154,7 +154,7 @@ module K {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
     kr-grow : ∀ {F U′ κ} {r : Ret U′ T₀} {st} → AllR (Agree θ θ′) r → KR (θ , H , al) F κ r st → KR (θ′ , H , al′) F κ r st
     kr-grow _ kr-main = kr-main
-    kr-grow o (kr-loop ρ L sz kr) = kr-loop ρ L sz (kr-grow o kr)
+    kr-grow o (kr-loop ρ L pl sz kr) = kr-loop ρ L pl sz (kr-grow o kr)
     kr-grow {r = frm k es os r} (ae , as , ar) (kr-call ρ L e₁ e₂ e₃ pe po c rf be bs bl kr) =
       kr-call ρ L e₁ e₂ e₃ (envN-grow _ es ae pe) (stkN-grow _ os as po) c rf be bs bl (kr-grow ar kr)
 

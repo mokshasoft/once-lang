@@ -34,6 +34,8 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (⊤; tt)
+open import Data.Bool.Base using (false)
+import Data.Bool.Base
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst; subst₂)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Once.Spec.Numerics using (TargetNum)
@@ -163,8 +165,13 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     vp-low  : ∀ {F sh U′} {c : Codeᴵ sh U′} → Root F → VLow F c → VPnt c
     -- a loop's dispatch after a round: the round's end names `nT`
     vp-disp : ∀ {F E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
-            → Root F → VLow F (loop {cnt = cnt} b ⨾ k′) → Nms (E ∷ Es ∣ (B ⊕t A) ∷ S) → VPnt (case k′ (loop {cnt = cnt} b ⨾ k′))
+            → Root F → VLow F (loop {cnt = cnt} b ⨾ k′) → (cnt Data.Bool.Base.∧ canWhile b) ≡ false
+            → Nms (E ∷ Es ∣ (B ⊕t A) ∷ S) → VPnt (case k′ (loop {cnt = cnt} b ⨾ k′))
     vp-halt : ∀ {sh U′} → VPnt (halted {sh} {U′})
+
+  -- (plan 0.159, ana Part B, G1) a point whose instruction is lowered as itself, then the rest
+  PlainP : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} → VPnt (i ⨾ c) → Set
+  PlainP (vp-low {F} ρ L) = At.PlainAt U ncty F L
 
   ----------------------------------------------------------------------
   -- 4. ★ THE CONTINUATION AND THE RETURN STACK
@@ -189,7 +196,8 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     -- a round's end: the dispatch, the loop's frame; below it, what the loop continues with
     kr-loop : ∀ {F E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
                 {r : Ret T T₀} {st}
-            → (ρ : Root F) → (L : VLow F (loop {cnt = cnt} b ⨾ k′)) → SizedN (VLow.nm L) → KR rd (F , ρ) (VLow.k L) r st
+            → (ρ : Root F) → (L : VLow F (loop {cnt = cnt} b ⨾ k′)) → (cnt Data.Bool.Base.∧ canWhile b) ≡ false
+            → SizedN (VLow.nm L) → KR rd (F , ρ) (VLow.k L) r st
             → KR rd (F , ρ) (dispK {A = A} {B = B} (length (St.blks (VLow.σ L))) (suc (length (St.blks (VLow.σ L)))))
                     (case k′ (loop {cnt = cnt} b ⨾ k′) ∷ⁱ r) st
     -- a block's end: the return to the caller, suspended at its next point
@@ -220,7 +228,7 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   HereV {sh} θ (vp-low {F} ρ L) m σ =
     (VState.code σ ≡ codeOf _ L) × (VState.blocks σ ≡ St.blks F) × (VState.frame σ ≡ fr (rootFun ρ))
     × CfgN (rdOf θ σ) (VState.env σ) (VLow.nm L) m × BelowN (St.fresh (VLow.σ L)) (VLow.nm L)
-  HereV θ (vp-disp {F} {A = A} {B} ρ L nT) m σ =
+  HereV θ (vp-disp {F} {A = A} {B} ρ L _ nT) m σ =
     (VState.code σ ≡ proj₁ (dispK {A = A} {B = B} (length (St.blks (VLow.σ L))) (suc (length (St.blks (VLow.σ L)))) nT st₀))
     × (VState.blocks σ ≡ St.blks F) × (VState.frame σ ≡ fr (rootFun ρ))
     × CfgN (rdOf θ σ) (VState.env σ) nT m × SizedN (VLow.nm L)
@@ -229,13 +237,13 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- the root a point is in
   ptF : ∀ {sh U′} {c : Codeᴵ sh U′} → VPnt c → Σ St Root
   ptF (vp-low {F} ρ L)     = F , ρ
-  ptF (vp-disp {F} ρ L nT) = F , ρ
+  ptF (vp-disp {F} ρ L _ nT) = F , ρ
   ptF vp-halt              = mainF , r-main
 
   -- the continuation a point's code ends in
   ptK : ∀ {sh U′} {c : Codeᴵ sh U′} → VPnt c → Kont U′
   ptK (vp-low ρ L)      = VLow.k L
-  ptK (vp-disp ρ L nT)  = VLow.k L
+  ptK (vp-disp ρ L _ nT)  = VLow.k L
   ptK vp-halt           = λ _ σ → leave , σ
 
   ----------------------------------------------------------------------

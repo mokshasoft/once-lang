@@ -180,7 +180,7 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- the point at a case: lowered, or a loop's dispatch
   low? : ∀ {sh U′} {c : Codeᴵ sh U′} (p : VPnt c) → LowPt p ⊎ (LowPt p → ⊥)
   low? (vp-low ρ L)     = inj₁ low
-  low? (vp-disp ρ L nT) = inj₂ λ ()
+  low? (vp-disp ρ L pl nT) = inj₂ λ ()
   low? vp-halt          = inj₂ λ ()
 
   ----------------------------------------------------------------------

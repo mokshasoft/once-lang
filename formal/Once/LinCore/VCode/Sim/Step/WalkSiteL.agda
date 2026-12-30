@@ -202,7 +202,7 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   fresh-rel : ∀ {sh U′} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {es os n h σ} (V : VRelated c r (es ∥ os) n σ)
             → InvH (es ∥ os) r n h → Fresh (VRelated.v-θ V) (nxt (VState.vmem σ)) h
   fresh-rel record { v-pt = vp-low ρ L ; v-here = (_ , _ , _ , cfg , _) ; v-kr = kr } inv = fresh-held {nm = VLow.nm L} cfg kr inv
-  fresh-rel record { v-pt = vp-disp ρ L nT ; v-here = (_ , _ , _ , cfg , _) ; v-kr = kr } inv = fresh-held {nm = nT} cfg kr inv
+  fresh-rel record { v-pt = vp-disp ρ L _ nT ; v-here = (_ , _ , _ , cfg , _) ; v-kr = kr } inv = fresh-held {nm = nT} cfg kr inv
   fresh-rel record { v-pt = vp-halt ; v-here = () }
 
   -- ★★ THE CALL'S END, owned or lent: from the walk's end to the site's next point, related at θ′
