@@ -56,7 +56,8 @@ placeIf-all ks true  i j c p q a = q , place-all ks i c p a
 placeIf-all ks false i j c p q a = p , (q , a)
 
 sinkC-all : ∀ {P : VIns ℕ → Set} ks c → AllC P c → AllC P (S.sinkC ks c)
-sinkC-all ks (i ⨾ c)             (p , a) = place-all ks i (S.sinkC ks c) p (sinkC-all ks c a)
+sinkC-all ks (i ⨾ c)             (p , a) =
+  ite-all (S.callI i) (i ⨾ c) (S.place ks i (S.sinkC ks c)) (p , a) (place-all ks i (S.sinkC ks c) p (sinkC-all ks c a))
 sinkC-all ks (jmp l as)          a       = tt
 sinkC-all ks (brt t l₀ a₀ l₁ a₁) a       = tt
 sinkC-all ks (ret xs)            a       = tt

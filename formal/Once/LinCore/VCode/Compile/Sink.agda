@@ -25,51 +25,38 @@ open import Data.List using (List; []; _∷_; _++_; map; length; filterᵇ)
 import Data.List
 import Data.Bool.ListAction
 open import Data.Bool.ListAction using (any)
-open import Once.SigOp.Info using (effect; EffectShape; Pure)
-open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.LinCore.VCode.Syntax fmt
 open import Once.LinCore.VCode.Compile.Alloc fmt using (useI; defI; memN)
+open import Once.LinCore.VCode.Compile.WordSig fmt using (wordSig)
 
-pureE : ∀ {B} → EffectShape B → Bool
-pureE Pure = true
-{-# CATCHALL #-}
-pureE _    = false
-
--- what may sink: a pure instruction (`false`), or a load (`true`: it reads memory)
+-- what may sink: a WORD SigOp alone (plan 0.159 B4, `Compile.WordSig`): the machine runs it by its value, the memory
+-- as it was, so a run with it moved is the run without, the environment's order aside. A constant is made at its use
+-- by the walk; a load, a literal, a tag test write the registers, so they stay.
 data Kind : Set where
-  k-pure k-load k-no : Kind
+  k-pure k-no : Kind
 
 pureK : Bool → Kind
 pureK true  = k-pure
 pureK false = k-no
 
 kindI : VIns ℕ → Kind
-kindI (vop s as rs)  = pureK (pureE (effect (Sig.info s)))
-kindI (vlit d v)     = k-pure
-kindI (vtag d t)     = k-pure
-kindI (vcode d ℓ)    = k-pure
-kindI (vnz d s)      = k-pure
-kindI (vz d s)       = k-pure
-kindI (vaddr d p k)  = k-pure
-kindI (vld d p k)    = k-load
+kindI (vop s as rs)  = pureK (wordSig s)
 {-# CATCHALL #-}
 kindI i              = k-no
 
--- an instruction a sunk one does not pass: a call; for a load also one that writes or frees memory
+-- a load: a sunk instruction is not placed after one (its residue reads the instruction after it, `Trace.Residue.ResL`)
+loadI : VIns ℕ → Bool
+loadI (vld d p k) = true
+{-# CATCHALL #-}
+loadI i           = false
+
+-- an instruction a sunk one does not pass: a call, a load (`passK`)
 callI : VIns ℕ → Bool
 callI (vcall f as rs)    = true
 callI (vcallt f as rs)   = true
 callI (vcallc c w as rs) = true
 {-# CATCHALL #-}
 callI i                  = false
-
-memW : VIns ℕ → Bool
-memW (vst p k s)    = true
-memW (vfree p k)    = true
-memW (vfreec f l k) = true
-memW (valloc d k)   = true
-{-# CATCHALL #-}
-memW i              = callI i
 
 anyIn : List ℕ → List ℕ → Bool
 anyIn xs ys = any (λ x → memN x ys) xs
@@ -82,10 +69,10 @@ constI (vcode d ℓ) = d ∷ []
 {-# CATCHALL #-}
 constI i           = []
 
--- (a constant passes a call too, C14: above one it is kept across it, and is no longer the immediate of its sigop)
+-- (plan 0.159 B4: nothing passes a call — the walk makes a constant at its use already, C14 — so a sunk block and its
+-- lowering agree from the block's first call on)
 passK : Kind → VIns ℕ → VIns ℕ → Bool
-passK k-pure i j = not (anyIn (defI i) (useI j)) ∧ not (anyIn (defI j) (useI i)) ∧ not (anyIn (defI j) (defI i)) ∧ not (callI j ∧ Data.List.null (constI i))
-passK k-load i j = passK k-pure i j ∧ not (memW j)
+passK k-pure i j = not (anyIn (defI i) (useI j)) ∧ not (anyIn (defI j) (useI i)) ∧ not (anyIn (defI j) (defI i)) ∧ not (callI j) ∧ not (loadI j)
 passK k-no   i j = false
 
 -- the names a code reads
@@ -116,13 +103,12 @@ trades ks i = isPure (kindI i) ∧ Data.List.null (constI i) ∧ (length (filter
   where
     isPure : Kind → Bool
     isPure k-pure = true
-    isPure k-load = false
     isPure k-no   = false
 
 -- such an instruction, or a constant, past a constant `j` and the instruction `j′` that reads it, at once (nothing sinks
 -- between them)
 hops : List ℕ → VIns ℕ → VIns ℕ → VIns ℕ → Bool
-hops ks i j j′ = (trades ks i ∨ not (Data.List.null (constI i))) ∧ anyIn (constI j) (useI j′) ∧ passK k-pure i j ∧ passK k-pure i j′
+hops ks i j j′ = (trades ks i ∨ not (Data.List.null (constI i))) ∧ anyIn (constI j) (useI j′) ∧ passK (kindI i) i j ∧ passK (kindI i) i j′
 
 -- `i` placed down `c`, before the first instruction it may not pass (or the jump)
 place   : List ℕ → VIns ℕ → VCode ℕ → VCode ℕ
@@ -139,8 +125,9 @@ place ks i c       = i ⨾ c
 placeIf ks true  i j c = j ⨾ place ks i c
 placeIf ks false i j c = i ⨾ j ⨾ c
 
+-- ★ the block's stretch before its first call sunk, the code from that call on as it is (B4)
 sinkC : List ℕ → VCode ℕ → VCode ℕ
-sinkC ks (i ⨾ c)               = place ks i (sinkC ks c)
+sinkC ks (i ⨾ c)               = if callI i then i ⨾ c else place ks i (sinkC ks c)
 sinkC ks (jmp l as)            = jmp l as
 sinkC ks (brt t l₀ a₀ l₁ a₁)   = brt t l₀ a₀ l₁ a₁
 sinkC ks (ret xs)              = ret xs
