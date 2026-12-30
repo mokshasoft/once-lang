@@ -111,6 +111,7 @@ library
       MAlonzo.Code.Once.LinCore.VCode.Compile.Emit
       MAlonzo.Code.Once.LinCore.VCode.Compile.Sink
       MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify
+      MAlonzo.Code.Once.LinCore.VCode.Compile.WordSig
       MAlonzo.Code.Once.LinCore.VCode.Compile.While
       MAlonzo.Code.Once.LinCore.VCode.Compile.InPlace
       MAlonzo.Code.Once.LinCore.VCode.Compile.ListBack

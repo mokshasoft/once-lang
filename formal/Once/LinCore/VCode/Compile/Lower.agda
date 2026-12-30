@@ -98,11 +98,16 @@ record Nms (sh : Sh) : Set where
     opdN : All (λ _ → Nm) (Sh.ops sh)
 
 -- the builder's state: the next fresh name, the blocks so far (reserved ones filled later)
+-- (plan 0.159 B4) and the labels of the arm blocks filled (`fillA`)
 record St : Set where
-  constructor st
+  constructor st′
   field
     fresh : ℕ
     blks  : List (VBlock ℕ)
+    arms  : List ℕ
+
+-- a state with no arm block
+pattern st f b = st′ f b []
 
 -- what a lowering continues with: the names at the shape reached, the state, to the code after
 Kont : Sh → Set
@@ -138,6 +143,40 @@ reserveN (suc n) σ = rsv (reserve σ)
 
 fill : ℕ → VBlock ℕ → St → St
 fill l b σ = record σ { blks = setAt (St.blks σ) l b }
+
+-- ★ (plan 0.159 B4) a while's arm block: filled as lowered, its label recorded — the function sinks it (`sinkFn`)
+fillA : ℕ → VBlock ℕ → St → St
+fillA l b σ = record (fill l b σ) { arms = l ∷ St.arms σ }
+
+-- (G3) an arm's pure words each made where it is first read, if that lengthens no live range (`Compile.Sink`): the
+-- next state past the cell's stores, in place
+sinkA : VCode ℕ → VCode ℕ
+sinkA c = Once.LinCore.VCode.Compile.Sink.sinkC fmt (Once.LinCore.VCode.Compile.Sink.constK fmt c) c
+
+sinkBk : VBlock ℕ → VBlock ℕ
+sinkBk b = vblock (VBlock.params b) (sinkA (VBlock.body b))
+
+mapAt : ∀ {A : Set} → List A → ℕ → (A → A) → List A
+mapAt []       n       g = []
+mapAt (x ∷ xs) zero    g = g x ∷ xs
+mapAt (x ∷ xs) (suc n) g = x ∷ mapAt xs n g
+
+sinkAt : List ℕ → List (VBlock ℕ) → List (VBlock ℕ)
+sinkAt []       bs = bs
+sinkAt (l ∷ ls) bs = sinkAt ls (mapAt bs l sinkBk)
+
+-- ★ (plan 0.159 B4) a function with its arm blocks sunk: what the lowering emits (`ProgramV.vprogₛ`); the simulation
+-- runs it unsunk (`vprog`), the two related by `Passes.Follow.PassSim`
+sinkFn : VFun ℕ → VFun ℕ
+sinkFn f = record f { blocks = sinkAt (VFun.arms f) (VFun.blocks f) }
+
+-- …a function with no arm block as it is
+sinkFn-id : ∀ f → VFun.arms f ≡ [] → sinkFn f ≡ f
+sinkFn-id (vfun′ x fr ps c bs w .[]) refl = refl
+
+sinkFns-id : ∀ fs → All (λ g → VFun.arms g ≡ []) fs → Data.List.map sinkFn fs ≡ fs
+sinkFns-id []       []       = refl
+sinkFns-id (f ∷ fs) (a ∷ as) = Relation.Binary.PropositionalEquality.cong₂ _∷_ (sinkFn-id f a) (sinkFns-id fs as)
 
 ------------------------------------------------------------------------
 -- 2. ★ PLUMBING AS RENAMING: a generator that only rearranges words
@@ -808,11 +847,6 @@ module Lowering (U : Univ)
       ro (Once.LinCore.VCode.Compile.While.rnd _ c₁ c₂) = ao (Once.LinCore.VCode.Compile.While.armV fmt bw c₁) + ao (Once.LinCore.VCode.Compile.While.armV fmt bw c₂)
       ro Once.LinCore.VCode.Compile.While.rno = 0
 
-  -- (G3) an arm's pure words each made where it is first read, if that lengthens no live range (`Compile.Sink`): the
-  -- next state past the cell's stores, in place
-  sinkA : VCode ℕ → VCode ℕ
-  sinkA c = Once.LinCore.VCode.Compile.Sink.sinkC fmt (Once.LinCore.VCode.Compile.Sink.constK fmt c) c
-
   -- an arm round again over the test's own payload names (the back edge then passes them as they are); an arm out
   -- of the loop over fresh names (its code's names apart from the loop's: what it keeps across a call is not kept
   -- so in the loop)
@@ -1084,10 +1118,10 @@ module Lowering (U : Univ)
     let q₁ = reserve σ ; l₁ = proj₁ q₁ ; q₂ = reserve (proj₂ q₁) ; l₂ = proj₁ q₂
         r₁ = armNames c₁ (withTop {B = X} nm (payload X (topO nm))) (proj₂ q₂) ; n₁ = proj₁ r₁
         b₁ = lowArm l₁ l₂ x cR evR nC n₁ c₁ e₁ (proj₂ r₁)
-        σ₁ = fill l₁ (vblock (flatN n₁) (sinkA (proj₁ b₁))) (proj₂ b₁)
+        σ₁ = fillA l₁ (vblock (flatN n₁) (proj₁ b₁)) (proj₂ b₁)
         r₂ = armNames c₂ (withTop {B = Y} nm (payload Y (topO nm))) σ₁ ; n₂ = proj₁ r₂
         b₂ = lowArm l₁ l₂ x cR evR nC n₂ c₂ e₂ (proj₂ r₂)
-        σ₂ = fill l₂ (vblock (flatN n₂) (sinkA (proj₁ b₂))) (proj₂ b₂)
+        σ₂ = fillA l₂ (vblock (flatN n₂) (proj₁ b₂)) (proj₂ b₂)
     in whileK {X = X} {Y = Y} l₁ l₂ nm σ₂
   {-# CATCHALL #-}
   lowT₁ x cR evR nC nm c ec σ = leave , σ
@@ -1164,7 +1198,7 @@ module Lowering (U : Univ)
 
   -- a function from its entry code and the builder's blocks, entered `w` words below an aligned stack pointer…
   mkFunW : ℕ → EntryId → Nm → VCode ℕ × St → VFun ℕ
-  mkFunW w x ps r = vfun x (1 ⊔ (needC (proj₁ r) ⊔ needB (St.blks (proj₂ r)))) ps (proj₁ r) (St.blks (proj₂ r)) w
+  mkFunW w x ps r = vfun′ x (1 ⊔ (needC (proj₁ r) ⊔ needB (St.blks (proj₂ r)))) ps (proj₁ r) (St.blks (proj₂ r)) w (St.arms (proj₂ r))
 
   -- …by a call: its return word
   mkFun : EntryId → Nm → VCode ℕ × St → VFun ℕ
@@ -1501,7 +1535,7 @@ module Lowering (U : Univ)
   -- (plan 0.159 arm 5 B0: the list write's arm, below: `listArm?`, `listOr`; its function rebuilt under block `j`'s name,
   -- as `recWrap` rebuilds, `named`)
   named : ℕ → VFun ℕ → VFun ℕ
-  named j w = vfun (e-fn (nameOf j)) (1 ⊔ (needC (VFun.entry w) ⊔ needB (VFun.blocks w))) (VFun.params w) (VFun.entry w) (VFun.blocks w) 1
+  named j w = vfun′ (e-fn (nameOf j)) (1 ⊔ (needC (VFun.entry w) ⊔ needB (VFun.blocks w))) (VFun.params w) (VFun.entry w) (VFun.blocks w) 1 (VFun.arms w)
 
   listArm? : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} (alg : Tm Γ E (LF∙ F A) A) → Maybe (VFun ℕ)
   listOr : ℕ → Maybe (VFun ℕ) → VFun ℕ → VFun ℕ
@@ -2864,7 +2898,7 @@ module Lowering (U : Univ)
 
   -- (named `a<j>` by construction, as `recNamed`: the lookups pass over it by its name alone)
   accNamed : ℕ → VFun ℕ → VFun ℕ
-  accNamed j g = vfun (e-fn (nameA j)) (VFun.frame g) (VFun.params g) (VFun.entry g) (VFun.blocks g) (VFun.retw g)
+  accNamed j g = vfun′ (e-fn (nameA j)) (VFun.frame g) (VFun.params g) (VFun.entry g) (VFun.blocks g) (VFun.retw g) (VFun.arms g)
 
   accFn j κ = Data.Maybe.map (accNamed j) (accFn₀ κ)
 
@@ -2929,13 +2963,13 @@ module Lowering (U : Univ)
 
   -- the wrapper, in the block's place (rebuilt as `mkFun (e-fn (nameOf j))` builds it: the same function)
   recWrap j (just (w ∷ _)) d =
-    vfun (e-fn (nameOf j)) (1 ⊔ (needC (VFun.entry w) ⊔ needB (VFun.blocks w))) (VFun.params w) (VFun.entry w) (VFun.blocks w) 1
+    vfun′ (e-fn (nameOf j)) (1 ⊔ (needC (VFun.entry w) ⊔ needB (VFun.blocks w))) (VFun.params w) (VFun.entry w) (VFun.blocks w) 1 (VFun.arms w)
   {-# CATCHALL #-}
   recWrap j m d = d
 
   -- …and the functions after it, each named as the recursion names its own (`nameR j`: rebuilt so, the same functions)
   recNamed : ℕ → VFun ℕ → VFun ℕ
-  recNamed j g = vfun (e-fn (nameR j)) (VFun.frame g) (VFun.params g) (VFun.entry g) (VFun.blocks g) (VFun.retw g)
+  recNamed j g = vfun′ (e-fn (nameR j)) (VFun.frame g) (VFun.params g) (VFun.entry g) (VFun.blocks g) (VFun.retw g) (VFun.arms g)
 
   recMore : ℕ → Maybe (List (VFun ℕ)) → List (VFun ℕ)
   recMore j (just (_ ∷ gs)) = Data.List.map (recNamed j) gs
@@ -3345,3 +3379,13 @@ module ProgramV {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ d
 
   vprog : List (VFun ℕ)
   vprog = funsOf (allK U) blocks-all 0
+
+  -- ★ (plan 0.159 B4) what the lowering emits: each function's arm blocks sunk (`sinkFn`)
+  vprogₛ : List (VFun ℕ)
+  vprogₛ = Data.List.map sinkFn vprog
+
+  mainVₛ : VFun ℕ
+  mainVₛ = sinkFn mainV
+
+  vloopsₛ : List (List (VFun ℕ))
+  vloopsₛ = Data.List.map (Data.List.map sinkFn) vloops

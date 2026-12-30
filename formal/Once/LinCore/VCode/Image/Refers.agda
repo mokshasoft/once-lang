@@ -74,7 +74,6 @@ open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (ArmKey; NotArm; arm?)
 import Once.LinCore.VCode.Lowering.BlockChoice
 open import Once.LinCore.VCode.Image.EveryInstruction fmt {FSm} using (AllC; AllF)
-open import Once.LinCore.VCode.Image.SinkEvery fmt {FSm} using (sinkC-all)
 import Once.LinCore.VCode.Compile.Sink
 import Once.LinCore.VCode.Compile.While
 import Once.LinCore.VCode.Arm.Monoid.AddInUniverse
@@ -621,9 +620,6 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   armNames-ok : ∀ {sh T} (c : Codeᴵ sh T) nP σ → Gs σ → Gs (proj₂ (armNames c nP σ))
   armNames-ok c = armNamesV-ok (Once.LinCore.VCode.Compile.While.armV fmt bw c)
 
-  sinkA-ok : ∀ a → AllC RI a → AllC RI (sinkA a)
-  sinkA-ok a = sinkC-all (Once.LinCore.VCode.Compile.Sink.constK fmt a) a
-
   vmovs-ok : ∀ (ps : List (ℕ × ℕ)) → All RI (Data.List.map (λ p → vmov (proj₁ p) (proj₂ p)) ps)
   vmovs-ok []       = []
   vmovs-ok (p ∷ ps) = tt ∷ vmovs-ok ps
@@ -809,13 +805,13 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
         g₁ = armNames-ok c₁ (withTop {B = X} nm (payload X (topO nm))) s₀ (res-ok (proj₂ (reserve σ)) (res-ok σ gd))
         b₁ = lowArm l₁ l₂ x cR evR nC n₁ c₁ e₁ (proj₂ r₁)
         o₁ = lowArm-ok l₁ l₂ x cR evR nC n₁ c₁ e₁ (proj₂ r₁) kx g₁
-        σ₁ = fill l₁ (vblock (flatN n₁) (sinkA (proj₁ b₁))) (proj₂ b₁)
-        h₁ = fill-ok l₁ (vblock (flatN n₁) (sinkA (proj₁ b₁))) (proj₂ b₁) (proj₂ o₁) (sinkA-ok (proj₁ b₁) (proj₁ o₁))
+        σ₁ = fillA l₁ (vblock (flatN n₁) (proj₁ b₁)) (proj₂ b₁)
+        h₁ = fill-ok l₁ (vblock (flatN n₁) (proj₁ b₁)) (proj₂ b₁) (proj₂ o₁) (proj₁ o₁)
         r₂ = armNames c₂ (withTop {B = Y} nm (payload Y (topO nm))) σ₁ ; n₂ = proj₁ r₂
         g₂ = armNames-ok c₂ (withTop {B = Y} nm (payload Y (topO nm))) σ₁ h₁
         b₂ = lowArm l₁ l₂ x cR evR nC n₂ c₂ e₂ (proj₂ r₂)
         o₂ = lowArm-ok l₁ l₂ x cR evR nC n₂ c₂ e₂ (proj₂ r₂) kx g₂
-    in tt , fill-ok l₂ (vblock (flatN n₂) (sinkA (proj₁ b₂))) (proj₂ b₂) (proj₂ o₂) (sinkA-ok (proj₁ b₂) (proj₁ o₂))
+    in tt , fill-ok l₂ (vblock (flatN n₂) (proj₁ b₂)) (proj₂ b₂) (proj₂ o₂) (proj₁ o₂)
   lowT₁-ok x cR evR nC nm end ec σ kx gd = tt , gd
   lowT₁-ok x cR evR nC nm halted ec σ kx gd = tt , gd
   lowT₁-ok x cR evR nC nm (ecase c₁ c₂) ec σ kx gd = tt , gd

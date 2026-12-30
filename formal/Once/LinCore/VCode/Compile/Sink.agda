@@ -29,9 +29,9 @@ open import Once.LinCore.VCode.Syntax fmt
 open import Once.LinCore.VCode.Compile.Alloc fmt using (useI; defI; memN)
 open import Once.LinCore.VCode.Compile.WordSig fmt using (wordSig)
 
--- what may sink: a WORD SigOp alone (plan 0.159 B4, `Compile.WordSig`): the machine runs it by its value, the memory
--- as it was, so a run with it moved is the run without, the environment's order aside. A constant is made at its use
--- by the walk; a load, a literal, a tag test write the registers, so they stay.
+-- what may sink: an instruction the machine runs by the registers alone, the memory as it was — a constant, a tag
+-- test, an address, a WORD SigOp (plan 0.159 B4, `Compile.WordSig`; a SigOp at other types may read the memory) —
+-- so a run with it moved is the run without, the environment's order aside. A load stays (B4).
 data Kind : Set where
   k-pure k-no : Kind
 
@@ -41,16 +41,16 @@ pureK false = k-no
 
 kindI : VIns ℕ → Kind
 kindI (vop s as rs)  = pureK (wordSig s)
+kindI (vlit d v)     = k-pure
+kindI (vtag d t)     = k-pure
+kindI (vcode d ℓ)    = k-pure
+kindI (vnz d s)      = k-pure
+kindI (vz d s)       = k-pure
+kindI (vaddr d p k)  = k-pure
 {-# CATCHALL #-}
 kindI i              = k-no
 
--- a load: a sunk instruction is not placed after one (its residue reads the instruction after it, `Trace.Residue.ResL`)
-loadI : VIns ℕ → Bool
-loadI (vld d p k) = true
-{-# CATCHALL #-}
-loadI i           = false
-
--- an instruction a sunk one does not pass: a call, a load (`passK`)
+-- an instruction only a constant passes: a call (`passK`)
 callI : VIns ℕ → Bool
 callI (vcall f as rs)    = true
 callI (vcallt f as rs)   = true
@@ -69,10 +69,11 @@ constI (vcode d ℓ) = d ∷ []
 {-# CATCHALL #-}
 constI i           = []
 
--- (plan 0.159 B4: nothing passes a call — the walk makes a constant at its use already, C14 — so a sunk block and its
--- lowering agree from the block's first call on)
+-- (a constant passes a call too, C14: above one it is kept across it, and is no longer the immediate of its sigop;
+-- plan 0.159 B4: the image pushes a literal where the source names it, e.g. the build's `n - 1` above the cell it
+-- writes — sunk, it is the `sub`'s immediate again. Nothing else passes a call.)
 passK : Kind → VIns ℕ → VIns ℕ → Bool
-passK k-pure i j = not (anyIn (defI i) (useI j)) ∧ not (anyIn (defI j) (useI i)) ∧ not (anyIn (defI j) (defI i)) ∧ not (callI j) ∧ not (loadI j)
+passK k-pure i j = not (anyIn (defI i) (useI j)) ∧ not (anyIn (defI j) (useI i)) ∧ not (anyIn (defI j) (defI i)) ∧ not (callI j ∧ Data.List.null (constI i))
 passK k-no   i j = false
 
 -- the names a code reads
@@ -125,9 +126,8 @@ place ks i c       = i ⨾ c
 placeIf ks true  i j c = j ⨾ place ks i c
 placeIf ks false i j c = i ⨾ j ⨾ c
 
--- ★ the block's stretch before its first call sunk, the code from that call on as it is (B4)
 sinkC : List ℕ → VCode ℕ → VCode ℕ
-sinkC ks (i ⨾ c)               = if callI i then i ⨾ c else place ks i (sinkC ks c)
+sinkC ks (i ⨾ c)               = place ks i (sinkC ks c)
 sinkC ks (jmp l as)            = jmp l as
 sinkC ks (brt t l₀ a₀ l₁ a₁)   = brt t l₀ a₀ l₁ a₁
 sinkC ks (ret xs)              = ret xs

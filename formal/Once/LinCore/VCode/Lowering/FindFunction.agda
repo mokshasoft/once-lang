@@ -79,7 +79,7 @@ module FB {Γ} (ds : Defs Γ) (f : LTm Γ One One) {FS : FrameSemantics}
 
   -- ★ a block's function is named by its index, whichever its arm
   name-block : ∀ {σ} j (κ : Key σ) e → VFun.name (blockFun j κ e) ≡ e-fn (nameOf j)
-  name-block j κ e = Arms.blockFun-p U ncty {λ g → VFun.name g ≡ e-fn (nameOf j)} j κ e (λ _ _ _ → refl) (name-low j κ e)
+  name-block j κ e = Arms.blockFun-p U ncty {λ g → VFun.name g ≡ e-fn (nameOf j)} j κ e (λ _ _ _ _ → refl) (name-low j κ e)
 
   -- a trampoline is a thunk: no function's name
   Thunk : VFun ℕ → Set

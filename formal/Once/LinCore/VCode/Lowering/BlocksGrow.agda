@@ -97,6 +97,10 @@ grows-fill {a} {s} {b} bl g₁ (grows xs e f) =
               (trans (cong (λ z → setAt (St.blks a ++ xs) z bl) eq) (setAt-++ (St.blks a) xs n bl)))
        f
 
+-- (plan 0.159 B4) an arm block's fill: the fill's blocks, its label recorded
+grows-fillA : ∀ {a s b} bl → Grows a s → Grows a b → Grows a (fillA (length (St.blks s)) bl b)
+grows-fillA bl g₁ g = let G = grows-fill bl g₁ g in grows (Grows.ext G) (Grows.eq G) (Grows.fr G)
+
 -- from a state with the same blocks (fresh names taken)
 grows-from : ∀ {a a′ b} → St.blks a′ ≡ St.blks a → St.fresh a ≤ St.fresh a′ → Grows a′ b → Grows a b
 grows-from {a} {a′} e le (grows xs q f) = grows xs (trans q (cong (_++ xs) e)) (≤-trans le f)
@@ -629,12 +633,12 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
         g₁ = grows-trans g₀ (armNames-g c₁ (withTop {B = X} nm (payload X (topO nm))) s₀)
         b₁ = lowArm l₁ l₂ x cR evR nC n₁ c₁ e₁ (proj₂ r₁)
         h₁ = grows-trans g₁ (lowArm-g l₁ l₂ kx cR evR nC n₁ c₁ e₁ (proj₂ r₁))
-        σ₁ = fill l₁ (vblock (flatN n₁) (sinkA (proj₁ b₁))) (proj₂ b₁)
-        f₁ = grows-fill {s = σ} (vblock (flatN n₁) (sinkA (proj₁ b₁))) (grows-refl {σ}) h₁
+        σ₁ = fillA l₁ (vblock (flatN n₁) (proj₁ b₁)) (proj₂ b₁)
+        f₁ = grows-fillA {s = σ} (vblock (flatN n₁) (proj₁ b₁)) (grows-refl {σ}) h₁
         r₂ = armNames c₂ (withTop {B = Y} nm (payload Y (topO nm))) σ₁ ; n₂ = proj₁ r₂
         g₂ = grows-trans f₁ (armNames-g c₂ (withTop {B = Y} nm (payload Y (topO nm))) σ₁)
         h₂ = grows-trans g₂ (lowArm-g l₁ l₂ kx cR evR nC n₂ c₂ e₂ (proj₂ r₂))
-    in grows-fill {s = s₁} (vblock (flatN n₂) (sinkA (proj₁ (lowArm l₁ l₂ x cR evR nC n₂ c₂ e₂ (proj₂ r₂))))) (grows-reserve {σ}) h₂
+    in grows-fillA {s = s₁} (vblock (flatN n₂) (proj₁ (lowArm l₁ l₂ x cR evR nC n₂ c₂ e₂ (proj₂ r₂)))) (grows-reserve {σ}) h₂
   lowT₁-g kx cR evR nC nm end ec σ = grows-refl
   lowT₁-g kx cR evR nC nm halted ec σ = grows-refl
   lowT₁-g kx cR evR nC nm (ecase c₁ c₂) ec σ = grows-refl

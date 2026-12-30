@@ -37,7 +37,7 @@ open import Once.CCC.Label using (LabelId; EntryId)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VBlock; module VBlock; _⨾_; jmp; brt; ret; leave; vld; vop)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; vfun′; module VFun; VBlock; module VBlock; _⨾_; jmp; brt; ret; leave; vld; vop)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (blockAt; argBase)
 open import Once.LinCore.VCode.Check.Soundness fmt using (tgtOK; tgt-at; codeT; targetsF)
 open import Once.LinCore.VCode.Image.EmittedFields fmt {FS} using (module E)
@@ -230,8 +230,8 @@ module G (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
     -- ★ a body whose targets check ends guarded
     bodyE : ∀ f → targetsF f ≡ true → EndsG (bodyC f)
-    bodyE (vfun x fr ps c [] w)      t = ends-++[] _ (codeE [] _ 0 _ c (∧-l {codeT [] c} t) refl)
-    bodyE (vfun x fr ps c (b ∷ bs′) w) t =
+    bodyE (vfun′ x fr ps c [] w as)      t = ends-++[] _ (codeE [] _ 0 _ c (∧-l {codeT [] c} t) refl)
+    bodyE (vfun′ x fr ps c (b ∷ bs′) w as) t =
       ends-++ _ _ (blocksE (b ∷ bs′) _ 0 _ b bs′ (allB (λ b₀ → codeT (b ∷ bs′) (VBlock.body b₀)) (b ∷ bs′) (∧-r {codeT (b ∷ bs′) c} t)) refl)
 
   -- ★ a function: its entry guarded by what precedes it, its end guarded

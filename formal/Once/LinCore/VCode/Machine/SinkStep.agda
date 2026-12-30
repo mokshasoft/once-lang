@@ -7,7 +7,8 @@
 --   * `frameI`: a name it does not define keeps its word;
 --   * `ptI`:    two environments agreeing at its operands give results agreeing wherever the two agreed before;
 --   * `memI`:   …and the same memory.
--- What the sinking's run (`Machine.SinkRun`) moves a word SigOp past: the memory equal, the environment pointwise.
+-- What the sinking's pass (plan 0.159 B4 RULES REVISED) carries a pending instruction past: the memory equal, the
+-- environments equal off the pending names.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
