@@ -266,10 +266,17 @@ module SR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
   sl-cons i c q = cong (λ b → if b then 0 else suc (sl c)) q
 
   -- a code's head a SigOp's (`Trace.Residue.ResL` reads it)
-  vopHd : VCode ℕ → Bool
-  vopHd (vop s as rs ⨾ c) = true
+  vopI : VIns ℕ → Bool
+  vopI (vop s as rs) = true
   {-# CATCHALL #-}
-  vopHd c                 = false
+  vopI i             = false
+
+  vopHd : VCode ℕ → Bool
+  vopHd (i ⨾ c)             = vopI i
+  vopHd (jmp l as)          = false
+  vopHd (brt t l₀ a₀ l₁ a₁) = false
+  vopHd (ret xs)            = false
+  vopHd leave               = false
 
   HdOK : VCode ℕ → VCode ℕ → Set
   HdOK c₁ c₂ = vopHd c₂ ≡ true → vopHd c₁ ≡ true
@@ -366,19 +373,22 @@ module SR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
     same-trans (same a b c d e f) (same a′ b′ c′ d′ e′ f′) = same (trans a′ a) (trans b′ b) (trans c′ c) (trans d′ d) (trans e′ e) (λ y → trans (f y) (f′ y))
 
     -- ★ the two codes' runs `n` steps on, from states equal but for their environments
-    Eqv : ℕ → VCode ℕ → VCode ℕ → Set
-    Eqv n c₁ c₂ = ∀ b bl e e′ m st → (∀ y → e y ≡ e′ y) → hd (stepsS P n (vstate b bl c₁ e m st)) ≡ false
-                → Same (stepsS P n (vstate b bl c₁ e m st)) (stepsS P n (vstate b bl c₂ e′ m st))
-                  × (Tr n (vstate b bl c₁ e m st) → Tr n (vstate b bl c₂ e′ m st))
+    -- (a record: its uses compare by name, never by the runs it unfolds to)
+    record Eqv (n : ℕ) (c₁ c₂ : VCode ℕ) : Set where
+      constructor eqv
+      field
+        run : ∀ b bl e e′ m st → (∀ y → e y ≡ e′ y) → hd (stepsS P n (vstate b bl c₁ e m st)) ≡ false
+            → Same (stepsS P n (vstate b bl c₁ e m st)) (stepsS P n (vstate b bl c₂ e′ m st))
+              × (Tr n (vstate b bl c₁ e m st) → Tr n (vstate b bl c₂ e′ m st))
 
     eqv-0 : ∀ c → Eqv 0 c c
-    eqv-0 c b bl e e′ m st q h = same refl refl refl refl refl q , λ t → tr-0
+    eqv-0 c = eqv λ b bl e e′ m st q h → same refl refl refl refl refl q , λ t → tr-0
 
     eqv-trans : ∀ n c₁ c₂ c₃ → Eqv n c₁ c₂ → Eqv n c₂ c₃ → Eqv n c₁ c₃
-    eqv-trans n c₁ c₂ c₃ E₁ E₂ b bl e e′ m st q h =
-      let r₁ = E₁ b bl e e m st (λ y → refl) h
+    eqv-trans n c₁ c₂ c₃ E₁ E₂ = eqv λ b bl e e′ m st q h →
+      let r₁ = Eqv.run E₁ b bl e e m st (λ y → refl) h
           h₂ = trans (cong halted (Same.s-mm (proj₁ r₁))) h
-          r₂ = E₂ b bl e e′ m st q h₂
+          r₂ = Eqv.run E₂ b bl e e′ m st q h₂
       in same-trans (proj₁ r₁) (proj₁ r₂) , λ t → proj₂ r₂ (proj₂ r₁ t)
 
     -- a halted state stays
@@ -494,8 +504,11 @@ module SR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
     eqv-at refl E = E
 
     -- ★ one instruction ahead of both
-    eqv-cons : ∀ n x c₁ c₂ → callI x ≡ false → (loadI x ≡ true → HdOK c₁ c₂) → Eqv n c₁ c₂ → Eqv (suc n) (x ⨾ c₁) (x ⨾ c₂)
-    eqv-cons n x c₁ c₂ nc hk E b bl e e′ m st q hf =
+    eqv-cons′ : ∀ n x c₁ c₂ → callI x ≡ false → (loadI x ≡ true → HdOK c₁ c₂) → Eqv n c₁ c₂ → ∀ b bl e e′ m st → (∀ y → e y ≡ e′ y)
+              → hd (stepsS P (suc n) (vstate b bl (x ⨾ c₁) e m st)) ≡ false
+              → Same (stepsS P (suc n) (vstate b bl (x ⨾ c₁) e m st)) (stepsS P (suc n) (vstate b bl (x ⨾ c₂) e′ m st))
+                × (Tr (suc n) (vstate b bl (x ⨾ c₁) e m st) → Tr (suc n) (vstate b bl (x ⨾ c₂) e′ m st))
+    eqv-cons′ n x c₁ c₂ nc hk E b bl e e′ m st q hf =
         subst₂ (λ σ τ → Same (stepsS P n σ) (stepsS P n τ)) (sym sv) (sym sr) (proj₁ r)
       , λ t → tr-step (λ run → res-move x c₁ c₂ e e′ m nc hk A (t 0 (s≤s z≤n) run))
                       (subst (Tr n) (sym sr) (proj₂ r (subst (Tr n) sv (λ j lt → t (suc j) (s≤s lt)))))
@@ -507,8 +520,11 @@ module SR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
         sv = step1 x c₁ b bl e m st nc hm
         sr : stepS P (vstate b bl (x ⨾ c₂) e′ m st) ≡ vstate b bl c₂ (proj₁ (stepI x e′ m)) (proj₂ (stepI x e m)) st
         sr = trans (step1 x c₂ b bl e′ m st nc hm) (cong (λ mm → vstate b bl c₂ (proj₁ (stepI x e′ m)) mm st) (sym (memI x e e′ m A)))
-        r = E b bl (proj₁ (stepI x e m)) (proj₁ (stepI x e′ m)) (proj₂ (stepI x e m)) st (λ y → ptI x e e′ m A y (q y))
+        r = Eqv.run E b bl (proj₁ (stepI x e m)) (proj₁ (stepI x e′ m)) (proj₂ (stepI x e m)) st (λ y → ptI x e e′ m A y (q y))
               (subst (λ σ → hd (stepsS P n σ) ≡ false) sv hf)
+
+    eqv-cons : ∀ n x c₁ c₂ → callI x ≡ false → (loadI x ≡ true → HdOK c₁ c₂) → Eqv n c₁ c₂ → Eqv (suc n) (x ⨾ c₁) (x ⨾ c₂)
+    eqv-cons n x c₁ c₂ nc hk E = eqv λ b bl e e′ m st q hf → eqv-cons′ n x c₁ c₂ nc hk E b bl e e′ m st q hf
 
     -- ★ the same code, its stretch
     eqv-refl : ∀ c → Eqv (sl c) c c
@@ -523,9 +539,11 @@ module SR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
     eqv-refl leave               = eqv-0 _
 
     -- ★ a word SigOp and an instruction it passes, swapped: two steps, then the same code
-    eqv-swap : ∀ s as rs j c → wordSig s ≡ true → Passes (vop s as rs) j
-             → Eqv (suc (suc (sl c))) (vop s as rs ⨾ j ⨾ c) (j ⨾ vop s as rs ⨾ c)
-    eqv-swap s as rs j c w ps b bl e e′ m st q hf = S , T
+    eqv-swap′ : ∀ s as rs j c → wordSig s ≡ true → Passes (vop s as rs) j → ∀ b bl e e′ m st → (∀ y → e y ≡ e′ y)
+              → hd (stepsS P (suc (suc (sl c))) (vstate b bl (vop s as rs ⨾ j ⨾ c) e m st)) ≡ false
+              → Same (stepsS P (suc (suc (sl c))) (vstate b bl (vop s as rs ⨾ j ⨾ c) e m st)) (stepsS P (suc (suc (sl c))) (vstate b bl (j ⨾ vop s as rs ⨾ c) e′ m st))
+                × (Tr (suc (suc (sl c))) (vstate b bl (vop s as rs ⨾ j ⨾ c) e m st) → Tr (suc (suc (sl c))) (vstate b bl (j ⨾ vop s as rs ⨾ c) e′ m st))
+    eqv-swap′ s as rs j c w ps b bl e e′ m st q hf = S , T
       where
         i = vop s as rs
         nc = Passes.nc ps
@@ -570,7 +588,7 @@ module SR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
         mq₂ = trans (cong (λ mm → proj₂ (stepI i eʳ₁ mm)) mq₁) (trans (memI i eʳ₁ eˢ mˢ Ai) (proj₁ SW))
         eq₂ : ∀ y → e₂ y ≡ eʳ₂ y
         eq₂ y = trans (proj₂ SW y) (sym (trans (cong (λ mm → proj₁ (stepI i eʳ₁ mm) y) mq₁) (ptI i eʳ₁ eˢ mˢ Ai y (eq₁ y))))
-        R = eqv-refl c b bl e₂ eʳ₂ m₂ st eq₂ hf₂
+        R = Eqv.run (eqv-refl c) b bl e₂ eʳ₂ m₂ st eq₂ hf₂
         two-v : stepS P (stepS P σv) ≡ vstate b bl c e₂ m₂ st
         two-v = trans (cong (stepS P) sv1) sv2
         two-r : stepS P (stepS P σr) ≡ vstate b bl c eʳ₂ m₂ st
@@ -597,3 +615,7 @@ module SR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
                        (subst (λ mm → ResI j c e₁ mm) (WordStep.mv WSv) (subst VResR sv1 t1 hm₁))
             r1 : VResR (stepS P σr)
             r1 = subst VResR (sym sr1) (λ run {ws′} g → ans-word s ws′ mʳ₁ w , proj₂ (t0 hm (trans (sym gas) g)))
+
+    eqv-swap : ∀ s as rs j c → wordSig s ≡ true → Passes (vop s as rs) j
+             → Eqv (suc (suc (sl c))) (vop s as rs ⨾ j ⨾ c) (j ⨾ vop s as rs ⨾ c)
+    eqv-swap s as rs j c w ps = eqv λ b bl e e′ m st q hf → eqv-swap′ s as rs j c w ps b bl e e′ m st q hf
