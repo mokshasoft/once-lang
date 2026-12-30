@@ -40,7 +40,7 @@ open G using ( _⋯_; ⟨⟩; _,ᶠ_ )
 open import DirectedHoTT.Spec.Typing 𝒮 (Defs.size 𝒮)
 import DirectedHoTT.Spec.Typing 𝒮 𝓃 as ᴺ
 open import DirectedHoTT.Spec.Rules
-  using ( Meta; mt; mn; _∋ᴹ_; here; there; Ex; _++_; fms; Rule; metas; prems; concl; Prem; prem; _≐_; side
+  using ( Meta; mt; mn; _∋ᴹ_; here; there; Ex; _++_; fms; Rule; metas; prems; concl; Prem; prem; cond; Cond; Holds; HoldAll; _≐_; side
         ; rel; Tele; KSide; no-Nat; flat; stkA; stkC; sideS; sideK; KRel; pwBodyOf; relS; relK₁; relK₂; ⟦_⟧ʳ; rules; ClE; ClM; kcls; RIx; Asg; []; _∷ᵃ_; _∷ₙ_; look
         ; asgF; _++ᵃ_; ⟪_⟫; ⟪_⟫ᶜ; ⟦_⟧ˢ )
   renaming ( _▸_ to _▸ʳ_; ◇ to ◇ʳ )
@@ -69,7 +69,7 @@ open import DirectedHoTT.Examples.Knot.PwDecode 𝒮 wf core using ( decPw )
 open import DirectedHoTT.Examples.Knot.PredsDecode 𝒮 wf core using ( decNNC; decFlat; decStkA; decStkC )
 open import DirectedHoTT.Examples.Knot.RuleRead 𝒮 wf using ( OAsg; ⟪_⟫ᴷ )
 open import DirectedHoTT.Examples.Knot.RuleRow 𝒮 wf core
-  using ( ⌜S⌝; prefix; premsT; conclT; premIx; ctxK; rowOf; fieldsᵒ; _++ᵒ_; dummies; inr; setᵒ; sideCode; relCode )
+  using ( ⌜S⌝; prefix; premsT; conclT; premIx; ctxK; rowOf; fieldsᵒ; _++ᵒ_; dummies; inr; setᵒ; sideCode; relCode; condCode; asPrems )
 open import DirectedHoTT.Examples.Knot.RuleCon 𝒮 wf core using ( fillᵒ; fill-row; βprefix; βprems )
 open import DirectedHoTT.Examples.Knot.RuleAgree 𝒮 wf using ( QRed; read-agree'; num-q )
 
@@ -228,6 +228,84 @@ decRelT : (r : KRel) {Γ : Cx} (t : G.Tm KBSig (relS r) (Γ ⋯ relK₁ r)) (u :
           ◇ ⊢ x ∷ KRelT r (dep Γ) (quoteᴷ t) (quoteᴷ u) → IsNormal x → ⟦ r ⟧ʳ t u
 decRelT (pwBodyOf k) {Γ} t u dx nx = decPw t (⊢-cast (cong (λ d → KPw d (quoteᴷ t) (quoteᴷ u)) (sym (dep-⋯ Γ k))) dx) nx
 
+-- ★ a condition's witness decodes to the condition (no recursion: kept
+--   out of the decoder's block)
+decCond : ∀ {Ψ} (Γ : Ctx) (c : Cond Ψ) (θS : Asg ⌊ Γ ⌋ Ψ) {θK : OAsg Ψ ε} → QRed θK θS →
+          {a : RTm ε} → ◇ ⊢ a ∷ El (condCode c (dep ⌊ Γ ⌋) θK) → IsNormal a → Holds c θS
+decCond Γ (_≐_ {s'} e₁ e₂) θS h da na =
+  agree-eq s' (⟪ e₁ ⟫ θS) (⟪ e₂ ⟫ θS) (idrefl-decᶜ da na) (read-agree' e₁ θS h) (read-agree' e₂ θS h)
+decCond Γ (side p e)    θS h da na = decSideT p (⟪ e ⟫ θS) (⊢conv da (sideAgree p e θS h)) na
+decCond Γ (rel r e₁ e₂) θS h da na = decRelT r (⟪ e₁ ⟫ θS) (⟪ e₂ ⟫ θS) (⊢conv da (relAgree r e₁ e₂ θS h)) na
+
+------------------------------------------------------------------------
+-- ★ The parts of a row's decoding that do not recurse, at ANY closed
+--   index `I` and for any context and output codes `G`, `X` (a typing
+--   rule's, and a contraction's)
+------------------------------------------------------------------------
+
+module DecAt (I D : RTm ε) (Γ : Ctx) where
+
+  private
+    J : RTm ε
+    J = dep ⌊ Γ ⌋
+
+    castD : {w T T' : RTm ε} → T ≡ T' → ◇ ⊢ w ∷ El (dpay I D T) → ◇ ⊢ w ∷ El (dpay I D T')
+    castD e d = ⊢-cast (cong (λ Z → El (dpay I D Z)) e) d
+
+    βD : {w a : RTm ε} {f : RTm (ε ∙)} → ◇ ⊢ w ∷ El (dpay I D (app (lam f) a)) → ◇ ⊢ w ∷ El (dpay I D (subTm (single a) f))
+    βD d = ⊢conv d (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (step (β _ _) done))))
+
+  -- the conclusion: an equation at the output, read back
+  decConclAt : ∀ {Ψ} (o : Maybe Srt) (C : ClE o Ψ zero) (Cl : ClM o ⌊ Γ ⌋) {X : RTm ε} → X ⟶* quoteCl o Cl →
+               (θS : Asg ⌊ Γ ⌋ Ψ) {θK : OAsg Ψ ε} → QRed θK θS →
+               {w : RTm ε} → ◇ ⊢ w ∷ El (dpay I D ⌜ conclT o C J X θK ⌝ᵗ) → IsNormal w → Cl ≡ ⟪ o ⟫ᶜ C θS
+  decConclAt nothing  C Cl rX θS h dw nw = refl
+  decConclAt (just s) C Cl rX θS h dw nw =
+    pay-σ dw done nw
+    ▷ λ { (e , (_ , (_ , ((de , _) , (ne , _))))) →
+    agree-eq s Cl (⟪ C ⟫ θS) (idrefl-decᶜ de ne) rX (read-agree' C θS h) }
+
+  -- conditions alone, then the conclusion
+  decConds : ∀ {Ψ} (cs : List (Cond Ψ)) (o : Maybe Srt) (C : ClE o Ψ zero) (Cl : ClM o ⌊ Γ ⌋) {G X : RTm ε} →
+             X ⟶* quoteCl o Cl → (θS : Asg ⌊ Γ ⌋ Ψ) {θK : OAsg Ψ ε} → QRed θK θS →
+             {w : RTm ε} → ◇ ⊢ w ∷ El (dpay I D ⌜ premsT (asPrems cs) o C J G X θK ⌝ᵗ) → IsNormal w →
+             HoldAll cs θS × (Cl ≡ ⟪ o ⟫ᶜ C θS)
+  decConds []       o C Cl rX θS h dw nw = tt , decConclAt o C Cl rX θS h dw nw
+  decConds (c ∷ cs) o C Cl {G} {X} rX θS {θK} h dw nw =
+    pay-σ dw done nw
+    ▷ λ { (a , (b , (eq , ((da , db) , (na , nb))))) →
+    decCond Γ c θS h da na
+    ▷ λ d → decConds cs o C Cl rX θS h (castD (βprems (asPrems cs) o C J G X θK a) (βD db)) nb ▷ λ { (ps , eC) → (d , ps) , eC } }
+
+  -- the prefix: each σ is a metavariable's value (continuation-passing,
+  -- so the filled assignment is named, not existentially packed)
+  decPreAt : ∀ {Ψ} {R : Set} {N : ℕ} (ms : List Meta) (ιᴹ : ∀ {m} → ms ∋ᴹ m → Ψ ∋ᴹ m) (qs : List (Prem Ψ)) (o : Maybe Srt)
+             (C : ClE o Ψ zero) (G X : RTm ε) (θ : OAsg Ψ ε) {w : RTm ε} → sz w < N →
+             ◇ ⊢ w ∷ El (dpay I D ⌜ prefix ms ιᴹ qs o C J G X θ ⌝ᵗ) → IsNormal w →
+             ((η : Asg ⌊ Γ ⌋ ms) {w' : RTm ε} → sz w' < N →
+              ◇ ⊢ w' ∷ El (dpay I D ⌜ premsT qs o C J G X (fillᵒ ms ιᴹ (qη η) θ) ⌝ᵗ) → IsNormal w' → R) → R
+  decPreAt [] ιᴹ qs s C G X θ hw dw nw k = k [] hw dw nw
+  decPreAt (mt s' b ∷ ms) ιᴹ qs s C G X θ hw dw nw k =
+    pay-σ dw done nw
+    ▷ λ { (a , (b' , (eq , ((da , db) , (na , nb))))) →
+    unqS s' b ⌊ Γ ⌋ da na
+    ▷ λ { (t , ea) →
+    decPreAt ms (λ x → ιᴹ (there x)) qs s C G X (setᵒ (ιᴹ here) (quoteᴷ t) θ) (<ʳ eq hw)
+      (castD (trans (βprefix ms (λ x → ιᴹ (there x)) qs s C J G X θ (ιᴹ here) a)
+                    (cong (λ z → ⌜ prefix ms (λ x → ιᴹ (there x)) qs s C J G X (setᵒ (ιᴹ here) z θ) ⌝ᵗ) ea))
+             (βD db)) nb
+      (λ η → k (t ∷ᵃ η)) } }
+  decPreAt (mn ∷ ms) ιᴹ qs s C G X θ hw dw nw k =
+    pay-σ dw done nw
+    ▷ λ { (a , (b' , (eq , ((da , db) , (na , nb))))) →
+    nat-unq da na
+    ▷ λ { (n , ea) →
+    decPreAt ms (λ x → ιᴹ (there x)) qs s C G X (setᵒ (ιᴹ here) (quoteℕ n) θ) (<ʳ eq hw)
+      (castD (trans (βprefix ms (λ x → ιᴹ (there x)) qs s C J G X θ (ιᴹ here) a)
+                    (cong (λ z → ⌜ prefix ms (λ x → ιᴹ (there x)) qs s C J G X (setᵒ (ιᴹ here) z θ) ⌝ᵗ) (trans ea (num-q n))))
+             (βD db)) nb
+      (λ η → k (n ∷ₙ η)) } }
+
 ------------------------------------------------------------------------
 -- 2. ★ THE DECODER, parametric in the description and the hypothesis
 ------------------------------------------------------------------------
@@ -256,11 +334,7 @@ module _ (D : RTm ε) where
     decConcl : ∀ {Ψ} (o : Maybe Srt) (C : ClE o Ψ zero) (Cl : ClM o ⌊ Γ ⌋) (θS : Asg ⌊ Γ ⌋ Ψ) {θK : OAsg Ψ ε} → QRed θK θS →
                {w : RTm ε} → ◇ ⊢ w ∷ El (dpay JT D ⌜ conclT o C J (snd (pair (quoteCtx Γ) (quoteCl o Cl))) θK ⌝ᵗ) → IsNormal w →
                Cl ≡ ⟪ o ⟫ᶜ C θS
-    decConcl nothing  C Cl θS h dw nw = refl
-    decConcl (just s) C Cl θS h dw nw =
-      pay-σ dw done nw
-      ▷ λ { (e , (_ , (_ , ((de , _) , (ne , _))))) →
-      agree-eq s Cl (⟪ C ⟫ θS) (idrefl-decᶜ de ne) (step (βsnd _ _) done) (read-agree' C θS h) }
+    decConcl o C Cl = DecAt.decConclAt JT D Γ o C Cl (step (βsnd _ _) done)
 
     -- the premises, one clause per premise KIND
     decPrems : ∀ {Ψ} (qs : List (Prem Ψ)) (o : Maybe Srt) (C : ClE o Ψ zero) (Cl : ClM o ⌊ Γ ⌋)
@@ -286,24 +360,14 @@ module _ (D : RTm ε) where
          (⊢conv dr (premAgree (suc (suc zero)) (◇ʳ ▸ʳ A₁ ▸ʳ B₁) s' e A {g = quoteCtx Γ} θS h)) nr
       ▷ λ d → decPrems qs s C Cl θS h (<ʳ eq hw) db nb ▷ λ { (ps , eC) → (d , ps) , eC } }
     decPrems (prem (suc (suc (suc _))) {()} _ _ _ _ ∷ qs) s C Cl θS h hw dw nw
-    decPrems (_≐_ {s'} {k} e₁ e₂ ∷ qs) s C Cl θS {θK} h hw dw nw =
+    -- a condition: its witness decodes to it
+    decPrems (cond c ∷ qs) s C Cl θS {θK} h hw dw nw =
       pay-σ dw done nw
       ▷ λ { (a , (b , (eq , ((da , db) , (na , nb))))) →
-      agree-eq s' (⟪ e₁ ⟫ θS) (⟪ e₂ ⟫ θS) (idrefl-decᶜ da na) (read-agree' e₁ θS h) (read-agree' e₂ θS h)
-      ▷ λ d → decPrems qs s C Cl θS h (<ʳ eq hw) (castD (βprems qs s C J _ _ θK a) (βD db)) nb ▷ λ { (ps , eC) → (d , ps) , eC } }
-    decPrems (side p e ∷ qs) s C Cl θS {θK} h hw dw nw =
-      pay-σ dw done nw
-      ▷ λ { (a , (b , (eq , ((da , db) , (na , nb))))) →
-      decSideT p (⟪ e ⟫ θS) (⊢conv da (sideAgree p e θS h)) na
-      ▷ λ d → decPrems qs s C Cl θS h (<ʳ eq hw) (castD (βprems qs s C J _ _ θK a) (βD db)) nb ▷ λ { (ps , eC) → (d , ps) , eC } }
-    decPrems (rel r e₁ e₂ ∷ qs) s C Cl θS {θK} h hw dw nw =
-      pay-σ dw done nw
-      ▷ λ { (a , (b , (eq , ((da , db) , (na , nb))))) →
-      decRelT r (⟪ e₁ ⟫ θS) (⟪ e₂ ⟫ θS) (⊢conv da (relAgree r e₁ e₂ θS h)) na
+      decCond Γ c θS h da na
       ▷ λ d → decPrems qs s C Cl θS h (<ʳ eq hw) (castD (βprems qs s C J _ _ θK a) (βD db)) nb ▷ λ { (ps , eC) → (d , ps) , eC } }
 
-    -- the prefix: each σ is a metavariable's value (continuation-passing,
-    -- so the filled assignment is named, not existentially packed)
+    -- the prefix, at the typing rules' context and output codes
     decPre : ∀ {Ψ} {X : Set} (ms : List Meta) (ιᴹ : ∀ {m} → ms ∋ᴹ m → Ψ ∋ᴹ m) (qs : List (Prem Ψ)) (o : Maybe Srt) (C : ClE o Ψ zero)
              (Cl : ClM o ⌊ Γ ⌋) (θ : OAsg Ψ ε) {w : RTm ε} → sz w < N →
              ◇ ⊢ w ∷ El (dpay JT D ⌜ prefix ms ιᴹ qs o C J (fst (pair (quoteCtx Γ) (quoteCl o Cl))) (snd (pair (quoteCtx Γ) (quoteCl o Cl))) θ ⌝ᵗ) →
@@ -311,27 +375,7 @@ module _ (D : RTm ε) where
              ((η : Asg ⌊ Γ ⌋ ms) {w' : RTm ε} → sz w' < N →
               ◇ ⊢ w' ∷ El (dpay JT D ⌜ premsT qs o C J (fst (pair (quoteCtx Γ) (quoteCl o Cl))) (snd (pair (quoteCtx Γ) (quoteCl o Cl)))
                                        (fillᵒ ms ιᴹ (qη η) θ) ⌝ᵗ) → IsNormal w' → X) → X
-    decPre [] ιᴹ qs s C Cl θ hw dw nw k = k [] hw dw nw
-    decPre (mt s' b ∷ ms) ιᴹ qs s C Cl θ hw dw nw k =
-      pay-σ dw done nw
-      ▷ λ { (a , (b' , (eq , ((da , db) , (na , nb))))) →
-      unqS s' b ⌊ Γ ⌋ da na
-      ▷ λ { (t , ea) →
-      decPre ms (λ x → ιᴹ (there x)) qs s C Cl (setᵒ (ιᴹ here) (quoteᴷ t) θ) (<ʳ eq hw)
-        (castD (trans (βprefix ms (λ x → ιᴹ (there x)) qs s C J _ _ θ (ιᴹ here) a)
-                      (cong (λ z → ⌜ prefix ms (λ x → ιᴹ (there x)) qs s C J _ _ (setᵒ (ιᴹ here) z θ) ⌝ᵗ) ea))
-               (βD db)) nb
-        (λ η → k (t ∷ᵃ η)) } }
-    decPre (mn ∷ ms) ιᴹ qs s C Cl θ hw dw nw k =
-      pay-σ dw done nw
-      ▷ λ { (a , (b' , (eq , ((da , db) , (na , nb))))) →
-      nat-unq da na
-      ▷ λ { (n , ea) →
-      decPre ms (λ x → ιᴹ (there x)) qs s C Cl (setᵒ (ιᴹ here) (quoteℕ n) θ) (<ʳ eq hw)
-        (castD (trans (βprefix ms (λ x → ιᴹ (there x)) qs s C J _ _ θ (ιᴹ here) a)
-                      (cong (λ z → ⌜ prefix ms (λ x → ιᴹ (there x)) qs s C J _ _ (setᵒ (ιᴹ here) z θ) ⌝ᵗ) (trans ea (num-q n))))
-               (βD db)) nb
-        (λ η → k (n ∷ₙ η)) } }
+    decPre ms ιᴹ qs o C Cl = DecAt.decPreAt JT D Γ ms ιᴹ qs o C (fst (pair (quoteCtx Γ) (quoteCl o Cl))) (snd (pair (quoteCtx Γ) (quoteCl o Cl)))
 
     -- ★ a rule's row decodes to `⊢node`, for every rule
     decRow : ∀ {s} {c : KCon s} (r : RIx c) (xs : G.⟦_⟧ KBSig (kfields c) ⌊ Γ ⌋) (Cl : ClM (kcls s) ⌊ Γ ⌋) {q w : RTm ε} → sz w < N →

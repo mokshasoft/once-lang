@@ -251,6 +251,14 @@ module Rules
     conv-trav nothing  ρ ()
     conv-trav (just s) ρ c = conv⊢ ρ c
 
+    -- a condition is stable (no derivation in it)
+    holds⊢ : ∀ {Ψ Γ Δ} (ρ : Env Kt Γ Δ) (c : Cond Ψ) {θ : Asg Γ Ψ} → Holds c θ → Holds c (θ ^ ρ)
+    holds⊢ ρ (_≐_ {k = k} e₁ e₂) {θ} eq =
+      trans (sym (⟪⟫-trav ρ e₁ θ)) (trans (cong (trav Kt (extN Kt k ρ)) eq) (⟪⟫-trav ρ e₂ θ))
+    holds⊢ ρ (side p e) {θ} h = subst (λ X → ⟦ p ⟧ˢ X) (⟪⟫-trav ρ e θ) (side⊢ p ρ h)
+    holds⊢ ρ (rel r e₁ e₂) {θ} h =
+      subst (λ X → ⟦ r ⟧ʳ X _) (⟪⟫-trav ρ e₁ θ) (subst (λ Y → ⟦ r ⟧ʳ _ Y) (⟪⟫-trav ρ e₂ θ) (rel⊢ r ρ h))
+
     ------------------------------------------------------------------
     -- ★ PRESERVATION: four cases, for every rule
     ------------------------------------------------------------------
@@ -290,9 +298,4 @@ module Rules
       E₂ = subst (λ X → Env⊢ ((D ▹ ⟪ A ⟫ (θ ^ ρ)) ▹ X) ((G ▹ ⟪ A ⟫ θ) ▹ ⟪ B ⟫ θ) (ext Kt (ext Kt ρ)))
                  (⟪⟫-trav ρ B θ) (ext⊢ E₁)
     prems⊢ {qs = prem (suc (suc (suc _))) {()} _ _ _ _ ∷ _} E _
-    prems⊢ {ρ = ρ} {qs = _≐_ {k = k} e₁ e₂ ∷ _} {θ} E (eq , ps) =
-      trans (sym (⟪⟫-trav ρ e₁ θ)) (trans (cong (trav Kt (extN Kt k ρ)) eq) (⟪⟫-trav ρ e₂ θ)) , prems⊢ E ps
-    prems⊢ {ρ = ρ} {qs = side p e ∷ _} {θ} E (h , ps) =
-      subst (λ X → ⟦ p ⟧ˢ X) (⟪⟫-trav ρ e θ) (side⊢ p ρ h) , prems⊢ E ps
-    prems⊢ {ρ = ρ} {qs = rel r e₁ e₂ ∷ _} {θ} E (h , ps) =
-      subst (λ X → ⟦ r ⟧ʳ X _) (⟪⟫-trav ρ e₁ θ) (subst (λ Y → ⟦ r ⟧ʳ _ Y) (⟪⟫-trav ρ e₂ θ) (rel⊢ r ρ h)) , prems⊢ E ps
+    prems⊢ {ρ = ρ} {qs = cond c ∷ _} E (h , ps) = holds⊢ ρ c h , prems⊢ E ps

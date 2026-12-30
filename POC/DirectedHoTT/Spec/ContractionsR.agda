@@ -36,10 +36,10 @@ open import DirectedHoTT.Spec.Syntax
   using ( KBSig; Srt; KCon; RTm; natrec; nsuc; subTm; extS; subTm-subTm; subTm-cong; ref; εwkTm; _<ˢ_
         ; Ren; Sub; renTm; var; lam; app; tr; ⌜Hom⌝ )
 open import DirectedHoTT.Spec.Variance using ( pwBody; pwShift; ren-as-sub )
-open import DirectedHoTT.Spec.Rules using ( Asg; _∷ᵃ_; []; ⟪_⟫; ⟪_⟫ᶠ )
+open import DirectedHoTT.Spec.Rules using ( Asg; _∷ᵃ_; []; ⟪_⟫; ⟪_⟫ᶠ; HoldAll )
 open import DirectedHoTT.Spec.Base using ( single; single2; wk-single )
 open import DirectedHoTT.Spec.Contractions
-  using ( CIx; contraction; metas; lhs; rhs; sides; SidesOK
+  using ( CIx; contraction; metas; lhs; rhs; sides
         ; c-β; c-βfst; c-βsnd; c-ordtr-z; c-ordtr-szz; c-ordtr-ssz; c-ordtr-szs; c-ordtr-sss
         ; c-tr-J-base; c-tr-J-Σ; c-tr-J-Unit; c-tr-J-Id; c-tr-J-IMu; c-tr-J-Fin; c-tr-taut; c-tr-J-Hom; c-tr-pw
         ; c-hrefl-pw; c-hrefl-Nat-z; c-hrefl-Nat-s; c-ap-J; c-jsub-refl; c-natrec-zero; c-natrec-suc; c-ι
@@ -56,7 +56,7 @@ open K
 infix 3 _⊳ᶜ_
 data _⊳ᶜ_ : ∀ {s : Srt} {Γ : Cx} → G.Tm KBSig s Γ → G.Tm KBSig s Γ → Set where
   ctr  : ∀ {s Γ} {t u : G.Tm KBSig s Γ} {c : KCon s} (r : CIx c)
-         (θ : Asg Γ (metas (contraction r))) → SidesOK (sides (contraction r)) θ →
+         (θ : Asg Γ (metas (contraction r))) → HoldAll (sides (contraction r)) θ →
          t ≡ G.node c (⟪ lhs (contraction r) ⟫ᶠ θ) → u ≡ ⟪ rhs (contraction r) ⟫ θ → t ⊳ᶜ u
   δref : {Δ : Cx} (d : ℕ) → d <ˢ Defs.size 𝒮 → ref {Δ} d ⊳ᶜ εwkTm {Δ} (Defs.body 𝒮 d)
 

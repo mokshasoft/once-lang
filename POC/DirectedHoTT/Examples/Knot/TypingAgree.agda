@@ -52,7 +52,7 @@ import DirectedHoTT.Spec.Typing 𝒮 𝓃 as ᴺ
 open ᴺ using () renaming ( _⊢_∷_ to _⊢ᴺ_∷_; _⊢ty_ to _⊢tyᴺ_ )
 open ᴺ.Jdg using () renaming ( Prems to Premsᴺ; J to Jᴺ )
 open import DirectedHoTT.Spec.Rules
-  using ( Meta; mt; mn; _∋ᴹ_; here; there; Ex; Prem; prem; _≐_; side; rel; no-Nat; flat; stkA; stkC; rules; metas; prems; concl
+  using ( Meta; mt; mn; _∋ᴹ_; here; there; Ex; Prem; prem; cond; Cond; Holds; _≐_; side; rel; no-Nat; flat; stkA; stkC; rules; metas; prems; concl
         ; ClE; ClM; kcls; Asg; []; _∷ᵃ_; _∷ₙ_; asgF; _++ᵃ_; ⟪_⟫; ⟪_⟫ᶜ; KSide; sideS; sideK; ⟦_⟧ˢ
         ; KRel; pwBodyOf; relS; relK₁; relK₂; ⟦_⟧ʳ )
   renaming ( _▸_ to _▸ʳ_; ◇ to ◇ʳ )
@@ -87,7 +87,7 @@ open import DirectedHoTT.Examples.Knot.ConvAgree 𝒮 wf (toKc core) using ( enC
 open import DirectedHoTT.Examples.Knot.RefCon 𝒮 wf (toKc core) using ( con⊢ref; conv⊢ref )
 open import DirectedHoTT.Examples.Knot.ConTags 𝒮 wf using ( srtK; kix; kshape; KPos; kpos; kg )
 open import DirectedHoTT.Examples.Knot.RuleRead 𝒮 wf using ( OAsg; OAsg⊢; ⟪_⟫ᴷ; ltK )
-open import DirectedHoTT.Examples.Knot.RuleRow 𝒮 wf (toKc core) using ( ⌜S⌝; ⊢⌜S⌝; toS )
+open import DirectedHoTT.Examples.Knot.RuleRow 𝒮 wf (toKc core) using ( ⌜S⌝; ⊢⌜S⌝; toS; condCode )
 open import DirectedHoTT.Examples.Knot.RuleCon 𝒮 wf (toKc core) using ( PremsK )
 open import DirectedHoTT.Examples.Knot.RuleAgree 𝒮 wf using ( QRed; read-agree' )
 open import DirectedHoTT.Examples.Knot.RuleDecode 𝒮 wf (toKc core) 𝓃
@@ -150,6 +150,17 @@ private
             ⟦ r ⟧ʳ t u → Σ (RTm ⌊ Θ ⌋) (λ k → Θ ⊢ k ∷ KRelT r (dep Γ) (quoteᴷ t) (quoteᴷ u))
     ⊢relC (pwBodyOf k) {Γ} t _ (w , refl) =
       _ , ⊢-cast (cong (λ d → KPw d (quoteᴷ t) (quoteᴷ (pwBody t))) (dep-⋯ Γ k)) (⊢pwC t w)
+
+    -- ★ a condition's witness, at its code (no recursion: kept out of
+    --   the encoder's block)
+    enCond : ∀ {Ψ} {Γ : Cx} (c : Cond Ψ) (θS : Asg Γ Ψ) {θK : OAsg Ψ ⌊ Θ ⌋} → QRed θK θS → Holds c θS →
+             Σ (RTm ⌊ Θ ⌋) (λ w → Θ ⊢ w ∷ El (condCode c (dep Γ) θK))
+    enCond {Γ = Γ} (_≐_ {s'} {k} e₁ e₂) θS {θK} h q =
+      _ , idAgree (⊢⌜S⌝ s' (⊢nsucs k (⊢dep' Γ))) (toSq s' {Γ} {k} (⟪ e₁ ⟫ θS)) (read-agree' e₁ θS h)
+                  (subst (λ z → ⟪ e₂ ⟫ᴷ (dep Γ) θK ⟶* quoteᴷ z) (sym q) (read-agree' e₂ θS h))
+    enCond (side p e) θS h w = _ , ⊢conv (Σ.snd (⊢sideC p (⟪ e ⟫ θS) w)) (csymᵀ (sideAgree p e θS h))
+    enCond (rel r e₁ e₂) θS h w =
+      _ , ⊢conv (Σ.snd (⊢relC r (⟪ e₁ ⟫ θS) (⟪ e₂ ⟫ θS) w)) (csymᵀ (relAgree r e₁ e₂ θS h))
 
 ------------------------------------------------------------------------
 -- 2. The maps
@@ -222,14 +233,7 @@ enP (prem 1 (◇ʳ ▸ʳ A₁) s' e A ∷ qs) s C Cl θS (d , ps) eC h =
 enP (prem 2 (◇ʳ ▸ʳ A₁ ▸ʳ B₁) s' e A ∷ qs) s C Cl θS (d , ps) eC h =
   (_ , ⊢conv (Σ.snd (enJ d)) (csymᵀ (premAgree 2 (◇ʳ ▸ʳ A₁ ▸ʳ B₁) s' e A θS h))) , enP qs s C Cl θS ps eC h
 enP (prem (suc (suc (suc _))) {()} _ _ _ _ ∷ qs) s C Cl θS _ eC h
-enP {Γ} (_≐_ {s'} {k} e₁ e₂ ∷ qs) s C Cl θS (q , ps) eC {θK = θK} h =
-  (_ , idAgree (⊢⌜S⌝ s' (⊢nsucs k (⊢dep' ⌊ Γ ⌋))) (toSq s' {⌊ Γ ⌋} {k} (⟪ e₁ ⟫ θS)) (read-agree' e₁ θS h)
-               (subst (λ z → ⟪ e₂ ⟫ᴷ (dep ⌊ Γ ⌋) θK ⟶* quoteᴷ z) (sym q) (read-agree' e₂ θS h)))
-  , enP qs s C Cl θS ps eC h
-enP (side p e ∷ qs) s C Cl θS (w , ps) eC h =
-  (_ , ⊢conv (Σ.snd (⊢sideC p (⟪ e ⟫ θS) w)) (csymᵀ (sideAgree p e θS h))) , enP qs s C Cl θS ps eC h
-enP (rel r e₁ e₂ ∷ qs) s C Cl θS (w , ps) eC h =
-  (_ , ⊢conv (Σ.snd (⊢relC r (⟪ e₁ ⟫ θS) (⟪ e₂ ⟫ θS) w)) (csymᵀ (relAgree r e₁ e₂ θS h))) , enP qs s C Cl θS ps eC h
+enP (cond c ∷ qs) s C Cl θS (w , ps) eC h = enCond c θS h w , enP qs s C Cl θS ps eC h
 
 enTy : {Γ : Ctx} {A : RTy ⌊ Γ ⌋} → Γ ⊢tyᴺ A → {Θ : Ctx} → KTy Γ A Θ
 enTy d = enJ d

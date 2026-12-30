@@ -46,17 +46,8 @@ record Contr {s : Srt} (c : KCon s) : Set where
     metas : List Meta
     lhs   : ExF metas zero (fields KBSig c)    -- the head's fields
     rhs   : Ex metas s zero
-    sides : List (Prem metas)
-open Contr public
-
--- the premises hold: a contraction has side conditions and relations,
--- never a judgement or an equation
-SidesOK : ∀ {Ψ Γ} → List (Prem Ψ) → Asg Γ Ψ → Set
-SidesOK []                    θ = ⊤
-SidesOK (side p e ∷ ps)       θ = ⟦ p ⟧ˢ (⟪ e ⟫ θ) × SidesOK ps θ
-SidesOK (rel r e₁ e₂ ∷ ps)    θ = ⟦ r ⟧ʳ (⟪ e₁ ⟫ θ) (⟪ e₂ ⟫ θ) × SidesOK ps θ
-SidesOK (prem _ _ _ _ _ ∷ ps) θ = ⊥
-SidesOK (_≐_ _ _ ∷ ps)        θ = ⊥
+    sides : List (Cond metas)                -- CONDITIONS only: a contraction
+open Contr public                              -- has no judgment premise
 
 ------------------------------------------------------------------------
 -- 2. Notation: contractions read as rules (the formers and binders are
@@ -72,7 +63,7 @@ module ContrNotation where
     field
       blhs   : ExF Ψ zero (fields KBSig c)
       brhs   : Ex Ψ s zero
-      bsides : List (Prem Ψ)
+      bsides : List (Cond Ψ)
 
   _⟼_ : ∀ {Ψ s} {c : KCon s} → ExF Ψ zero (fields KBSig c) → Ex Ψ s zero → CBody Ψ c
   l ⟼ r = l ⟼ r ∣ []
@@ -82,16 +73,16 @@ module ContrNotation where
     where b = inst ms (λ p → p) f
 
   -- the side conditions
-  isStkA isStkC : ∀ {Ψ} → Ex Ψ tm 0 → Prem Ψ
+  isStkA isStkC : ∀ {Ψ} → Ex Ψ tm 0 → Cond Ψ
   isStkA e = side stkA e
   isStkC e = side stkC e
 
   -- `B` is the pointwise body of `C` (¹: both under one binder of `C`'s
   -- own, as `_≐¹_`)
   infix 6 _isPwBodyOf_ _isPwBodyOf¹_
-  _isPwBodyOf_ : ∀ {Ψ} → Ex Ψ tm 1 → Ex Ψ tm 0 → Prem Ψ
+  _isPwBodyOf_ : ∀ {Ψ} → Ex Ψ tm 1 → Ex Ψ tm 0 → Cond Ψ
   B isPwBodyOf C = rel (pwBodyOf 0) C B
-  _isPwBodyOf¹_ : ∀ {Ψ} → Ex Ψ tm 2 → Ex Ψ tm 1 → Prem Ψ
+  _isPwBodyOf¹_ : ∀ {Ψ} → Ex Ψ tm 2 → Ex Ψ tm 1 → Cond Ψ
   B isPwBodyOf¹ C = rel (pwBodyOf 1) C B
 
 open ContrNotation

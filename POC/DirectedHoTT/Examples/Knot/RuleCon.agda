@@ -35,17 +35,17 @@ open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing 𝒮 (Defs.size 𝒮)
 open import DirectedHoTT.Spec.Rules
-  using ( Meta; mt; mn; _∋ᴹ_; here; there; Ex; _++_; fms; Rule; metas; prems; concl; Prem; prem; _≐_; side; rel
+  using ( Meta; mt; mn; _∋ᴹ_; here; there; Ex; _++_; fms; Rule; metas; prems; concl; Prem; prem; cond; Cond; _≐_; side; rel
         ; ClE; kcls )
 open import DirectedHoTT.Metatheory.TySub 𝒮 (Defs.size 𝒮) using ( ⊢-cast; wk-cancel-tm )
 open import DirectedHoTT.Lib.Syn 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( nsucs; SI; SD )
 open import DirectedHoTT.Lib.Sugar 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( v₀; tag; _,ₚ_ )
 open import DirectedHoTT.Lib.SynView 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( PayV )
 open import DirectedHoTT.Lib.Tel 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf)
-  using ( Tel; tι; tσ; tρ; ⌜_⌝ᵗ; ⊢payι; ⊢payσ; ⊢payρ )
+  using ( Tel; tι; tσ; tρ; ⌜_⌝ᵗ; TelOK; ⊢payι; ⊢payσ; ⊢payρ )
 open import DirectedHoTT.Examples.Knot.Ctx 𝒮 wf using ( ⌜Ty⌝ )
-open import DirectedHoTT.Examples.Knot.JudgeIx 𝒮 wf using ( JT; ⊢JT; CTat; ⊢ctxOf )
-open import DirectedHoTT.Examples.Knot.JudgeCase 𝒮 wf using ( w1 )
+open import DirectedHoTT.Examples.Knot.JudgeIx 𝒮 wf using ( JT; ⊢JT; JT-ren; CTat; ⊢ctxOf )
+open import DirectedHoTT.Examples.Knot.JudgeCase 𝒮 wf using ( w1; wkG )
 open import DirectedHoTT.Examples.Knot.Ctx 𝒮 wf using ( KCtx )
 open import DirectedHoTT.Examples.Knot.Sig 𝒮 wf using ( KSig )
 open import DirectedHoTT.Examples.Knot.ConTags 𝒮 wf using ( srtK )
@@ -162,25 +162,56 @@ module _ {Ψ : List Meta} {Ξ : Ctx} (D : RTm ⌊ Ξ ⌋) where
   PremsK [] (just s) C J G X θ = Σ (RTm ⌊ Ξ ⌋) (λ w → Ξ ⊢ w ∷ El (⌜Id⌝ (⌜S⌝ s J) X (⟪ C ⟫ᴷ J θ)))
   PremsK (prem b T s' e A ∷ ps) s C J G X θ =
     Σ (RTm ⌊ Ξ ⌋) (λ r → Ξ ⊢ r ∷ IMu JT D (premIx b T s' e A J G θ)) × PremsK ps s C J G X θ
-  PremsK (_≐_ {s'} {k} e₁ e₂ ∷ ps) s C J G X θ =
-    Σ (RTm ⌊ Ξ ⌋) (λ w → Ξ ⊢ w ∷ El (⌜Id⌝ (⌜S⌝ s' (nsucs k J)) (⟪ e₁ ⟫ᴷ J θ) (⟪ e₂ ⟫ᴷ J θ))) × PremsK ps s C J G X θ
-  PremsK (side p e ∷ ps) s C J G X θ =
-    Σ (RTm ⌊ Ξ ⌋) (λ w → Ξ ⊢ w ∷ El (sideCode p J (⟪ e ⟫ᴷ J θ))) × PremsK ps s C J G X θ
-  PremsK (rel r e₁ e₂ ∷ ps) s C J G X θ =
-    Σ (RTm ⌊ Ξ ⌋) (λ w → Ξ ⊢ w ∷ El (relCode r J (⟪ e₁ ⟫ᴷ J θ) (⟪ e₂ ⟫ᴷ J θ))) × PremsK ps s C J G X θ
+  PremsK (cond c ∷ ps) s C J G X θ =
+    Σ (RTm ⌊ Ξ ⌋) (λ w → Ξ ⊢ w ∷ El (condCode c J θ)) × PremsK ps s C J G X θ
 
   payK : (ps : List (Prem Ψ)) (o : Maybe Srt) (C : ClE o Ψ zero) {J G X : RTm ⌊ Ξ ⌋} {θ : OAsg Ψ ⌊ Ξ ⌋} →
          PremsK ps o C J G X θ → RTm ⌊ Ξ ⌋
   payK []                   nothing  C _        = unit
   payK []                   (just _) C (w , _)  = pair w unit
   payK (prem _ _ _ _ _ ∷ ps) s C ((r , _) , pk) = pair r (payK ps s C pk)
-  payK (_ ≐ _ ∷ ps)         s C ((w , _) , pk)  = pair w (payK ps s C pk)
-  payK (side _ _ ∷ ps)      s C ((w , _) , pk)  = pair w (payK ps s C pk)
-  payK (rel _ _ _ ∷ ps)     s C ((w , _) , pk)  = pair w (payK ps s C pk)
+  payK (cond _ ∷ ps)        s C ((w , _) , pk)  = pair w (payK ps s C pk)
 
 toM : {Ξ : Ctx} (m : Meta) {J a : RTm ⌊ Ξ ⌋} → Ξ ⊢ a ∷ MTy m J → Ξ ⊢ a ∷ El (mcode m J)
 toM (mt s b) da = toS s da
 toM mn       da = da
+
+-- ★ payloads at ANY closed index (a typing rule's, and a contraction's)
+module _ {Ψ : List Meta} {I : ∀ {Δ} → RTm Δ} (⊢I : ∀ {Γ} → Γ ⊢ I ∷ U) {Ξ : Ctx} {D : RTm ⌊ Ξ ⌋} (dD : Ξ ⊢ D ∷ DescF I) where
+
+  private
+    castP : {w : RTm ⌊ Ξ ⌋} {T T' : RTm ⌊ Ξ ⌋} → T ≡ T' → Ξ ⊢ w ∷ El (dpay I D T) → Ξ ⊢ w ∷ El (dpay I D T')
+    castP e d = ⊢-cast (cong (λ Z → El (dpay I D Z)) e) d
+
+  -- conditions alone (a contraction's), their witnesses given
+  ⊢payConds : (cs : List (Cond Ψ)) (o : Maybe Srt) (C : ClE o Ψ zero) {J G X : RTm ⌊ Ξ ⌋} {θ : OAsg Ψ ⌊ Ξ ⌋} →
+              Ξ ⊢ J ∷ El ⌜Nat⌝ → XOK o Ξ J X → OAsg⊢ Ξ J θ →
+              (pk : PremsK D (asPrems cs) o C J G X θ) → Ξ ⊢ payK D (asPrems cs) o C pk ∷ El (dpay I D ⌜ premsT (asPrems cs) o C J G X θ ⌝ᵗ)
+  ⊢payConds [] nothing  C dJ dX dθ tt = ⊢payι ⊢I dD ⊢unit
+  ⊢payConds [] (just s) C {G = G} {θ = θ} dJ dX dθ (w , dw) =
+    ⊢payσ ⊢I dD (okConds [] (just s) C {I = I} {G = G} {θ = θ} dJ dX dθ) dw (⊢payι ⊢I dD ⊢unit)
+  ⊢payConds (c ∷ cs) o C {J} {G} {X} {θ} dJ dX dθ ((w , dw) , pk) =
+    ⊢payσ ⊢I dD (okConds (c ∷ cs) o C {I = I} {G = G} {θ = θ} dJ dX dθ) dw
+      (castP (sym (βprems (asPrems cs) o C J G X θ w)) (⊢payConds cs o C dJ dX dθ pk))
+
+  -- the existential prefix, for any invariant weakening keeps, given its
+  -- tail's typing and payload
+  module _ (I-ren : ∀ {Δ Θ} (ρ : Ren Δ Θ) → renTm ρ (I {Δ}) ≡ I)
+           (Inv : (Ξ' : Ctx) → RTm ⌊ Ξ' ⌋ → RTm ⌊ Ξ' ⌋ → RTm ⌊ Ξ' ⌋ → Set)
+           (wkInv : ∀ {Ξ' B J G X} → Inv Ξ' J G X → Inv (Ξ' ▹ B) (w1 J) (w1 G) (w1 X)) where
+
+    ⊢metaPayAt : (ms : List Meta) (ιᴹ : ∀ {m} → ms ∋ᴹ m → Ψ ∋ᴹ m) (ps : List (Prem Ψ)) (o : Maybe Srt) (C : ClE o Ψ zero) →
+                 (∀ {Ξ' J G X} {θ : OAsg Ψ ⌊ Ξ' ⌋} → Ξ' ⊢ J ∷ El ⌜Nat⌝ → Inv Ξ' J G X → OAsg⊢ Ξ' J θ → TelOK Ξ' I (premsT ps o C J G X θ)) →
+                 {J G X : RTm ⌊ Ξ ⌋} {θ θ' : OAsg Ψ ⌊ Ξ ⌋} (η : OAsg ms ⌊ Ξ ⌋) →
+                 Ξ ⊢ J ∷ El ⌜Nat⌝ → Inv Ξ J G X → OAsg⊢ Ξ J θ → OAsg⊢ Ξ J η → fillᵒ ms ιᴹ η θ ≗ᵒ θ' →
+                 {w : RTm ⌊ Ξ ⌋} → Ξ ⊢ w ∷ El (dpay I D ⌜ premsT ps o C J G X θ' ⌝ᵗ) →
+                 Ξ ⊢ metaTup ms η w ∷ El (dpay I D ⌜ prefix ms ιᴹ ps o C J G X θ ⌝ᵗ)
+    ⊢metaPayAt [] ιᴹ ps o C tl {J} {G} {X} η dJ dI dθ dη h dw = castP (sym (prems-≗ ps o C J G X h)) dw
+    ⊢metaPayAt (m ∷ ms) ιᴹ ps o C tl {J} {G} {X} {θ} η dJ dI dθ dη h dw =
+      ⊢payσ ⊢I dD (okPrefixAt I-ren Inv wkInv (m ∷ ms) ιᴹ ps o C tl {θ = θ} dJ dI dθ) (toM m (dη here))
+        (castP (sym (βprefix ms (λ x → ιᴹ (there x)) ps o C J G X θ (ιᴹ here) (η here)))
+          (⊢metaPayAt ms (λ x → ιᴹ (there x)) ps o C tl (λ x → η (there x)) dJ dI
+                      (⊢setᵒ dJ (ιᴹ here) (dη here) dθ) (λ x → dη (there x)) h dw))
 
 module _ {Ψ : List Meta} {Ξ : Ctx} {D : RTm ⌊ Ξ ⌋} (dD : Ξ ⊢ D ∷ DescF JT) where
 
@@ -196,14 +227,8 @@ module _ {Ψ : List Meta} {Ξ : Ctx} {D : RTm ⌊ Ξ ⌋} (dD : Ξ ⊢ D ∷ Des
     ⊢payσ ⊢JT dD (okPrems [] (just s) C dJ dG dX dθ) dw (⊢payι ⊢JT dD ⊢unit)
   ⊢payK (pr@(prem _ _ _ _ _) ∷ ps) s C {θ = θ} dJ dG dX dθ ((r , dr) , pk) =
     ⊢payρ ⊢JT dD (okPrems (pr ∷ ps) s C {θ = θ} dJ dG dX dθ) dr (⊢payK ps s C dJ dG dX dθ pk)
-  ⊢payK (e₁ ≐ e₂ ∷ ps) s C {J} {G} {X} {θ} dJ dG dX dθ ((w , dw) , pk) =
-    ⊢payσ ⊢JT dD (okPrems (e₁ ≐ e₂ ∷ ps) s C {θ = θ} dJ dG dX dθ) dw
-      (castP (sym (βprems ps s C J G X θ w)) (⊢payK ps s C dJ dG dX dθ pk))
-  ⊢payK (side p e ∷ ps) s C {J} {G} {X} {θ} dJ dG dX dθ ((w , dw) , pk) =
-    ⊢payσ ⊢JT dD (okPrems (side p e ∷ ps) s C {θ = θ} dJ dG dX dθ) dw
-      (castP (sym (βprems ps s C J G X θ w)) (⊢payK ps s C dJ dG dX dθ pk))
-  ⊢payK (rel r e₁ e₂ ∷ ps) s C {J} {G} {X} {θ} dJ dG dX dθ ((w , dw) , pk) =
-    ⊢payσ ⊢JT dD (okPrems (rel r e₁ e₂ ∷ ps) s C {θ = θ} dJ dG dX dθ) dw
+  ⊢payK (cond c ∷ ps) s C {J} {G} {X} {θ} dJ dG dX dθ ((w , dw) , pk) =
+    ⊢payσ ⊢JT dD (okPrems (cond c ∷ ps) s C {θ = θ} dJ dG dX dθ) dw
       (castP (sym (βprems ps s C J G X θ w)) (⊢payK ps s C dJ dG dX dθ pk))
 
   ⊢metaPay : (ms : List Meta) (ιᴹ : ∀ {m} → ms ∋ᴹ m → Ψ ∋ᴹ m) (ps : List (Prem Ψ)) (o : Maybe Srt) (C : ClE o Ψ zero)
@@ -211,13 +236,10 @@ module _ {Ψ : List Meta} {Ξ : Ctx} {D : RTm ⌊ Ξ ⌋} (dD : Ξ ⊢ D ∷ Des
              Ξ ⊢ J ∷ El ⌜Nat⌝ → Ξ ⊢ G ∷ KCtx J → XOK o Ξ J X → OAsg⊢ Ξ J θ → OAsg⊢ Ξ J η →
              fillᵒ ms ιᴹ η θ ≗ᵒ θ' → OAsg⊢ Ξ J θ' → (pk : PremsK D ps o C J G X θ') →
              Ξ ⊢ metaTup ms η (payK D ps o C pk) ∷ El (dpay JT D ⌜ prefix ms ιᴹ ps o C J G X θ ⌝ᵗ)
-  ⊢metaPay [] ιᴹ ps s C {J} {G} {X} η dJ dG dX dθ dη h dθ' pk =
-    castP (sym (prems-≗ ps s C J G X h)) (⊢payK ps s C dJ dG dX dθ' pk)
-  ⊢metaPay (m ∷ ms) ιᴹ ps s C {J} {G} {X} {θ} η dJ dG dX dθ dη h dθ' pk =
-    ⊢payσ ⊢JT dD (okPrefix (m ∷ ms) ιᴹ ps s C {θ = θ} dJ dG dX dθ) (toM m (dη here))
-      (castP (sym (βprefix ms (λ x → ιᴹ (there x)) ps s C J G X θ (ιᴹ here) (η here)))
-        (⊢metaPay ms (λ x → ιᴹ (there x)) ps s C (λ x → η (there x)) dJ dG dX
-                  (⊢setᵒ dJ (ιᴹ here) (dη here) dθ) (λ x → dη (there x)) h dθ' pk))
+  ⊢metaPay ms ιᴹ ps o C η dJ dG dX dθ dη h dθ' pk =
+    ⊢metaPayAt ⊢JT dD JT-ren (λ Ξ' J G X → (Ξ' ⊢ G ∷ KCtx J) × XOK o Ξ' J X) (λ { (dG , dX) → wkG dG , ⊢X^ʷ o dX })
+               ms ιᴹ ps o C (λ { dJ (dG , dX) dθ → okPrems ps o C dJ dG dX dθ }) η dJ (dG , dX) dθ dη h
+               (⊢payK ps o C dJ dG dX dθ' pk)
 
 ------------------------------------------------------------------------
 -- 4. ★ THE ROW'S PAYLOAD, every rule

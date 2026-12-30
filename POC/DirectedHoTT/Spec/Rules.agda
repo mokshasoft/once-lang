@@ -96,7 +96,7 @@ module RuleNotation where
   -- (`d 𝑣₀ ≐¹ 𝑣₀`: the field `d` is the variable itself)
   infix 6 _≐¹_
   _≐¹_ : ∀ {Ψ s} → Ex Ψ s 1 → Ex Ψ s 1 → Prem Ψ
-  _≐¹_ = _≐_
+  e₁ ≐¹ e₂ = cond (e₁ ≐ e₂)
 
   -- a premise's own binders, innermost first
   pattern 𝑣₀ = lv vz
@@ -326,7 +326,7 @@ module RuleDefs where
                     ∷ ◇ ⊢ c ∶ U
                     ∷ ◇ ⊢ a ∶ El c
                     ∷ ◇ ▸ A ⊢ 𝑣₀ ∶ El c
-                    ∷ side no-Nat c
+                    ∷ cond (side no-Nat c)
                     ∷ ◇ ⊢ t ∶ A
                     ∷ ◇ ⊢ u ∶ A
                     ∷ ◇ ⊢ p ∶ Hom A t u
@@ -334,7 +334,7 @@ module RuleDefs where
                     ∷ [] ⟹ El (d u)
   rules `ap     _ = ruleΛ (tm⁰ ∷ tm⁰ ∷ tm⁰ ∷ []) λ cB b p cA t u →
                       ◇ ⊢ cA ∶ U
-                    ∷ side flat cA
+                    ∷ cond (side flat cA)
                     ∷ ◇ ⊢ cB ∶ U
                     ∷ ◇ ▸ El cA ⊢ b 𝑣₀ ∶ El cB
                     ∷ ◇ ⊢ t ∶ El cA

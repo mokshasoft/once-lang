@@ -1409,3 +1409,32 @@ Order (unchanged): `tmp/` on β (one case), natrec-suc (a case, a
 depth-2 metavariable), ordtr-sss (nested cases), tr-J-Σ (a Ford and
 nested cases) and hrefl-pw (no case, a graph); the decoder on the same
 five first.
+
+**Built in `tmp/ContrRow` (2026-12-08), revising the above:**
+
+- *Conditions are a Spec notion.* A contraction has no judgment premise,
+  only conditions; `Spec/Rule` now says so: `Prem = prem | cond Cond`,
+  `Cond = _≐_ | side | rel`, `Holds`/`HoldAll` their meaning, and
+  `Contr.sides : List (Cond metas)`. Every reader has ONE `cond` clause
+  (`condCode`, `⊢cond`, `decCond`, `enCond`, `holds⊢`) instead of three.
+  The typing of a conditions-only telescope (`okConds`) holds at ANY
+  index (no ρ), and `okPrefixAt` types the existential prefix at any
+  closed index for any weakening-stable invariant, given its tail: the
+  typing rules pass (context, output) and `okPrems`, a contraction
+  passes (output) and `okConds`.
+- *Positions are typed, not numbered.* The heads opened so far are a
+  list, NEWEST FIRST (the convoy's stack in the same order, so a push is
+  a pair, not a snoc). A metavariable's value is a `Pos`: `fld y` (a
+  field of the current payload, `y` its position in the field list, so
+  `fieldsᵒ`/`⊢fieldsᵒ` read and type it) or `up π` (deeper in the
+  stack). No invariant is needed: a position's meta IS its field's.
+- *Continuations are Kripke.* The walk is continuation-passing; a
+  continuation takes the heads opened since (`hs ⊑ hs'`) and lifts the
+  positions it holds (`wkP`). The typing (`okWalkF`/`okWalkE`/`okRestF`)
+  follows the walk clause for clause; the case is `Pat.⊢CASE` at the
+  head's shape (`look-nth`), the leaf `okPrefixAt` with `okConds`.
+- The refl comparison with the generated rows is impossible past a case:
+  a `CASE` with an open `q` is a stuck neutral whose module arguments
+  include the whole row record, so conversion compares the two rows'
+  LAWS. (The β run did confirm the structure: only the right side's
+  reading differed, `sub0` vs the generic meta-substitution.)

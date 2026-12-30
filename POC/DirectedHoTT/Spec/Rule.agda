@@ -7,9 +7,9 @@
 --
 -- Over `Spec/Bind`'s generic syntax, a rule for a former is a FIRST-ORDER
 -- datum (so the Knot can quote it): schematic metavariables, premises (a
--- judgment under a context extension of at most two entries, an equation,
--- or a side condition) and a conclusion classifier, all EXPRESSIONS over
--- the metavariables.  The former's fields are its first metavariables.
+-- judgment under a context extension of at most two entries, or a
+-- CONDITION: an equation, a side condition, a relation) and a conclusion
+-- classifier, all EXPRESSIONS over the metavariables.  The former's fields are its first metavariables.
 --
 -- ONE judgment interprets every rule signature: `⊢var`, `⊢conv`, and
 -- `⊢node`, which types `node c xs` by one of `c`'s rules.  Every index is
@@ -223,14 +223,28 @@ data Tele (Ψ : List Meta) : ℕ → Set where
   ◇ : Tele Ψ zero
   _▸_ : ∀ {k} → Tele Ψ k → Ex Ψ tyS k → Tele Ψ (suc k)
 
--- a premise: a judgment (under a context extension), an EQUATION between
--- two expressions (a field's shape, `d ≐ ⌜Hom⌝ c a 𝑣₀`), or a SIDE condition
+-- a CONDITION on the metavariables, no derivation: an EQUATION between two
+-- expressions (a field's shape, `d ≐ ⌜Hom⌝ c a 𝑣₀`), a SIDE condition, or
+-- a RELATION (a partial meta-function's graph, its value a metavariable)
 infix 6 _≐_
+data Cond (Ψ : List Meta) : Set where
+  _≐_  : ∀ {s k} → Ex Ψ s k → Ex Ψ s k → Cond Ψ
+  side : (p : Side) → Ex Ψ (sideS p) (sideK p) → Cond Ψ
+  rel  : (r : Rel) → Ex Ψ (relS r) (relK₁ r) → Ex Ψ (relS r) (relK₂ r) → Cond Ψ
+
+Holds : ∀ {Ψ Γ} → Cond Ψ → Asg Γ Ψ → Set
+Holds (e₁ ≐ e₂)     θ = ⟪ e₁ ⟫ θ ≡ ⟪ e₂ ⟫ θ
+Holds (side p e)    θ = ⟦ p ⟧ˢ (⟪ e ⟫ θ)
+Holds (rel r e₁ e₂) θ = ⟦ r ⟧ʳ (⟪ e₁ ⟫ θ) (⟪ e₂ ⟫ θ)
+
+HoldAll : ∀ {Ψ Γ} → List (Cond Ψ) → Asg Γ Ψ → Set
+HoldAll []       θ = ⊤
+HoldAll (c ∷ cs) θ = Holds c θ × HoldAll cs θ
+
+-- a premise: a JUDGMENT (under a context extension), or a condition
 data Prem (Ψ : List Meta) : Set where
   prem : (b : ℕ) {_ : Small b} → Tele Ψ b → (s : Sort Σ) → Ex Ψ s b → ClE (cls s) Ψ b → Prem Ψ
-  _≐_  : ∀ {s k} → Ex Ψ s k → Ex Ψ s k → Prem Ψ
-  side : (p : Side) → Ex Ψ (sideS p) (sideK p) → Prem Ψ
-  rel  : (r : Rel) → Ex Ψ (relS r) (relK₁ r) → Ex Ψ (relS r) (relK₂ r) → Prem Ψ
+  cond : Cond Ψ → Prem Ψ
 
 record Rule {s : Sort Σ} (c : Con Σ s) : Set where
   constructor rule
@@ -358,9 +372,7 @@ module Judgment
   Prems G (prem 2 (◇ ▸ A ▸ B) s e c ∷ qs) θ =
     J ((G ▹ ⟪ A ⟫ θ) ▹ ⟪ B ⟫ θ) {s} (⟪ e ⟫ θ) (⟪ cls s ⟫ᶜ c θ) × Prems G qs θ
   Prems G (prem (suc (suc (suc _))) {()} _ _ _ _ ∷ qs) θ
-  Prems G (e₁ ≐ e₂ ∷ qs) θ = (⟪ e₁ ⟫ θ ≡ ⟪ e₂ ⟫ θ) × Prems G qs θ
-  Prems G (side p e ∷ qs) θ = ⟦ p ⟧ˢ (⟪ e ⟫ θ) × Prems G qs θ
-  Prems G (rel r e₁ e₂ ∷ qs) θ = ⟦ r ⟧ʳ (⟪ e₁ ⟫ θ) (⟪ e₂ ⟫ θ) × Prems G qs θ
+  Prems G (cond c ∷ qs) θ = Holds c θ × Prems G qs θ
 
   -- the premise kinds' names, for writing and matching premise lists
   infixr 5 _∷ᵖ⁰_ _∷ᵖ¹_ _∷ᵖ²_ _∷ᵉ_ _∷ˢ_
@@ -408,6 +420,4 @@ module JMap
   jmapP {qs = prem 1 (◇ ▸ _) _ _ _ ∷ _}   (d , ps) = jmap d , jmapP ps
   jmapP {qs = prem 2 (◇ ▸ _ ▸ _) _ _ _ ∷ _} (d , ps) = jmap d , jmapP ps
   jmapP {qs = prem (suc (suc (suc _))) {()} _ _ _ _ ∷ _} _
-  jmapP {qs = _ ≐ _ ∷ _}                 (q , ps) = q , jmapP ps
-  jmapP {qs = side _ _ ∷ _}              (q , ps) = q , jmapP ps
-  jmapP {qs = rel _ _ _ ∷ _}             (q , ps) = q , jmapP ps
+  jmapP {qs = cond _ ∷ _}                (q , ps) = q , jmapP ps
