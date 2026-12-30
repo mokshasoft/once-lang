@@ -16,7 +16,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≤_; _<_; s≤s)
-open import Data.Nat.Properties using (m+[n∸m]≡n; ≤-trans; m≤m+n; m≤n+m; n≤1+n; ≤-refl)
+open import Data.Nat.Properties using (m+[n∸m]≡n; ≤-trans; m≤m+n; ≤-refl)
 import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; _++_; length)
 import Data.List
@@ -25,7 +25,6 @@ open import Data.List.Properties using (++-identityʳ; ++-assoc; length-++)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
-open import Data.Unit.Base using (⊤; tt)
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -97,17 +96,6 @@ grows-fill {a} {s} {b} bl g₁ (grows xs e f) =
               (trans (cong (λ z → setAt (St.blks a ++ xs) z bl) eq) (setAt-++ (St.blks a) xs n bl)))
        f
 
--- ★ (plan 0.159, ana Part B) a fill at any index at or past `a`'s blocks keeps them
-grows-fillAt : ∀ {a b} l bl → length (St.blks a) ≤ l → Grows a b → Grows a (fill l bl b)
-grows-fillAt {a} l bl le (grows xs e f) =
-  let n = l ∸ length (St.blks a)
-      eq : l ≡ length (St.blks a) + n
-      eq = sym (m+[n∸m]≡n le)
-  in grows (setAt xs n bl)
-       (trans (cong (λ z → setAt z l bl) e)
-              (trans (cong (λ z → setAt (St.blks a ++ xs) z bl) eq) (setAt-++ (St.blks a) xs n bl)))
-       f
-
 -- from a state with the same blocks (fresh names taken)
 grows-from : ∀ {a a′ b} → St.blks a′ ≡ St.blks a → St.fresh a ≤ St.fresh a′ → Grows a′ b → Grows a b
 grows-from {a} {a′} e le (grows xs q f) = grows xs (trans q (cong (_++ xs) e)) (≤-trans le f)
@@ -124,18 +112,10 @@ freshV-≤ (suc n) c = ≤-trans (Data.Nat.Properties.n≤1+n c) (freshV-≤ n (
 freshN-≤ : ∀ n σ → St.fresh σ ≤ St.fresh (proj₂ (freshN n σ))
 freshN-≤ n σ = freshV-≤ n (St.fresh σ)
 
-grows-freshN : ∀ {a b} n → Grows a b → Grows a (proj₂ (freshN n b))
-grows-freshN {b = b} n g = grows-trans g (grows-same refl (freshN-≤ n b))
-
 -- either side, of any property
 ite-p : ∀ {A : Set} (P : A → Set) b {x y : A} → P x → P y → P (if b then x else y)
 ite-p P true  px py = px
 ite-p P false px py = py
-
--- either state
-ite-st-g : ∀ (b : Bool) {σ} (x y : St) → Grows σ x → Grows σ y → Grows σ (if b then x else y)
-ite-st-g true  x y gx gy = gx
-ite-st-g false x y gx gy = gy
 
 ------------------------------------------------------------------------
 -- 2. what keeps the blocks: fresh names, prefixed code
@@ -458,50 +438,6 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   armNames-g : ∀ {sh T} (c : Codeᴵ sh T) nP σ → Grows σ (proj₂ (armNames c nP σ))
   armNames-g c = armNamesV-g (Once.LinCore.VCode.Compile.While.armV fmt bw c)
 
-  -- the arm blocks: reserved, at or past the case's first
-  rsvW-g : ∀ tw σ → Grows σ (rsvW tw σ)
-  rsvW-g nothing σ = grows-trans (grows-reserve {σ}) (grows-reserve {proj₂ (reserve σ)})
-  rsvW-g (just _) σ =
-    let s₁ = proj₂ (reserve σ) ; s₂ = proj₂ (reserve s₁) ; s₃ = proj₂ (reserve s₂)
-    in grows-trans (grows-reserve {σ}) (grows-trans (grows-reserve {s₁}) (grows-trans (grows-reserve {s₂}) (grows-reserve {s₃})))
-
-  armLs-≥ : ∀ tw L0 → L0 ≤ proj₁ (armLs tw L0) × L0 ≤ proj₂ (armLs tw L0)
-  armLs-≥ nothing      L0 = ≤-refl , n≤1+n L0
-  armLs-≥ (just true)  L0 = ≤-refl , m≤n+m L0 2
-  armLs-≥ (just false) L0 = m≤n+m L0 2 , ≤-refl
-
-  PlanUp : ℕ → Maybe (ℕ × ℕ × Bool) → Set
-  PlanUp m nothing             = ⊤
-  PlanUp m (just (lp , lb , _)) = m ≤ lp × m ≤ lb
-
-  planA-≥ : ∀ tw L0 → PlanUp L0 (planA tw L0)
-  planA-≥ nothing   L0 = tt
-  planA-≥ (just cf) L0 = n≤1+n L0 , m≤n+m L0 3
-
-  twoAt-g : ∀ {a} l lp lb ps c re σ d k → length (St.blks a) ≤ l → length (St.blks a) ≤ lp → length (St.blks a) ≤ lb → Grows a σ
-          → (∀ σ′ → Grows σ′ (proj₂ (re σ′))) → Grows a (twoAt l lp lb ps c re σ d k)
-  twoAt-g l lp lb ps c re σ d k le₁ le₂ le₃ g rg =
-    let g₁ = grows-fillAt l _ le₁ (grows-freshN 1 (grows-freshN 1 g))
-        g₂ = grows-fillAt lp _ le₂ g₁
-    in grows-fillAt lb _ le₃ (grows-trans g₂ (rg _))
-
-  twoGo-g : ∀ {a} l lp lb ps c re σ xs b → length (St.blks a) ≤ l → length (St.blks a) ≤ lp → length (St.blks a) ≤ lb → Grows a σ
-          → (∀ σ′ → Grows σ′ (proj₂ (re σ′))) → Grows a (twoGo l lp lb ps c re σ xs b)
-  twoGo-g l lp lb ps c re σ ((d , k) ∷ []) false le₁ le₂ le₃ g rg =
-    ite-st-g (Once.LinCore.VCode.Compile.While.uniqN fmt bw (ps ++ d ∷ [])) _ _
-      (twoAt-g l lp lb ps c re σ d k le₁ le₂ le₃ g rg) (grows-fillAt l _ le₁ g)
-  twoGo-g l lp lb ps c re σ []             b     le₁ le₂ le₃ g rg = grows-fillAt l _ le₁ g
-  twoGo-g l lp lb ps c re σ ((d , k) ∷ []) true  le₁ le₂ le₃ g rg = grows-fillAt l _ le₁ g
-  twoGo-g l lp lb ps c re σ (_ ∷ _ ∷ _)    b     le₁ le₂ le₃ g rg = grows-fillAt l _ le₁ g
-
-  fillA-g : ∀ {a} tw side l ps c re σ → length (St.blks a) ≤ l → PlanUp (length (St.blks a)) tw → Grows a σ
-          → (∀ σ′ → Grows σ′ (proj₂ (re σ′))) → Grows a (fillA tw side l ps c re σ)
-  fillA-g (just (lp , lb , cf)) side l ps c re σ le (le₂ , le₃) g rg =
-    ite-st-g (cf Data.Bool.∧ side Data.Bool.∨ Data.Bool.not cf Data.Bool.∧ Data.Bool.not side) _ _
-      (twoGo-g l lp lb ps c re σ (Once.LinCore.VCode.Compile.While.allocsK fmt bw c) (Once.LinCore.VCode.Compile.While.freesK fmt bw c) le le₂ le₃ g rg)
-      (grows-fillAt l _ le g)
-  fillA-g nothing side l ps c re σ le _ g rg = grows-fillAt l _ le g
-
   movesT-g : ∀ {sh} (nC : Nms sh) t as (nA : Nms sh) σ → (∀ n σ′ → Grows σ′ (proj₂ (t n σ′))) → Grows σ (proj₂ (movesT nC t as nA σ))
   movesT-g nC t as nA σ tg =
     let mv = Data.List.filterᵇ (λ p → Data.Bool.not (proj₁ p Data.Nat.≡ᵇ proj₂ p)) (Data.List.zip (flatN nC) as)
@@ -541,10 +477,10 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   plainL-g : ∀ {E Es A B S} (nm : Nms (E ∷ Es ∣ A ∷ S)) (c : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) (ev : CIn c)
              {k : Kont (E ∷ Es ∣ B ∷ S)} → KG k → ∀ σ → Grows σ (proj₂ (plainL nm c ev k σ))
   whileW-g : ∀ {E Es A B S} (nm : Nms (E ∷ Es ∣ A ∷ S)) (c : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) (ev : CIn c)
-             {k : Kont (E ∷ Es ∣ B ∷ S)} → KG k → ∀ σ tp b → Grows σ (proj₂ (whileW nm c ev k σ tp b))
-  lowT₁-g : ∀ {E Es A B S sh} tw {x : Kont (E ∷ Es ∣ B ∷ S)} → KG x →
+             {k : Kont (E ∷ Es ∣ B ∷ S)} → KG k → ∀ σ b → Grows σ (proj₂ (whileW nm c ev k σ b))
+  lowT₁-g : ∀ {E Es A B S sh} {x : Kont (E ∷ Es ∣ B ∷ S)} → KG x →
             (cR : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) (evR : CIn cR) (nC : Nms (E ∷ Es ∣ A ∷ S)) (nm : Nms sh)
-            (c : Codeᴵ sh (E ∷ Es ∣ (B ⊕t A) ∷ S)) (ec : CIn c) → ∀ σ → Grows σ (proj₂ (lowT₁ tw x cR evR nC nm c ec σ))
+            (c : Codeᴵ sh (E ∷ Es ∣ (B ⊕t A) ∷ S)) (ec : CIn c) → ∀ σ → Grows σ (proj₂ (lowT₁ x cR evR nC nm c ec σ))
   lowT₂-g : ∀ {sh T} (l₁ l₂ : ℕ) (nm : Nms sh) (c : Codeᴵ sh T) (ec : CIn c) σ → Grows σ (proj₂ (lowT₂ l₁ l₂ nm c ec σ))
   lowArm-g : ∀ {E Es A B S sh} (l₁ l₂ : ℕ) {x : Kont (E ∷ Es ∣ B ∷ S)} → KG x →
              (cR : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) (evR : CIn cR) (nC : Nms (E ∷ Es ∣ A ∷ S)) (n : Nms sh)
@@ -606,8 +542,8 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   lowI-g nm stuck ev kg σ = grows-refl
   -- the loop: plain, else a while
   lowI-g nm (loop {cnt = cnt} c) ev {k} kg σ =
-    if-g (cnt Data.Bool.∧ canWhile c) (whileW nm c ev k σ (twoPlan c) (outsC c Data.Nat.≡ᵇ 1)) (plainL nm c ev k σ)
-         (whileW-g nm c ev {k} kg σ (twoPlan c) (outsC c Data.Nat.≡ᵇ 1)) (plainL-g nm c ev {k} kg σ)
+    if-g (cnt Data.Bool.∧ canWhile c) (whileW nm c ev k σ (outsC c Data.Nat.≡ᵇ 1)) (plainL nm c ev k σ)
+         (whileW-g nm c ev {k} kg σ (outsC c Data.Nat.≡ᵇ 1)) (plainL-g nm c ev {k} kg σ)
 
   lowC-g nm end ev kg σ = kg nm σ
   lowC-g nm halted ev kg σ = grows-refl
@@ -669,41 +605,38 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
         g₆ = grows-trans g₅ (kg (proj₁ r₅) (proj₂ r₅))
     in grows-fill {s = s₁} {b = proj₂ r₆} (vblock (flatN (proj₁ r₅)) (proj₁ r₆)) g₁ g₆
 
-  whileW-g nm c ev kg σ nothing true = lowT₁-g nothing kg c ev nm nm c ev σ
-  whileW-g {B = B} nm c ev {k} kg σ nothing false =
+  whileW-g nm c ev kg σ true = lowT₁-g kg c ev nm nm c ev σ
+  whileW-g {B = B} nm c ev {k} kg σ false =
     let r₃ = reserve σ ; x = proj₁ r₃
-        r₄ = lowT₁ nothing (λ nB σ′ → jmp x (flatN nB) , σ′) c ev nm nm c ev (proj₂ r₃)
-        g₄ = grows-trans (grows-reserve {σ}) (lowT₁-g nothing {λ nB σ′ → jmp x (flatN nB) , σ′} (λ nB σ′ → grows-refl) c ev nm nm c ev (proj₂ r₃))
+        r₄ = lowT₁ (λ nB σ′ → jmp x (flatN nB) , σ′) c ev nm nm c ev (proj₂ r₃)
+        g₄ = grows-trans (grows-reserve {σ}) (lowT₁-g {x = λ nB σ′ → jmp x (flatN nB) , σ′} (λ nB σ′ → grows-refl) c ev nm nm c ev (proj₂ r₃))
         xm = withTop {B = B} nm (Data.List.replicate (wsz B) 0)
         r₅ = freshS xm (proj₂ r₄) ; xn = proj₁ r₅
         g₅ = grows-trans g₄ (grows-same (freshS-blks xm (proj₂ r₄)) (freshS-≤ xm (proj₂ r₄)))
         r₆ = k xn (proj₂ r₅)
         g₆ = grows-trans g₅ (kg xn (proj₂ r₅))
     in grows-fill {s = σ} {b = proj₂ r₆} (vblock (flatN xn) (proj₁ r₆)) (grows-refl {σ}) g₆
-  whileW-g nm c ev kg σ (just cf) b = lowT₁-g (just cf) kg c ev nm nm c ev σ
 
-  lowT₁-g tw {x} kx cR evR nC nm (i ⨾ c) (ei , ec) σ =
-    lowI-g nm i ei {λ nm′ σ′ → lowT₁ tw x cR evR nC nm′ c ec σ′} (λ nm′ σ′ → lowT₁-g tw kx cR evR nC nm′ c ec σ′) σ
-  lowT₁-g tw {x} kx cR evR nC nm (case {A = X} {B = Y} c₁ c₂) (e₁ , e₂) σ =
-    let L0 = length (St.blks σ) ; l₁ = proj₁ (armLs tw L0) ; l₂ = proj₂ (armLs tw L0)
-        le₁ = proj₁ (armLs-≥ tw L0) ; le₂ = proj₂ (armLs-≥ tw L0) ; pu = planA-≥ tw L0
-        s₀ = rsvW tw σ ; g₀ = rsvW-g tw σ
+  lowT₁-g {x = x} kx cR evR nC nm (i ⨾ c) (ei , ec) σ =
+    lowI-g nm i ei {λ nm′ σ′ → lowT₁ x cR evR nC nm′ c ec σ′} (λ nm′ σ′ → lowT₁-g kx cR evR nC nm′ c ec σ′) σ
+  lowT₁-g {x = x} kx cR evR nC nm (case {A = X} {B = Y} c₁ c₂) (e₁ , e₂) σ =
+    let s₁ = proj₂ (reserve σ) ; s₀ = proj₂ (reserve s₁)
+        l₁ = proj₁ (reserve σ) ; l₂ = proj₁ (reserve s₁)
+        g₀ : Grows σ s₀
+        g₀ = grows-trans (grows-reserve {σ}) (grows-reserve {s₁})
         r₁ = armNames c₁ (withTop {B = X} nm (payload X (topO nm))) s₀ ; n₁ = proj₁ r₁
         g₁ = grows-trans g₀ (armNames-g c₁ (withTop {B = X} nm (payload X (topO nm))) s₀)
         b₁ = lowArm l₁ l₂ x cR evR nC n₁ c₁ e₁ (proj₂ r₁)
         h₁ = grows-trans g₁ (lowArm-g l₁ l₂ kx cR evR nC n₁ c₁ e₁ (proj₂ r₁))
-        σ₁ = fillA (planA tw L0) true l₁ (flatN n₁) (sinkA (proj₁ b₁)) (sinkR (lowArm l₁ l₂ x cR evR nC n₁ c₁ e₁)) (proj₂ b₁)
-        f₁ = fillA-g (planA tw L0) true l₁ (flatN n₁) (sinkA (proj₁ b₁)) (sinkR (lowArm l₁ l₂ x cR evR nC n₁ c₁ e₁)) (proj₂ b₁) le₁ pu h₁
-                     (λ σ′ → lowArm-g l₁ l₂ kx cR evR nC n₁ c₁ e₁ σ′)
+        σ₁ = fill l₁ (vblock (flatN n₁) (sinkA (proj₁ b₁))) (proj₂ b₁)
+        f₁ = grows-fill {s = σ} (vblock (flatN n₁) (sinkA (proj₁ b₁))) (grows-refl {σ}) h₁
         r₂ = armNames c₂ (withTop {B = Y} nm (payload Y (topO nm))) σ₁ ; n₂ = proj₁ r₂
         g₂ = grows-trans f₁ (armNames-g c₂ (withTop {B = Y} nm (payload Y (topO nm))) σ₁)
-        b₂ = lowArm l₁ l₂ x cR evR nC n₂ c₂ e₂ (proj₂ r₂)
         h₂ = grows-trans g₂ (lowArm-g l₁ l₂ kx cR evR nC n₂ c₂ e₂ (proj₂ r₂))
-    in fillA-g (planA tw L0) false l₂ (flatN n₂) (sinkA (proj₁ b₂)) (sinkR (lowArm l₁ l₂ x cR evR nC n₂ c₂ e₂)) (proj₂ b₂) le₂ pu h₂
-               (λ σ′ → lowArm-g l₁ l₂ kx cR evR nC n₂ c₂ e₂ σ′)
-  lowT₁-g tw kx cR evR nC nm end ec σ = grows-refl
-  lowT₁-g tw kx cR evR nC nm halted ec σ = grows-refl
-  lowT₁-g tw kx cR evR nC nm (ecase c₁ c₂) ec σ = grows-refl
+    in grows-fill {s = s₁} (vblock (flatN n₂) (sinkA (proj₁ (lowArm l₁ l₂ x cR evR nC n₂ c₂ e₂ (proj₂ r₂))))) (grows-reserve {σ}) h₂
+  lowT₁-g kx cR evR nC nm end ec σ = grows-refl
+  lowT₁-g kx cR evR nC nm halted ec σ = grows-refl
+  lowT₁-g kx cR evR nC nm (ecase c₁ c₂) ec σ = grows-refl
 
   lowT₂-g l₁ l₂ nm (i ⨾ c) (ei , ec) σ =
     lowI-g nm i ei {λ nm′ σ′ → lowT₂ l₁ l₂ nm′ c ec σ′} (λ nm′ σ′ → lowT₂-g l₁ l₂ nm′ c ec σ′) σ
