@@ -15,6 +15,7 @@ open import Data.Nat using (ℕ; _+_; _≤_)
 import Data.Nat.Properties
 import Data.Nat
 open import Data.Bool.Base using (false; true)
+import Data.Bool.Base
 open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe.Base using (just)
@@ -35,11 +36,11 @@ module Once.LinCore.VCode.Sim.Base.Assembly
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; Sig; sdom; scod; ⌜_⌝; toF; _⊗t_; shapeF; lentOn)
+open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; Sig; sdom; scod; ⌜_⌝; toF; _⊗t_; _⊕t_; shapeF; lentOn)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
 open import Once.LinCore.Core.Meaning fmt ans using (opF)
-open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; Insᴵ; _⨾_; case; halted; kfold; kbfold; bsig; Key; BSig; prim; _⊳_; call; unpair)
+open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; Insᴵ; _⨾_; case; halted; kfold; kbfold; bsig; Key; BSig; prim; _⊳_; call; unpair; loop)
 open import Once.SourcePath using (SrcPath)
 open BSig using (top; dom; cod)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI; Shuffle; Xchg)
@@ -67,6 +68,7 @@ import Once.LinCore.VCode.Sim.Land.NuFree
 import Once.LinCore.VCode.Sim.Land.Reclose
 import Once.LinCore.VCode.Sim.Land.FlatCall
 import Once.LinCore.VCode.Sim.Step.PrimDone
+import Once.LinCore.VCode.Sim.Step.InjFuse
 import Once.LinCore.VCode.Machine.LoadCell
 open import Once.LinCore.VCode.Sim.PrimDone fmt bw using (PrimDone; primDone?)
 import Once.LinCore.VCode.Sim.Base.Case
@@ -134,7 +136,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx q)))
                 ≡ just (Lowering.lentFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx q) (wsz E) r)) where
   open In (Program.U ds f) using (CIn)
-  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; FrameOK; rootFun; r-blk; r-main)
+  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; FrameOK; rootFun; r-blk; r-main; PlainP)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; stepsS)
   open Once.LinCore.VCode.Sim.Base.MainEnd.EB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (end-out; vstart; start-base)
 
@@ -162,6 +164,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Base.LayerOut.OB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-eout-any; land-eoutq-any)
   open Once.LinCore.VCode.Sim.Step.Exchange.SX fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-xchg-cell)
   open Once.LinCore.VCode.Sim.Step.PrimDone.SP fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-done)
+  open Once.LinCore.VCode.Sim.Step.InjFuse.IF fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-fuse)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) wordOf ldConst fr Pv using (LitOK)
   open Once.LinCore.VCode.Sim.Base.Case.CB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (Disp; land-case₁; land-case₂; land-ecase₁; land-ecase₂)
   open Once.LinCore.VCode.Sim.Step.LoopEntry.SL fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-loop; land-reti; land-disp₂)
@@ -283,11 +286,20 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → InvI (es ∥ v ∷ˢ os) r n h → KIn (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os)
               → (b : BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀) → PrimCode b
               → AgAt (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ → FitS σ
-              → Dec (PrimDone g)
+              → PlainP (VRelated.v-pt (BaseR.rel b)) → Dec (PrimDone g)
               → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ k₀
-    prim-code run inv kin b pc ag fσ (yes c) = land-done o-lit c run ag fσ inv b
+    prim-code run inv kin b pc ag fσ pp (yes c) = land-done o-lit c run ag fσ inv b pp
     -- (D739) a prim not landed by VPrimDone: lIn/lOutμ at a null layout (VPrimNull), the rest refuted
-    prim-code run inv kin b pc ag fσ (no nc) = Once.LinCore.VCode.Sim.PrimNull.PN.prim-code-null fmt ans bw {FS} ds f ldConst fr wordOf Pv run inv b pc nc
+    prim-code run inv kin b pc ag fσ pp (no nc) = Once.LinCore.VCode.Sim.PrimNull.PN.prim-code-null fmt ans bw {FS} ds f ldConst fr wordOf Pv run inv b pc nc
+
+    -- ★ (plan 0.159, ana Part B) a loop: the plain loop's entry (LoopEntry), else a while (B3, open)
+    loop-dec : ∀ {E Es A B S U′} {cnt} {body : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)}
+                 {k : Codeᴵ (E ∷ Es ∣ B ∷ S) U′} {r : Ret U′ T₀} {m n σ h k₀}
+             → InvI m r n h → BaseR (loop {cnt = cnt} body ⨾ k) r m n σ k₀
+             → (c : Data.Bool.Base.Bool) → (cnt Data.Bool.Base.∧ Lowering.canWhile (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) body) ≡ c
+             → Land (StepI.i-loop {cnt = cnt} {body = body} {k = k} {r = r} {m = m} {n = n}) σ k₀
+    loop-dec inv b false pl = land-loop pl inv b
+    loop-dec inv b true  wl = {!!}
 
     -- (D738) an op whose block halts: the machine's one step halts it, the contract's events logged (VHaltOp)
     halt-case : ∀ {Δ} {ds′ : Defs Δ} {Es} {s : Sig} {S U} {k : Codeᴵ (Es ∣ ⌜ scod s ⌝ ∷ S) U} {r : Ret U T₀} {es}
@@ -317,7 +329,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       { P         = Step
       ; s-shuffle = λ s → lift (sh-case s)
       ; s-xchg    = λ g → lift (xchg-case g)
-      ; s-prim    = λ run inv kin b ag fσ → toAhead (land-prim run inv b (λ pc → prim-code run inv kin b pc ag fσ (primDone? _)))
+      ; s-prim    = λ run inv kin b ag fσ → toAhead (land-fuse run inv b (λ pp → land-prim run inv b (λ pc → prim-code run inv kin b pc ag fσ pp (primDone? _))))
       ; s-opend   = λ p → halt-case p
       ; s-case₁   = lift (λ inv kin b ag → land-case₁ inv b (land-disp₁ inv b))
       ; s-case₂   = lift (λ inv kin b ag → land-case₂ inv b (land-disp₂ inv b))
@@ -329,7 +341,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                        inv (proj₁ kin) b)
       ; s-ret     = lift (λ inv kin b ag → land-ret inv b)
       ; s-reti    = lift (λ inv kin b ag → land-reti inv b)
-      ; s-loop    = lift (λ inv kin b ag → land-loop inv b)
+      ; s-loop    = lift (λ inv kin b ag → loop-dec inv b _ refl)
       ; s-icall   = lift (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.OneShotCall.LI.land-icall fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn inv b)
       ; s-oncify  = lift (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.Oncify.LO.land-oncify fmt ans bw {FS} ds f ldConst fr wordOf Pv inv b)
       ; s-icallω  = λ q → lift (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.ManyUseCall.LW.land-icallω fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn (proj₁ (proj₁ kin)) q inv b)
