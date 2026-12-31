@@ -72,6 +72,7 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
   open Pk U ncty using (plain-uf)
+  open Md U ncty using (IsT)
   open At U ncty using (VLow; vlow; module VLow; Next; module Next; nextAt; codeOf)
   open Lowering U ncty using (seqI; opCode)
   open Rel {FS} U wordOf using (W; VW)
@@ -124,10 +125,11 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   ----------------------------------------------------------------------
 
   OpStep : ∀ {s : Sig} {Es S U′} (k : Codeᴵ (Es ∣ ⌜ scod s ⌝ ∷ S) U′) (r : Ret U′ T₀)
-             (es : Slots Es) (os : Stk S) (y : MV ⌜ scod s ⌝) (E : List SigOpEvent) n (σ : VState) → (Id → ℕ) → Set
-  OpStep {s = s} k r es os y E n σ θ =
+             (es : Slots Es) (os : Stk S) (y : MV ⌜ scod s ⌝) (E : List SigOpEvent) n (σ : VState) → (Id → ℕ) → Set → Set
+  -- (plan 0.159, ana Part B, B3) `T`: the point is in a while's test; the op's point is then too (`Next.kk`)
+  OpStep {s = s} k r es os y E n σ θ T =
     Σ ℕ λ N → Σ VState λ σ′ → (stepsS P N σ ≡ σ′)
-      × Σ (VRelated k r (es ∥ y ∷ˢ os) n σ′) (λ W → VRelated.v-θ W ≡ θ)
+      × Σ (VRelated k r (es ∥ y ∷ˢ os) n σ′) (λ W → VRelated.v-θ W ≡ θ × (T → InT (VRelated.v-pt W)))
       × logOf σ′ ≡ logOf σ ++ E × FrameKeep σ σ′
       -- (D744/D747) the residue along the machine's `N` steps
       × Tr N σ
@@ -142,7 +144,7 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               {es : Slots Es} {os : Stk S} {x : MV ⌜ sdom s ⌝} {y : MV ⌜ scod s ⌝} {E n σ}
           → (V : VRelated (prim ds′ (lop s) ⨾ k) r (es ∥ x ∷ˢ os) n σ) → FitS σ → FrameOK σ
           → (∀ fs → LocState.ev-log (floc fs) ≡ logOf σ → OpVal s x y E fs)
-          → OpStep {s = s} k r es os y E n σ (VRelated.v-θ V)
+          → OpStep {s = s} k r es os y E n σ (VRelated.v-θ V) (InT (VRelated.v-pt V))
   step-op {ds′ = ds′} {s = s} {Es = Es} {S = S} {k = k} {r} {es} {os} {x} {y} {E} {n} {σ}
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , (be , (bv , bo))) ; v-kr = kr ; v-run = ru } fit fok C =
@@ -166,8 +168,8 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       frm = sym (proj₁ (proj₂ fok))
 
       -- a sigop whose answer is its words
-      plain : cmpOf s ≡ nothing → OpStep {s = s} k r es os y E n σ θ
-      plain eq = 1 , σ′ , EQ , (rel′ , refl) , OpOut.o-log O′ , keep-al refl refl (OpOut.o-al O′)
+      plain : cmpOf s ≡ nothing → OpStep {s = s} k r es os y E n σ θ (IsT kk)
+      plain eq = 1 , σ′ , EQ , (rel′ , refl , λ t → subst IsT (sym (Next.kk Nx)) t) , OpOut.o-log O′ , keep-al refl refl (OpOut.o-al O′)
                  , tr-step {0} {σ} (λ _ → res-at σ cdE resO) (tr-0 {stepS P σ})
         where
           ocE : oc ≡ opCode s na c nothing
@@ -237,8 +239,8 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
 
       -- a comparison: the compare block's sigop, its answer word's truth
-      cmpB : (o : CmpAt (Sig.sA s)) → cmpOf s ≡ just o → OpStep {s = s} k r es os y E n σ θ
-      cmpB o eq = 2 , σ′ , EQ , (rel′ , refl) , CmpOut.c-log Q , keep-al refl refl (CmpOut.c-al Q)
+      cmpB : (o : CmpAt (Sig.sA s)) → cmpOf s ≡ just o → OpStep {s = s} k r es os y E n σ θ (IsT kk)
+      cmpB o eq = 2 , σ′ , EQ , (rel′ , refl , λ t → subst IsT (sym (Next.kk Nx)) t) , CmpOut.c-log Q , keep-al refl refl (CmpOut.c-al Q)
                 , tr-step {1} {σ} (λ _ → res-at σ cdE resO) (tr-step {0} {stepS P σ} (λ _ → res-at (stepS P σ) cd₁ tt) (tr-0 {stepS P (stepS P σ)}))
         where
           ocE : oc ≡ opCode s na c (just o)
@@ -317,6 +319,6 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             ; v-kr   = subst (λ R → KR R (F , ρ) kk r (VState.stack σ)) (sym rdE) kr
             ; v-run  = CmpOut.c-hlt Q }
 
-      dec : (mo : Maybe (CmpAt (Sig.sA s))) → cmpOf s ≡ mo → OpStep {s = s} k r es os y E n σ θ
+      dec : (mo : Maybe (CmpAt (Sig.sA s))) → cmpOf s ≡ mo → OpStep {s = s} k r es os y E n σ θ (IsT kk)
       dec nothing  eq = plain eq
       dec (just o) eq = cmpB o eq

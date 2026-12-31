@@ -103,7 +103,7 @@ ren-na q  (r-tmp R w _)       = weave-na w (ren-na q R)
 module PB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
-  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; vp-low)
+  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; vp-low; InT)
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module BaseR; module L)
   open Once.LinCore.VCode.Sim.Step.Prim.SP fmt ans bw {FS} ds f ldConst fr wordOf using (step-prim-ren; ptRen)
 
@@ -119,6 +119,13 @@ module PB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              {m n σ rn} (V : VRelated (prim ds′ g ⨾ k) r m n σ)
          → ptRen (VRelated.v-pt V) ≡ ren rn → Σ Nm λ ns → renP g ns ≡ ren rn
   ren-of record { v-pt = vp-low ρ L } q = _ , q
+
+  -- (plan 0.159, ana Part B, B3) a renaming keeps its point's mode: in a while's test, still there
+  ren-test : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
+               {es : Slots Es} {v : MV A} {w : MV B} {os : Stk S} {n n′ t σ rn}
+           → (R : Run ds′ g mone v n (gives w n′) t) (V : VRelated (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ)
+           → (q : ptRen (VRelated.v-pt V) ≡ ren rn) → InT (VRelated.v-pt V) → InT (VRelated.v-pt (step-prim-ren R V q))
+  ren-test R record { v-pt = vp-low ρ record { nm = ev ∥ₙ (a ∷ o) } } q t = t
 
   -- ★ the base relation past a renaming prim
   base-prim-ren : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
@@ -140,7 +147,7 @@ module PB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   -- ★ step₀'s case at a renaming prim: the machine stays
   module LP (Pv : List (VFun ℕ)) where
-    open L Pv using (Land; stayL)
+    open L Pv using (Land; module Land; stayL)
 
     land-prim-ren : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
                       {es : Slots Es} {v : MV A} {w : MV B} {os : Stk S} {n n′ t σ h k₀ rn}
@@ -151,6 +158,15 @@ module PB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     land-prim-ren {k = k} {r = r} {es = es} {os = os} R inv b q =
       stayL (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) (base-prim-ren R (InvI.i-h inv) b q)
             (mute-nio (ren-na (proj₂ (ren-of (BaseR.rel b) q)) R)) refl
+
+    -- (B3) its landing, in a while's test
+    prim-ren-test : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
+                      {es : Slots Es} {v : MV A} {w : MV B} {os : Stk S} {n n′ t σ h k₀ rn}
+                  → (R : Run ds′ g mone v n (gives w n′) t) → (inv : InvI (es ∥ v ∷ˢ os) r n h)
+                  → (b : BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀)
+                  → (q : ptRen (VRelated.v-pt (BaseR.rel b)) ≡ ren rn)
+                  → InT (VRelated.v-pt (BaseR.rel b)) → InT (VRelated.v-pt (BaseR.rel (Land.base′ (land-prim-ren R inv b q))))
+    prim-ren-test R inv (base V _ _ _ _) q t = ren-test R V q t
 
     private
       prim-dec : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}

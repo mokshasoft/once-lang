@@ -55,6 +55,7 @@ import Once.LinCore.VCode.Sim.Base.Prim
 import Once.LinCore.VCode.Sim.Base.LayerOut
 import Once.LinCore.VCode.Sim.Step.Exchange
 import Once.LinCore.VCode.Sim.PrimNull
+import Once.LinCore.VCode.Sim.Step.Prim
 import Once.LinCore.VCode.Sim.Exchange.NullNil
 import Once.LinCore.VCode.Sim.Land.Oncify
 import Once.LinCore.VCode.Sim.Land.OneShotCall
@@ -90,7 +91,7 @@ open import Once.LinCore.Events.Semantics fmt ans bw using (ios)
 open import Once.LinCore.Events.Total fmt ans bw using (WTr)
 open import Once.LinCore.Machine.OpStep fmt ans bw using (module Agree; evsOf)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine; module Step)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; MuLay; muLay; lay-cell; lay-null; flatK?)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; MuLay; muLay; lay-cell; lay-null; flatK?; Ren; ren; code)
 open import Once.LinCore.VCode.Compile.While fmt bw using (quietI)
 open import Once.LinCore.Lower fmt bw using (nameOf; idx; tl)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
@@ -154,7 +155,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module BaseR; module L)
   open L Pv using (Land; land)
   open Once.LinCore.VCode.Sim.Base.Debt.DB fmt ans bw {FS} ds f ldConst fr wordOf Pv
-    using (DebtR; paid; owing; TestB; rek; under; Pays; test-ok; test-quiet)
+    using (DebtR; paid; owing; TestB; rek; under; Pays; test-ok; test-quiet; test-plain)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr)
   open Once.LinCore.VCode.Sim.AheadSimulation.VA fmt ans bw {FS} ds f ldConst fr wordOf ι
          (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′})
@@ -165,10 +166,11 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open LS Pv using (land-shuffle; shuffle-test)
   open Once.LinCore.VCode.Sim.Step.Shuffle.SS fmt ans bw {FS} ds f ldConst fr wordOf using (SiteOnV; SiteAt; site-up; shuffle-straight; StraightV; site-notT)
   open Once.LinCore.VCode.Sim.Base.Prim.PB fmt ans bw {FS} ds f ldConst fr wordOf using (PrimCode; module LP)
-  open LP Pv using (land-prim)
+  open LP Pv using (land-prim; land-prim-ren; prim-ren-test)
+  open Once.LinCore.VCode.Sim.Step.Prim.SP fmt ans bw {FS} ds f ldConst fr wordOf using (ptRen)
   open Once.LinCore.VCode.Sim.Base.LayerOut.OB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-eout-any; land-eoutq-any)
   open Once.LinCore.VCode.Sim.Step.Exchange.SX fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-xchg-cell)
-  open Once.LinCore.VCode.Sim.Step.PrimDone.SP fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-done)
+  open Once.LinCore.VCode.Sim.Step.PrimDone.SP fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-done; done-test)
   open Once.LinCore.VCode.Sim.Step.InjFuse.IF fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-fuse)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) wordOf ldConst fr Pv using (LitOK)
   open Once.LinCore.VCode.Sim.Base.Case.CB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (Disp; land-case₁; land-case₂; land-ecase₁; land-ecase₂)
@@ -355,11 +357,40 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     -- by the instructions a test holds (`While.quietI`: shuffles, prims, word copies and frees) and its case (the
     -- `brt`); every other step no test makes (`noQ`, `noC`)
     postulate
-      owe-prim : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es v w os n n′ t}
-                   (run : Run ds′ g mone v n (gives w n′) t) → OweF (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run)
       owe-call : ∀ {σ′ : BSig} {Es S U′} {κ : Key σ′} {k : Codeᴵ (top σ′ ⊳ Es ∣ cod σ′ ∷ S) U′} {r : Ret U′ T₀}
                    {es : Slots (top σ′ ⊳ Es)} {a : MV (dom σ′)} {os : Stk S} {n}
                → OweF (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n})
+
+    -- ★ (B3) a prim in a while's test: quiet, so a renaming (its mode kept) or code VPrimDone lands (no null layout's
+    -- prim is quiet); each lands in the test, owing still
+    LandT : ∀ {sh U′} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {sh′ U″} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′}
+          → StepI c r m n t c′ r′ m′ n′ → VState → ℕ → Set
+    LandT st σ k₀ = Σ (Land st σ k₀) λ La → TestB (Land.base′ La)
+
+    prim-tdone : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es v w os n n′ t}
+                   (run : Run ds′ g mone v n (gives w n′) t) {h σ k₀}
+               → InvI (es ∥ v ∷ˢ os) r n h → (b : BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀) → TestB b
+               → AgAt (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ → FitS σ → PrimCode b → Dec (PrimDone g)
+               → LandT (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ k₀
+    prim-tdone run inv b t ag fσ pc (yes c) =
+      land-done o-lit c run ag fσ inv b (test-plain (VRelated.v-pt (BaseR.rel b)) t)
+      , done-test o-lit c run ag fσ inv b (test-plain (VRelated.v-pt (BaseR.rel b)) t) (qB b t) t
+    prim-tdone run inv b t ag fσ pc (no nc) =
+      ⊥-elim (Once.LinCore.VCode.Sim.PrimNull.PN.code-quiet fmt ans bw {FS} ds f ldConst fr wordOf Pv (BaseR.rel b) pc nc (qB b t))
+
+    prim-tdec : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es v w os n n′ t}
+                  (run : Run ds′ g mone v n (gives w n′) t) {h σ k₀}
+              → InvI (es ∥ v ∷ˢ os) r n h → (b : BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀) → TestB b
+              → AgAt (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ → FitS σ
+              → (x : Ren) → ptRen (VRelated.v-pt (BaseR.rel b)) ≡ x
+              → LandT (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ k₀
+    prim-tdec run inv b t ag fσ (ren rn) q = land-prim-ren run inv b q , prim-ren-test run inv b q t
+    prim-tdec run inv b t ag fσ code q     = prim-tdone run inv b t ag fσ q (primDone? _)
+
+    owe-prim : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es v w os n n′ t}
+                 (run : Run ds′ g mone v n (gives w n′) t) → OweF (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run)
+    owe-prim run inv kin b t ag fσ =
+      let L = prim-tdec run inv b t ag fσ (ptRen (VRelated.v-pt (BaseR.rel b))) refl in settle (proj₁ L) (inj₁ (proj₂ L))
 
     -- ★ (B3) a shuffle in a while's test: quiet, so plumbing; no site there; it lands in the test, owing still
     owe-st : ∀ {sh sh′ U′} {i : Insᴵ sh sh′} {k : Codeᴵ sh′ U′} {r : Ret U′ T₀} {m m′ n t σ h k₀}

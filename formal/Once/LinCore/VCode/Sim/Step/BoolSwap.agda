@@ -22,7 +22,7 @@ open import Data.Maybe.Base using (just; maybe′)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (tt)
 open import Data.Bool.Base using (false)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
@@ -63,6 +63,7 @@ module BS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
   open Pk U ncty using (plain-uf)
+  open Md U ncty using (IsT)
   open At U ncty using (VLow; vlow; module VLow; Next; module Next; nextAt; codeOf)
   open Lowering U ncty using (seqI)
   open Rel {FS} U wordOf using (W)
@@ -72,9 +73,9 @@ module BS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (gets-∷; gets-sets-fresh; freshV-below)
   open Once.LinCore.VCode.Sim.Names.V fmt ans bw {FS} U wordOf ldConst using (envN-sets; stkN-sets; belowA-up)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (step-run)
-  open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; module L)
-  open L P using (Land)
-  open Once.LinCore.VCode.Sim.Step.SumTag.ST fmt ans bw {FS} ds f ldConst fr wordOf P using (logOf; land-move)
+  open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; module BaseR; module L)
+  open L P using (Land; module Land)
+  open Once.LinCore.VCode.Sim.Step.SumTag.ST fmt ans bw {FS} ds f ldConst fr wordOf P using (logOf; land-move; move-test)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr)
   open Once.LinCore.VCode.Trace.ResidueLowering.SL fmt bw {FS} ldConst fr P U ncty using (tr-seq)
 
@@ -166,3 +167,18 @@ module BS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            → InvI (es ∥ v ∷ˢ os) r n h → BaseR (prim ds′ (bswap {Δ} {One}) ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀
            → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
   land-bsw R = land-move (λ V _ _ → step-bsw V) R (bsw-inv R)
+
+  -- ★ (plan 0.159, ana Part B, B3) the swap keeps its point in a while's test (`Next.kk`)
+  bsw-test : ∀ {Δ} {ds′ : Defs Δ} {Es S U′} {k : Codeᴵ (Es ∣ (One ⊕t One) ∷ S) U′} {r : Ret U′ T₀}
+               {es : Slots Es} {os : Stk S} {v : MV (One ⊕t One)} {n σ}
+           → (V : VRelated (prim ds′ (bswap {Δ} {One}) ⨾ k) r (es ∥ v ∷ˢ os) n σ)
+           → InT (VRelated.v-pt V) → InT (VRelated.v-pt (proj₁ (proj₁ (proj₂ (proj₂ (proj₂ (step-bsw V)))))))
+  bsw-test record { v-pt = vp-low {F} ρ L@(vlow (_ ∥ₙ (_ ∷ _)) _ _ _ _ _) } t =
+    subst IsT (sym (Next.kk (nextAt F L (tt , plain-uf refl refl L)))) t
+
+  bsw-land-test : ∀ {Δ} {ds′ : Defs Δ} {Es S U′} {k : Codeᴵ (Es ∣ (One ⊕t One) ∷ S) U′} {r : Ret U′ T₀}
+                    {es : Slots Es} {os : Stk S} {v : MV (One ⊕t One)} {w : MV (One ⊕t One)} {n n′ t σ h k₀}
+                → (R : Run ds′ (bswap {Δ} {One}) mone v n (gives w n′) t)
+                → (inv : InvI (es ∥ v ∷ˢ os) r n h) → (b : BaseR (prim ds′ (bswap {Δ} {One}) ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀)
+                → InT (VRelated.v-pt (BaseR.rel b)) → InT (VRelated.v-pt (BaseR.rel (Land.base′ (land-bsw R inv b))))
+  bsw-land-test R inv b = move-test R (bsw-inv R) inv b (λ _ _ → step-bsw (BaseR.rel b)) (λ _ _ → bsw-test (BaseR.rel b))

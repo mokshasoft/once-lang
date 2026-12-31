@@ -43,7 +43,7 @@ open import Once.LinCore.Image.Machine fmt bw
 open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI)
 open import Once.LinCore.Image.Simulation fmt ans bw using (done)
 open import Once.LinCore.Image.HoldsImage fmt ans bw using (InvH; InvI; module InvI)
-open import Once.LinCore.Image.Configurations fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_)
+open import Once.LinCore.Image.Configurations fmt bw using (Cfg; _∣_; _∥_; Slots; Stk; _∷ˢ_)
 open import Once.LinCore.Image.Universe fmt bw
 open import Once.LinCore.Core.Values fmt bw using (MV; minl; minr; mone; mbase; wsz)
 open import Once.LinCore.Events.Semantics fmt ans bw using (Run; gives)
@@ -70,6 +70,7 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
   open At U ncty using (VLow; vlow; module VLow; Next; module Next; nextAt; codeOf)
   open Pk U ncty using (plain-uf)
+  open Md U ncty using (IsT)
   open Lowering U ncty using (seqI)
   open Rel {FS} U wordOf using (W)
   open VRelW {FS} U wordOf using (VV; vinl; vinr; vbase; vv-len)
@@ -79,7 +80,7 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Names.V fmt ans bw {FS} U wordOf ldConst using (ValN; CfgN; envN-sets; stkN-sets; belowA-up)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (tag-step; tagM; lit-step; outM; LitOK)
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module BaseR; module L)
-  open L P using (Land; land)
+  open L P using (Land; module Land; land)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr)
   open Once.LinCore.VCode.Trace.ResidueLowering.SL fmt bw {FS} ldConst fr P U ncty using (tr-seq)
 
@@ -317,3 +318,66 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            → InvI (es ∥ v ∷ˢ os) r n h → BaseR (prim ds′ (lconst lv) ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀
            → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
   land-lit lok R = land-move (λ V _ _ → step-lit lok V) R (const-inv (prun R))
+
+  -- ★ (plan 0.159, ana Part B, B3) a move keeps its point in a while's test when its step does (`Next.kk`)
+  moved-InT : ∀ {sh U′} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m : Cfg sh} {n} {σ₁ σ₂ : VState} (e : σ₁ ≡ σ₂) (V : VRelated c r m n σ₂)
+            → InT (VRelated.v-pt V) → InT (VRelated.v-pt (proj₁ (moved e V)))
+  moved-InT refl V t = t
+
+  move-test : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
+                {es : Slots Es} {v : MV A} {w₀ w : MV B} {os : Stk S} {n n′ t σ h k₀}
+            → (R : Run ds′ g mone v n (gives w n′) t) → (e : (w ≡ w₀) × (n′ ≡ n) × All Mute t)
+            → (inv : InvI (es ∥ v ∷ˢ os) r n h) → (b : BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀)
+            → (step : InvH (es ∥ v ∷ˢ os) r n h → Inj (VRelated.v-θ (BaseR.rel b)) h
+                → Σ ℕ λ N → Σ VState λ σ′ → (stepsS P N σ ≡ σ′)
+                    × Σ (VRelated k r (es ∥ w₀ ∷ˢ os) n σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ (BaseR.rel b))
+                    × logOf σ′ ≡ logOf σ × FrameKeep σ σ′ × Tr N σ)
+            → (∀ hi ij → InT (VRelated.v-pt (BaseR.rel b)) → InT (VRelated.v-pt (proj₁ (proj₁ (proj₂ (proj₂ (proj₂ (step hi ij))))))))
+            → InT (VRelated.v-pt (BaseR.rel b)) → InT (VRelated.v-pt (BaseR.rel (Land.base′ (land-move′ R e inv b step))))
+  move-test R (refl , refl , mt) inv (base V _ inj _ _) step kp t =
+    moved-InT (proj₁ (proj₂ (proj₂ (step (InvI.i-h inv) (inj (InvI.i-h inv))))))
+              (proj₁ (proj₁ (proj₂ (proj₂ (proj₂ (step (InvI.i-h inv) (inj (InvI.i-h inv))))))))
+              (kp (InvI.i-h inv) (inj (InvI.i-h inv)) t)
+
+  inl-test : ∀ {Δ} {ds′ : Defs Δ} {A B Es S U′} {k : Codeᴵ (Es ∣ (A ⊕t B) ∷ S) U′} {r : Ret U′ T₀}
+               {es : Slots Es} {os : Stk S} {a : MV A} {n σ}
+           → (V : VRelated (prim ds′ (linl {A = A} {B = B}) ⨾ k) r (es ∥ a ∷ˢ os) n σ) → (uf : PlainP (VRelated.v-pt V))
+           → InT (VRelated.v-pt V) → InT (VRelated.v-pt (proj₁ (proj₁ (proj₂ (proj₂ (proj₂ (step-inl V uf)))))))
+  inl-test record { v-pt = vp-low {F} ρ L@(vlow (_ ∥ₙ (_ ∷ _)) _ _ _ _ _) } uf t = subst IsT (sym (Next.kk (nextAt F L (tt , uf)))) t
+
+  inr-test : ∀ {Δ} {ds′ : Defs Δ} {A B Es S U′} {k : Codeᴵ (Es ∣ (A ⊕t B) ∷ S) U′} {r : Ret U′ T₀}
+               {es : Slots Es} {os : Stk S} {b : MV B} {n σ}
+           → (V : VRelated (prim ds′ (linr {A = A} {B = B}) ⨾ k) r (es ∥ b ∷ˢ os) n σ) → (uf : PlainP (VRelated.v-pt V))
+           → InT (VRelated.v-pt V) → InT (VRelated.v-pt (proj₁ (proj₁ (proj₂ (proj₂ (proj₂ (step-inr V uf)))))))
+  inr-test record { v-pt = vp-low {F} ρ L@(vlow (_ ∥ₙ (_ ∷ _)) _ _ _ _ _) } uf t = subst IsT (sym (Next.kk (nextAt F L (tt , uf)))) t
+
+  lit-test : ∀ {Δ} {ds′ : Defs Δ} {b} {lv : Lit b} {Es S U′} {k : Codeᴵ (Es ∣ Bt b ∷ S) U′} {r : Ret U′ T₀}
+               {es : Slots Es} {os : Stk S} {v : MV One} {n σ}
+           → (lok : LitOK) → (V : VRelated (prim ds′ (lconst lv) ⨾ k) r (es ∥ v ∷ˢ os) n σ)
+           → InT (VRelated.v-pt V) → InT (VRelated.v-pt (proj₁ (proj₁ (proj₂ (proj₂ (proj₂ (step-lit lok V)))))))
+  lit-test lok record { v-pt = vp-low {F} ρ L@(vlow (_ ∥ₙ (_ ∷ _)) _ _ _ _ _) } t =
+    subst IsT (sym (Next.kk (nextAt F L (tt , plain-uf refl refl L)))) t
+
+  -- the injections' and a literal's landing, in a while's test
+  inl-land-test : ∀ {Δ} {ds′ : Defs Δ} {A B Es S U′} {k : Codeᴵ (Es ∣ (A ⊕t B) ∷ S) U′} {r : Ret U′ T₀}
+                    {es : Slots Es} {os : Stk S} {a : MV A} {w : MV (A ⊕t B)} {n n′ t σ h k₀}
+                → (R : Run ds′ (linl {A = A} {B = B}) mone a n (gives w n′) t)
+                → (inv : InvI (es ∥ a ∷ˢ os) r n h) → (bb : BaseR (prim ds′ (linl {A = A} {B = B}) ⨾ k) r (es ∥ a ∷ˢ os) n σ k₀)
+                → (uf : PlainP (VRelated.v-pt (BaseR.rel bb)))
+                → InT (VRelated.v-pt (BaseR.rel bb)) → InT (VRelated.v-pt (BaseR.rel (Land.base′ (land-inl R inv bb uf))))
+  inl-land-test R inv bb uf = move-test R (inl-inv (prun R)) inv bb (λ _ _ → step-inl (BaseR.rel bb) uf) (λ _ _ → inl-test (BaseR.rel bb) uf)
+
+  inr-land-test : ∀ {Δ} {ds′ : Defs Δ} {A B Es S U′} {k : Codeᴵ (Es ∣ (A ⊕t B) ∷ S) U′} {r : Ret U′ T₀}
+                    {es : Slots Es} {os : Stk S} {b : MV B} {w : MV (A ⊕t B)} {n n′ t σ h k₀}
+                → (R : Run ds′ (linr {A = A} {B = B}) mone b n (gives w n′) t)
+                → (inv : InvI (es ∥ b ∷ˢ os) r n h) → (bb : BaseR (prim ds′ (linr {A = A} {B = B}) ⨾ k) r (es ∥ b ∷ˢ os) n σ k₀)
+                → (uf : PlainP (VRelated.v-pt (BaseR.rel bb)))
+                → InT (VRelated.v-pt (BaseR.rel bb)) → InT (VRelated.v-pt (BaseR.rel (Land.base′ (land-inr R inv bb uf))))
+  inr-land-test R inv bb uf = move-test R (inr-inv (prun R)) inv bb (λ _ _ → step-inr (BaseR.rel bb) uf) (λ _ _ → inr-test (BaseR.rel bb) uf)
+
+  lit-land-test : ∀ {Δ} {ds′ : Defs Δ} {b} {lv : Lit b} {Es S U′} {k : Codeᴵ (Es ∣ Bt b ∷ S) U′} {r : Ret U′ T₀}
+                    {es : Slots Es} {os : Stk S} {v : MV One} {w : MV (Bt b)} {n n′ t σ h k₀}
+                → (lok : LitOK) → (R : Run ds′ (lconst lv) mone v n (gives w n′) t)
+                → (inv : InvI (es ∥ v ∷ˢ os) r n h) → (bb : BaseR (prim ds′ (lconst lv) ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀)
+                → InT (VRelated.v-pt (BaseR.rel bb)) → InT (VRelated.v-pt (BaseR.rel (Land.base′ (land-lit lok R inv bb))))
+  lit-land-test lok R inv bb = move-test R (const-inv (prun R)) inv bb (λ _ _ → step-lit lok (BaseR.rel bb)) (λ _ _ → lit-test lok (BaseR.rel bb))

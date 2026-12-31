@@ -56,7 +56,7 @@ module DB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (Pv : List (VFun ℕ)) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
-    using (VRelated; module VRelated; T₀; VPnt; vp-low; vp-disp; vp-halt; InT)
+    using (VRelated; module VRelated; T₀; VPnt; vp-low; vp-disp; vp-halt; InT; PlainP)
   open At U ncty using (vlow)
   open Md U ncty using (mK; mT₁; mT₂; mArm)
   open Lowering U ncty using (canWhile)
@@ -72,6 +72,13 @@ module DB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   test-ok (vp-low ρ (vlow nm ev (mArm l₁ l₂ x xg cR evR nC) ok σ fi)) ()
   test-ok (vp-disp ρ L pl nT) ()
   test-ok vp-halt ()
+
+  -- (plan 0.159, ana Part B, B3) a round's test lowers each instruction as itself
+  test-plain : ∀ {sh sh′ U′} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ U′} (p : VPnt (i ⨾ c)) → InT p → PlainP p
+  test-plain (vp-low ρ (vlow nm ev (mT₁ x xg cR evR nC) ok σ fi)) _ = refl
+  test-plain (vp-low ρ (vlow nm ev (mT₂ l₁ l₂ _) ok σ fi))       _ = refl
+  test-plain (vp-low ρ (vlow nm ev (mK k kg) ok σ fi))           ()
+  test-plain (vp-low ρ (vlow nm ev (mArm l₁ l₂ x xg cR evR nC) ok σ fi)) ()
 
   test-quiet : ∀ {sh sh′ U′} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ U′} (p : VPnt (i ⨾ c)) → InT p → quietI i ≡ true
   test-quiet {i = i} {c} p t = quiet-cons i (roundV c) (test-ok p t)

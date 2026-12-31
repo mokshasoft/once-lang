@@ -47,6 +47,8 @@ import Once.LinCore.VCode.Sim.Land.Op
 import Once.LinCore.VCode.Machine.FrameCoversCode
 import Data.Nat
 open import Relation.Binary.PropositionalEquality.Core using (_≡_)
+open import Data.Bool.Base using (true)
+open import Once.LinCore.VCode.Compile.While fmt bw using (quietP)
 open import Once.CCC.Machine.SMCore using (LocState; module LocState)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Machine.OpStep fmt ans bw using (module Agree)
@@ -55,9 +57,9 @@ open import Once.LinCore.VCode.Syntax fmt using (module Machine; module Step)
 module SP {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (P : List (VFun ℕ)) where
-  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (T₀; module VRelated; PlainP)
+  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (T₀; module VRelated; PlainP; InT)
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; module BaseR; module L)
-  open L P using (Land)
+  open L P using (Land; module Land)
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (LitOK)
   open Once.LinCore.VCode.Machine.FrameCoversCode.F fmt bw {FS} ldConst fr using (FitS)
@@ -86,3 +88,25 @@ module SP {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   land-done lok d-const R ag fit inv b uf = Once.LinCore.VCode.Sim.Step.SumTag.ST.land-lit fmt ans bw {FS} ds f ldConst fr wordOf P lok R inv b
   land-done lok d-op R ag fit inv b uf = Once.LinCore.VCode.Sim.Land.Op.LO.land-op fmt ans bw {FS} ds f ldConst fr wordOf P R ag fit inv b
   land-done lok d-bsw R ag fit inv b uf = Once.LinCore.VCode.Sim.Step.BoolSwap.BS.land-bsw fmt ans bw {FS} ds f ldConst fr wordOf P R inv b
+
+  -- ★ (plan 0.159, ana Part B, B3) a prim in a while's test is quiet (`While.quietP`): an injection, a literal, an op or
+  -- the swap; its landing stays in the test
+  done-test : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
+                {es : Slots Es} {v : MV A} {w : MV B} {os : Stk S} {n n′ t σ h k₀}
+            → (lok : LitOK) → (c : PrimDone g) → (R : Run ds′ g mone v n (gives w n′) t)
+            → (ag : ∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc (VState.vmem σ)) → PrimOk g v w t fs) → (fit : FitS σ)
+            → (inv : InvI (es ∥ v ∷ˢ os) r n h) → (b : BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀)
+            → (uf : PlainP (VRelated.v-pt (BaseR.rel b))) → quietP g ≡ true
+            → InT (VRelated.v-pt (BaseR.rel b)) → InT (VRelated.v-pt (BaseR.rel (Land.base′ (land-done lok c R ag fit inv b uf))))
+  done-test lok (cell-in q) R ag fit inv b uf ()
+  done-test lok (cell-out q) R ag fit inv b uf ()
+  done-test lok d-inl R ag fit inv b uf _ = Once.LinCore.VCode.Sim.Step.SumTag.ST.inl-land-test fmt ans bw {FS} ds f ldConst fr wordOf P R inv b uf
+  done-test lok d-lam R ag fit inv b uf ()
+  done-test lok d-lamω R ag fit inv b uf ()
+  done-test lok d-lamωᶜ R ag fit inv b uf ()
+  done-test lok d-unf R ag fit inv b uf ()
+  done-test lok d-inr R ag fit inv b uf _ = Once.LinCore.VCode.Sim.Step.SumTag.ST.inr-land-test fmt ans bw {FS} ds f ldConst fr wordOf P R inv b uf
+  done-test lok d-const R ag fit inv b uf _ = Once.LinCore.VCode.Sim.Step.SumTag.ST.lit-land-test fmt ans bw {FS} ds f ldConst fr wordOf P lok R inv b
+  done-test lok d-op R ag fit inv b uf _ = Once.LinCore.VCode.Sim.Land.Op.LO.op-land-test fmt ans bw {FS} ds f ldConst fr wordOf P R ag fit inv b
+  done-test lok d-bsw R ag fit inv b uf _ = Once.LinCore.VCode.Sim.Step.BoolSwap.BS.bsw-land-test fmt ans bw {FS} ds f ldConst fr wordOf P R inv b
+
