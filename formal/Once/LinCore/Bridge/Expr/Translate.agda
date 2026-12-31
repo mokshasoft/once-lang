@@ -919,6 +919,32 @@ sharedP? (just u ∷ P)   (just v ∷ Q)   = ovl? u v ∨ sharedP? P Q
 sharedP? (nothing ∷ P)  (y ∷ Q)        = sharedP? P Q
 sharedP? (just u ∷ P)   (nothing ∷ Q)  = sharedP? P Q
 
+-- ★ (plan 0.159, the hand-gap sweep S5) A READ THAT WALKS A STRUCTURE (a fold) is taken in place only beside a use that
+-- shares cells with it (`P`, `Q` the two sides' uses). Where nothing is shared the split moves the structure to the
+-- walk, which frees it as it goes; lent, it was walked and then freed in a second pass (`sumL (flattenT t nil) % 256`:
+-- the literal 256 made the tree a borrow). A read of words stays in place on either side.
+walksRd : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} → Rd e → Bool
+walksRd (rd-path d)     = false
+walksRd (rd-int z)      = false
+walksRd (rd-float d)    = false
+walksRd (rd-num h o d)  = walksRd d
+walksRd (rd-pair da db) = walksRd da ∨ walksRd db
+walksRd (rd-coe c d)    = walksRd d
+walksRd (rd-app p d)    = walksRd d
+walksRd (rd-call c d)   = walksRd d
+walksRd (rd-fold c p)   = true
+walksRd (rd-foldA c d)  = true
+walksRd (rd-foldN c d)  = true
+walksRd (rd-closed c d) = walksRd d
+
+whereShared : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} → Bool → Maybe (Rd e) → Maybe (Rd e)
+whereShared true  md       = md
+whereShared false (just d) = if walksRd d then nothing else just d
+whereShared false nothing  = nothing
+
+rdo? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (P Q : PUse Γ) (e : Expr Γ Ψ A) → Maybe (Rd e)
+rdo? P Q e = whereShared (sharedP? P Q) (rdw? e)
+
 -- the parts a use reaches own cells
 capCellsP? : ∀ {m n} {Γ : Ctx m n} → PUse Γ → Bool
 capCellsP? []           = false
@@ -1248,18 +1274,18 @@ buildsRd (rd-foldA c d)        = buildsRd d
 buildsRd (rd-foldN c d)        = false
 buildsRd (rd-closed c d)       = buildsRd d
 
-prFst : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} {a : Expr Γ Ψ₁ A} (b : Expr Γ Ψ₂ B) → Maybe (Rd a) → Maybe (PairRd a b)
+prFst : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} {a : Expr Γ Ψ₁ A} {b : Expr Γ Ψ₂ B} → Maybe (Rd b) → Maybe (Rd a) → Maybe (PairRd a b)
 -- (a first component's read that builds is taken only where the second's is none: `chkL (mapL xs) + sumL xs` reads
 -- the sum first, the map then in place)
-prFst {a = a} b (just d) = if buildsRd d then orFst (prSnd (rdw? b)) else just (pr-fst d)
+prFst {a = a} {b} mb (just d) = if buildsRd d then orFst (prSnd mb) else just (pr-fst d)
   where
     orFst : Maybe (PairRd a b) → Maybe (PairRd a b)
     orFst (just q) = just q
     orFst nothing  = just (pr-fst d)
-prFst b nothing  = prSnd (rdw? b)
+prFst mb nothing  = prSnd mb
 
 pairRd? : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (a : Expr Γ Ψ₁ A) (b : Expr Γ Ψ₂ B) → Maybe (PairRd a b)
-pairRd? a b = prFst b (rdw? a)
+pairRd? a b = prFst (rdo? (pu a) (pu b) b) (rdo? (pu a) (pu b) a)
 
 cp? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {T : Ty m} (e : Expr Γ Ψ T) → Maybe (CP e)
 cp? (copair' f g) = both cp (im? f) (im? g)
@@ -1727,12 +1753,12 @@ module _ {L : Cx} (rs : Rs L) where
   appL {Γ = Γ} (copair' f g) x (just (cp _ _)) =
     lcase (apω ∘l ((Lq f ∘l weak⁺ {Γ = Γ} (⊑ᵖ-+ˡ (pu f) (pu g))) ⊗l lid))
           (apω ∘l ((Lq g ∘l weak⁺ {Γ = Γ} (⊑ᵖ-+ʳ (pu f) (pu g))) ⊗l lid))
-    ∘l dist ∘l scrutA {Γ = Γ} {Φ = pu f +ᵖ pu g} x (rdw? x)
+    ∘l dist ∘l scrutA {Γ = Γ} {Φ = pu f +ᵖ pu g} x (rdo? (pu f +ᵖ pu g) (pu x) x)
   k-appL {Γ = Γ} f x nothing = k-appD {Γ = Γ} f x (cd? f)
   k-appL {Γ = Γ} (copair' f g) x (just (cp _ _)) =
     k-∘ (k-case (k-∘ k-apω (k-⊗ (k-∘ (Lq-blk f) (k-weak⁺ {Γ = Γ} (⊑ᵖ-+ˡ (pu f) (pu g)))) k-id))
                 (k-∘ k-apω (k-⊗ (k-∘ (Lq-blk g) (k-weak⁺ {Γ = Γ} (⊑ᵖ-+ʳ (pu f) (pu g)))) k-id)))
-        (k-∘ k-dist (k-scrutA {Γ = Γ} {Φ = pu f +ᵖ pu g} x (rdw? x)))
+        (k-∘ k-dist (k-scrutA {Γ = Γ} {Φ = pu f +ᵖ pu g} x (rdo? (pu f +ᵖ pu g) (pu x) x)))
   -- ★ D495: a function read off a path, its argument read in place over the lent
   -- context first (the function evaluates at once, so the order is the IR's),
   -- then the function's share: a part both use is lent to the argument, not copied
@@ -1856,7 +1882,7 @@ module _ {L : Cx} (rs : Rs L) where
   Lq {Γ = Γ} (case' s l r) =
     lcase (Lq l ∘l bindP {Γ = Γ} (pu l) ∘l (weak⁺ {Γ = Γ} (⊑ᵖ-+ˡ (tlP (pu l)) (tlP (pu r))) ⊗l lid))
           (Lq r ∘l bindP {Γ = Γ} (pu r) ∘l (weak⁺ {Γ = Γ} (⊑ᵖ-+ʳ (tlP (pu l)) (tlP (pu r))) ⊗l lid))
-    ∘l dist ∘l scrutL {Γ = Γ} {Φ = tlP (pu l) +ᵖ tlP (pu r)} s (rdw? s)
+    ∘l dist ∘l scrutL {Γ = Γ} {Φ = tlP (pu l) +ᵖ tlP (pu r)} s (rdo? (pu s) (tlP (pu l) +ᵖ tlP (pu r)) s)
   Lq unit = drop
   Lq (absurd v) = lzero ∘l Lq v
   -- a let: an erased binding is never evaluated (and its binder has no slot)
@@ -1932,7 +1958,7 @@ module _ {L : Cx} (rs : Rs L) where
   Lq-blk {Γ = Γ} (case' s l r) =
     k-∘ (k-case (k-∘ (Lq-blk l) (k-∘ (k-bindP {Γ = Γ} (pu l)) (k-⊗ (k-weak⁺ {Γ = Γ} (⊑ᵖ-+ˡ (tlP (pu l)) (tlP (pu r)))) k-id)))
                 (k-∘ (Lq-blk r) (k-∘ (k-bindP {Γ = Γ} (pu r)) (k-⊗ (k-weak⁺ {Γ = Γ} (⊑ᵖ-+ʳ (tlP (pu l)) (tlP (pu r)))) k-id))))
-        (k-∘ k-dist (k-scrutL {Γ = Γ} {Φ = tlP (pu l) +ᵖ tlP (pu r)} s (rdw? s)))
+        (k-∘ k-dist (k-scrutL {Γ = Γ} {Φ = tlP (pu l) +ᵖ tlP (pu r)} s (rdo? (pu s) (tlP (pu l) +ᵖ tlP (pu r)) s)))
   Lq-blk unit = k-drop
   Lq-blk (absurd v) = k-∘ k-zero (Lq-blk v)
   Lq-blk {Γ = Γ} (let' {q = G.Zero} e1 e2) = k-∘ (Lq-blk e2) (k-bind0 {Γ = Γ} (pu e2) (PU.agree-hd0 (agree e2)))
