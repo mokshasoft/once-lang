@@ -77,6 +77,29 @@ module Fu (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   unfused iv-o              = true
 
 ----------------------------------------------------------------------
+-- ★ (plan 0.159, ana Part B, B3) a code's suffix (`c` a suffix of `b`): where in a while's round a test point is. A
+-- round's case is its one case-suffix (`suf-case`)
+----------------------------------------------------------------------
+
+data Suffix {T} : ∀ {sh₀} → Codeᴵ sh₀ T → ∀ {sh} → Codeᴵ sh T → Set where
+  s-here : ∀ {sh} {c : Codeᴵ sh T} → Suffix c c
+  s-cons : ∀ {sh₀ sh₁ sh} {i : Insᴵ sh₀ sh₁} {b : Codeᴵ sh₁ T} {c : Codeᴵ sh T} → Suffix b c → Suffix (i ⨾ b) c
+
+suf-next : ∀ {T sh₀ sh sh′} {b : Codeᴵ sh₀ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} → Suffix b (i ⨾ c) → Suffix b c
+suf-next s-here     = s-cons s-here
+suf-next (s-cons s) = s-cons (suf-next s)
+
+data CaseEq {T Es X Y S} (c₁ : Codeᴵ (Es ∣ X ∷ S) T) (c₂ : Codeᴵ (Es ∣ Y ∷ S) T)
+  : ∀ {Es′ X′ Y′ S′} → Codeᴵ (Es′ ∣ X′ ∷ S′) T → Codeᴵ (Es′ ∣ Y′ ∷ S′) T → Set where
+  case-eq : CaseEq c₁ c₂ c₁ c₂
+
+suf-case : ∀ {T sh₀} {b : Codeᴵ sh₀ T} {Es X Y S} {c₁ : Codeᴵ (Es ∣ X ∷ S) T} {c₂ : Codeᴵ (Es ∣ Y ∷ S) T}
+             {Es′ X′ Y′ S′} {d₁ : Codeᴵ (Es′ ∣ X′ ∷ S′) T} {d₂ : Codeᴵ (Es′ ∣ Y′ ∷ S′) T}
+         → Suffix b (case c₁ c₂) → Suffix b (case d₁ d₂) → CaseEq c₁ c₂ d₁ d₂
+suf-case s-here     s-here      = case-eq
+suf-case (s-cons s) (s-cons s′) = suf-case s s′
+
+----------------------------------------------------------------------
 -- ★ (plan 0.159, ana Part B, B2) THE WALK A POINT IS LOWERED IN (`Mode`): the function's code walk (`lowC`, ending
 -- in its continuation `k`), or one of a while's (`Lower.whileL`): the round before its test (`lowT₁`, `x` its exit),
 -- the round again after an arm (`lowT₂`: the loop rotated, its test the branch to the arms' blocks `l₁ l₂`), an arm
@@ -550,13 +573,8 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
          → VLow (loop {cnt = cnt} b ⨾ k′) → CIn b
   bodyEv (vlow nm (eb , ek) m ok σ fi) = eb
 
-  -- ★ the modes of a while's round, over the loop's point `L`: the entry's test (more to come: an arm, the rotated
-  -- test, B3)
-  data WhileM {E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
-              (L : VLow (loop {cnt = cnt} b ⨾ k′)) : Mode (E ∷ Es ∣ (B ⊕t A) ∷ S) → Set where
-    wm-t₁ : WhileM L (mT₁ (exitK L) (exitK-g L) b (bodyEv L) (VLow.nm L))
-
-  -- ★ the entry: the loop's code is its test's (no step), at the loop's names, in the mode `wm-t₁`
+  -- ★ the entry: the loop's code is its test's (no step), at the loop's names, in the entry test's mode (the round's
+  -- modes over the loop's point: `Sim.Relation.WhileM`)
   record WhileAt {E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
                  (L : VLow (loop {cnt = cnt} b ⨾ k′)) : Set where
     field
@@ -564,7 +582,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       at   : codeOf L ≡ codeOf Lt
       nmt  : VLow.nm Lt ≡ VLow.nm L
       frt  : St.fresh (VLow.σ Lt) ≡ St.fresh (VLow.σ L)
-      mt   : WhileM L (VLow.m Lt)
+      mt   : VLow.m Lt ≡ mT₁ (exitK L) (exitK-g L) b (bodyEv L) (VLow.nm L)
 
   -- the entry's test at the loop's guard, for each value of `whileW`'s test (`outsC`)
   whileAtO : ∀ {E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
@@ -580,8 +598,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
         fi = subst (λ q → Fin σ (proj₂ q) F) eq fi₀
     in record { Lt = vlow nm eb (mT₁ kk (λ nm′ σ′ → lowM-g nm′ k′ ek m σ′) b eb nm) (∧-r cnt wl) σ fi
               ; at = cong proj₁ eq ; nmt = refl ; frt = refl
-              ; mt = subst (λ o → WhileM L (mT₁ (exitW k′ ek m (length (St.blks σ)) o) (exitW-g k′ ek m (length (St.blks σ)) o) b eb nm))
-                           eo wm-t₁ }
+              ; mt = sym (cong (λ o → mT₁ (exitW k′ ek m (length (St.blks σ)) o) (exitW-g k′ ek m (length (St.blks σ)) o) b eb nm) eo) }
   whileAtO {E} {Es} {A} {B} {S} {cnt = cnt} {b = b} {k′} L@(vlow nm (eb , ek) m ok σ fi₀) wl false eo =
     let kk : Kont (E ∷ Es ∣ B ∷ S)
         kk nm′ σ′ = lowM nm′ k′ ek m σ′
@@ -605,8 +622,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
                          (lowM-g xn k′ ek m (proj₂ r₅))
     in record { Lt = vlow nm eb (mT₁ jx (λ nB σ′ → grows-refl) b eb nm) (∧-r cnt wl) s₁ (fin-grow {σ′ = s₁} f₁ g₆ ≤-refl)
               ; at = cong proj₁ eq ; nmt = refl ; frt = refl
-              ; mt = subst (λ o → WhileM L (mT₁ (exitW k′ ek m (length (St.blks σ)) o) (exitW-g k′ ek m (length (St.blks σ)) o) b eb nm))
-                           eo wm-t₁ }
+              ; mt = sym (cong (λ o → mT₁ (exitW k′ ek m (length (St.blks σ)) o) (exitW-g k′ ek m (length (St.blks σ)) o) b eb nm) eo) }
 
   whileAt : ∀ {E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
             (L : VLow (loop {cnt = cnt} b ⨾ k′)) → (cnt ∧ canWhile b) ≡ true → WhileAt L

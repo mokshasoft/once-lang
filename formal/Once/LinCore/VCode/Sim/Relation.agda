@@ -70,6 +70,7 @@ open import Once.LinCore.Lower fmt bw using (idx)
 open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw
 open import Once.LinCore.VCode.Lowering.PointLowering fmt bw
 import Once.LinCore.VCode.Sim.Names
+open import Once.LinCore.VCode.Compile.While fmt bw using (uniqN)
 module VNames = Once.LinCore.VCode.Sim.Names fmt ans bw
 
 module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
@@ -80,8 +81,8 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Lowering U ncty
   open In U using (CIn)
   open G U ncty using (KG)
-  open At U ncty using (VLow; vlow; module VLow; codeOf; WhileM)
-  open Md U ncty using (Mode; mK; dispM; IsK; IsT)
+  open At U ncty using (VLow; vlow; module VLow; codeOf; exitK; exitK-g; bodyEv)
+  open Md U ncty using (Mode; mK; mT₁; mT₂; mArm; dispM; IsK; IsT)
   open Rel {FS} U wordOf using (W)
   open VRelW {FS} U wordOf using (VV; Rd)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; module VState; Susp; module Susp; susp)
@@ -212,6 +213,40 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → BelowA c′ (Nms.envN (VLow.nm L)) → BelowA c′ (tlA (Nms.opdN (VLow.nm L)))
             → Rsm L rs (jmp J rs)
 
+  -- ★ (plan 0.159, ana Part B, B3) a while's arms' blocks: at the case its body ends in (its one case-suffix), each
+  -- arm's block holds the arm lowered in the arm's mode, its parameters its names (sized, distinct, below the arm's
+  -- builder's counter)
+  record ArmAt {F E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
+               (L : VLow F (loop {cnt = cnt} b ⨾ k′)) (l₁ l₂ : ℕ) {Ea X Y Sa}
+               (c₁ : Codeᴵ (Ea ∣ X ∷ Sa) (E ∷ Es ∣ (B ⊕t A) ∷ S)) (c₂ : Codeᴵ (Ea ∣ Y ∷ Sa) (E ∷ Es ∣ (B ⊕t A) ∷ S)) : Set where
+    field
+      L₁   : VLow F c₁
+      L₂   : VLow F c₂
+      blk₁ : bAt (St.blks F) l₁ ≡ just (vblock (flatN (VLow.nm L₁)) (codeOf F L₁))
+      blk₂ : bAt (St.blks F) l₂ ≡ just (vblock (flatN (VLow.nm L₂)) (codeOf F L₂))
+      md₁  : VLow.m L₁ ≡ mArm l₁ l₂ (exitK F L) (exitK-g F L) b (bodyEv F L) (VLow.nm L)
+      md₂  : VLow.m L₂ ≡ mArm l₁ l₂ (exitK F L) (exitK-g F L) b (bodyEv F L) (VLow.nm L)
+      sz₁  : SizedN (VLow.nm L₁)
+      sz₂  : SizedN (VLow.nm L₂)
+      uq₁  : uniqN (flatN (VLow.nm L₁)) ≡ Data.Bool.Base.true
+      uq₂  : uniqN (flatN (VLow.nm L₂)) ≡ Data.Bool.Base.true
+      bl₁  : BelowN (St.fresh (VLow.σ L₁)) (VLow.nm L₁)
+      bl₂  : BelowN (St.fresh (VLow.σ L₂)) (VLow.nm L₂)
+
+  ArmBlocks : ∀ {F E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
+              → VLow F (loop {cnt = cnt} b ⨾ k′) → ℕ → ℕ → Set
+  ArmBlocks {E = E} {Es} {A} {B} {S} {b = b} L l₁ l₂ =
+    ∀ {Ea X Y Sa} {c₁ : Codeᴵ (Ea ∣ X ∷ Sa) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {c₂ : Codeᴵ (Ea ∣ Y ∷ Sa) (E ∷ Es ∣ (B ⊕t A) ∷ S)}
+    → Suffix b (case c₁ c₂) → ArmAt L l₁ l₂ c₁ c₂
+
+  -- ★ (B3) the modes of a while's round, over the loop's point `L`: the entry's test; an arm, and the rotated test,
+  -- over the arms' blocks
+  data WhileM {F E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
+              (L : VLow F (loop {cnt = cnt} b ⨾ k′)) : Mode (E ∷ Es ∣ (B ⊕t A) ∷ S) → Set where
+    wm-t₁  : WhileM L (mT₁ (exitK F L) (exitK-g F L) b (bodyEv F L) (VLow.nm L))
+    wm-arm : ∀ {l₁ l₂} → ArmBlocks L l₁ l₂ → WhileM L (mArm l₁ l₂ (exitK F L) (exitK-g F L) b (bodyEv F L) (VLow.nm L))
+    wm-t₂  : ∀ {l₁ l₂} → ArmBlocks L l₁ l₂ → WhileM L (mT₂ l₁ l₂)
+
   data KR (rd : Rd) : Σ St Root → ∀ {U′} → Mode U′ → Ret U′ T₀ → List Susp → Set where
     kr-main : KR rd (mainF , r-main) mainM []ʳ []
     -- a round's end: the dispatch, the loop's frame; below it, what the loop continues with
@@ -226,7 +261,7 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     kr-while : ∀ {F E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
                  {r : Ret T T₀} {st} {m}
              → (ρ : Root F) → (L : VLow F (loop {cnt = cnt} b ⨾ k′)) → (cnt Data.Bool.Base.∧ canWhile b) ≡ Data.Bool.Base.true
-             → SizedN (VLow.nm L) → WhileM F L m → KR rd (F , ρ) (VLow.m L) r st
+             → SizedN (VLow.nm L) → WhileM L m → KR rd (F , ρ) (VLow.m L) r st
              → KR rd (F , ρ) m (case k′ (loop {cnt = cnt} b ⨾ k′) ∷ⁱ r) st
     -- a block's end: the return to the caller, suspended at its next point
     kr-call : ∀ {F t Es B S V} {k′ : Codeᴵ (t ⊳ Es ∣ B ∷ S) V} {es : Slots (t ⊳ Es)} {os : Stk S} {r : Ret V T₀}

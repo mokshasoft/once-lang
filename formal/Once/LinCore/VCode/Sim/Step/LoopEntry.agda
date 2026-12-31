@@ -69,7 +69,7 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (P : List (VFun ℕ)) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
-  open At U ncty using (VLow; vlow; module VLow; LoopAt; module LoopAt; loopAt; codeOf; wm-t₁; WhileM; WhileAt; module WhileAt; whileAt)
+  open At U ncty using (VLow; vlow; module VLow; LoopAt; module LoopAt; loopAt; codeOf; WhileAt; module WhileAt; whileAt)
   open Md U ncty using (mK; mT₁; mT₂; mArm; isK; IsT)
   open Lowering U ncty using (catA; flatN; freshA; freshS; withTop; payload; canWhile)
   open G U ncty using (freshA-≤)
@@ -288,7 +288,7 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            ; v-here = trans hc (WhileAt.at (whileAt F L wl)) , hb , hf
                     , subst (λ z → CfgN _ _ z m) (sym (WhileAt.nmt (whileAt F L wl))) hn
                     , subst₂ (λ x y → BelowN x y) (sym (WhileAt.frt (whileAt F L wl))) (sym (WhileAt.nmt (whileAt F L wl))) hbl
-           ; v-kr = kr-while ρ L wl (cfgN-sized _ m hn) (WhileAt.mt (whileAt F L wl)) kr ; v-run = ru }
+           ; v-kr = kr-while ρ L wl (cfgN-sized _ m hn) (subst (WhileM L) (sym (WhileAt.mt (whileAt F L wl))) wm-t₁) kr ; v-run = ru }
 
   step-while-θ : ∀ {E Es A B S U′} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) U′}
                    {r : Ret U′ T₀} {m n σ}
@@ -296,15 +296,11 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                → VRelated.v-θ (step-while V wl) ≡ VRelated.v-θ V
   step-while-θ record { v-pt = vp-low {F} ρ L } wl = refl
 
-  isT-while : ∀ {F E Es A B S U′} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) U′}
-                {L : VLow F (loop {cnt = cnt} b ⨾ k′)} {md} → WhileM F L md → IsT md
-  isT-while wm-t₁ = tt
-
   step-while-t : ∀ {E Es A B S U′} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) U′}
                    {r : Ret U′ T₀} {m n σ}
                → (V : VRelated (loop {cnt = cnt} b ⨾ k′) r m n σ) → (wl : (cnt Data.Bool.Base.∧ canWhile b) ≡ true)
                → InT (VRelated.v-pt (step-while V wl))
-  step-while-t record { v-pt = vp-low {F} ρ L } wl = isT-while (WhileAt.mt (whileAt F L wl))
+  step-while-t record { v-pt = vp-low {F} ρ L } wl = subst IsT (sym (WhileAt.mt (whileAt F L wl))) tt
 
   private
     cnt-suc : ∀ c k → (if c then 1 else 0) + k ≤ suc k
@@ -347,6 +343,8 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           refl refl
   -- (B3) a while's round never ends at its own end: its arms' ends are its `Land`s (`end` is no test's code)
   land-reti inv (base record { v-pt = vp-low ρ₁ (vlow nm ev _ () σL fi) ; v-kr = kr-while ρ L wl sz wm-t₁ kr } _ _ _ _)
+  land-reti inv (base record { v-pt = vp-low ρ₁ (vlow nm ev _ () σL fi) ; v-kr = kr-while ρ L wl sz (wm-arm _) kr } _ _ _ _)
+  land-reti inv (base record { v-pt = vp-low ρ₁ (vlow nm ev _ () σL fi) ; v-kr = kr-while ρ L wl sz (wm-t₂ _) kr } _ _ _ _)
 
   ----------------------------------------------------------------------
   -- 6. ★ step₀'s case at the loop's DISPATCH, `inr` (D720): the head again (the image's case,
