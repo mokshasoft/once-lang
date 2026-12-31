@@ -107,8 +107,9 @@ module EB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     no-le : 1 ≤ 0 → ⊥
     no-le ()
 
-  start-base : ∀ (m₀ : Mem) → LocState.halted (Mem.loc m₀) ≡ false
-             → FrameOK (vstart m₀) → BaseR (mainᴵ ds f) []ʳ start 1 (vstart m₀) 0
+  -- (any credit: the base relation does not read it; the framework starts at one round's, plan 0.159 B3)
+  start-base : ∀ {k} (m₀ : Mem) → LocState.halted (Mem.loc m₀) ≡ false
+             → FrameOK (vstart m₀) → BaseR (mainᴵ ds f) []ʳ start 1 (vstart m₀) k
   start-base m₀ h fs₀ =
     base record { v-θ = λ _ → 0 ; v-pt = vp-low r-main mainL
                 ; v-here = refl , refl , refl , ((([] , refl , vone) , tt) , (([] , refl , vone) , tt)) , (([] , tt) , ([] , tt))
