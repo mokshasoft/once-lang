@@ -14,7 +14,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; _+_; _≤_)
+open import Data.Nat using (ℕ; suc; _+_; _≤_)
 import Data.Nat
 open import Data.Nat.Properties using (≤-trans; ≤-refl; n≤1+n)
 open import Data.Bool using (true; false; if_then_else_)
@@ -28,7 +28,7 @@ open import Data.Maybe.Base using (just; maybe′)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (⊤; tt)
 open import Function.Base using (case_of_)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
 import Data.Bool.Base
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -69,8 +69,8 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (P : List (VFun ℕ)) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
-  open At U ncty using (VLow; vlow; module VLow; LoopAt; module LoopAt; loopAt; codeOf; wm-t₁)
-  open Md U ncty using (mK; mT₁; mT₂; mArm; isK)
+  open At U ncty using (VLow; vlow; module VLow; LoopAt; module LoopAt; loopAt; codeOf; wm-t₁; WhileM; WhileAt; module WhileAt; whileAt)
+  open Md U ncty using (mK; mT₁; mT₂; mArm; isK; IsT)
   open Lowering U ncty using (catA; flatN; freshA; freshS; withTop; payload; canWhile)
   open G U ncty using (freshA-≤)
   open VRelW {FS} U wordOf using (vv-len; vinl; vinr)
@@ -81,9 +81,9 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Names.V fmt ans bw {FS} U wordOf ldConst using (ValN; EnvN; StkN; CfgN; BelowA; BelowN; belowA-up)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (step-run)
   open Once.LinCore.VCode.Sim.Step.Case.SC fmt ans bw {FS} ds f ldConst fr wordOf P using (logOf; bAt-blockAt; θ-subst; brt-at; tag-of; payload-of; LowPt; low)
-  open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
-  open L P using (Land; land; stayL)
-  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; tr-1; res-code)
+  open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module BaseR; module L)
+  open L P using (Land; land; module Land; stayL)
+  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; tr-0; tr-1; res-code)
 
   ----------------------------------------------------------------------
   -- 1. THE MACHINE: a jump with arguments
@@ -274,6 +274,58 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                           (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)) ((hfk , (hfb , hfk)) , hfr) (frame-keep K fok))
              refl (trans LOG (sym (++-identityʳ _)))
              (subst (λ z → (if cnt then 1 else 0) + k₀ ≤ (z + 0) + k₀) (sym VC) (cnt-le cnt k₀)) T
+
+  -- ★ (plan 0.159, ana Part B, B3) a while's entry: the loop's code is its test's (`whileAt`), the machine stays; the
+  -- while's frame on the image's stack (`kr-while`), the point in the test (`wm-t₁`). Its round's credit is spent here
+  -- and paid back at the test's `brt` (`Sim.Base.Debt`)
+  step-while : ∀ {E Es A B S U′} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) U′}
+                 {r : Ret U′ T₀} {m n σ}
+             → VRelated (loop {cnt = cnt} b ⨾ k′) r m n σ → (cnt Data.Bool.Base.∧ canWhile b) ≡ true
+             → VRelated b (case k′ (loop {cnt = cnt} b ⨾ k′) ∷ⁱ r) m n σ
+  step-while {m = m}
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L ; v-here = (hc , hb , hf , hn , hbl) ; v-kr = kr ; v-run = ru } wl =
+    record { v-θ = θ ; v-pt = vp-low ρ (WhileAt.Lt (whileAt F L wl))
+           ; v-here = trans hc (WhileAt.at (whileAt F L wl)) , hb , hf
+                    , subst (λ z → CfgN _ _ z m) (sym (WhileAt.nmt (whileAt F L wl))) hn
+                    , subst₂ (λ x y → BelowN x y) (sym (WhileAt.frt (whileAt F L wl))) (sym (WhileAt.nmt (whileAt F L wl))) hbl
+           ; v-kr = kr-while ρ L wl (cfgN-sized _ m hn) (WhileAt.mt (whileAt F L wl)) kr ; v-run = ru }
+
+  step-while-θ : ∀ {E Es A B S U′} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) U′}
+                   {r : Ret U′ T₀} {m n σ}
+               → (V : VRelated (loop {cnt = cnt} b ⨾ k′) r m n σ) → (wl : (cnt Data.Bool.Base.∧ canWhile b) ≡ true)
+               → VRelated.v-θ (step-while V wl) ≡ VRelated.v-θ V
+  step-while-θ record { v-pt = vp-low {F} ρ L } wl = refl
+
+  isT-while : ∀ {F E Es A B S U′} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) U′}
+                {L : VLow F (loop {cnt = cnt} b ⨾ k′)} {md} → WhileM F L md → IsT md
+  isT-while wm-t₁ = tt
+
+  step-while-t : ∀ {E Es A B S U′} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) U′}
+                   {r : Ret U′ T₀} {m n σ}
+               → (V : VRelated (loop {cnt = cnt} b ⨾ k′) r m n σ) → (wl : (cnt Data.Bool.Base.∧ canWhile b) ≡ true)
+               → InT (VRelated.v-pt (step-while V wl))
+  step-while-t record { v-pt = vp-low {F} ρ L } wl = isT-while (WhileAt.mt (whileAt F L wl))
+
+  private
+    cnt-suc : ∀ c k → (if c then 1 else 0) + k ≤ suc k
+    cnt-suc true  k = ≤-refl
+    cnt-suc false k = n≤1+n k
+
+  -- ★ step₀'s case: a while's entry, landing in its test, a round's credit spent
+  land-while : ∀ {E Es A B S U′} {cnt} {body : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)}
+                 {k : Codeᴵ (E ∷ Es ∣ B ∷ S) U′} {r : Ret U′ T₀} {m n σ h k₀}
+             → (cnt Data.Bool.Base.∧ canWhile body) ≡ true → InvI m r n h → BaseR (loop {cnt = cnt} body ⨾ k) r m n σ (suc k₀)
+             → Σ (Land (StepI.i-loop {cnt = cnt} {body = body} {k = k} {r = r} {m = m} {n = n}) σ (suc k₀))
+                 λ La → InT (VRelated.v-pt (BaseR.rel (Land.base′ La)))
+  land-while {cnt = cnt} {body} {k} {r} {m} {n} {σ} {k₀ = k₀} wl inv (base V (hfb , hfk) inj hfr fok) =
+      land 0 k₀ done refl
+           (base (step-while V wl) hfb
+                 (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym (step-while-θ V wl))
+                    (inj-keep (StepI.i-loop {cnt = cnt} {body = body} {k = k} {r = r} {m = m} {n = n})
+                              (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′))
+                 ((hfk , (hfb , hfk)) , hfr) fok)
+           refl (sym (++-identityʳ _)) (cnt-suc cnt k₀) (tr-0 {σ})
+    , step-while-t V wl
 
   ----------------------------------------------------------------------
   -- 5. ★ step₀'s case: a round's end (`i-reti`): the loop's dispatch, the machine stays

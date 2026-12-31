@@ -11,7 +11,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; _+_; _≤_)
+open import Data.Nat using (ℕ; suc; _+_; _≤_; s≤s)
 import Data.Nat.Properties
 import Data.Nat
 open import Data.Bool.Base using (false; true)
@@ -23,7 +23,7 @@ open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Nullary using (Dec; yes; no)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers; Interp)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
@@ -78,7 +78,7 @@ import Once.LinCore.VCode.Sim.Step.LoopDispatch
 import Once.LinCore.VCode.Sim.Step.BlockReturn
 import Once.LinCore.VCode.Sim.Land.NullCall
 import Once.LinCore.VCode.Sim.Step.FoldCall
-open import Once.LinCore.Image.Simulation fmt ans bw using (isLoop)
+open import Once.LinCore.Image.Simulation fmt ans bw using (isLoop; loops)
 open import Once.LinCore.Image.Configurations fmt bw using (_∣_; _∥_; _∷ˢ_; Cfg; Slots; Stk)
 open import Once.LinCore.Image.Universe fmt bw using (allK; univ; Univ; module Univ; module In; module Program; module ProgramW)
 open import Once.LinCore.Core.Values fmt bw using (MV; mvF; mone)
@@ -90,6 +90,7 @@ open import Once.LinCore.Events.Total fmt ans bw using (WTr)
 open import Once.LinCore.Machine.OpStep fmt ans bw using (module Agree; evsOf)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine; module Step)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; MuLay; muLay; lay-cell; lay-null; flatK?)
+open import Once.LinCore.VCode.Compile.While fmt bw using (quietI)
 open import Once.LinCore.Lower fmt bw using (nameOf; idx; tl)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.VCode.Sim.TopOperandOwned fmt ans bw using (Inj)
@@ -100,6 +101,7 @@ import Once.LinCore.VCode.Sim.Base.Relation
 open import Once.LinCore.VCode.Sim.Base.Relation fmt ans bw using (HFree; hf-nh)
 import Once.LinCore.VCode.Sim.Contract
 import Once.LinCore.VCode.Sim.AheadSimulation
+import Once.LinCore.VCode.Sim.Base.Debt
 import Once.LinCore.VCode.Machine.FrameCoversCode
 import Once.LinCore.VCode.Sim.HaltingOp
 import Once.LinCore.VCode.Trace.HaltingOp
@@ -150,11 +152,13 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Agree {FS} (Program.U ds f) wordOf using (Agrees)
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module BaseR; module L)
   open L Pv using (Land; land)
+  open Once.LinCore.VCode.Sim.Base.Debt.DB fmt ans bw {FS} ds f ldConst fr wordOf Pv
+    using (DebtR; paid; owing; TestB; rek; under; Pays; test-ok; test-quiet)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr)
   open Once.LinCore.VCode.Sim.AheadSimulation.VA fmt ans bw {FS} ds f ldConst fr wordOf ι
          (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′})
          (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) using (module Ahead)
-  open Ahead {P = Pv} {v₀ = v₀} BaseR using (AheadR; ahead; BaseSim; aheadSim)
+  open Ahead {P = Pv} {v₀ = v₀} DebtR using (AheadR; ahead; BaseSim; aheadSim)
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (no-halted₀)
   open Once.LinCore.VCode.Sim.Base.Shuffle.SB fmt ans bw {FS} ds f ldConst fr wordOf using (module LS)
   open LS Pv using (land-shuffle)
@@ -167,7 +171,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Step.InjFuse.IF fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-fuse)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) wordOf ldConst fr Pv using (LitOK)
   open Once.LinCore.VCode.Sim.Base.Case.CB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (Disp; land-case₁; land-case₂; land-ecase₁; land-ecase₂)
-  open Once.LinCore.VCode.Sim.Step.LoopEntry.SL fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-loop; land-reti; land-disp₂)
+  open Once.LinCore.VCode.Sim.Step.LoopEntry.SL fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-loop; land-while; land-reti; land-disp₂)
   open Once.LinCore.VCode.Sim.Step.LoopDispatch.SD fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-disp₁)
   open Once.LinCore.VCode.Sim.Step.BlockReturn.SR fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-ret)
   open Once.LinCore.VCode.Sim.Land.NullCall.LN fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-callT)
@@ -175,15 +179,35 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Base.FoldCall.SM fmt ans bw {FS} ds f ldConst fr wordOf Pv fP fL using (land-call)
   open Once.LinCore.VCode.Sim.Land.FlatCall.LF fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-flatOr)
 
-  -- ★ a case's landing, as `BaseSim.step₀` gives it
-  toAhead : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ σ k}
-            {st : StepI c r m n t c′ r′ m′ n′}
-          → Land st σ k
-          → Σ ℕ λ N → Σ ℕ λ k′ → (AheadR c′ r′ m′ n′ (stepsS Pv N σ) k′ ⊎ VHalt Pv c′ σ N)
-              × LocState.ev-log (lo (stepsS Pv N σ)) ≡ LocState.ev-log (lo σ) ++ evsOf t
-              × isLoop st + k′ ≤ Once.LinCore.VCode.Layers.vctrls fmt ans bw {FS} ldConst fr Pv N σ + k
-              × Tr N σ
-  toAhead (land N k′ path nio b cred log bound tr) = N , k′ , inj₁ (ahead path nio b cred) , log , bound , tr
+  -- ★ what `BaseSim.step₀` gives for a step
+  Res : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′}
+        → StepI c r m n t c′ r′ m′ n′ → VState → ℕ → Set
+  Res {t = t} {c′ = c′} {r′} {m′} {n′} st σ k =
+    Σ ℕ λ N → Σ ℕ λ k′ → (AheadR c′ r′ m′ n′ (stepsS Pv N σ) k′ ⊎ VHalt Pv c′ σ N)
+      × LocState.ev-log (lo (stepsS Pv N σ)) ≡ LocState.ev-log (lo σ) ++ evsOf t
+      × isLoop st + k′ ≤ Once.LinCore.VCode.Layers.vctrls fmt ans bw {FS} ldConst fr Pv N σ + k
+      × Tr N σ
+
+  -- ★ (B3) a case's landing from a paid point: a round's credit more on each side
+  toPaid : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ σ k}
+             {st : StepI c r m n t c′ r′ m′ n′}
+         → Land st σ k → Res st σ (suc k)
+  toPaid {σ = σ} {k} {st} (land N k′ {k₀ = k₀} path nio b cred log bound tr) =
+    N , suc k′ , inj₁ (ahead path nio (paid b) (trans (cong suc cred) (sym (Data.Nat.Properties.+-suc (loops path) k₀)))) , log
+      , subst₂ _≤_ (sym (Data.Nat.Properties.+-suc (isLoop st) k′))
+                   (sym (Data.Nat.Properties.+-suc (Once.LinCore.VCode.Layers.vctrls fmt ans bw {FS} ldConst fr Pv N σ) k)) (s≤s bound)
+      , tr
+
+  -- ★ (B3) a landing from an owing point: owing still, in the test; or the round paid
+  settle : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ σ k}
+             {st : StepI c r m n t c′ r′ m′ n′}
+         → (La : Land st σ k) → Pays La → Res st σ k
+  settle (land N k′ path nio b cred log bound tr) (inj₁ t) = N , k′ , inj₁ (ahead path nio (owing b t) cred) , log , bound , tr
+  settle {σ = σ} {k} {st} (land N k′ {k₀ = k₀} path nio b cred log bound tr) (inj₂ p) =
+    N , suc k′ , inj₁ (ahead path nio (paid b) (trans (cong suc cred) (sym (Data.Nat.Properties.+-suc (loops path) k₀)))) , log
+      , subst (λ z → z ≤ Once.LinCore.VCode.Layers.vctrls fmt ans bw {FS} ldConst fr Pv N σ + k)
+              (sym (Data.Nat.Properties.+-suc (isLoop st) k′)) p
+      , tr
 
   ----------------------------------------------------------------------
   -- ★★ THE TARGET (D710): step₀ by the one split of a step
@@ -201,16 +225,49 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   Step : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m : Cfg sh} {n : ℕ} {t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀}
            {m′ : Cfg sh′} {n′ : ℕ} → StepI c r m n t c′ r′ m′ n′ → Set
-  Step {c = c} {r = r} {m = m} {n = n} {t = t} {c′ = c′} {r′ = r′} {m′ = m′} {n′ = n′} st =
-    ∀ {h σ k} → InvI m r n h → KIn c r m → BaseR c r m n σ k → AgAt st σ → FitS σ
-    → Σ ℕ λ N → Σ ℕ λ k′ → (AheadR c′ r′ m′ n′ (stepsS Pv N σ) k′ ⊎ VHalt Pv c′ σ N)
-        × LocState.ev-log (lo (stepsS Pv N σ)) ≡ LocState.ev-log (lo σ) ++ evsOf t
-        × isLoop st + k′ ≤ Once.LinCore.VCode.Layers.vctrls fmt ans bw {FS} ldConst fr Pv N σ + k
-        × Tr N σ
+  Step {c = c} {r = r} {m = m} {n = n} st =
+    ∀ {h σ k} → InvI m r n h → KIn c r m → DebtR c r m n σ k → AgAt st σ → FitS σ → Res st σ k
 
-  lift : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m : Cfg sh} {n : ℕ} {t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀}
-           {m′ : Cfg sh′} {n′ : ℕ} {st : StepI c r m n t c′ r′ m′ n′} → Case st → Step st
-  lift o {σ = σ} inv kin b ag _ = toAhead (o inv kin b (ag (flatOf σ) refl))
+  -- (B3) a step's case over the base, with the world's agreement and the frame
+  CaseF : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m : Cfg sh} {n : ℕ} {t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀}
+            {m′ : Cfg sh′} {n′ : ℕ} → StepI c r m n t c′ r′ m′ n′ → Set
+  CaseF {c = c} {r = r} {m = m} {n = n} st =
+    ∀ {h σ k} → InvI m r n h → KIn c r m → BaseR c r m n σ k → AgAt st σ → FitS σ → Land st σ k
+
+  -- (B3) a step over the base, as `BaseSim.step₀` gives it
+  BStep : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m : Cfg sh} {n : ℕ} {t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀}
+            {m′ : Cfg sh′} {n′ : ℕ} → StepI c r m n t c′ r′ m′ n′ → Set
+  BStep {c = c} {r = r} {m = m} {n = n} st =
+    ∀ {h σ k} → InvI m r n h → KIn c r m → BaseR c r m n σ k → AgAt st σ → FitS σ → Res st σ k
+
+  -- (B3) a step from an owing point: in a while's test
+  OweF : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m : Cfg sh} {n : ℕ} {t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀}
+           {m′ : Cfg sh′} {n′ : ℕ} → StepI c r m n t c′ r′ m′ n′ → Set
+  OweF {c = c} {r = r} {m = m} {n = n} st =
+    ∀ {h σ k} → InvI m r n h → KIn c r m → (b : BaseR c r m n σ k) → TestB b → AgAt st σ → FitS σ → Res st σ k
+
+  caseF : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m : Cfg sh} {n : ℕ} {t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀}
+            {m′ : Cfg sh′} {n′ : ℕ} {st : StepI c r m n t c′ r′ m′ n′} → Case st → CaseF st
+  caseF o {σ = σ} inv kin b ag _ = o inv kin b (ag (flatOf σ) refl)
+
+  -- ★ (B3) a step: from a paid point its case, a round's credit more; from an owing point, the test's
+  both : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m : Cfg sh} {n : ℕ} {t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀}
+           {m′ : Cfg sh′} {n′ : ℕ} {st : StepI c r m n t c′ r′ m′ n′} → CaseF st → OweF st → Step st
+  both o w inv kin (paid b)    ag fσ = toPaid (o inv kin b ag fσ)
+  both o w inv kin (owing b t) ag fσ = w inv kin b t ag fσ
+
+  private
+    ft : false ≡ true → ⊥
+    ft ()
+
+  -- ★ (B3) a step no while's test makes: its instruction not quiet (`While.quietI`, `qB`), or its code no test's (`cB`)
+  qB : ∀ {sh sh′ U′} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ U′} {r : Ret U′ T₀} {m : Cfg sh} {n σ k}
+     → (b : BaseR (i ⨾ c) r m n σ k) → TestB b → quietI i ≡ true
+  qB b t = test-quiet (VRelated.v-pt (BaseR.rel b)) t
+
+  cB : ∀ {sh U′} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m : Cfg sh} {n σ k}
+     → (b : BaseR c r m n σ k) → TestB b → Lowering.canWhile (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) c ≡ true
+  cB b t = test-ok (VRelated.v-pt (BaseR.rel b)) t
 
   -- `VCode.Shape.OwedArmLands`)
   -- `VCode.Shape.OwedArms.Lands`)
@@ -292,32 +349,53 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     -- (D739) a prim not landed by VPrimDone: lIn/lOutμ at a null layout (VPrimNull), the rest refuted
     prim-code run inv kin b pc ag fσ pp (no nc) = Once.LinCore.VCode.Sim.PrimNull.PN.prim-code-null fmt ans bw {FS} ds f ldConst fr wordOf Pv run inv b pc nc
 
-    -- (plan 0.159, ana Part B, B2) OWED TO B3: a loop lowered as a while (`Lower.whileL`): its entry, proved there
+    -- (plan 0.159, ana Part B, B3) OWED TO B3: a while's test from an owing point lands in the test or pays the round,
+    -- by the instructions a test holds (`While.quietI`: shuffles, prims, word copies and frees) and its case (the
+    -- `brt`); every other step no test makes (`noQ`, `noC`)
     postulate
-      owed-while-entry : ∀ {E Es A B S U′} {cnt} {body : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)}
-                           {k : Codeᴵ (E ∷ Es ∣ B ∷ S) U′} {r : Ret U′ T₀} {m n σ h k₀}
-                       → InvI m r n h → BaseR (loop {cnt = cnt} body ⨾ k) r m n σ k₀
-                       → (cnt Data.Bool.Base.∧ Lowering.canWhile (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) body) ≡ Data.Bool.Base.true
-                       → Land (StepI.i-loop {cnt = cnt} {body = body} {k = k} {r = r} {m = m} {n = n}) σ k₀
+      owe-shuffle : ∀ {sh sh′} {i : Insᴵ sh sh′} {m m′ t} (s : Shuffle i m m′ t) {U} {k : Codeᴵ sh′ U} {r : Ret U T₀} {n}
+                  → OweF (StepI.i-shuffle {k = k} {r = r} {n = n} s)
+      owe-prim : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es v w os n n′ t}
+                   (run : Run ds′ g mone v n (gives w n′) t) → OweF (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run)
+      owe-call : ∀ {σ′ : BSig} {Es S U′} {κ : Key σ′} {k : Codeᴵ (top σ′ ⊳ Es ∣ cod σ′ ∷ S) U′} {r : Ret U′ T₀}
+                   {es : Slots (top σ′ ⊳ Es)} {a : MV (dom σ′)} {os : Stk S} {n}
+               → OweF (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n})
+      owe-case₁ : ∀ {Es A B S U} {c₁ : Codeᴵ (Es ∣ A ∷ S) U} {c₂ : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es a os n}
+                → OweF (StepI.i-case₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {a = a} {os = os} {n = n})
+      owe-case₂ : ∀ {Es A B S U} {c₁ : Codeᴵ (Es ∣ A ∷ S) U} {c₂ : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es b os n}
+                → OweF (StepI.i-case₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {b = b} {os = os} {n = n})
 
-    -- ★ (plan 0.159, ana Part B) a loop: the plain loop's entry (LoopEntry), else a while (B3: owed)
+    -- ★ (plan 0.159, ana Part B) a loop: the plain loop's entry (LoopEntry), else a while's (B3: owing at its test, the
+    -- round's credit spent)
     loop-dec : ∀ {E Es A B S U′} {cnt} {body : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)}
                  {k : Codeᴵ (E ∷ Es ∣ B ∷ S) U′} {r : Ret U′ T₀} {m n σ h k₀}
              → InvI m r n h → BaseR (loop {cnt = cnt} body ⨾ k) r m n σ k₀
              → (c : Data.Bool.Base.Bool) → (cnt Data.Bool.Base.∧ Lowering.canWhile (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) body) ≡ c
-             → Land (StepI.i-loop {cnt = cnt} {body = body} {k = k} {r = r} {m = m} {n = n}) σ k₀
-    loop-dec inv b false pl = land-loop pl inv b
-    loop-dec inv b true  wl = owed-while-entry inv b wl
+             → Res (StepI.i-loop {cnt = cnt} {body = body} {k = k} {r = r} {m = m} {n = n}) σ (suc k₀)
+    loop-dec inv b false pl = toPaid (land-loop pl inv b)
+    loop-dec inv b true  wl = let W = land-while wl inv (rek b) in settle (proj₁ W) (inj₁ (proj₂ W))
+
+    loopS : ∀ {E Es A B S U′} {cnt} {body : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)}
+              {k : Codeᴵ (E ∷ Es ∣ B ∷ S) U′} {r : Ret U′ T₀} {m n}
+          → Step (StepI.i-loop {cnt = cnt} {body = body} {k = k} {r = r} {m = m} {n = n})
+    loopS inv kin (paid b)    ag fσ = loop-dec inv b _ refl
+    loopS inv kin (owing b t) ag fσ = ⊥-elim (ft (qB b t))
 
     -- (D738) an op whose block halts: the machine's one step halts it, the contract's events logged (VHaltOp)
+    halt-b : ∀ {Δ} {ds′ : Defs Δ} {Es} {s : Sig} {S U} {k : Codeᴵ (Es ∣ ⌜ scod s ⌝ ∷ S) U} {r : Ret U T₀} {es}
+               {x : MV ⌜ sdom s ⌝} {os n t}
+           → (p : OpPath (opF s (toF (sdom s) (er x))) t (inj₂ halted))
+           → BStep (StepI.i-opend {ds = ds′} {s = s} {k = k} {r = r} {es = es} {x = x} {os = os} {n = n} p)
+    halt-b p {k = k} inv kin (base V _ _ _ fok) ag fσ =
+      1 , k , inj₂ (refl , proj₁ H , 0 , VRelated.v-run V , proj₁ (proj₂ H)) , proj₂ (proj₂ H) , Data.Nat.Properties.m≤n+m k _
+      , Once.LinCore.VCode.Trace.HaltingOp.HT.halt-tr fmt ans bw {FS} ds f ldConst fr wordOf Pv V fσ fok ag
+      where H = Once.LinCore.VCode.Sim.HaltingOp.HO.halt-step fmt ans bw {FS} ds f ldConst fr wordOf Pv V fσ fok ag
+
     halt-case : ∀ {Δ} {ds′ : Defs Δ} {Es} {s : Sig} {S U} {k : Codeᴵ (Es ∣ ⌜ scod s ⌝ ∷ S) U} {r : Ret U T₀} {es}
                   {x : MV ⌜ sdom s ⌝} {os n t}
               → (p : OpPath (opF s (toF (sdom s) (er x))) t (inj₂ halted))
               → Step (StepI.i-opend {ds = ds′} {s = s} {k = k} {r = r} {es = es} {x = x} {os = os} {n = n} p)
-    halt-case p {k = k} inv kin (base V _ _ _ fok) ag fσ =
-      1 , k , inj₂ (refl , proj₁ H , 0 , VRelated.v-run V , proj₁ (proj₂ H)) , proj₂ (proj₂ H) , Data.Nat.Properties.m≤n+m k _
-      , Once.LinCore.VCode.Trace.HaltingOp.HT.halt-tr fmt ans bw {FS} ds f ldConst fr wordOf Pv V fσ fok ag
-      where H = Once.LinCore.VCode.Sim.HaltingOp.HO.halt-step fmt ans bw {FS} ds f ldConst fr wordOf Pv V fσ fok ag
+    halt-case p inv kin d ag fσ = halt-b p inv kin (under d) ag fσ
 
     -- the exchange, by the node's layout
     xchg-dec : ∀ {Es F S U} {k : Codeᴵ (Es ∣ μt F ∷ LF∙ F (μt F) ∷ S) U} {r : Ret U T₀} {es}
@@ -335,47 +413,47 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     cases : StepCases
     cases = record
       { P         = Step
-      ; s-shuffle = λ s → lift (sh-case s)
-      ; s-xchg    = λ g → lift (xchg-case g)
-      ; s-prim    = λ run inv kin b ag fσ → toAhead (land-fuse run inv b (λ pp → land-prim run inv b (λ pc → prim-code run inv kin b pc ag fσ pp (primDone? _))))
+      ; s-shuffle = λ s → both (caseF (sh-case s)) (owe-shuffle s)
+      ; s-xchg    = λ g → both (caseF (xchg-case g)) (λ inv kin b t ag fσ → ⊥-elim (ft (qB b t)))
+      ; s-prim    = λ run → both (λ inv kin b ag fσ → land-fuse run inv b (λ pp → land-prim run inv b (λ pc → prim-code run inv kin b pc ag fσ pp (primDone? _)))) (owe-prim run)
       ; s-opend   = λ p → halt-case p
-      ; s-case₁   = lift (λ inv kin b ag → land-case₁ inv b (land-disp₁ inv b))
-      ; s-case₂   = lift (λ inv kin b ag → land-case₂ inv b (land-disp₂ inv b))
-      ; s-ecase₁  = λ q → lift (λ inv kin b ag → land-ecase₁ q inv b)
-      ; s-ecase₂  = λ q → lift (λ inv kin b ag → land-ecase₂ q inv b)
-      ; s-call    = lift (λ inv kin b ag → land-call arch
+      ; s-case₁   = both (caseF (λ inv kin b ag → land-case₁ inv b (land-disp₁ inv b))) owe-case₁
+      ; s-case₂   = both (caseF (λ inv kin b ag → land-case₂ inv b (land-disp₂ inv b))) owe-case₂
+      ; s-ecase₁  = λ q → both (caseF (λ inv kin b ag → land-ecase₁ q inv b)) (λ inv kin b t ag fσ → ⊥-elim (ft (cB b t)))
+      ; s-ecase₂  = λ q → both (caseF (λ inv kin b ag → land-ecase₂ q inv b)) (λ inv kin b t ag fσ → ⊥-elim (ft (cB b t)))
+      ; s-call    = both (caseF (λ inv kin b ag → land-call arch
                        (λ a → o-arm a inv (proj₁ kin) b)
                        (λ ns na → land-flatOr (flatK? _) refl (λ nf → land-callT nf (λ p → o-fn p ns na) inv (proj₁ kin) b) inv (proj₁ kin) b)
-                       inv (proj₁ kin) b)
-      ; s-ret     = lift (λ inv kin b ag → land-ret inv b)
-      ; s-reti    = lift (λ inv kin b ag → land-reti inv b)
-      ; s-loop    = lift (λ inv kin b ag → loop-dec inv b _ refl)
-      ; s-icall   = lift (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.OneShotCall.LI.land-icall fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn inv b)
-      ; s-oncify  = lift (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.Oncify.LO.land-oncify fmt ans bw {FS} ds f ldConst fr wordOf Pv inv b)
-      ; s-icallω  = λ q → lift (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.ManyUseCall.LW.land-icallω fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn (proj₁ (proj₁ kin)) q inv b)
-      ; s-iobs    = lift (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.Observation.LO.land-iobs fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn inv b)
-      ; s-ccopy   = λ q → lift (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.CellCopy.LC.land-ccopy fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn q inv b)
-      ; s-ncopy   = λ q → lift (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.NuCopy.LN.land-ncopy fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn q inv b)
-      ; s-lcopy   = λ q → lift (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.ListCopy.LL.land-lcopy fmt ans bw {FS} ds f ldConst fr wordOf Pv q inv b)
-      ; s-cfree   = lift (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.CellFree.LF.land-cfree fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn inv b)
-      ; s-nfree   = lift (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.NuFree.LN.land-nfree fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn inv b)
-      ; s-open1   = (λ inv kin b ag _ → ⊥-elim (proj₁ (BaseR.hf b)))
-      ; s-nopen   = (λ inv kin b ag _ → ⊥-elim (proj₁ (BaseR.hf b)))
-      ; s-reclose = λ q → lift (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.Reclose.LR.land-reclose fmt ans bw {FS} ds f ldConst fr wordOf Pv q inv b)
-      ; s-recloseν = λ q → lift (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.Reclose.LR.land-recloseν fmt ans bw {FS} ds f ldConst fr wordOf Pv q inv b)
-      ; s-fopen   = (λ inv kin b ag _ → ⊥-elim (proj₁ (BaseR.hf b)))
-      ; s-fopenν  = (λ inv kin b ag _ → ⊥-elim (proj₁ (BaseR.hf b))) }
+                       inv (proj₁ kin) b)) owe-call
+      ; s-ret     = both (caseF (λ inv kin b ag → land-ret inv b)) (λ inv kin b t ag fσ → ⊥-elim (ft (cB b t)))
+      ; s-reti    = both (caseF (λ inv kin b ag → land-reti inv b)) (λ inv kin b t ag fσ → ⊥-elim (ft (cB b t)))
+      ; s-loop    = loopS
+      ; s-icall   = both (caseF (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.OneShotCall.LI.land-icall fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn inv b)) (λ inv kin b t ag fσ → ⊥-elim (ft (qB b t)))
+      ; s-oncify  = both (caseF (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.Oncify.LO.land-oncify fmt ans bw {FS} ds f ldConst fr wordOf Pv inv b)) (λ inv kin b t ag fσ → ⊥-elim (ft (qB b t)))
+      ; s-icallω  = λ q → both (caseF (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.ManyUseCall.LW.land-icallω fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn (proj₁ (proj₁ kin)) q inv b)) (λ inv kin b t ag fσ → ⊥-elim (ft (qB b t)))
+      ; s-iobs    = both (caseF (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.Observation.LO.land-iobs fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn inv b)) (λ inv kin b t ag fσ → ⊥-elim (ft (qB b t)))
+      ; s-ccopy   = λ q → both (caseF (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.CellCopy.LC.land-ccopy fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn q inv b)) (λ inv kin b t ag fσ → ⊥-elim (ft (qB b t)))
+      ; s-ncopy   = λ q → both (caseF (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.NuCopy.LN.land-ncopy fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn q inv b)) (λ inv kin b t ag fσ → ⊥-elim (ft (qB b t)))
+      ; s-lcopy   = λ q → both (caseF (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.ListCopy.LL.land-lcopy fmt ans bw {FS} ds f ldConst fr wordOf Pv q inv b)) (λ inv kin b t ag fσ → ⊥-elim (ft (qB b t)))
+      ; s-cfree   = both (caseF (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.CellFree.LF.land-cfree fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn inv b)) (λ inv kin b t ag fσ → ⊥-elim (ft (qB b t)))
+      ; s-nfree   = both (caseF (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.NuFree.LN.land-nfree fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn inv b)) (λ inv kin b t ag fσ → ⊥-elim (ft (qB b t)))
+      ; s-open1   = (λ inv kin d ag _ → ⊥-elim (proj₁ (BaseR.hf (under d))))
+      ; s-nopen   = (λ inv kin d ag _ → ⊥-elim (proj₁ (BaseR.hf (under d))))
+      ; s-reclose = λ q → both (caseF (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.Reclose.LR.land-reclose fmt ans bw {FS} ds f ldConst fr wordOf Pv q inv b)) (λ inv kin b t ag fσ → ⊥-elim (ft (qB b t)))
+      ; s-recloseν = λ q → both (caseF (λ inv kin b ag → Once.LinCore.VCode.Sim.Land.Reclose.LR.land-recloseν fmt ans bw {FS} ds f ldConst fr wordOf Pv q inv b)) (λ inv kin b t ag fσ → ⊥-elim (ft (qB b t)))
+      ; s-fopen   = (λ inv kin d ag _ → ⊥-elim (proj₁ (BaseR.hf (under d))))
+      ; s-fopenν  = (λ inv kin d ag _ → ⊥-elim (proj₁ (BaseR.hf (under d)))) }
 
     -- ★★ the base simulation
     baseSim : BaseSim
     baseSim = record
-      { start₀     = start-base m₀ o-run₀ o-fs₀
+      { start₀     = paid (start-base m₀ o-run₀ o-fs₀)
       ; start-log₀ = o-start-log
       ; start-fit₀ = start-fit (rootFun r-main) (o-fit (rootFun r-main))
       ; prog-fit₀  = fit-all o-fit Pv
       ; step₀      = λ st inv kin b ag fσ → step-elim cases st inv kin b ag fσ
-      ; end-out₀   = end-out
-      ; no-halted₀ = no-halted₀ }
+      ; end-out₀   = λ d → end-out (under d)
+      ; no-halted₀ = λ d → no-halted₀ (under d) }
 
     -- ★★ the lowering's run, as LayerSim takes it
     vlowered : Once.LinCore.VCode.Layers.VLowered fmt ans bw {FS} ldConst fr ds f (Once.LinCore.Events.BudgetSound.W.Wι fmt ans bw ι) []
