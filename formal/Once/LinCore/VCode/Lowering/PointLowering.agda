@@ -30,7 +30,7 @@ import Data.Empty
 import Data.Unit
 open import Data.Bool.Base using (Bool; true; false; if_then_else_; not; _∧_)
 open import Data.Empty using (⊥)
-open import Data.Unit.Base using (⊤)
+open import Data.Unit.Base using (⊤; tt)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.LinCore.Core.FlatTypes using (Base)
 
@@ -118,7 +118,7 @@ module Md (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     mK   : ∀ {T} (k : Kont T) → KG k → Mode T
     mT₁  : ∀ {E Es A B S} (x : Kont (E ∷ Es ∣ B ∷ S)) → KG x → (cR : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn cR
          → Nms (E ∷ Es ∣ A ∷ S) → Mode (E ∷ Es ∣ (B ⊕t A) ∷ S)
-    mT₂  : ∀ {T} → ℕ → ℕ → Mode T
+    mT₂  : ∀ {E Es A B S} → ℕ → ℕ → (cR : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) → Mode (E ∷ Es ∣ (B ⊕t A) ∷ S)
     mArm : ∀ {E Es A B S} → ℕ → ℕ → (x : Kont (E ∷ Es ∣ B ∷ S)) → KG x → (cR : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S))
          → CIn cR → Nms (E ∷ Es ∣ A ∷ S) → Mode (E ∷ Es ∣ (B ⊕t A) ∷ S)
 
@@ -130,7 +130,7 @@ module Md (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   IsT : ∀ {T} → Mode T → Set
   IsT (mK _ _)              = ⊥
   IsT (mT₁ _ _ _ _ _)       = ⊤
-  IsT (mT₂ _ _)             = ⊤
+  IsT (mT₂ _ _ _)             = ⊤
   IsT (mArm _ _ _ _ _ _ _)  = ⊥
 
   -- a plain loop's round: ending in the dispatch (to the exit block `x`, else the head `h`)
@@ -140,20 +140,37 @@ module Md (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   lowM : ∀ {sh T} → Nms sh → (c : Codeᴵ sh T) → CIn c → Mode T → St → VCode ℕ × St
   lowM nm c ec (mK k _) σ                   = lowC nm c ec k σ
   lowM nm c ec (mT₁ x _ cR evR nC) σ        = lowT₁ x cR evR nC nm c ec σ
-  lowM nm c ec (mT₂ l₁ l₂) σ                = lowT₂ l₁ l₂ nm c ec σ
+  lowM nm c ec (mT₂ l₁ l₂ _) σ                = lowT₂ l₁ l₂ nm c ec σ
   lowM nm c ec (mArm l₁ l₂ x _ cR evR nC) σ = lowArm l₁ l₂ x cR evR nC nm c ec σ
 
   lowM-g : ∀ {sh T} (nm : Nms sh) (c : Codeᴵ sh T) (ec : CIn c) (m : Mode T) σ → Grows σ (proj₂ (lowM nm c ec m σ))
   lowM-g nm c ec (mK k kg) σ                   = lowC-g nm c ec kg σ
   lowM-g nm c ec (mT₁ x xg cR evR nC) σ        = lowT₁-g xg cR evR nC nm c ec σ
-  lowM-g nm c ec (mT₂ l₁ l₂) σ                 = lowT₂-g l₁ l₂ nm c ec σ
+  lowM-g nm c ec (mT₂ l₁ l₂ _) σ                 = lowT₂-g l₁ l₂ nm c ec σ
   lowM-g nm c ec (mArm l₁ l₂ x xg cR evR nC) σ = lowArm-g l₁ l₂ xg cR evR nC nm c ec σ
 
   okM : ∀ {sh T} → Mode T → Codeᴵ sh T → Bool
   okM (mK _ _) c             = true
   okM (mT₁ _ _ _ _ _) c      = canWhile c
-  okM (mT₂ _ _) c            = canWhile c
+  okM (mT₂ _ _ _) c            = canWhile c
   okM (mArm _ _ _ _ _ _ _) c = armOK (armV c)
+
+  -- ★ (B3) a while's test point's place: its code a suffix of the round's body
+  PosM : ∀ {sh T} → Mode T → Codeᴵ sh T → Set
+  PosM (mK _ _) c              = ⊤
+  PosM (mT₁ _ _ cR _ _) c      = Suffix cR c
+  PosM (mT₂ _ _ cR) c          = Suffix cR c
+  PosM (mArm _ _ _ _ _ _ _) c  = ⊤
+
+  posNext : ∀ {sh sh′ T} (m : Mode T) {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} → PosM m (i ⨾ c) → PosM m c
+  posNext (mK _ _) p             = tt
+  posNext (mT₁ _ _ _ _ _) p      = suf-next p
+  posNext (mT₂ _ _ _) p          = suf-next p
+  posNext (mArm _ _ _ _ _ _ _) p = tt
+
+  -- the code's place in its walk
+  OkM : ∀ {sh T} → Mode T → Codeᴵ sh T → Set
+  OkM m c = okM m c ≡ true × PosM m c
 
   -- an arm's instruction lowered as itself: not its last injection (only pops after it), nor rolled into a null-nil
   -- node (`Lower.lowArmJ`: an injection then a case is lowered as itself there)
@@ -176,7 +193,7 @@ module Md (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   plainB : ∀ {sh sh′ T} → Mode T → (i : Insᴵ sh sh′) (c : Codeᴵ sh′ T) → CIn c → Bool
   plainB (mK _ _) i c ec             = kPlain i c ec (upV i)
   plainB (mT₁ _ _ _ _ _) i c ec      = true
-  plainB (mT₂ _ _) i c ec            = true
+  plainB (mT₂ _ _ _) i c ec            = true
   plainB (mArm _ _ _ _ _ _ _) i c ec = armPlain i c (finS i)
 
   not-t : ∀ b → not b ≡ true → b ≡ false
@@ -278,7 +295,7 @@ module Md (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
            → plainB m i c ec ≡ true → lowM nm (i ⨾ c) (ei , ec) m σ ≡ lowI nm i ei (λ nm′ σ′ → lowM nm′ c ec m σ′) σ
   plain-eq (mK k kg) nm i c ei ec σ p                   = kEq nm i c ei ec k σ (upV i) p
   plain-eq (mT₁ x xg cR evR nC) nm i c ei ec σ p        = refl
-  plain-eq (mT₂ l₁ l₂) nm i c ei ec σ p                 = refl
+  plain-eq (mT₂ l₁ l₂ _) nm i c ei ec σ p                 = refl
   plain-eq (mArm l₁ l₂ x xg cR evR nC) nm i c ei ec σ p = armEq l₁ l₂ x cR evR nC nm i c ei ec σ (finS i) p
 
   -- (B3) a quiet prefix's tail is quiet
@@ -308,12 +325,16 @@ module Md (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   armTail i c fin-r p o = trans (sym (roundPOK c (popsV c) (armV c) (not-t (isPops c) (∧-l (not (isPops c)) p)))) o
   armTail i c fin-o p o = trans (sym (armOK-cons i (armV c))) o
 
+  plain-okB : ∀ {sh sh′ T} (m : Mode T) (i : Insᴵ sh sh′) (c : Codeᴵ sh′ T) (ec : CIn c)
+            → plainB m i c ec ≡ true → okM m (i ⨾ c) ≡ true → okM m c ≡ true
+  plain-okB (mK _ _) i c ec p o             = refl
+  plain-okB (mT₁ _ _ _ _ _) i c ec p o      = roundOK-cons i (roundV c) o
+  plain-okB (mT₂ _ _ _) i c ec p o          = roundOK-cons i (roundV c) o
+  plain-okB (mArm _ _ _ _ _ _ _) i c ec p o = armTail i c (finS i) p o
+
   plain-ok : ∀ {sh sh′ T} (m : Mode T) (i : Insᴵ sh sh′) (c : Codeᴵ sh′ T) (ec : CIn c)
-           → plainB m i c ec ≡ true → okM m (i ⨾ c) ≡ true → okM m c ≡ true
-  plain-ok (mK _ _) i c ec p o             = refl
-  plain-ok (mT₁ _ _ _ _ _) i c ec p o      = roundOK-cons i (roundV c) o
-  plain-ok (mT₂ _ _) i c ec p o            = roundOK-cons i (roundV c) o
-  plain-ok (mArm _ _ _ _ _ _ _) i c ec p o = armTail i c (finS i) p o
+           → plainB m i c ec ≡ true → OkM m (i ⨾ c) → OkM m c
+  plain-ok m i c ec p (o , q) = plain-okB m i c ec p o , posNext m q
 
   kPlain-o : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} {ec : CIn c} (v : UpV i) → v ≡ up-o → unfused (injV i c) ≡ true
            → kPlain i c ec v ≡ true
@@ -330,7 +351,7 @@ module Md (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
           → upV i ≡ up-o → finS i ≡ fin-o → unfused (injV i c) ≡ true → plainB m i c ec ≡ true
   plainNI (mK _ _) {i} {c} {ec} eu ef u      = kPlain-o {c = c} {ec = ec} (upV i) eu u
   plainNI (mT₁ _ _ _ _ _) eu ef u            = refl
-  plainNI (mT₂ _ _) eu ef u                  = refl
+  plainNI (mT₂ _ _ _) eu ef u                  = refl
   plainNI (mArm _ _ _ _ _ _ _) {i} {c} eu ef u = armPlain-o {c = c} (finS i) ef
 
 module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (F : St) where
@@ -348,7 +369,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       ev  : CIn c
       -- (B2) the walk it is lowered in, and its code's place in it
       m   : Mode T
-      ok  : okM m c ≡ true
+      ok  : OkM m c
       σ   : St
       vfin : Fin σ (proj₂ (lowM nm c ev m σ)) F
 
@@ -429,14 +450,14 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   caseAt : ∀ {Es A B S T} {c₁ : Codeᴵ (Es ∣ A ∷ S) T} {c₂ : Codeᴵ (Es ∣ B ∷ S) T} (L : VLow (case c₁ c₂)) → IsK (VLow.m L)
          → CaseAt L
   caseAt (vlow _ _ (mT₁ _ _ _ _ _) _ _ _) ()
-  caseAt (vlow _ _ (mT₂ _ _) _ _ _) ()
+  caseAt (vlow _ _ (mT₂ _ _ _) _ _ _) ()
   caseAt (vlow _ _ (mArm _ _ _ _ _ _ _) _ _ _) ()
   caseAt {A = A} {B} {c₁ = c₁} {c₂} (vlow nm (e₁ , e₂) (mK k kg) _ σ fi) isK =
     let ab = topO nm
         n₁ = withTop nm (payload A ab) ; n₂ = withTop nm (payload B ab)
         R = armsAt (hd ab) (lowC n₁ c₁ e₁ k) (lowC n₂ c₂ e₂ k) σ (lowC-g n₁ c₁ e₁ kg) (lowC-g n₂ c₂ e₂ kg) fi
     in record
-      { L₁ = vlow n₁ e₁ (mK k kg) refl (ArmsAt.σ₀ R) (ArmsAt.fin₀ R) ; L₂ = vlow n₂ e₂ (mK k kg) refl (ArmsAt.σ₁ R) (ArmsAt.fin₁ R)
+      { L₁ = vlow n₁ e₁ (mK k kg) (refl , tt) (ArmsAt.σ₀ R) (ArmsAt.fin₀ R) ; L₂ = vlow n₂ e₂ (mK k kg) (refl , tt) (ArmsAt.σ₁ R) (ArmsAt.fin₁ R)
       ; l₁ = ArmsAt.l₀ R ; l₂ = ArmsAt.l₁ R ; at = ArmsAt.at R ; blk₁ = ArmsAt.blk₀ R ; blk₂ = ArmsAt.blk₁ R
       ; nm₁ = refl ; nm₂ = refl ; fr₁ = ≤-refl ; fr₂ = ArmsAt.fr₁ R ; k₁ = refl ; k₂ = refl }
 
@@ -463,16 +484,16 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
 
   ecaseAt : ∀ {E₁ E₂ Es S T} {c₁ : Codeᴵ (E₁ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) T} {c₂ : Codeᴵ (E₂ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) T}
             (L : VLow (ecase c₁ c₂)) → ECaseAt L
-  ecaseAt (vlow _ _ (mT₁ _ _ _ _ _) () _ _)
-  ecaseAt (vlow _ _ (mT₂ _ _) () _ _)
-  ecaseAt (vlow _ _ (mArm _ _ _ _ _ _ _) () _ _)
+  ecaseAt (vlow _ _ (mT₁ _ _ _ _ _) (() , _) _ _)
+  ecaseAt (vlow _ _ (mT₂ _ _ _) (() , _) _ _)
+  ecaseAt (vlow _ _ (mArm _ _ _ _ _ _ _) (() , _) _ _)
   ecaseAt {E₁} {E₂} {c₁ = c₁} {c₂} (vlow nm (e₁ , e₂) (mK k kg) _ σ fi) =
     let e = topE nm
         n₁ = (payload E₁ e ∷ Nms.envN nm) ∥ₙ Nms.opdN nm
         n₂ = (payload E₂ e ∷ Nms.envN nm) ∥ₙ Nms.opdN nm
         R = armsAt (hd e) (lowC n₁ c₁ e₁ k) (lowC n₂ c₂ e₂ k) σ (lowC-g n₁ c₁ e₁ kg) (lowC-g n₂ c₂ e₂ kg) fi
     in record
-      { L₁ = vlow n₁ e₁ (mK k kg) refl (ArmsAt.σ₀ R) (ArmsAt.fin₀ R) ; L₂ = vlow n₂ e₂ (mK k kg) refl (ArmsAt.σ₁ R) (ArmsAt.fin₁ R)
+      { L₁ = vlow n₁ e₁ (mK k kg) (refl , tt) (ArmsAt.σ₀ R) (ArmsAt.fin₀ R) ; L₂ = vlow n₂ e₂ (mK k kg) (refl , tt) (ArmsAt.σ₁ R) (ArmsAt.fin₁ R)
       ; l₁ = ArmsAt.l₀ R ; l₂ = ArmsAt.l₁ R ; at = ArmsAt.at R ; blk₁ = ArmsAt.blk₀ R ; blk₂ = ArmsAt.blk₁ R
       ; nm₁ = refl ; nm₂ = refl ; fr₁ = ≤-refl ; fr₂ = ArmsAt.fr₁ R ; k₁ = refl ; k₂ = refl }
 
@@ -538,7 +559,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
         σ≢s₁ eq = Data.Nat.Properties.<-irrefl eq σ<s₁
     in record
       { Lb = vlow hn eb (mK (dispK {A = A} {B = B} (length (St.blks σ)) (suc (length (St.blks σ))))
-                  (dispK-g {A = A} {B = B} (length (St.blks σ)) (suc (length (St.blks σ))))) refl (proj₂ r₃) f₃
+                  (dispK-g {A = A} {B = B} (length (St.blks σ)) (suc (length (St.blks σ))))) (refl , tt) (proj₂ r₃) f₃
       ; Lx = vlow xn ek m (plain-ok m (loop {cnt = cnt} b) k′ ek pp ok) (proj₂ r₅) f₄
       ; h = length (St.blks σ) ; x = length (St.blks s₁) ; x≡ = len-reserve σ ; at = cong proj₁ eqP
       ; blkh = fill-final₂ (length (St.blks s₁)) bx (length (St.blks σ)) bh fi ≤-refl σ≢s₁
@@ -596,7 +617,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
                    (trans (if-true (cnt ∧ canWhile b) {x = whileL nm b eb kk σ} {y = plainL nm b eb kk σ} wl)
                           (cong (whileW nm b eb kk σ) eo))
         fi = subst (λ q → Fin σ (proj₂ q) F) eq fi₀
-    in record { Lt = vlow nm eb (mT₁ kk (λ nm′ σ′ → lowM-g nm′ k′ ek m σ′) b eb nm) (∧-r cnt wl) σ fi
+    in record { Lt = vlow nm eb (mT₁ kk (λ nm′ σ′ → lowM-g nm′ k′ ek m σ′) b eb nm) (∧-r cnt wl , s-here) σ fi
               ; at = cong proj₁ eq ; nmt = refl ; frt = refl
               ; mt = sym (cong (λ o → mT₁ (exitW k′ ek m (length (St.blks σ)) o) (exitW-g k′ ek m (length (St.blks σ)) o) b eb nm) eo) }
   whileAtO {E} {Es} {A} {B} {S} {cnt = cnt} {b = b} {k′} L@(vlow nm (eb , ek) m ok σ fi₀) wl false eo =
@@ -620,7 +641,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
         g₆ = grows-trans (grows-same (freshS-blks (withTop {B = B} nm (Data.List.replicate (wsz B) 0)) (proj₂ r₄))
                                      (freshS-≤ (withTop {B = B} nm (Data.List.replicate (wsz B) 0)) (proj₂ r₄)))
                          (lowM-g xn k′ ek m (proj₂ r₅))
-    in record { Lt = vlow nm eb (mT₁ jx (λ nB σ′ → grows-refl) b eb nm) (∧-r cnt wl) s₁ (fin-grow {σ′ = s₁} f₁ g₆ ≤-refl)
+    in record { Lt = vlow nm eb (mT₁ jx (λ nB σ′ → grows-refl) b eb nm) (∧-r cnt wl , s-here) s₁ (fin-grow {σ′ = s₁} f₁ g₆ ≤-refl)
               ; at = cong proj₁ eq ; nmt = refl ; frt = refl
               ; mt = sym (cong (λ o → mT₁ (exitW k′ ek m (length (St.blks σ)) o) (exitW-g k′ ek m (length (St.blks σ)) o) b eb nm) eo) }
 
@@ -714,8 +735,8 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
         σ≢s₁ : l₁ ≡ l₂ → Data.Empty.⊥
         σ≢s₁ e = Data.Nat.Properties.<-irrefl e σ<s₁
     in record
-      { L₁ = vlow n₁ e₁ (mArm l₁ l₂ x xg cR evR nC) (∧-l (armOK (armV c₁)) ok) (proj₂ r₁) f₃
-      ; L₂ = vlow n₂ e₂ (mArm l₁ l₂ x xg cR evR nC) (∧-r (armOK (armV c₁)) ok) (proj₂ r₂) f₄
+      { L₁ = vlow n₁ e₁ (mArm l₁ l₂ x xg cR evR nC) (∧-l (armOK (armV c₁)) (proj₁ ok) , tt) (proj₂ r₁) f₃
+      ; L₂ = vlow n₂ e₂ (mArm l₁ l₂ x xg cR evR nC) (∧-r (armOK (armV c₁)) (proj₁ ok) , tt) (proj₂ r₂) f₄
       ; l₁ = l₁ ; l₂ = l₂ ; at = refl
       ; blk₁ = fill-final₂ l₂ bl₂ l₁ bl₁ fiF ≤-refl σ≢s₁ (<-≤-trans σ<s₂ s₂≤a₁) (growsA h₂)
       ; blk₂ = fill-final l₂ bl₂ {a = proj₂ b₂} fiF (<⇒≤ σ<s₁) (<-≤-trans (<-≤-trans s₁<s₂ s₂≤σ₁) (grows-len h₂)) grows-refl
@@ -783,13 +804,13 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     in record { L′ = Next.L′ N ; ins = Next.ins N ; at = trans (cong proj₁ e) (Next.at N) ; kk = Next.kk N }
 
   -- some code, then a point lowered at a state with the same blocks
-  preNext : ∀ {sh T} {c : Codeᴵ sh T} (m : Mode T) → okM m c ≡ true → ∀ is (nm′ : Nms sh) (ec : CIn c) σ′ {σ}
+  preNext : ∀ {sh T} {c : Codeᴵ sh T} (m : Mode T) → OkM m c → ∀ is (nm′ : Nms sh) (ec : CIn c) σ′ {σ}
           → St.blks σ′ ≡ St.blks σ → Fin σ (proj₂ (pre is (lowM nm′ c ec m σ′))) F → Next (pre is (lowM nm′ c ec m σ′)) c m
   preNext {c = c} m o is nm′ ec σ′ e f =
     record { L′ = vlow nm′ ec m o σ′ (fin-from e (fin-pre is (lowM nm′ c ec m σ′) f)) ; ins = is ; at = pre-fst is _ ; kk = refl }
 
   -- a code that is some code, then a point's (by an equation: the layout's case)
-  preNextEq : ∀ {sh T} {c : Codeᴵ sh T} (m : Mode T) → okM m c ≡ true → ∀ is (nm′ : Nms sh) (ec : CIn c) σ′ {σ} {X : VCode ℕ × St}
+  preNextEq : ∀ {sh T} {c : Codeᴵ sh T} (m : Mode T) → OkM m c → ∀ is (nm′ : Nms sh) (ec : CIn c) σ′ {σ} {X : VCode ℕ × St}
             → X ≡ pre is (lowM nm′ c ec m σ′) → St.blks σ′ ≡ St.blks σ → Fin σ (proj₂ X) F → Next X c m
   preNextEq {c = c} m o is nm′ ec σ′ {σ} eq e f =
     record { L′ = vlow nm′ ec m o σ′ (fin-from e (fin-pre is (lowM nm′ c ec m σ′) (subst (λ q → Fin σ (proj₂ q) F) eq f)))
@@ -811,7 +832,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   -- ★ (G1) a direct call's next point: the call then the results' fresh names, or (a flat copy or free) the
   -- names only, at the same state
   callNNext : ∀ {Es A B S T} {c : Codeᴵ (Es ∣ B ∷ S) T} (nm : Nms (Es ∣ A ∷ S)) (κ : Key (bsig nothing A B)) j (ec : CIn c)
-                (k : Mode T) → okM k c ≡ true → ∀ σ mf
+                (k : Mode T) → OkM k c → ∀ σ mf
             → NK κ mf → Fin σ (proj₂ (callN nm κ j (λ nm′ σ′ → lowM nm′ c ec k σ′) σ mf)) F
             → Next (callN nm κ j (λ nm′ σ′ → lowM nm′ c ec k σ′) σ mf) c k
   callNNext nm κ j ec k o σ (just (ffree w)) nk fi = record { L′ = vlow (withTop nm []) ec k o σ fi ; ins = [] ; at = refl ; kk = refl }
@@ -821,7 +842,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
            ; ins = vcall (nameOf j) (topO nm) (proj₁ r) ∷ [] ; at = cong proj₁ (if-false (nullK κ) nk) ; kk = refl }
 
   callJNext : ∀ {E Es A B S T} {c : Codeᴵ (E ∷ Es ∣ B ∷ S) T} (nm : Nms (E ∷ Es ∣ A ∷ S)) (κ : Key (bsig (just E) A B)) j (ec : CIn c)
-                (k : Mode T) → okM k c ≡ true → ∀ σ mf
+                (k : Mode T) → OkM k c → ∀ σ mf
             → NK κ mf → Fin σ (proj₂ (callJ nm κ j (λ nm′ σ′ → lowM nm′ c ec k σ′) σ mf)) F
             → Next (callJ nm κ j (λ nm′ σ′ → lowM nm′ c ec k σ′) σ mf) c k
   callJNext nm κ j ec k o σ (just (fcopy w)) nk fi = record { L′ = vlow (withTop nm (topE nm)) ec k o σ fi ; ins = [] ; at = refl ; kk = refl }
@@ -837,7 +858,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
            → Next (siteK nm ew j c ec k σ m d) c (mK k kg)
   siteNext {R = R} nm ew j ec {k} kg σ (just g) d e fi =
     let r = freshN (wsz R) σ in
-    record { L′ = vlow (withTop nm (proj₁ r)) ec (mK k kg) refl (proj₂ r) (fin-from refl fi)
+    record { L′ = vlow (withTop nm (proj₁ r)) ec (mK k kg) (refl , tt) (proj₂ r) (fin-from refl fi)
            ; ins = vcall (nameA j) (ew ++ topO nm) (proj₁ r) ∷ [] ; at = refl ; kk = refl }
 
 
@@ -853,7 +874,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
 
   -- a plain point's next point: through its code's equation, the rest's invariant from its own
   plainNext : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} (L : VLow (i ⨾ c)) → PlainAt L
-            → (okM (VLow.m L) c ≡ true
+            → (OkM (VLow.m L) c
                → Fin (VLow.σ L) (proj₂ (lowI (VLow.nm L) i (proj₁ (VLow.ev L)) (λ nm′ σ′ → lowM nm′ c (proj₂ (VLow.ev L)) (VLow.m L) σ′) (VLow.σ L))) F
                → Next (lowI (VLow.nm L) i (proj₁ (VLow.ev L)) (λ nm′ σ′ → lowM nm′ c (proj₂ (VLow.ev L)) (VLow.m L) σ′) (VLow.σ L)) c (VLow.m L))
             → Next (lowM (VLow.nm L) (i ⨾ c) (VLow.ev L) (VLow.m L) (VLow.σ L)) c (VLow.m L)
@@ -868,7 +889,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
            → Fin (VLow.σ L) (proj₂ (lowI (VLow.nm L) i (proj₁ (VLow.ev L)) (λ nm′ σ′ → lowM nm′ c (proj₂ (VLow.ev L)) (VLow.m L) σ′) (VLow.σ L))) F
   plainFin {i = i} {c} (vlow nm (ei , ec) m ok σ fi) p = subst (λ q → Fin σ (proj₂ q) F) (plain-eq m nm i c ei ec σ p) fi
 
-  plainOk : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} (L : VLow (i ⨾ c)) → PlainAt L → okM (VLow.m L) c ≡ true
+  plainOk : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} (L : VLow (i ⨾ c)) → PlainAt L → OkM (VLow.m L) c
   plainOk {i = i} {c} (vlow nm (ei , ec) m ok σ fi) p = plain-ok m i c ec p ok
 
   -- an instruction lowered straight at a point: `Straight`; at an `unpair` (the accumulator site off) and a prim
@@ -970,7 +991,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       k = m
       kk : Nm → St → VCode ℕ × St
       kk r σ′ = lowM ((r ∷ Nms.envN nm) ∥ₙ Nms.opdN nm) c ec m σ′
-      outE : okM m c ≡ true → ∀ lay → lay ≡ lay-cell → Fin σ (proj₂ (muOut lay (wsz (LF∙ F₁ (μt F₁))) false p kk σ)) F → Next (muOut lay (wsz (LF∙ F₁ (μt F₁))) false p kk σ) c k
+      outE : OkM m c → ∀ lay → lay ≡ lay-cell → Fin σ (proj₂ (muOut lay (wsz (LF∙ F₁ (μt F₁))) false p kk σ)) F → Next (muOut lay (wsz (LF∙ F₁ (μt F₁))) false p kk σ) c k
       outE o lay e f = let r = freshN (wsz (LF∙ F₁ (μt F₁))) σ in
         preNextEq m o (ldN p 0 (proj₁ r) ++ freeIf false p (cellW lay-cell (wsz (LF∙ F₁ (μt F₁))))) ((proj₁ r ∷ Nms.envN nm) ∥ₙ Nms.opdN nm) ec (proj₂ r)
           (muOut-cell lay (wsz (LF∙ F₁ (μt F₁))) false p kk σ e) refl f
@@ -980,7 +1001,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       k = m
       kk : Nm → St → VCode ℕ × St
       kk r σ′ = lowM ((r ∷ Nms.envN nm) ∥ₙ Nms.opdN nm) c ec m σ′
-      outE : okM m c ≡ true → ∀ lay → lay ≡ lay-cell → Fin σ (proj₂ (muOut lay (wsz (LF∙ F₁ (μt F₁))) false p kk σ)) F → Next (muOut lay (wsz (LF∙ F₁ (μt F₁))) false p kk σ) c k
+      outE : OkM m c → ∀ lay → lay ≡ lay-cell → Fin σ (proj₂ (muOut lay (wsz (LF∙ F₁ (μt F₁))) false p kk σ)) F → Next (muOut lay (wsz (LF∙ F₁ (μt F₁))) false p kk σ) c k
       outE o lay e f = let r = freshN (wsz (LF∙ F₁ (μt F₁))) σ in
         preNextEq m o (ldN p 0 (proj₁ r) ++ freeIf false p (cellW lay-cell (wsz (LF∙ F₁ (μt F₁))))) ((proj₁ r ∷ Nms.envN nm) ∥ₙ Nms.opdN nm) ec (proj₂ r)
           (muOut-cell lay (wsz (LF∙ F₁ (μt F₁))) false p kk σ e) refl f
@@ -991,7 +1012,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       k = m
       kk : Nm → Nm → St → VCode ℕ × St
       kk p′ old σ′ = lowM (Nms.envN nm ∥ₙ (p′ ∷ old ∷ tlA (tlA o))) c ec m σ′
-      xN : okM m c ≡ true → ∀ lay → lay ≡ lay-cell → Fin σ (proj₂ (xchgL lay (wsz L₁) p l kk σ)) F → Next (xchgL lay (wsz L₁) p l kk σ) c k
+      xN : OkM m c → ∀ lay → lay ≡ lay-cell → Fin σ (proj₂ (xchgL lay (wsz L₁) p l kk σ)) F → Next (xchgL lay (wsz L₁) p l kk σ) c k
       xN ok′ lay e f = let r = freshN (wsz L₁) σ in
         preNextEq m ok′ (ldN (hd p) 0 (proj₁ r) ++ stN (hd p) 0 l) (Nms.envN nm ∥ₙ (p ∷ proj₁ r ∷ tlA (tlA o))) ec (proj₂ r)
           (xchgL-cell lay (wsz L₁) p l kk σ e) refl f

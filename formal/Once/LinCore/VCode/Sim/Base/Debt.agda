@@ -14,6 +14,7 @@ open import Data.Nat using (ℕ; suc; _+_; _≤_)
 open import Data.Bool.Base using (true; false; _∧_)
 open import Data.List.Base using (List; _∷_)
 open import Data.Sum.Base using (_⊎_)
+open import Data.Product.Base using (proj₁)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -65,8 +66,8 @@ module DB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   -- ★ a point in a while's test: its code a test's rest, every instruction of it quiet
   test-ok : ∀ {sh U′} {c : Codeᴵ sh U′} (p : VPnt c) → InT p → canWhile c ≡ true
-  test-ok (vp-low ρ (vlow nm ev (mT₁ x xg cR evR nC) ok σ fi)) _ = ok
-  test-ok (vp-low ρ (vlow nm ev (mT₂ l₁ l₂) ok σ fi))         _ = ok
+  test-ok (vp-low ρ (vlow nm ev (mT₁ x xg cR evR nC) ok σ fi)) _ = proj₁ ok
+  test-ok (vp-low ρ (vlow nm ev (mT₂ l₁ l₂ _) ok σ fi))       _ = proj₁ ok
   test-ok (vp-low ρ (vlow nm ev (mK k kg) ok σ fi))           ()
   test-ok (vp-low ρ (vlow nm ev (mArm l₁ l₂ x xg cR evR nC) ok σ fi)) ()
   test-ok (vp-disp ρ L pl nT) ()

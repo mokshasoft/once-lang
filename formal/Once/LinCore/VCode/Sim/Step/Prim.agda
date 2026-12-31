@@ -78,7 +78,7 @@ module SP {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → renP g a ≡ ren rn → plainB m (prim ds′ g) k ec ≡ true
   ren-plain {ds′ = ds′} {g = g} {k = k} (mK _ _) ec eq = ren-uf (injV (prim ds′ g) k) eq
   ren-plain (mT₁ _ _ _ _ _) ec eq = refl
-  ren-plain (mT₂ _ _) ec eq = refl
+  ren-plain (mT₂ _ _ _) ec eq = refl
   ren-plain {ds′ = ds′} {g = g} (mArm _ _ _ _ _ _ _) ec eq = ren-arm (finS (prim ds′ g)) eq
 
   -- ★ a renaming: no VCode step, the point the continuation's at the renamed names

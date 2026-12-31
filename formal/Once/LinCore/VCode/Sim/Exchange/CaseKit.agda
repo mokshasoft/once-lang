@@ -106,7 +106,7 @@ module XK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open In U using (CIn)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
   open At U ncty using (VLow; vlow; module VLow; codeOf; JoinAt; module JoinAt; joinAt; bjJ; outZ; outNZ)
-  open Md U ncty using (Mode; lowM; lowM-g; okM)
+  open Md U ncty using (Mode; lowM; lowM-g; OkM)
   open Lowering U ncty using (seqI; muIn; muOut; branchJ; xchgL)
   open G U ncty using (KGN; muIn-g)
   open Rel {FS} U wordOf using (W; At; cellPtr)
@@ -239,7 +239,7 @@ module XK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   module XC {G : LF} {Es S U′} {c : Codeᴵ (Es ∣ μt (Kone ⊕f G) ∷ LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ∷ S) U′} {r : Ret U′ T₀}
             {es : Slots Es} {os : Stk S} {i : Id} {n : ℕ} {σ : VState} {θ : Id → ℕ} {F : St} {h : (Id → ℕ)}
-            (ρ : Root F) (en : All (λ _ → Nm) Es) (np nl : Nm) (nr : All (λ _ → Nm) S) (ec : CIn c) (kk : Mode U′) (ok : okM kk c ≡ true) (σL : St)
+            (ρ : Root F) (en : All (λ _ → Nm) Es) (np nl : Nm) (nr : All (λ _ → Nm) S) (ec : CIn c) (kk : Mode U′) (ok : OkM kk c) (σL : St)
             (fi : Fin σL (proj₂ (xchgL lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) np nl (λ p′ old σ₂ → lowM (en ∥ₙ (p′ ∷ old ∷ nr)) c ec kk σ₂) σL)) F)
             (hc : VState.code σ ≡ proj₁ (xchgL lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) np nl (λ p′ old σ₂ → lowM (en ∥ₙ (p′ ∷ old ∷ nr)) c ec kk σ₂) σL))
             (hb : VState.blocks σ ≡ St.blks F) (hf : VState.frame σ ≡ fr (rootFun ρ))

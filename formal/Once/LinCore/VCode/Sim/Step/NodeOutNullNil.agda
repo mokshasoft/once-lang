@@ -83,7 +83,7 @@ module SMN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open In U using (CIn)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
   open At U ncty using (VLow; vlow; module VLow; codeOf; JoinAt; module JoinAt; joinAt; outZ; outNZ; bjJ; plainAt; plainCode; plainFin; plainOk)
-  open Md U ncty using (Mode; lowM; lowM-g; okM)
+  open Md U ncty using (Mode; lowM; lowM-g; OkM)
   open Lowering U ncty using (seqI; muOut)
   open G U ncty using (KGN)
   open Rel {FS} U wordOf using (W; At; cellPtr)
@@ -154,7 +154,7 @@ module SMN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   -- the join of a null-nil node's read, at the prim's continuation
   joinOf : ∀ {G Es S T} {F} (en : All (λ _ → Nm) Es) (ns₀ : All (λ _ → Nm) S)
-             (c : Codeᴵ (Es ∣ LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ∷ S) T) (ec : CIn c) (kk : Mode T) (ok : okM kk c ≡ true) (σL : St) (p : ℕ)
+             (c : Codeᴵ (Es ∣ LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ∷ S) T) (ec : CIn c) (kk : Mode T) (ok : OkM kk c) (σL : St) (p : ℕ)
          → Fin σL (proj₂ (muOut lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) true p (pK en ns₀ c ec kk) σL)) F
          → JoinAt F p (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) (outZ F (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))))
                   (outNZ F (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) true p) (pK en ns₀ c ec kk) σL
@@ -170,7 +170,7 @@ module SMN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   outμ-nil : ∀ {G Es S U′} {c : Codeᴵ (Es ∣ LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ∷ S) U′} {r : Ret U′ T₀}
                {es : Slots Es} {os : Stk S} {n} {σ : VState} {θ} {F} (ρ : Root F)
-               (np : Nm) (en : All (λ _ → Nm) Es) (ns₀ : All (λ _ → Nm) S) (ec : CIn c) (kk : Mode U′) (ok : okM kk c ≡ true) (σL : St)
+               (np : Nm) (en : All (λ _ → Nm) Es) (ns₀ : All (λ _ → Nm) S) (ec : CIn c) (kk : Mode U′) (ok : OkM kk c) (σL : St)
            → Fin σL (proj₂ (muOut lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) true (hd np) (pK en ns₀ c ec kk) σL)) F
            → VState.code σ ≡ proj₁ (muOut lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) true (hd np) (pK en ns₀ c ec kk) σL)
            → VState.blocks σ ≡ St.blks F → VState.frame σ ≡ fr (rootFun ρ)
@@ -268,7 +268,7 @@ module SMN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   outμ-cons : ∀ {G Es S U′} {c : Codeᴵ (Es ∣ LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ∷ S) U′} {r : Ret U′ T₀}
                 {es : Slots Es} {os : Stk S} {n} {σ : VState} {θ} {F} (ρ : Root F)
-                (np : Nm) (en : All (λ _ → Nm) Es) (ns₀ : All (λ _ → Nm) S) (ec : CIn c) (kk : Mode U′) (ok : okM kk c ≡ true) (σL : St)
+                (np : Nm) (en : All (λ _ → Nm) Es) (ns₀ : All (λ _ → Nm) S) (ec : CIn c) (kk : Mode U′) (ok : OkM kk c) (σL : St)
                 {i} {pl : MV (LF∙ G (μt (Kone ⊕f G)))} {wp} {h}
             → Fin σL (proj₂ (muOut lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) true (hd np) (pK en ns₀ c ec kk) σL)) F
             → VState.code σ ≡ proj₁ (muOut lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) true (hd np) (pK en ns₀ c ec kk) σL)
@@ -470,7 +470,7 @@ module SMN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   outμ-any : ∀ {F₁ Es S U′} {c : Codeᴵ (Es ∣ LF∙ F₁ (μt F₁) ∷ S) U′} {r : Ret U′ T₀}
                {es : Slots Es} {os : Stk S} {n} {σ : VState} {θ} {F} (ρ : Root F)
-               (np : Nm) (en : All (λ _ → Nm) Es) (ns₀ : All (λ _ → Nm) S) (ec : CIn c) (kk : Mode U′) (ok : okM kk c ≡ true) (σL : St)
+               (np : Nm) (en : All (λ _ → Nm) Es) (ns₀ : All (λ _ → Nm) S) (ec : CIn c) (kk : Mode U′) (ok : OkM kk c) (σL : St)
                {i v ws h}
            → muLay F₁ ≡ lay-null
            → Fin σL (proj₂ (muOut (muLay F₁) (wsz (LF∙ F₁ (μt F₁))) true (hd np) (pK en ns₀ c ec kk) σL)) F

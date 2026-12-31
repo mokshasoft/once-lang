@@ -183,7 +183,7 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   low? : ∀ {sh U′} {c : Codeᴵ sh U′} (p : VPnt c) → LowPt p ⊎ (LowPt p → ⊥)
   low? (vp-low ρ L@(vlow _ _ (mK _ _) _ _ _)) = inj₁ (low isK)
   low? (vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) _ _ _)) = inj₂ λ { (low ()) }
-  low? (vp-low ρ (vlow _ _ (mT₂ _ _) _ _ _)) = inj₂ λ { (low ()) }
+  low? (vp-low ρ (vlow _ _ (mT₂ _ _ _) _ _ _)) = inj₂ λ { (low ()) }
   low? (vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) _ _ _)) = inj₂ λ { (low ()) }
   low? (vp-disp ρ L pl nT) = inj₂ λ ()
   low? vp-halt          = inj₂ λ ()
@@ -207,9 +207,9 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         W′ = arm ρ (ECaseAt.L₁ C) σ θ hb hf ((payload-of t (proj₂ tg) ve , (pt , pen)) , po)
                  ((below-payload E₁ t bt , (bt , ben)) , bo) kr ru
     in subst (VRelated _ _ _ _) (sym E) W′ , θ-subst (sym E) W′ , cong logOf E , keep-by {σ = σ} E (fk refl refl refl refl refl (λ _ _ → refl))
-  step-ecase₁ {es = vw _ _} refl record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) () _ _) }
-  step-ecase₁ {es = vw _ _} refl record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _) () _ _) }
-  step-ecase₁ {es = vw _ _} refl record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) () _ _) }
+  step-ecase₁ {es = vw _ _} refl record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) (() , _) _ _) }
+  step-ecase₁ {es = vw _ _} refl record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _ _) (() , _) _ _) }
+  step-ecase₁ {es = vw _ _} refl record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) (() , _) _ _) }
 
   step-ecase₂ : ∀ {E₁ E₂ Es S U′} {c₁ : Codeᴵ (E₁ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U′} {c₂ : Codeᴵ (E₂ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U′}
                   {r : Ret U′ T₀} {e es} {os : Stk S} {n σ}
@@ -227,6 +227,6 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  ((below-up (payload E₂ t) (below-payload E₂ t bt) up , (below-up t bt up , belowA-up en ben up)) , belowA-up on bo up)
                  kr ru
     in subst (VRelated _ _ _ _) (sym E) W′ , θ-subst (sym E) W′ , cong logOf E , keep-by {σ = σ} E (fk refl refl refl refl refl (λ _ _ → refl))
-  step-ecase₂ {es = vw _ _} refl record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) () _ _) }
-  step-ecase₂ {es = vw _ _} refl record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _) () _ _) }
-  step-ecase₂ {es = vw _ _} refl record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) () _ _) }
+  step-ecase₂ {es = vw _ _} refl record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) (() , _) _ _) }
+  step-ecase₂ {es = vw _ _} refl record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _ _) (() , _) _ _) }
+  step-ecase₂ {es = vw _ _} refl record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) (() , _) _ _) }

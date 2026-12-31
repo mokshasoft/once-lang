@@ -192,5 +192,5 @@ module SA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   land-acc O {k = k} s inv b@(base (record { v-pt = vp-low ρ (Once.LinCore.VCode.Lowering.PointLowering.At.vlow nm (ei , ec) (mK _ _) ok σ′ fi) }) hf inj hfr fok) e =
     landK s O ec (site-inv k ec e) inv (ei , ec) b isK
   land-acc O s inv (base (record { v-pt = vp-low ρ (Once.LinCore.VCode.Lowering.PointLowering.At.vlow _ _ (mT₁ _ _ _ _ _) _ _ _) }) _ _ _ _) ()
-  land-acc O s inv (base (record { v-pt = vp-low ρ (Once.LinCore.VCode.Lowering.PointLowering.At.vlow _ _ (mT₂ _ _) _ _ _) }) _ _ _ _) ()
+  land-acc O s inv (base (record { v-pt = vp-low ρ (Once.LinCore.VCode.Lowering.PointLowering.At.vlow _ _ (mT₂ _ _ _) _ _ _) }) _ _ _ _) ()
   land-acc O s inv (base (record { v-pt = vp-low ρ (Once.LinCore.VCode.Lowering.PointLowering.At.vlow _ _ (mArm _ _ _ _ _ _ _) _ _ _) }) _ _ _ _) ()

@@ -95,7 +95,7 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Lowering U ncty using (callJ; callN; nullK; withTop; topO; topE; nullZ; nullNZ)
   open NK U ncty using (nullV)
   open At U ncty using (VLow; vlow; module VLow; codeOf; JoinAt; module JoinAt; callNNull; callJNull; bjJ; bjS₃; plainAt; plainCode; plainFin; plainOk)
-  open Md U ncty using (Mode; lowM; okM; if-true)
+  open Md U ncty using (Mode; lowM; OkM; if-true)
   open Rel {FS} U wordOf using (W; cellPtr)
   open VRelW {FS} U wordOf using (VV; vnil; vcons; vmuC; vone; vv-len; θR; place)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; sets; set; Mem; mem; module Mem)
@@ -189,7 +189,7 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- with no word; every name kept, the placement kept
   nilN : ∀ {G Es S U′} {k : Codeᴵ (Es ∣ One ∷ S) U′} {r : Ret U′ T₀} {es : Slots Es} {os : Stk S} {n h k₀} {i : Id}
            {F} {kk : Mode U′} {fb₀ bl₀ cd} {e : Env} {m sk} {wsV}
-       → (θ : Id → ℕ) (ρ : Root F) (ec : CIn k) (ok : okM kk k ≡ true)
+       → (θ : Id → ℕ) (ρ : Root F) (ec : CIn k) (ok : OkM kk k)
        → (en : All (λ _ → Nm) Es) (nV : Nm) (nOs : All (λ _ → Nm) S) (σL : St)
        → ∀ l₀ l₁ J (σJ : St) (js : Nm) → js ≡ []
        → cd ≡ brt (hd nV) l₀ [] l₁ []
@@ -242,7 +242,7 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- the join with the list's own word (the null word); the copy placed at 0, its word the tag 0 (`rebuildBy`)
   nilJ : ∀ {G Es S U′} {k : Codeᴵ (μt (Kone ⊕f G) ∷ Es ∣ μt (Kone ⊕f G) ∷ S) U′} {r : Ret U′ T₀} {es′ : Slots Es}
            {os : Stk S} {n h k₀} {i : Id} {F} {kk : Mode U′} {fb₀ bl₀ cd} {e : Env} {m sk}
-       → (θ : Id → ℕ) (ρ : Root F) (ec : CIn k) (ok : okM kk k ≡ true)
+       → (θ : Id → ℕ) (ρ : Root F) (ec : CIn k) (ok : OkM kk k)
        → (nE : Nm) (nEs : All (λ _ → Nm) Es) (nV : Nm) (nOs : All (λ _ → Nm) S) (σL : St)
        → ∀ l₀ l₁ J (σJ : St) (js : Nm) → js ≡ St.fresh σL ∷ []
        → cd ≡ brt (hd nE) l₀ [] l₁ []
@@ -301,7 +301,7 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             {s al sk} {wsV}
         → (θ : Id → ℕ) (ρ : Root F)
           (p : (bsig (just (μt (Kone ⊕f G))) One (μt (Kone ⊕f G)) , kcopy (μt (Kone ⊕f G))) ∈ allK U)
-          (ec : CIn k) (ok : okM kk k ≡ true)
+          (ec : CIn k) (ok : OkM kk k)
         → findFn P (e-fn (nameOf (idx p))) ≡ just (rootFun (r-blk p))
         → (nE : Nm) (nEs : All (λ _ → Nm) Es) (nV : Nm) (nOs : All (λ _ → Nm) S) (σL : St)
         → ∀ l₀ l₁ J (σJ : St) (js : Nm) → js ≡ St.fresh σL ∷ [] → ∀ c₀
@@ -353,7 +353,7 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             {q : MV (LF∙ G (μt (Kone ⊕f G)))} {F} {kk : Mode U′} {fb₀ bl₀ cd} {e : Env} {s al sk} {wsV}
         → (θ : Id → ℕ) (ρ : Root F)
           (p : (bsig nothing (μt (Kone ⊕f G)) One , kfree (μt (Kone ⊕f G))) ∈ allK U)
-          (ec : CIn k) (ok : okM kk k ≡ true)
+          (ec : CIn k) (ok : OkM kk k)
         → findFn P (e-fn (nameOf (idx p))) ≡ just (rootFun (r-blk p))
         → (en : All (λ _ → Nm) Es) (nV : Nm) (nOs : All (λ _ → Nm) S) (σL : St)
         → ∀ l₀ l₁ J (σJ : St) (js : Nm) → js ≡ []

@@ -342,9 +342,9 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 hfr fok)
           refl refl
   -- (B3) a while's round never ends at its own end: its arms' ends are its `Land`s (`end` is no test's code)
-  land-reti inv (base record { v-pt = vp-low ρ₁ (vlow nm ev _ () σL fi) ; v-kr = kr-while ρ L wl sz wm-t₁ kr } _ _ _ _)
-  land-reti inv (base record { v-pt = vp-low ρ₁ (vlow nm ev _ () σL fi) ; v-kr = kr-while ρ L wl sz (wm-arm _) kr } _ _ _ _)
-  land-reti inv (base record { v-pt = vp-low ρ₁ (vlow nm ev _ () σL fi) ; v-kr = kr-while ρ L wl sz (wm-t₂ _) kr } _ _ _ _)
+  land-reti inv (base record { v-pt = vp-low ρ₁ (vlow nm ev _ (() , _) σL fi) ; v-kr = kr-while ρ L wl sz wm-t₁ kr } _ _ _ _)
+  land-reti inv (base record { v-pt = vp-low ρ₁ (vlow nm ev _ (() , _) σL fi) ; v-kr = kr-while ρ L wl sz (wm-arm _) kr } _ _ _ _)
+  land-reti inv (base record { v-pt = vp-low ρ₁ (vlow nm ev _ (() , _) σL fi) ; v-kr = kr-while ρ L wl sz (wm-t₂ _) kr } _ _ _ _)
 
   ----------------------------------------------------------------------
   -- 6. ★ step₀'s case at the loop's DISPATCH, `inr` (D720): the head again (the image's case,
@@ -376,8 +376,8 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   land-disp₂ inv (base record { v-pt = vp-low ρ (vlow _ _ (mK _ _) _ _ _) } _ _ _ _) d = ⊥-elim (d (low isK))
   -- (B3) a while's round's case: its test
   land-disp₂ inv bb@(base record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) _ _ _) } _ _ _ _) d = owed-while-test₂ inv bb tt
-  land-disp₂ inv bb@(base record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _) _ _ _) } _ _ _ _) d = owed-while-test₂ inv bb tt
-  land-disp₂ inv (base record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) () _ _) } _ _ _ _) d
+  land-disp₂ inv bb@(base record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _ _) _ _ _) } _ _ _ _) d = owed-while-test₂ inv bb tt
+  land-disp₂ inv (base record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) (() , _) _ _) } _ _ _ _) d
   land-disp₂ {A = A} {B} {c₁ = k′} {c₂} {r} {es} {b′} {os} {n} {σ} {k₀ = k₀} inv
     (base record { v-θ = θ ; v-pt = vp-disp {F} {cnt = cnt} {b = body} ρ L@(vlow nm ev k ok σL fi) pl (v ∥ₙ (ab ∷ o))
                  ; v-here = (hc , hb , hf , (pe , (_ , gab , vinr vb _) , po) , sz) ; v-kr = kr ; v-run = ru } hfc@(_ , (hfb , _)) inj hfr fok) d =

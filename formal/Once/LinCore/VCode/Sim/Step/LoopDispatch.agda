@@ -109,8 +109,8 @@ module SD {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   land-disp₁ inv (base record { v-pt = vp-low ρ (vlow _ _ (mK _ _) _ _ _) } _ _ _ _) d = ⊥-elim (d (low isK))
   -- (B3) a while's round's case: its test
   land-disp₁ inv bb@(base record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) _ _ _) } _ _ _ _) d = owed-while-test₁ inv bb tt
-  land-disp₁ inv bb@(base record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _) _ _ _) } _ _ _ _) d = owed-while-test₁ inv bb tt
-  land-disp₁ inv (base record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) () _ _) } _ _ _ _) d
+  land-disp₁ inv bb@(base record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _ _) _ _ _) } _ _ _ _) d = owed-while-test₁ inv bb tt
+  land-disp₁ inv (base record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) (() , _) _ _) } _ _ _ _) d
   land-disp₁ {A = A} {B} {c₁ = c₁} {c₂} {r} {es} {a} {os} {n} {σ} {k₀ = k₀} inv
     (base record { v-θ = θ ; v-pt = vp-disp {F} ρ L@(vlow nm ev k ok σL fi) pl (v ∥ₙ (ab ∷ o))
                  ; v-here = (hc , hb , hf , (pe , (_ , gab , vinl va _) , po) , sz) ; v-kr = kr ; v-run = ru } (hf₁ , _) inj hfr fok) d =

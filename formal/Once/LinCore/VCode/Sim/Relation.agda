@@ -123,7 +123,7 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   mainF = proj₂ mainQ
 
   mainL : VLow mainF (compᴵ ds f {[]} {[]} end)
-  mainL = vlow _ (start-in {[]} {[]} tt) mainM refl st₀ fin-root
+  mainL = vlow _ (start-in {[]} {[]} tt) mainM (refl , tt) st₀ fin-root
 
   -- a block's root: its final state, its point, its function's blocks those
   record BlkRoot {σ} (j : ℕ) (κ : Key σ) (ev : CIn (blockᴵ κ)) : Set where
@@ -136,11 +136,11 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   blkRoot : ∀ {σ} (j : ℕ) (κ : Key σ) (ev : CIn (blockᴵ κ)) → BlkRoot j κ ev
   blkRoot {bsig nothing A B} j κ ev =
     let r = freshN (wsz A) st₀ ; q = lowC ([] ∥ₙ (proj₁ r ∷ [])) (blockᴵ κ) ev retK (proj₂ r)
-    in record { F = proj₂ q ; L = vlow _ ev retM refl (proj₂ r) fin-root ; blks = refl ; entry = refl }
+    in record { F = proj₂ q ; L = vlow _ ev retM (refl , tt) (proj₂ r) fin-root ; blks = refl ; entry = refl }
   blkRoot {bsig (just E) A B} j κ ev =
     let r = freshN (wsz E) st₀ ; s = freshN (wsz A) (proj₂ r)
         q = lowC ((proj₁ r ∷ []) ∥ₙ (proj₁ s ∷ [])) (blockᴵ κ) ev retK (proj₂ s)
-    in record { F = proj₂ q ; L = vlow _ ev retM refl (proj₂ s) fin-root ; blks = refl ; entry = refl }
+    in record { F = proj₂ q ; L = vlow _ ev retM (refl , tt) (proj₂ s) fin-root ; blks = refl ; entry = refl }
 
   blkF : ∀ {σ} {κ : Key σ} → (σ , κ) ∈ allK U → St
   blkF {κ = κ} p = BlkRoot.F (blkRoot (idx p) κ (blocks-in p))
@@ -245,7 +245,7 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               (L : VLow F (loop {cnt = cnt} b ⨾ k′)) : Mode (E ∷ Es ∣ (B ⊕t A) ∷ S) → Set where
     wm-t₁  : WhileM L (mT₁ (exitK F L) (exitK-g F L) b (bodyEv F L) (VLow.nm L))
     wm-arm : ∀ {l₁ l₂} → ArmBlocks L l₁ l₂ → WhileM L (mArm l₁ l₂ (exitK F L) (exitK-g F L) b (bodyEv F L) (VLow.nm L))
-    wm-t₂  : ∀ {l₁ l₂} → ArmBlocks L l₁ l₂ → WhileM L (mT₂ l₁ l₂)
+    wm-t₂  : ∀ {l₁ l₂} → ArmBlocks L l₁ l₂ → WhileM L (mT₂ l₁ l₂ b)
 
   data KR (rd : Rd) : Σ St Root → ∀ {U′} → Mode U′ → Ret U′ T₀ → List Susp → Set where
     kr-main : KR rd (mainF , r-main) mainM []ʳ []

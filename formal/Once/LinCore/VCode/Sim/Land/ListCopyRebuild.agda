@@ -109,7 +109,7 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open In U using (CIn)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
   open At U ncty using (VLow; vlow; module VLow; codeOf)
-  open Md U ncty using (Mode; lowM; lowM-g; okM)
+  open Md U ncty using (Mode; lowM; lowM-g; OkM)
 
 
   open Rel {FS} U wordOf using (W; At; cellPtr)
@@ -215,7 +215,7 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           → ios t₀ ≡ [] → ios mt ≡ [] → isLoop stI ≡ 0 → loops path ≡ 0
           → (∀ {h′} → InvH (vw t es′ ∥ v ∷ˢ os) r nv h′ → ∀ i → h′ i ≤ play tr h i)
           → (ρ : Root F)
-          → (na : Nm) (en : All (λ _ → Nm) Es) (o : Nm) (ns₀ : All (λ _ → Nm) S) (ec : CIn k) (K : Mode U′) (ok : okM K k ≡ true)
+          → (na : Nm) (en : All (λ _ → Nm) Es) (o : Nm) (ns₀ : All (λ _ → Nm) S) (ec : CIn k) (K : Mode U′) (ok : OkM K k)
           → (cL x : ℕ) (σX : St) (finX : Fin σX (proj₂ (lowM ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) k ec K σX)) F)
           → cL ≤ St.fresh σX → x < St.fresh σX
           → VState.blocks σ ≡ St.blks F → VState.frame σ ≡ fr (rootFun ρ)
@@ -300,7 +300,7 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   rebuild : ∀ {G Es S U′} {l : LoopL (Kone ⊕f G)} {k : Codeᴵ (μt (Kone ⊕f G) ∷ Es ∣ μt (Kone ⊕f G) ∷ S) U′} {r : Ret U′ T₀}
               {t : MV (μt (Kone ⊕f G))} {es′ : Slots Es} {os : Stk S} {n h} {σ : VState} {F} {θ} {k₀}
           → (q : copyPick (Kone ⊕f G) ≡ just l) (ρ : Root F)
-          → (na : Nm) (en : All (λ _ → Nm) Es) (o : Nm) (ns₀ : All (λ _ → Nm) S) (ec : CIn k) (K : Mode U′) (ok : okM K k ≡ true)
+          → (na : Nm) (en : All (λ _ → Nm) Es) (o : Nm) (ns₀ : All (λ _ → Nm) S) (ec : CIn k) (K : Mode U′) (ok : OkM K k)
           → (cL x : ℕ) (σX : St) (finX : Fin σX (proj₂ (lowM ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) k ec K σX)) F)
           → cL ≤ St.fresh σX → x < St.fresh σX
           → VState.blocks σ ≡ St.blks F → VState.frame σ ≡ fr (rootFun ρ)

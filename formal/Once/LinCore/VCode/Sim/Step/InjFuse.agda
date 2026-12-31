@@ -126,7 +126,7 @@ module IF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   IsA : ∀ {T} → Mode T → Set
   IsA (mK _ _)              = ⊥
   IsA (mT₁ _ _ _ _ _)       = ⊥
-  IsA (mT₂ _ _)             = ⊥
+  IsA (mT₂ _ _ _)             = ⊥
   IsA (mArm _ _ _ _ _ _ _)  = ⊤
 
   InA : ∀ {sh T} {c : Codeᴵ sh T} → VPnt c → Set
@@ -155,7 +155,7 @@ module IF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     bsplitT (unfused (injV (prim ds′ g) k)) cont (λ uf → fuseK (injV (prim ds′ g) k) uf R inv b isK)
   -- a while's round: every instruction lowered as itself
   land-fuse R inv b@(base record { v-pt = vp-low ρ (vlow nm (ei , ec) (mT₁ _ _ _ _ _) ok σL fi) } _ _ _ _) cont = cont refl
-  land-fuse R inv b@(base record { v-pt = vp-low ρ (vlow nm (ei , ec) (mT₂ _ _) ok σL fi) } _ _ _ _) cont = cont refl
+  land-fuse R inv b@(base record { v-pt = vp-low ρ (vlow nm (ei , ec) (mT₂ _ _ _) ok σL fi) } _ _ _ _) cont = cont refl
   -- an arm of a while's round: (B3) its last injection (then only pops: the exit or the next round), or its roll
   land-fuse {ds′ = ds′} {g = g} {k = k} R inv b@(base record { v-pt = vp-low ρ (vlow nm (ei , ec) (mArm _ _ _ _ _ _ _) ok σL fi) } _ _ _ _) cont =
     bsplitT (armPlain (prim ds′ g) k (finS (prim ds′ g))) cont (owed-arm-inj R inv b tt)

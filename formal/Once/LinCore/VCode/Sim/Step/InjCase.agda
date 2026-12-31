@@ -78,7 +78,7 @@ module IC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  h₁ inj hfr fok)
            refl (log-mute _ mt) ≤-refl (tr-0 {σ})
     injL-core R _ (base record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) _ _ _) } _ _ _ _) ()
-    injL-core R _ (base record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _) _ _ _) } _ _ _ _) ()
+    injL-core R _ (base record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _ _) _ _ _) } _ _ _ _) ()
     injL-core R _ (base record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) _ _ _) } _ _ _ _) ()
 
     injR-core : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {c₁ : Codeᴵ (Es ∣ A ∷ S) U′} {c₂ : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
@@ -94,7 +94,7 @@ module IC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  h₂ inj hfr fok)
            refl (log-mute _ mt) ≤-refl (tr-0 {σ})
     injR-core R _ (base record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) _ _ _) } _ _ _ _) ()
-    injR-core R _ (base record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _) _ _ _) } _ _ _ _) ()
+    injR-core R _ (base record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _ _) _ _ _) } _ _ _ _) ()
     injR-core R _ (base record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) _ _ _) } _ _ _ _) ()
 
   -- ★ `inl` then a case: the machine still, the image's case on the path to the first arm

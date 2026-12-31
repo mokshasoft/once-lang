@@ -132,7 +132,7 @@ module IR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         EQ = trans (cong (stepS Pv) (cong (λ cd → record σ { code = cd }) hc))
                    (tag-step (VState.frame σ) (VState.blocks σ) k′ (VState.stack σ) cz nullTag e m ru)
     rollN-core R _ inv (base record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) _ _ _) } _ _ _ _) ()
-    rollN-core R _ inv (base record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _) _ _ _) } _ _ _ _) ()
+    rollN-core R _ inv (base record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _ _) _ _ _) } _ _ _ _) ()
     rollN-core R _ inv (base record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) _ _ _) } _ _ _ _) ()
 
   -- ★ `inl` then a roll at a null-nil layout: the null node
@@ -228,7 +228,7 @@ module IR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                    (alloc-step (VState.frame σ) (VState.blocks σ) (seqI (stN cz 0 nc) k′) (VState.stack σ) cz K e m ru)
         EQ = trans (cong (stepsS Pv (length nc)) E₁) (ConsOut.run CO)
     rollC-core R _ inv (base record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) _ _ _) } _ _ _ _) ()
-    rollC-core R _ inv (base record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _) _ _ _) } _ _ _ _) ()
+    rollC-core R _ inv (base record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _ _) _ _ _) } _ _ _ _) ()
     rollC-core R _ inv (base record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) _ _ _) } _ _ _ _) ()
 
   -- ★ `inr` then a roll at a null-nil layout: a cell of the payload's words

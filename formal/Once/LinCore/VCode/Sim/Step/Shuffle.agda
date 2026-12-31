@@ -62,7 +62,7 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   SiteOnV : ∀ {Es A B S U′} {k : Codeᴵ (Es ∣ A ∷ B ∷ S) U′} {r : Ret U′ T₀} {m n σ} → VRelated (unpair ⨾ k) r m n σ → Set
   SiteOnV {k = k} record { v-pt = vp-low ρ (vlow _ (_ , ec) (mK _ _) _ _ _) } = siteOn? k ec ≡ true
   SiteOnV record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) _ _ _) }      = ⊥
-  SiteOnV record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _) _ _ _) }            = ⊥
+  SiteOnV record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _ _) _ _ _) }            = ⊥
   SiteOnV record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) _ _ _) } = ⊥
 
   not-f : ∀ b → not b ≡ false → b ≡ true
@@ -77,7 +77,7 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           → PlainV V ≡ false → SiteOnV V
   site-on {k = k} record { v-pt = vp-low ρ (vlow _ (_ , ec) (mK _ _) _ _ _) } e = not-f (siteOn? k ec) e
   site-on record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) _ _ _) } ()
-  site-on record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _) _ _ _) } ()
+  site-on record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _ _) _ _ _) } ()
   site-on record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) _ _ _) } ()
 
   data SiteAt : ∀ {sh sh′ U′} {i : Insᴵ sh sh′} {k : Codeᴵ sh′ U′} {r : Ret U′ T₀} {m m′ n t σ} → Shuffle i m m′ t

@@ -68,7 +68,7 @@ module TO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open In U using (CIn)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
   open At U ncty using (VLow; vlow; module VLow; Next; module Next; nextAt; codeOf; JoinAt; module JoinAt; outNull; outK; outZ; bjJ; plainAt; plainCode; plainFin; plainOk)
-  open Md U ncty using (Mode; okM)
+  open Md U ncty using (Mode; OkM)
   open Lowering U ncty using (seqI; muOut)
   open Rel {FS} U wordOf using (W; At; cellPtr)
   open VRelW {FS} U wordOf using (VV; vv-len; place; vmuC; vnil; vcons)
@@ -158,7 +158,7 @@ module TO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   tr-out-nil : ∀ {G Es S U′} {c : Codeᴵ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ∷ μt (Kone ⊕f G) ∷ Es ∣ S) U′} {r : Ret U′ T₀}
                  {es : Slots (μt (Kone ⊕f G) ∷ Es)} {os : Stk S} {n} {σ : VState} {θ} {F} (ρ : Root F)
-                 (nn : Nm) (nv : All (λ _ → Nm) Es) (no : All (λ _ → Nm) S) (ec : CIn c) (kk : Mode U′) (ok : okM kk c ≡ true) (σL : St)
+                 (nn : Nm) (nv : All (λ _ → Nm) Es) (no : All (λ _ → Nm) S) (ec : CIn c) (kk : Mode U′) (ok : OkM kk c) (σL : St)
              → let w = wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) ; nm = (nn ∷ nv) ∥ₙ no in
                (fi : Fin σL (proj₂ (muOut lay-null w false (hd nn) (outK F nm c ec kk) σL)) F)
              → (hc : VState.code σ ≡ proj₁ (muOut lay-null w false (hd nn) (outK F nm c ec kk) σL))
@@ -196,7 +196,7 @@ module TO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   tr-out-cons : ∀ {G Es S U′} {c : Codeᴵ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ∷ μt (Kone ⊕f G) ∷ Es ∣ S) U′} {r : Ret U′ T₀}
                   {es : Slots (μt (Kone ⊕f G) ∷ Es)} {os : Stk S} {n} {σ : VState} {θ} {F} (ρ : Root F)
-                  (nn : Nm) (nv : All (λ _ → Nm) Es) (no : All (λ _ → Nm) S) (ec : CIn c) (kk : Mode U′) (ok : okM kk c ≡ true) (σL : St)
+                  (nn : Nm) (nv : All (λ _ → Nm) Es) (no : All (λ _ → Nm) S) (ec : CIn c) (kk : Mode U′) (ok : OkM kk c) (σL : St)
                   {i} {pl : MV (LF∙ G (μt (Kone ⊕f G)))} {wp}
               → let w = wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) ; nm = (nn ∷ nv) ∥ₙ no in
                 (fi : Fin σL (proj₂ (muOut lay-null w false (hd nn) (outK F nm c ec kk) σL)) F)
@@ -242,7 +242,7 @@ module TO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- ★ the node's words decide the side, as `out-any`
   tr-out-any : ∀ {F₁ Es S U′} {c : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U′} {r : Ret U′ T₀}
                  {es : Slots (μt F₁ ∷ Es)} {os : Stk S} {n} {σ : VState} {θ} {F} (ρ : Root F)
-                 (nn : Nm) (nv : All (λ _ → Nm) Es) (no : All (λ _ → Nm) S) (ec : CIn c) (kk : Mode U′) (ok : okM kk c ≡ true) (σL : St)
+                 (nn : Nm) (nv : All (λ _ → Nm) Es) (no : All (λ _ → Nm) S) (ec : CIn c) (kk : Mode U′) (ok : OkM kk c) (σL : St)
                  {i v ws}
              → (ln : muLay F₁ ≡ lay-null)
              → let w = wsz (LF∙ F₁ (μt F₁)) ; nm = (nn ∷ nv) ∥ₙ no in

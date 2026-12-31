@@ -76,7 +76,7 @@ module LL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
     using (VRelated; T₀; vp-low; Root; rootFun; KR; FrameOK; rdOf; Ctr)
   open At U ncty using (VLow; vlow)
-  open Md U ncty using (Mode; lowM; lowM-g; okM)
+  open Md U ncty using (Mode; lowM; lowM-g; OkM)
   open Lowering U ncty using (copyL; nth; withTop; topE)
   open G U ncty using (KGN)
   open Rel {FS} U wordOf using (W; At; cellLoc; cellPtr)
@@ -124,7 +124,7 @@ module LL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     goNil : ∀ {Es S U′} {l : LoopL (Kone ⊕f G)} {k : Codeᴵ (μt (Kone ⊕f G) ∷ Es ∣ μt (Kone ⊕f G) ∷ S) U′} {r : Ret U′ T₀}
            {i : Id} {es′ : Slots Es} {os : Stk S} {n h} {σ : VState} {k₀} {Fs : St} {θ : Id → ℕ}
        → (q : copyPick (Kone ⊕f G) ≡ just l) (ρ : Root Fs)
-       → (na : Nm) (en : All (λ _ → Nm) Es) (o : Nm) (ns₀ : All (λ _ → Nm) S) (ec : CIn k) (K : Mode U′) (ok : okM K k ≡ true) (σL : St)
+       → (na : Nm) (en : All (λ _ → Nm) Es) (o : Nm) (ns₀ : All (λ _ → Nm) S) (ec : CIn k) (K : Mode U′) (ok : OkM K k) (σL : St)
        → Fin σL (proj₂ (copyL lay-null (hd na) w (λ rs σ′ → lowM (withTop {A = One} ((na ∷ en) ∥ₙ (o ∷ ns₀)) rs) k ec K σ′) σL)) Fs
        → VState.code σ ≡ proj₁ (copyL lay-null (hd na) w (λ rs σ′ → lowM (withTop {A = One} ((na ∷ en) ∥ₙ (o ∷ ns₀)) rs) k ec K σ′) σL)
        → VState.blocks σ ≡ St.blks Fs → VState.frame σ ≡ fr (rootFun ρ)
