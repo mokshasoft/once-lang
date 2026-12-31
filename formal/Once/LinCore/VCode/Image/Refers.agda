@@ -626,9 +626,9 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
 
   movesT-ok : ∀ {sh} (nC : Nms sh) t as (nA : Nms sh) σ → (∀ n σ′ → Gs σ′ → Ok (t n σ′)) → Gs σ → Ok (movesT nC t as nA σ)
   movesT-ok nC t as nA σ tok g =
-    let mv = Data.List.filterᵇ (λ p → Data.Bool.not (proj₁ p ≡ᵇ proj₂ p)) (Data.List.zip (flatN nC) as)
-    in ite-ok (any (λ p → any (λ q → proj₁ q ≡ᵇ proj₂ p) mv) mv) (tok nA σ g)
-         (pre-ok (Data.List.map (λ p → vmov (proj₁ p) (proj₂ p)) mv) (t nC σ) (vmovs-ok mv) (tok nC σ g))
+    let mv = Once.LinCore.VCode.Compile.While.moved fmt bw (flatN nC) as
+    in ite-ok (Once.LinCore.VCode.Compile.While.nextOK fmt bw (St.fresh σ) (flatN nC) as)
+         (pre-ok (Data.List.map (λ p → vmov (proj₁ p) (proj₂ p)) mv) (t nC σ) (vmovs-ok mv) (tok nC σ g)) (tok nA σ g)
 
   ----------------------------------------------------------------------
   -- ★★ THE MUTUAL INDUCTION

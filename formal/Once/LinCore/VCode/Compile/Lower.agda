@@ -860,14 +860,13 @@ module Lowering (U : Univ)
   armNames c = armNamesV (Once.LinCore.VCode.Compile.While.armV fmt bw c)
 
   -- the next state moved to the loop's own names `nC`, then the test `t` there (its branch then passes the arms'
-  -- blocks their own names: no moves on the back edge); a move that would overwrite a name still to be read: the
-  -- test at the next state's names
+  -- blocks their own names: no moves on the back edge); moves that are no parallel move (`While.nextOK`: a name moved
+  -- to twice, or one still to be read): the test at the next state's names
   movesT : ∀ {sh} → Nms sh → (Nms sh → St → VCode ℕ × St) → Nm → Nms sh → St → VCode ℕ × St
   movesT nC t as nA σ′ =
-    let cs = flatN nC ; mv = Data.List.filterᵇ (λ p → Data.Bool.not (proj₁ p ≡ᵇ proj₂ p)) (Data.List.zip cs as)
-        clash = any (λ p → any (λ q → proj₁ q ≡ᵇ proj₂ p) mv) mv
-    in if clash then t nA σ′
-       else pre (Data.List.map (λ p → vmov (proj₁ p) (proj₂ p)) mv) (t nC σ′)
+    if Once.LinCore.VCode.Compile.While.nextOK fmt bw (St.fresh σ′) (flatN nC) as
+    then pre (Data.List.map (λ p → vmov (proj₁ p) (proj₂ p)) (Once.LinCore.VCode.Compile.While.moved fmt bw (flatN nC) as)) (t nC σ′)
+    else t nA σ′
 
   dispK : ∀ {E Es A B S} → ℕ → ℕ → Kont (E ∷ Es ∣ (B ⊕t A) ∷ S)
   dispK {A = A} {B = B} h x nT σ′ =

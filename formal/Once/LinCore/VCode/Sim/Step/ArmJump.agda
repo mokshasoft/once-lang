@@ -17,7 +17,8 @@ open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.List.Properties using (length-++)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All as All
-open import Data.List.Relation.Unary.All.Properties using (++⁺)
+open import Data.List.Relation.Unary.All.Properties using (++⁺; ++⁻ˡ; ++⁻ʳ)
+open import Data.Unit.Base using (tt)
 open import Data.Maybe.Base using (just; nothing; maybe′)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Nullary using (¬_)
@@ -39,7 +40,7 @@ open import Once.LinCore.Image.Universe fmt bw using (module ProgramW; univ)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Step)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (Nm; Nms; _∥ₙ_; St; module St; freshV; freshN; module Lowering)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN)
-open import Once.LinCore.VCode.Compile.While fmt bw using (uniqN; ArmV; armV; around; aout; ano)
+open import Once.LinCore.VCode.Compile.While fmt bw using (uniqN; belowB; ArmV; armV; around; aout; ano)
 open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ)
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Names
@@ -137,22 +138,42 @@ module AJ {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         (ea , eb) = split-eq a a′ la (trans (sym eab) eab′)
     in trans ga′ (trans (cong just (sym ea)) (sym ga)) , sameA-split ns gs lns lgs gb (trans gb′ (cong just (sym eb)))
 
-  -- ★ a configuration moved onto distinct, sized names
-  cfg-move : ∀ {rd e sh} (src dst : Nms sh) (m : Cfg sh) {ws} → SizedN src → SizedN dst → uniqN (flatN dst) ≡ true
-           → gets e (flatN src) ≡ just ws → CfgN rd e src m → CfgN rd (sets e (flatN dst) ws) dst m
-  cfg-move {e = e} (se ∥ₙ so) (dE ∥ₙ dO) (es ∥ os) {ws} (sse , sso) (sde , sdo) u g (pe , po) =
-    let ln : length (catA dE ++ catA dO) ≡ length ws
-        ln = trans (length-++ (catA dE)) (trans (cong₂ _+_ (catA-len sde sse) (catA-len sdo sso))
-                   (trans (sym (length-++ (catA se))) (sym (gets-len e (catA se ++ catA so) g))))
-        E′ = sets e (catA dE ++ catA dO) ws
-        G′ = gets-sets-uniq e (catA dE ++ catA dO) ws u ln
-        (a , b , eab , ga , gb) = gets-++⁻ e (catA se) (catA so) g
+  -- two sized namings of one shape have as many names
+  flat-len : ∀ {sh} (a b : Nms sh) → SizedN a → SizedN b → length (flatN a) ≡ length (flatN b)
+  flat-len (ea ∥ₙ oa) (eb ∥ₙ ob) (sea , soa) (seb , sob) =
+    trans (length-++ (catA ea)) (trans (cong₂ _+_ (catA-len sea seb) (catA-len soa sob)) (sym (length-++ (catA eb))))
+
+  -- ★ a configuration at other sized names reading the same words
+  cfg-same : ∀ {rd e e′ sh} (src dst : Nms sh) (m : Cfg sh) {ws} → SizedN src → SizedN dst
+           → gets e (flatN src) ≡ just ws → gets e′ (flatN dst) ≡ just ws → CfgN rd e src m → CfgN rd e′ dst m
+  cfg-same {e = e} {E′} (se ∥ₙ so) (dE ∥ₙ dO) (es ∥ os) (sse , sso) (sde , sdo) g G′ (pe , po) =
+    let (a , b , eab , ga , gb) = gets-++⁻ e (catA se) (catA so) g
         (a′ , b′ , eab′ , ga′ , gb′) = gets-++⁻ E′ (catA dE) (catA dO) G′
         la : length a ≡ length a′
         la = trans (gets-len e (catA se) ga) (trans (catA-len sse sde) (sym (gets-len E′ (catA dE) ga′)))
         (ea , eb) = split-eq a a′ la (trans (sym eab) eab′)
     in envN-same se dE es (sameA-split se dE sse sde ga (trans ga′ (cong just (sym ea)))) pe
      , stkN-same so dO os (sameA-split so dO sso sdo gb (trans gb′ (cong just (sym eb)))) po
+
+  -- ★ a configuration moved onto distinct, sized names
+  cfg-move : ∀ {rd e sh} (src dst : Nms sh) (m : Cfg sh) {ws} → SizedN src → SizedN dst → uniqN (flatN dst) ≡ true
+           → gets e (flatN src) ≡ just ws → CfgN rd e src m → CfgN rd (sets e (flatN dst) ws) dst m
+  cfg-move {e = e} src dst m {ws} ss sd u g c =
+    cfg-same src dst m ss sd g
+      (gets-sets-uniq e (flatN dst) ws u (trans (flat-len dst src sd ss) (sym (gets-len e (flatN src) g)))) c
+
+  -- names below a counter, by component (`While.belowB`, decided on the names)
+  belowB-all : ∀ c ns → belowB c ns ≡ true → All (_< c) ns
+  belowB-all c []       _ = []
+  belowB-all c (n ∷ ns) e =
+    Data.Nat.Properties.<ᵇ⇒< n c (subst Data.Bool.Base.T (sym (∧-l (n Data.Nat.<ᵇ c) e)) tt) ∷ belowB-all c ns (∧-r (n Data.Nat.<ᵇ c) e)
+
+  catA-below : ∀ {c} {xs : List LTy} (ns : All (λ _ → Nm) xs) → All (_< c) (catA ns) → BelowA c ns
+  catA-below []       _ = tt
+  catA-below (n ∷ ns) b = ++⁻ˡ n b , catA-below ns (++⁻ʳ n b)
+
+  flat-below : ∀ {c sh} (nm : Nms sh) → All (_< c) (flatN nm) → BelowN c nm
+  flat-below (en ∥ₙ on) b = catA-below en (++⁻ˡ (catA en) b) , catA-below on (++⁻ʳ (catA en) b)
 
   -- ★ fresh names are distinct
   freshV-uniq : ∀ n c → uniqN (proj₁ (freshV n c)) ≡ true

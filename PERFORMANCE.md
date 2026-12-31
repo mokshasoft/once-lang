@@ -98,6 +98,12 @@ The patterns and their fixes:
     after a new `open … (args)`, read those arguments' implicits first. Typing the `where` bindings
     (`O : COut …`) turns the hang into an `UnsolvedMetaVariables` error that names the line. (FnRunFlat: hang
     over 300 s, then 118 s under load.)
+    The same in a TERM whose parts do not say their type: `popE q en ∥ₙ (na ∷ on)`, names under a top of type `A`,
+    where a name (`Nm`) says nothing of `A`. One meta for `A` in a lemma's statement and in a `let`, and the landing
+    built on it ran out of 2.7 GB; with `A` said by a small typed function (`Step.ArmPops.popT A q en na on`) 51 s and
+    2.1 GB. How it was found: `head -N` of the module as a probe, cut before the slow definition, ends in
+    `UnsolvedMetaVariables`. (A probe needs a clean cut: an empty `private` block stops at scope checking, so its time
+    says nothing. Read the probe's log, not its time.)
 
 Write new code in these forms from the start. A new module of a known kind (a call, a loop, a land) starts from
 the shape of an existing fast one (`CallFresh`, `FnMap`, `CopyRunAt`, …), not from a blank page.

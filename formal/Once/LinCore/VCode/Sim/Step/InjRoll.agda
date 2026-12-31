@@ -24,7 +24,8 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
-open import Data.Unit.Base using (tt)
+open import Data.Unit.Base using (⊤; tt)
+open import Data.Empty using (⊥)
 
 module Once.LinCore.VCode.Sim.Step.InjRoll
   (fmt : TargetNum) (ans : FFIAnswers)
@@ -44,6 +45,7 @@ open import Once.LinCore.VCode.Sim.Base.Relation fmt ans bw using (Mute; mute-ni
 open import Once.LinCore.VCode.Syntax fmt using (VFun; vtag; valloc; _⨾_; module Machine; module Step)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
 open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw using (Fin; fin; module Fin; freshN-≤)
+open import Once.LinCore.VCode.Compile.While fmt bw using (fin-o; pvn; armV)
 open import Once.LinCore.VCode.Lowering.PointLowering fmt bw using (module At; module Md)
 open import Once.LinCore.Image.Universe fmt bw using (module ProgramW; univ)
 import Once.LinCore.Words
@@ -65,12 +67,12 @@ module IR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (Pv : List (VFun ℕ)) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
-  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; vp-low; moved; FrameOK; InK)
+  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; VPnt; vp-low; vp-disp; vp-halt; moved; FrameOK)
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module BaseR; module L)
   open L Pv using (Land; land)
   open At U ncty using (vlow)
-  open Md U ncty using (mK; mT₁; mT₂; mArm; isK; if-true)
-  open Lowering U ncty using (lowC; seqI)
+  open Md U ncty using (Mode; mK; mT₁; mT₂; mArm; lowM; OkM; armTail; outOK; roundPOK; if-true)
+  open Lowering U ncty using (lowI; rollAt; rollV; hdA; tlA; seqI)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (set; Mem; module Mem)
   open Once.LinCore.Words fmt ans bw using (module Rel)
   open Rel {FS} U wordOf using (cellPtr)
@@ -85,6 +87,57 @@ module IR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (tr-1; tr-step; res-code; Tr)
   open Once.LinCore.VCode.Trace.Straight.TS fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (tr-smp; all-stN; len-stN)
 
+  -- a walk that rolls an injection into a node: the function's, an arm's (a while's test holds no injection's roll)
+  IsR : ∀ {T} → Mode T → Set
+  IsR (mK _ _)             = ⊤
+  IsR (mT₁ _ _ _ _ _)      = ⊥
+  IsR (mT₂ _ _ _)          = ⊥
+  IsR (mArm _ _ _ _ _ _ _) = ⊤
+
+  InR : ∀ {sh T} {c : Codeᴵ sh T} → VPnt c → Set
+  InR (vp-low ρ L)       = IsR (At.VLow.m L)
+  InR (vp-disp ρ L pl nT) = ⊥
+  InR vp-halt            = ⊥
+
+  -- its code: the node the injection picks (`Lower.rollAt`), then the rest in the same walk; and the rest's place
+  module _ {Δ Δ′} {ds′ : Defs Δ} {ds″ : Defs Δ′} {Es S U′ A B C} {t : LTm Δ′ (A ⊕t B) C} {c : Codeᴵ (Es ∣ C ∷ S) U′} where
+    roll-eqL : ∀ (m : Mode U′) → IsR m → ∀ nm ei et ec σ
+             → lowM nm (prim ds′ (linl {A = A} {B = B}) ⨾ prim ds″ t ⨾ c) (ei , (et , ec)) m σ
+               ≡ rollAt t (rollV t) Data.Bool.false (hdA (Nms.opdN nm)) (λ r σ′ → lowM (Nms.envN nm ∥ₙ (r ∷ tlA (Nms.opdN nm))) c ec m σ′)
+                   (lowI nm (prim ds′ (linl {A = A} {B = B})) ei (λ nm′ σ″ → lowM nm′ (prim ds″ t ⨾ c) (et , ec) m σ″)) σ
+    roll-eqL (mK _ _)             _ nm ei et ec σ = refl
+    roll-eqL (mArm _ _ _ _ _ _ _) _ nm ei et ec σ = refl
+    roll-eqL (mT₁ _ _ _ _ _) ()
+    roll-eqL (mT₂ _ _ _) ()
+
+    roll-eqR : ∀ (m : Mode U′) → IsR m → ∀ nm ei et ec σ
+             → lowM nm (prim ds′ (linr {A = A} {B = B}) ⨾ prim ds″ t ⨾ c) (ei , (et , ec)) m σ
+               ≡ rollAt t (rollV t) Data.Bool.true (hdA (Nms.opdN nm)) (λ r σ′ → lowM (Nms.envN nm ∥ₙ (r ∷ tlA (Nms.opdN nm))) c ec m σ′)
+                   (lowI nm (prim ds′ (linr {A = A} {B = B})) ei (λ nm′ σ″ → lowM nm′ (prim ds″ t ⨾ c) (et , ec) m σ″)) σ
+    roll-eqR (mK _ _)             _ nm ei et ec σ = refl
+    roll-eqR (mArm _ _ _ _ _ _ _) _ nm ei et ec σ = refl
+    roll-eqR (mT₁ _ _ _ _ _) ()
+    roll-eqR (mT₂ _ _ _) ()
+
+  module _ {Δ Δ′} {ds′ : Defs Δ} {ds″ : Defs Δ′} {G Es S U′} {c : Codeᴵ (Es ∣ μt (Kone ⊕f G) ∷ S) U′} where
+    private
+      B = LF∙ G (μt (Kone ⊕f G))
+      rl = prim ds″ (lIn {F = Kone ⊕f G}) ⨾ c
+
+    roll-okL : ∀ (m : Mode U′) → IsR m → OkM m (prim ds′ (linl {A = One} {B = B}) ⨾ rl) → OkM m c
+    roll-okL (mK _ _)             _ o = refl , tt
+    roll-okL (mArm _ _ _ _ _ _ _) _ (o , _) =
+      armTail (prim ds″ (lIn {F = Kone ⊕f G})) c fin-o refl (trans (sym (outOK {ds = ds′} rl pvn (armV rl) refl)) o) , tt
+    roll-okL (mT₁ _ _ _ _ _) ()
+    roll-okL (mT₂ _ _ _) ()
+
+    roll-okR : ∀ (m : Mode U′) → IsR m → OkM m (prim ds′ (linr {A = One} {B = B}) ⨾ rl) → OkM m c
+    roll-okR (mK _ _)             _ o = refl , tt
+    roll-okR (mArm _ _ _ _ _ _ _) _ (o , _) =
+      armTail (prim ds″ (lIn {F = Kone ⊕f G})) c fin-o refl (trans (sym (roundPOK {ds = ds′} rl pvn (armV rl) refl)) o) , tt
+    roll-okR (mT₁ _ _ _ _ _) ()
+    roll-okR (mT₂ _ _ _) ()
+
   private
     log-mute : ∀ (lg : List Once.IR.Semantics.Event.SigOpEvent) {t} → All Mute t → lg ≡ lg ++ map ioEvent (ios t)
     log-mute lg mt = sym (trans (cong (λ z → lg ++ map ioEvent z) (mute-nio mt)) (++-identityʳ lg))
@@ -95,12 +148,12 @@ module IR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                → (w ≡ minl mone) × (n′ ≡ n) × All Mute t
                → ∀ {h} → InvI (es ∥ mone ∷ˢ os) r n h
                → (b : BaseR (prim ds′ (linl {A = One} {B = LF∙ G (μt (Kone ⊕f G))}) ⨾ prim ds″ (lIn {F = Kone ⊕f G}) ⨾ c) r (es ∥ mone ∷ˢ os) n σ k₀)
-               → InK (VRelated.v-pt (BaseR.rel b))
+               → InR (VRelated.v-pt (BaseR.rel b))
                → Land (StepI.i-prim {k = prim ds″ (lIn {F = Kone ⊕f G}) ⨾ c} {r = r} {es = es} {os = os} R) σ k₀
-    rollN-core {ds″ = ds″} {G} {c = c} {r} {es} {os} {n = n} {t = t} {σ} {k₀} R (refl , refl , mt) {h} inv
-      (base record { v-θ = θ ; v-pt = vp-low {F} ρ (vlow (en ∥ₙ (na ∷ ns₀)) (ei , (et , ec)) (mK kk kg) ok σL fi)
+    rollN-core {ds′ = ds′} {ds″ = ds″} {G} {c = c} {r} {es} {os} {n = n} {t = t} {σ} {k₀} R (refl , refl , mt) {h} inv
+      (base record { v-θ = θ ; v-pt = vp-low {F} ρ (vlow (en ∥ₙ (na ∷ ns₀)) (ei , (et , ec)) m₀ ok σL fi)
                    ; v-here = (hc , hb , hf , (pe , (_ , po)) , (be , (_ , bo))) ; v-kr = kr ; v-run = ru }
-            (_ , (_ , hfc)) inj hfr fok) isK =
+            (_ , (_ , hfc)) inj hfr fok) ir =
       case moved EQ (proj₁ NR) of λ where
         (W′ , θW′) →
           land 1 k₀ (st₂ ⟫ done) refl
@@ -108,7 +161,7 @@ module IR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                   (λ {h′} inv′ → subst (λ θ₀ → Inj θ₀ h′) (sym θW′)
                      (inj-less (proj₂ NR) (λ i → Data.Nat.Properties.≤-reflexive (invH-unique inv′ inv₂ i))))
                   hfr (subst FrameOK (sym EQ) fok))
-               refl (trans (cong logOf EQ) (log-mute _ mt)) (Data.Nat.Properties.m≤n+m k₀ _) (tr-1 (λ _ → res-code σ hc tt))
+               refl (trans (cong logOf EQ) (log-mute _ mt)) (Data.Nat.Properties.m≤n+m k₀ _) (tr-1 (λ _ → res-code σ hc′ tt))
       where
         cL = St.fresh σL
         σ′ = proj₂ (freshN 1 σL)
@@ -124,16 +177,16 @@ module IR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         inv₁ = proj₂ (inv-stepH st₁ (InvI.i-h inv))
         inv₂ = proj₂ (inv-stepH st₂ inv₁)
         inj₁ = inj-keep st₁ (InvI.i-h inv) (mute-na mt) (inj (InvI.i-h inv)) inv₁
-        fiJ : Fin σ′ (proj₂ (lowC (en ∥ₙ (js ∷ ns₀)) c ec kk σ′)) F
-        fiJ = fin (Fin.fin-at fi)
-        NR = nil-rel {G} {c = c} {r} {es} {os} {n} {σ} {θ} {F} ρ en ns₀ ec (mK kk kg) ok cL σ′ fiJ e (λ p → p) (λ p → p)
+        -- the injection rolled, in the point's walk
+        eqN = roll-eqL {ds′ = ds′} m₀ ir (en ∥ₙ (na ∷ ns₀)) ei et ec σL
+        hc′ = trans hc (cong proj₁ eqN)
+        fiJ : Fin σ′ (proj₂ (lowM (en ∥ₙ (js ∷ ns₀)) c ec m₀ σ′)) F
+        fiJ = fin (Fin.fin-at (subst (λ q → Fin σL (proj₂ q) F) eqN fi))
+        NR = nil-rel {G} {c = c} {r} {es} {os} {n} {σ} {θ} {F} ρ en ns₀ ec m₀ (roll-okL {ds′ = ds′} m₀ ir ok) cL σ′ fiJ e (λ p → p) (λ p → p)
                (freshN-≤ 1 σL) (freshV-below 1 cL) hb hf pe po be bo kr ru inv₁ inj₁
-        k′ = proj₁ (lowC (en ∥ₙ (js ∷ ns₀)) c ec kk σ′)
-        EQ = trans (cong (stepS Pv) (cong (λ cd → record σ { code = cd }) hc))
+        k′ = proj₁ (lowM (en ∥ₙ (js ∷ ns₀)) c ec m₀ σ′)
+        EQ = trans (cong (stepS Pv) (cong (λ cd → record σ { code = cd }) hc′))
                    (tag-step (VState.frame σ) (VState.blocks σ) k′ (VState.stack σ) cz nullTag e m ru)
-    rollN-core R _ inv (base record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) _ _ _) } _ _ _ _) ()
-    rollN-core R _ inv (base record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _ _) _ _ _) } _ _ _ _) ()
-    rollN-core R _ inv (base record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) _ _ _) } _ _ _ _) ()
 
   -- ★ `inl` then a roll at a null-nil layout: the null node
   land-rollN : ∀ {Δ Δ′} {ds′ : Defs Δ} {ds″ : Defs Δ′} {G Es S U′} {c : Codeᴵ (Es ∣ μt (Kone ⊕f G) ∷ S) U′} {r : Ret U′ T₀}
@@ -141,7 +194,7 @@ module IR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              → (R : Run ds′ (linl {A = One} {B = LF∙ G (μt (Kone ⊕f G))}) mone mone n (gives w n′) t)
              → InvI (es ∥ mone ∷ˢ os) r n h
              → (b : BaseR (prim ds′ (linl {A = One} {B = LF∙ G (μt (Kone ⊕f G))}) ⨾ prim ds″ (lIn {F = Kone ⊕f G}) ⨾ c) r (es ∥ mone ∷ˢ os) n σ k₀)
-             → InK (VRelated.v-pt (BaseR.rel b))
+             → InR (VRelated.v-pt (BaseR.rel b))
              → Land (StepI.i-prim {k = prim ds″ (lIn {F = Kone ⊕f G}) ⨾ c} {r = r} {es = es} {os = os} R) σ k₀
   land-rollN R inv b k = rollN-core R (inl-inv (prun R)) inv b k
 
@@ -156,12 +209,12 @@ module IR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                → (w ≡ minr pl) × (n′ ≡ n) × All Mute t
                → ∀ {h} → InvI (es ∥ pl ∷ˢ os) r n h
                → (b : BaseR (prim ds′ (linr {A = One} {B = LF∙ G (μt (Kone ⊕f G))}) ⨾ prim ds″ (lIn {F = Kone ⊕f G}) ⨾ c) r (es ∥ pl ∷ˢ os) n σ k₀)
-               → InK (VRelated.v-pt (BaseR.rel b))
+               → InR (VRelated.v-pt (BaseR.rel b))
                → Land (StepI.i-prim {k = prim ds″ (lIn {F = Kone ⊕f G}) ⨾ c} {r = r} {es = es} {os = os} R) σ k₀
     rollC-core {ds′ = ds′} {ds″ = ds″} {G} {c = c} {r} {es} {os} {pl} {n = n} {t = t} {σ} {k₀} R (refl , refl , mt) {h} inv
-      (base record { v-θ = θ ; v-pt = vp-low {F} ρ (vlow (en ∥ₙ (np ∷ ns₀)) (ei , (et , ec)) (mK kk kg) ok σL fi)
+      (base record { v-θ = θ ; v-pt = vp-low {F} ρ (vlow (en ∥ₙ (np ∷ ns₀)) (ei , (et , ec)) m₀ ok σL fi)
                    ; v-here = (hc , hb , hf , (pe , (px , po)) , (be , (bn , bo))) ; v-kr = kr ; v-run = ru }
-            (_ , (_ , hfc)) inj hfr fok) isK =
+            (_ , (_ , hfc)) inj hfr fok) ir =
       case moved EQ (proj₁ (ConsOut.rel CO)) of λ where
         (W′ , θW′) →
           land (Data.Nat.suc (length nc)) k₀ (st₂ ⟫ done) refl
@@ -190,11 +243,11 @@ module IR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         lnp = trans (sym (gets-len e np gnp)) (vv-len vvp)
         bt : (length np Data.Nat.≡ᵇ (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) Data.Nat.∸ 1)) ≡ Data.Bool.true
         bt = subst (λ z → (z Data.Nat.≡ᵇ wsz B) ≡ Data.Bool.true) (sym lnp) (eqb-refl (wsz B))
-        kr′ = λ (r′ : Nm) (σ″ : St) → lowC (en ∥ₙ (r′ ∷ ns₀)) c ec kk σ″
+        kr′ = λ (r′ : Nm) (σ″ : St) → lowM (en ∥ₙ (r′ ∷ ns₀)) c ec m₀ σ″
         is = valloc cz K ∷ stN cz 0 nc
-        eqI = if-true (length np Data.Nat.≡ᵇ (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) Data.Nat.∸ 1))
+        eqI = trans (roll-eqR {ds′ = ds′} m₀ ir (en ∥ₙ (np ∷ ns₀)) ei et ec σL) (if-true (length np Data.Nat.≡ᵇ (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) Data.Nat.∸ 1))
                 {x = pre is (kr′ js σ′)} {y = Lowering.lowI U ncty (en ∥ₙ (np ∷ ns₀)) (prim ds′ (linr {A = One} {B = B})) ei
-                                              (λ nm′ σ″ → lowC nm′ (prim ds″ (lIn {F = Kone ⊕f G}) ⨾ c) (et , ec) kk σ″) σL} bt
+                                              (λ nm′ σ″ → lowM nm′ (prim ds″ (lIn {F = Kone ⊕f G}) ⨾ c) (et , ec) m₀ σ″) σL} bt)
         k′ = proj₁ (kr′ js σ′)
         hc′ : VState.code σ ≡ valloc cz K ⨾ seqI (stN cz 0 nc) k′
         hc′ = trans hc (trans (cong proj₁ eqI) (At.pre-fst U ncty F is (kr′ js σ′)))
@@ -216,7 +269,7 @@ module IR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                (trans (gets-sets-below e cL (cz ∷ []) (_ ∷ []) np bn (Data.Nat.Properties.≤-refl ∷ [])) gnp)
         lnc : length nc ≡ wsz B
         lnc = trans (sym (gets-len _ nc gc)) (trans (len-ord ws) (vv-len vvp))
-        CO = cons-rel {G} {c = c} {r} {es} {os} {n} {σ} {θ} {F} ρ en ns₀ ec (mK kk kg) ok cL σ′ fiJ {pl} {ws} cz nc k′ e
+        CO = cons-rel {G} {c = c} {r} {es} {os} {n} {σ} {θ} {F} ρ en ns₀ ec m₀ (roll-okR {ds′ = ds′} m₀ ir ok) cL σ′ fiJ {pl} {ws} cz nc k′ e
                Data.Nat.Properties.≤-refl gc lnc (λ p → p) (λ p → p)
                (freshN-≤ 1 σL) (freshV-below 1 cL) hb hf pe po be bo kr ru inv₁ inj₁ fok FH₁ vvp
         σ₂ = vstate (VState.frame σ) (VState.blocks σ) (seqI (stN cz 0 nc) k′)
@@ -227,9 +280,6 @@ module IR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         E₁ = trans (cong (stepS Pv) (cong (λ cd → record σ { code = cd }) hc′))
                    (alloc-step (VState.frame σ) (VState.blocks σ) (seqI (stN cz 0 nc) k′) (VState.stack σ) cz K e m ru)
         EQ = trans (cong (stepsS Pv (length nc)) E₁) (ConsOut.run CO)
-    rollC-core R _ inv (base record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) _ _ _) } _ _ _ _) ()
-    rollC-core R _ inv (base record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _ _) _ _ _) } _ _ _ _) ()
-    rollC-core R _ inv (base record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) _ _ _) } _ _ _ _) ()
 
   -- ★ `inr` then a roll at a null-nil layout: a cell of the payload's words
   land-rollC : ∀ {Δ Δ′} {ds′ : Defs Δ} {ds″ : Defs Δ′} {G Es S U′} {c : Codeᴵ (Es ∣ μt (Kone ⊕f G) ∷ S) U′} {r : Ret U′ T₀}
@@ -237,6 +287,6 @@ module IR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              → (R : Run ds′ (linr {A = One} {B = LF∙ G (μt (Kone ⊕f G))}) mone pl n (gives w n′) t)
              → InvI (es ∥ pl ∷ˢ os) r n h
              → (b : BaseR (prim ds′ (linr {A = One} {B = LF∙ G (μt (Kone ⊕f G))}) ⨾ prim ds″ (lIn {F = Kone ⊕f G}) ⨾ c) r (es ∥ pl ∷ˢ os) n σ k₀)
-             → InK (VRelated.v-pt (BaseR.rel b))
+             → InR (VRelated.v-pt (BaseR.rel b))
              → Land (StepI.i-prim {k = prim ds″ (lIn {F = Kone ⊕f G}) ⨾ c} {r = r} {es = es} {os = os} R) σ k₀
   land-rollC R inv b k = rollC-core R (inr-inv (prun R)) inv b k

@@ -445,10 +445,10 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
 
   movesT-g : ∀ {sh} (nC : Nms sh) t as (nA : Nms sh) σ → (∀ n σ′ → Grows σ′ (proj₂ (t n σ′))) → Grows σ (proj₂ (movesT nC t as nA σ))
   movesT-g nC t as nA σ tg =
-    let mv = Data.List.filterᵇ (λ p → Data.Bool.not (proj₁ p Data.Nat.≡ᵇ proj₂ p)) (Data.List.zip (flatN nC) as)
-    in if-g (Data.Bool.ListAction.any (λ p → Data.Bool.ListAction.any (λ q → proj₁ q Data.Nat.≡ᵇ proj₂ p) mv) mv) (t nA σ)
-         (pre (Data.List.map (λ p → vmov (proj₁ p) (proj₂ p)) mv) (t nC σ)) (tg nA σ)
-         (pre-g (Data.List.map (λ p → vmov (proj₁ p) (proj₂ p)) mv) (t nC σ) (tg nC σ))
+    let mv = Once.LinCore.VCode.Compile.While.moved fmt bw (flatN nC) as
+    in if-g (Once.LinCore.VCode.Compile.While.nextOK fmt bw (St.fresh σ) (flatN nC) as)
+         (pre (Data.List.map (λ p → vmov (proj₁ p) (proj₂ p)) mv) (t nC σ)) (t nA σ)
+         (pre-g (Data.List.map (λ p → vmov (proj₁ p) (proj₂ p)) mv) (t nC σ) (tg nC σ)) (tg nA σ)
 
   lowI-g : ∀ {sh sh′} (nm : Nms sh) (i : Insᴵ sh sh′) (ev : IIn i) {k : Kont sh′} → KG k
          → ∀ σ → Grows σ (proj₂ (lowI nm i ev k σ))

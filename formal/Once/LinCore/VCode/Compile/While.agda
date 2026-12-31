@@ -23,6 +23,7 @@ module Once.LinCore.VCode.Compile.While
 
 open import Data.List using (List; []; _∷_)
 open import Data.Product using (_×_; _,_)
+import Data.Product
 open import Data.Bool using (Bool; true; false; _∧_; not)
 import Once.LinCore.VCode.Compile.Alloc
 open import Once.LinCore.VCode.Compile.WordSig fmt using (pureB)
@@ -48,6 +49,30 @@ data Pre : Sh → Sh → Set where
 uniqN : List Data.Nat.ℕ → Bool
 uniqN []       = true
 uniqN (p ∷ ps) = not (Once.LinCore.VCode.Compile.Alloc.memN fmt p ps) ∧ uniqN ps
+
+-- (plan 0.159, ana Part B, B3) none of the names `xs` among `ys`
+disjN : List Data.Nat.ℕ → List Data.Nat.ℕ → Bool
+disjN []       ys = true
+disjN (x ∷ xs) ys = not (Once.LinCore.VCode.Compile.Alloc.memN fmt x ys) ∧ disjN xs ys
+
+-- the pairs that move (a name moved to, from)
+moved : List Data.Nat.ℕ → List Data.Nat.ℕ → List (Data.Nat.ℕ × Data.Nat.ℕ)
+moved ds ss = Data.List.filterᵇ (λ p → not (Data.Product.proj₁ p Data.Nat.≡ᵇ Data.Product.proj₂ p)) (Data.List.zip ds ss)
+
+-- ★ the moves one after another are a parallel move: the names moved to distinct, none a name moved from (a tree's
+-- join, `Arm.Recursion.Moves`; a while's next state, `nextOK`)
+movOK : List Data.Nat.ℕ → List Data.Nat.ℕ → Bool
+movOK ds ss = uniqN (Data.List.map Data.Product.proj₁ (moved ds ss)) ∧ disjN (Data.List.map Data.Product.proj₁ (moved ds ss)) ss
+
+-- the names all below a counter
+belowB : Data.Nat.ℕ → List Data.Nat.ℕ → Bool
+belowB c []       = true
+belowB c (n ∷ ns) = (n Data.Nat.<ᵇ c) ∧ belowB c ns
+
+-- ★ a while's next state may be moved to the loop's names `ds`: a parallel move, and the names below the counter `c`
+-- (they are, the loop's names made before its arms'; decided here, so no arm's point carries it)
+nextOK : Data.Nat.ℕ → List Data.Nat.ℕ → List Data.Nat.ℕ → Bool
+nextOK c ds ss = movOK ds ss ∧ belowB c ds
 
 infixr 5 _▹_
 _▹_ : ∀ {sh sh′ T} → Pre sh sh′ → Codeᴵ sh′ T → Codeᴵ sh T
