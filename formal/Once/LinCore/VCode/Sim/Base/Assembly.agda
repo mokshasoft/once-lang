@@ -70,6 +70,7 @@ import Once.LinCore.VCode.Sim.Land.Reclose
 import Once.LinCore.VCode.Sim.Land.FlatCall
 import Once.LinCore.VCode.Sim.Step.PrimDone
 import Once.LinCore.VCode.Sim.Step.InjFuse
+import Once.LinCore.VCode.Sim.Step.ArmEnd
 import Once.LinCore.VCode.Machine.LoadCell
 open import Once.LinCore.VCode.Sim.PrimDone fmt bw using (PrimDone; primDone?)
 import Once.LinCore.VCode.Sim.Base.Case
@@ -173,6 +174,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Step.Exchange.SX fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-xchg-cell)
   open Once.LinCore.VCode.Sim.Step.PrimDone.SP fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-done; done-test)
   open Once.LinCore.VCode.Sim.Step.InjFuse.IF fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-fuse; InA)
+  open Once.LinCore.VCode.Sim.Step.ArmEnd.AE fmt ans bw {FS} ds f ldConst fr wordOf Pv using (arm-end)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) wordOf ldConst fr Pv using (LitOK)
   open Once.LinCore.VCode.Sim.Base.Case.CB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (Disp; land-case₁; land-case₂; land-ecase₁; land-ecase₂)
   open Once.LinCore.VCode.Sim.Step.LoopEntry.SL fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-loop; land-while; land-reti; land-disp₂)
@@ -365,16 +367,27 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     -- (D739) a prim not landed by VPrimDone: lIn/lOutμ at a null layout (VPrimNull), the rest refuted
     prim-code run inv kin b pc ag fσ pp (no nc) = Once.LinCore.VCode.Sim.PrimNull.PN.prim-code-null fmt ans bw {FS} ds f ldConst fr wordOf Pv run inv b pc nc
 
-    -- (plan 0.159, ana Part B, B3) OWED TO B3: in a while's arm, a prim not lowered as itself — the arm's last
-    -- injection (`inl`: out by the exit, paid; `inr`: the next round's test, owing), or a roll (`Lower.lowArmJ`)
+    -- (plan 0.159, ana Part B, B3) OWED TO B3: in a while's arm, a prim not lowered as itself and not the last `inl`
+    -- with the exit inline (`Step.ArmEnd.arm-end`) — the last `inl` with the exit a jump (paid), the last `inr` (the
+    -- next round's test, owing), or a roll (`Lower.lowArmJ`)
     postulate
-      owed-arm-inj : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es v w os n n′ t}
+      owed-arm-rest : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es v w os n n′ t}
                        (run : Run ds′ g mone v n (gives w n′) t) {h σ k₀}
                    → InvI (es ∥ v ∷ˢ os) r n h → (b : BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀)
                    → InA (VRelated.v-pt (BaseR.rel b))
                    → Md.armPlain (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (prim ds′ g) k
                        (finS (prim ds′ g)) ≡ false
                    → Res (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ (suc k₀)
+
+    -- ★ in a while's arm, a prim not lowered as itself: the last `inl`, the exit inline, paid (`Step.ArmEnd`); else owed
+    owed-arm-inj : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es v w os n n′ t}
+                     (run : Run ds′ g mone v n (gives w n′) t) {h σ k₀}
+                 → InvI (es ∥ v ∷ˢ os) r n h → (b : BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀)
+                 → InA (VRelated.v-pt (BaseR.rel b))
+                 → Md.armPlain (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (prim ds′ g) k
+                     (finS (prim ds′ g)) ≡ false
+                 → Res (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ (suc k₀)
+    owed-arm-inj run inv b ia ap = arm-end run inv b ia ap (toPaid {st = StepI.i-prim run}) (owed-arm-rest run inv b ia ap)
 
     -- (B3) a landing that stays in a while's test
     LandT : ∀ {sh U′} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {sh′ U″} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′}
