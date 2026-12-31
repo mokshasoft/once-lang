@@ -29,6 +29,8 @@ open import Once.LinCore.VCode.Compile.WordSig fmt using (pureB)
 open import Once.SigOp.Info using (effect)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (wordsOnly)
 open import Data.Unit using (⊤; tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
+open import Once.LinCore.Core.TypeEquality fmt using (eqT)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_)
 open import Once.LinCore.Image.Machine fmt bw
@@ -52,14 +54,22 @@ _▹_ : ∀ {sh sh′ T} → Pre sh sh′ → Codeᴵ sh′ T → Codeᴵ sh T
 [] ▹ c      = c
 (i ∷ p) ▹ c = i ⨾ (p ▹ c)
 
--- environment pops (an arm's lifts closed after its injection), at any operand stack
+-- (plan 0.159, ana Part B, B3) a slot of type `E` over `Es` that may be a lent one (`Configurations.ln`, of type the
+-- pair of the slot below's and its loan): only a view's pop is a step (`Image.Run.sh-epop`), so an arm's end pops no
+-- slot of that shape, and then the image passes its pops whatever the slots hold
+lentShape : LTy → List LTy → Bool
+lentShape (E ⊗t X) (E′ ∷ _) = eqT E E′
+{-# CATCHALL #-}
+lentShape _ _ = false
+
+-- environment pops (an arm's lifts closed after its injection), at any operand stack: views, as their types show
 data Pops : List LTy → List LTy → Set where
   p0 : ∀ {Es} → Pops Es Es
-  p1 : ∀ {E Es Es′} → Pops Es Es′ → Pops (E ∷ Es) Es′
+  p1 : ∀ {E Es Es′} → lentShape E Es ≡ false → Pops Es Es′ → Pops (E ∷ Es) Es′
 
 popsC : ∀ {Es Es′ O} → Pops Es Es′ → Codeᴵ (Es ∣ O) (Es′ ∣ O)
-popsC p0     = end
-popsC (p1 q) = epop ⨾ popsC q
+popsC p0       = end
+popsC (p1 _ q) = epop ⨾ popsC q
 
 ------------------------------------------------------------------------
 -- ★ the round: a test prefix, then a case
@@ -88,13 +98,14 @@ data PopsV {Es O} : ∀ {T} → Codeᴵ (Es ∣ O) T → Set where
   pv  : ∀ {Es′} (q : Pops Es Es′) → PopsV (popsC {O = O} q)
   pvn : ∀ {T} {c : Codeᴵ (Es ∣ O) T} → PopsV c
 
-consP : ∀ {E Es O T} {c : Codeᴵ (Es ∣ O) T} → PopsV c → PopsV {E ∷ Es} (epop ⨾ c)
-consP (pv q) = pv (p1 q)
-consP pvn    = pvn
+consP : ∀ {E Es O T} {c : Codeᴵ (Es ∣ O) T} → (b : Bool) → lentShape E Es ≡ b → PopsV c → PopsV {E ∷ Es} (epop ⨾ c)
+consP false e (pv q) = pv (p1 e q)
+consP false e pvn    = pvn
+consP true  e _      = pvn
 
 popsV : ∀ {Es O T} (c : Codeᴵ (Es ∣ O) T) → PopsV c
 popsV end          = pv p0
-popsV (epop ⨾ c)   = consP (popsV c)
+popsV (epop {E} {Es} ⨾ c) = consP (lentShape E Es) refl (popsV c)
 {-# CATCHALL #-}
 popsV c            = pvn
 
@@ -233,7 +244,7 @@ module Cov (U : Univ) where
 
   cinPops : ∀ {Es Es′ O} (pp : Pops Es Es′) → CIn (popsC {O = O} pp)
   cinPops p0     = tt
-  cinPops (p1 q) = tt , cinPops q
+  cinPops (p1 _ q) = tt , cinPops q
 
   -- the arm without its injection
   cinArm : ∀ {sh sh′ T T′} (q : Pre sh sh′) {c : Codeᴵ sh′ T} {c′ : Codeᴵ sh′ T′} → CIn (q ▹ c) → CIn c′ → CIn (q ▹ c′)

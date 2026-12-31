@@ -134,28 +134,22 @@ module IF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   InA (vp-disp ρ L pl nT) = ⊥
   InA vp-halt = ⊥
 
-  -- (plan 0.159, ana Part B, B2) OWED TO B3: in a while's arm, a prim not lowered as itself — the arm's last injection
-  -- (then only pops: the exit `x`, or the next round's `movesT`), or an injection rolled into a node (`Lower.lowArmJ`)
-  postulate
-    owed-arm-inj : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
-                     {es : Slots Es} {v : MV A} {w : MV B} {os : Stk S} {n n′ tr σ h k₀}
-                 → (R : Run ds′ g mone v n (gives w n′) tr) → InvI (es ∥ v ∷ˢ os) r n h
-                 → (b : BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀) → InA (VRelated.v-pt (BaseR.rel b))
-                 → armPlain (prim ds′ g) k (finS (prim ds′ g)) ≡ false
-                 → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
-
-  -- ★ a prim's step: plain (the prim's own landing), or fused as its walk lowers it (`Md.plainB`)
+  -- ★ a prim's step: plain (the prim's own landing), or fused as its walk lowers it (`Md.plainB`); (plan 0.159, ana
+  -- Part B, B3) in a while's arm, not lowered as itself — the arm's last injection (then only pops: the exit `x`, or
+  -- the next round's `movesT`), or an injection rolled into a node (`Lower.lowArmJ`) — given back to the caller
+  -- (`arm`): the next round's lands in its test, owing (`Base.Assembly`)
   land-fuse : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
-                {es : Slots Es} {v : MV A} {w : MV B} {os : Stk S} {n n′ tr σ h k₀}
+                {es : Slots Es} {v : MV A} {w : MV B} {os : Stk S} {n n′ tr σ h k₀} {ℓ} {X : Set ℓ}
             → (R : Run ds′ g mone v n (gives w n′) tr) → InvI (es ∥ v ∷ˢ os) r n h
             → (b : BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀)
-            → (PlainP (VRelated.v-pt (BaseR.rel b)) → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀)
-            → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
-  land-fuse {ds′ = ds′} {g = g} {k = k} R inv b@(base record { v-pt = vp-low ρ (vlow nm (ei , ec) (mK κ kg) ok σL fi) } _ _ _ _) cont =
-    bsplitT (unfused (injV (prim ds′ g) k)) cont (λ uf → fuseK (injV (prim ds′ g) k) uf R inv b isK)
+            → (Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀ → X)
+            → (PlainP (VRelated.v-pt (BaseR.rel b)) → X)
+            → (InA (VRelated.v-pt (BaseR.rel b)) → armPlain (prim ds′ g) k (finS (prim ds′ g)) ≡ false → X)
+            → X
+  land-fuse {ds′ = ds′} {g = g} {k = k} R inv b@(base record { v-pt = vp-low ρ (vlow nm (ei , ec) (mK κ kg) ok σL fi) } _ _ _ _) toX cont arm =
+    bsplitT (unfused (injV (prim ds′ g) k)) cont (λ uf → toX (fuseK (injV (prim ds′ g) k) uf R inv b isK))
   -- a while's round: every instruction lowered as itself
-  land-fuse R inv b@(base record { v-pt = vp-low ρ (vlow nm (ei , ec) (mT₁ _ _ _ _ _) ok σL fi) } _ _ _ _) cont = cont refl
-  land-fuse R inv b@(base record { v-pt = vp-low ρ (vlow nm (ei , ec) (mT₂ _ _ _) ok σL fi) } _ _ _ _) cont = cont refl
-  -- an arm of a while's round: (B3) its last injection (then only pops: the exit or the next round), or its roll
-  land-fuse {ds′ = ds′} {g = g} {k = k} R inv b@(base record { v-pt = vp-low ρ (vlow nm (ei , ec) (mArm _ _ _ _ _ _ _) ok σL fi) } _ _ _ _) cont =
-    bsplitT (armPlain (prim ds′ g) k (finS (prim ds′ g))) cont (owed-arm-inj R inv b tt)
+  land-fuse R inv b@(base record { v-pt = vp-low ρ (vlow nm (ei , ec) (mT₁ _ _ _ _ _) ok σL fi) } _ _ _ _) toX cont arm = cont refl
+  land-fuse R inv b@(base record { v-pt = vp-low ρ (vlow nm (ei , ec) (mT₂ _ _ _) ok σL fi) } _ _ _ _) toX cont arm = cont refl
+  land-fuse {ds′ = ds′} {g = g} {k = k} R inv b@(base record { v-pt = vp-low ρ (vlow nm (ei , ec) (mArm _ _ _ _ _ _ _) ok σL fi) } _ _ _ _) toX cont arm =
+    bsplitT (armPlain (prim ds′ g) k (finS (prim ds′ g))) cont (arm tt)
