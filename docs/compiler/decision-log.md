@@ -34044,3 +34044,23 @@ gate (at 1962fcc11):
 - Open for the master merge: the emitted-code changes above and D920's and D921's lists.
 
 Plan 0.159's arms are all DONE. Next: the other archs' roots, the hand-gap sweep, the merge gates. No Spec change.
+
+### D924 — D916 (b)'s form: the flat closure is live from the save to the call, and the correspondence claims its register only while it is live (plan 0.159, the other archs, 2026-12-31)
+
+D916 decided (b), "`clos-eq` under the flat state's flag". The form, with no new field:
+
+- **The call clears it.** `Flat.do-call-at`, on entering a body, sets `fclosure` to the dead value the start state has.
+  Nothing reads the closure register after the call: the body gets its environment as an argument.
+- **The claim.** `FlatCorr.clos-eq` holds for a live closure only (`fclosure fs` a heap pointer, the one shape a call
+  accepts). x86-64 and riscv64 keep their register at every step, so their proofs carry the condition along.
+- **The clobbers.** x86-32 writes `edx` in `l-link`, `l-next`, `c-push-at`, the start's check, and an external
+  call's answer. Those block steps take "the closure is dead" as a premise; the other archs
+  ignore it.
+- **Why it is dead there.** `insC (vcallc …)` emits only `callPass`'s register and stack moves between
+  `instr-save-closure-reg` and `instr-call-closure`. That is a check of the program, decided per pc as `PushCheck`
+  is: at a live closure, what follows is moves and then the call. A run keeps it (a move steps on, the save opens it,
+  the call closes it, every other instruction meets a dead closure).
+
+Against a flag: a flag would have to be cleared by each clobbering instruction of the generic machine, which would then
+know x86-32's scratch register. Against a claim over the program text only (no change of the machine): a jump into the
+middle of a call's moves would have to be excluded for every arch. No Spec change; no codegen change.
