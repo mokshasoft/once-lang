@@ -5,12 +5,11 @@
 -- Once.LinCore.VCode.Compile.Sink — PROTOTYPE (plan 0.159, the build loop): a pure instruction sunk to
 -- just before its first use.
 --
--- Within a block's straight-line code, a pure instruction (a pure sigop, a literal, a tag, a code word,
--- a flag, an address) moves down past every instruction that neither reads what it defines nor
--- redefines what it reads, and is no call; a load also past no instruction that writes or frees memory.
+-- Within a block's straight-line code, a pure instruction (a word sigop, a literal, a tag, a code word)
+-- moves down past every instruction that neither reads what it defines nor redefines what it reads, and
+-- is no load; only a constant passes a call.
 -- The walk is from the end, so an instruction's operands' definitions follow it down: a literal lands
--- before its sigop (the immediate), a tag before its branch (the literal branch), a compare before its
--- flag and branch (the compare-and-branch). Its point: a value's definition after its operands' last
+-- before its sigop (the immediate), a tag before its branch (the literal branch), a compare before its flag. Its point: a value's definition after its operands' last
 -- other uses, so it may take an operand's register (the loop's `n - 1` after the cell's stores of `n`,
 -- coalesced with the loop's parameter by the allocator's move preference).
 ------------------------------------------------------------------------
@@ -29,9 +28,11 @@ open import Once.LinCore.VCode.Syntax fmt
 open import Once.LinCore.VCode.Compile.Alloc fmt using (useI; defI; memN)
 open import Once.LinCore.VCode.Compile.WordSig fmt using (wordSig)
 
--- what may sink: an instruction the machine runs by the registers alone, the memory as it was — a constant, a tag
--- test, an address, a WORD SigOp (plan 0.159 B4, `Compile.WordSig`; a SigOp at other types may read the memory) —
--- so a run with it moved is the run without, the environment's order aside. A load stays (B4).
+-- what may sink: an instruction the machine runs by its operands' words alone, and that cannot fault where its operands
+-- have words — a constant, a WORD SigOp (plan 0.159 B4, `Compile.WordSig`; a SigOp at other types may read the memory;
+-- its argument decodes by the run's residue) — so a run with it moved is the run without, but for the order of the
+-- environment and what the role registers hold. A load stays (B4); a flag, a tag flip and an address stay: each faults
+-- on a word of another kind, and moved past an event it would fault after it.
 data Kind : Set where
   k-pure k-no : Kind
 
@@ -44,9 +45,6 @@ kindI (vop s as rs)  = pureK (wordSig s)
 kindI (vlit d v)     = k-pure
 kindI (vtag d t)     = k-pure
 kindI (vcode d ℓ)    = k-pure
-kindI (vnz d s)      = k-pure
-kindI (vz d s)       = k-pure
-kindI (vaddr d p k)  = k-pure
 {-# CATCHALL #-}
 kindI i              = k-no
 
