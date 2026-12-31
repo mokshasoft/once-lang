@@ -520,6 +520,97 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       ; kb = refl ; kx = refl ; tx = σ₄ }
 
   ----------------------------------------------------------------------
+  -- ★ (plan 0.159, ana Part B, B3) THE WHILE (`Lower.whileL`): its exit as `whileW` makes it (one arm out: what
+  -- followed the loop, lowered in place; else a jump to the exit block `x`), the round's modes, its entry's test
+  ----------------------------------------------------------------------
+
+  exitW : ∀ {E Es B S T} (k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T) → CIn k′ → Mode T → ℕ → Bool → Kont (E ∷ Es ∣ B ∷ S)
+  exitW k′ ek m x true  = λ nm′ σ′ → lowM nm′ k′ ek m σ′
+  exitW k′ ek m x false = λ nB σ′ → jmp x (flatN nB) , σ′
+
+  exitW-g : ∀ {E Es B S T} (k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T) (ek : CIn k′) (m : Mode T) x o → KG (exitW k′ ek m x o)
+  exitW-g k′ ek m x true  = λ nm′ σ′ → lowM-g nm′ k′ ek m σ′
+  exitW-g k′ ek m x false = λ nB σ′ → grows-refl
+
+  -- the loop's names, its body's facts, the exit
+  exitK : ∀ {E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
+        → VLow (loop {cnt = cnt} b ⨾ k′) → Kont (E ∷ Es ∣ B ∷ S)
+  exitK {b = b} {k′} (vlow nm (eb , ek) m ok σ fi) = exitW k′ ek m (length (St.blks σ)) (outsC b Data.Nat.≡ᵇ 1)
+
+  exitK-g : ∀ {E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
+          → (L : VLow (loop {cnt = cnt} b ⨾ k′)) → KG (exitK L)
+  exitK-g {b = b} {k′} (vlow nm (eb , ek) m ok σ fi) = exitW-g k′ ek m (length (St.blks σ)) (outsC b Data.Nat.≡ᵇ 1)
+
+  bodyEv : ∀ {E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
+         → VLow (loop {cnt = cnt} b ⨾ k′) → CIn b
+  bodyEv (vlow nm (eb , ek) m ok σ fi) = eb
+
+  -- ★ the modes of a while's round, over the loop's point `L`: the entry's test (more to come: an arm, the rotated
+  -- test, B3)
+  data WhileM {E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
+              (L : VLow (loop {cnt = cnt} b ⨾ k′)) : Mode (E ∷ Es ∣ (B ⊕t A) ∷ S) → Set where
+    wm-t₁ : WhileM L (mT₁ (exitK L) (exitK-g L) b (bodyEv L) (VLow.nm L))
+
+  ∧-true-r : ∀ a {b} → (a ∧ b) ≡ true → b ≡ true
+  ∧-true-r true e = e
+
+  -- ★ the entry: the loop's code is its test's (no step), at the loop's names, in the mode `wm-t₁`
+  record WhileAt {E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
+                 (L : VLow (loop {cnt = cnt} b ⨾ k′)) : Set where
+    field
+      Lt   : VLow b
+      at   : codeOf L ≡ codeOf Lt
+      nmt  : VLow.nm Lt ≡ VLow.nm L
+      frt  : St.fresh (VLow.σ Lt) ≡ St.fresh (VLow.σ L)
+      mt   : WhileM L (VLow.m Lt)
+
+  -- the entry's test at the loop's guard, for each value of `whileW`'s test (`outsC`)
+  whileAtO : ∀ {E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
+             (L : VLow (loop {cnt = cnt} b ⨾ k′)) → (cnt ∧ canWhile b) ≡ true
+           → ∀ o → (outsC b Data.Nat.≡ᵇ 1) ≡ o → WhileAt L
+  whileAtO {E} {Es} {A} {B} {S} {cnt = cnt} {b = b} {k′} L@(vlow nm (eb , ek) m ok σ fi₀) wl true eo =
+    let kk : Kont (E ∷ Es ∣ B ∷ S)
+        kk nm′ σ′ = lowM nm′ k′ ek m σ′
+        pp = plainNI m {i = loop {cnt = cnt} b} {c = k′} {ec = ek} refl refl refl
+        eq = trans (plain-eq m nm (loop {cnt = cnt} b) k′ eb ek σ pp)
+                   (trans (if-true (cnt ∧ canWhile b) {x = whileL nm b eb kk σ} {y = plainL nm b eb kk σ} wl)
+                          (cong (whileW nm b eb kk σ) eo))
+        fi = subst (λ q → Fin σ (proj₂ q) F) eq fi₀
+    in record { Lt = vlow nm eb (mT₁ kk (λ nm′ σ′ → lowM-g nm′ k′ ek m σ′) b eb nm) (∧-true-r cnt wl) σ fi
+              ; at = cong proj₁ eq ; nmt = refl ; frt = refl
+              ; mt = subst (λ o → WhileM L (mT₁ (exitW k′ ek m (length (St.blks σ)) o) (exitW-g k′ ek m (length (St.blks σ)) o) b eb nm))
+                           eo wm-t₁ }
+  whileAtO {E} {Es} {A} {B} {S} {cnt = cnt} {b = b} {k′} L@(vlow nm (eb , ek) m ok σ fi₀) wl false eo =
+    let kk : Kont (E ∷ Es ∣ B ∷ S)
+        kk nm′ σ′ = lowM nm′ k′ ek m σ′
+        pp = plainNI m {i = loop {cnt = cnt} b} {c = k′} {ec = ek} refl refl refl
+        eq = trans (plain-eq m nm (loop {cnt = cnt} b) k′ eb ek σ pp)
+                   (trans (if-true (cnt ∧ canWhile b) {x = whileL nm b eb kk σ} {y = plainL nm b eb kk σ} wl)
+                          (cong (whileW nm b eb kk σ) eo))
+        fi = subst (λ q → Fin σ (proj₂ q) F) eq fi₀
+        s₁ = proj₂ (reserve σ) ; x = length (St.blks σ)
+        jx : Kont (E ∷ Es ∣ B ∷ S)
+        jx nB σ′ = jmp x (flatN nB) , σ′
+        r₄ = lowT₁ jx b eb nm nm b eb s₁
+        r₅ = freshS (withTop {B = B} nm (Data.List.replicate (wsz B) 0)) (proj₂ r₄) ; xn = proj₁ r₅
+        r₆ = lowM xn k′ ek m (proj₂ r₅)
+        bx = vblock (flatN xn) (proj₁ r₆)
+        σ<s₁ = res-< σ
+        f₁ = fin-fillˡ {σ′ = s₁} x bx fi (<⇒≤ σ<s₁) σ<s₁
+        g₆ : Grows (proj₂ r₄) (proj₂ r₆)
+        g₆ = grows-trans (grows-same (freshS-blks (withTop {B = B} nm (Data.List.replicate (wsz B) 0)) (proj₂ r₄))
+                                     (freshS-≤ (withTop {B = B} nm (Data.List.replicate (wsz B) 0)) (proj₂ r₄)))
+                         (lowM-g xn k′ ek m (proj₂ r₅))
+    in record { Lt = vlow nm eb (mT₁ jx (λ nB σ′ → grows-refl) b eb nm) (∧-true-r cnt wl) s₁ (fin-grow {σ′ = s₁} f₁ g₆ ≤-refl)
+              ; at = cong proj₁ eq ; nmt = refl ; frt = refl
+              ; mt = subst (λ o → WhileM L (mT₁ (exitW k′ ek m (length (St.blks σ)) o) (exitW-g k′ ek m (length (St.blks σ)) o) b eb nm))
+                           eo wm-t₁ }
+
+  whileAt : ∀ {E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
+            (L : VLow (loop {cnt = cnt} b ⨾ k′)) → (cnt ∧ canWhile b) ≡ true → WhileAt L
+  whileAt {b = b} L wl = whileAtO L wl (outsC b Data.Nat.≡ᵇ 1) refl
+
+  ----------------------------------------------------------------------
   -- ★ a straight instruction: some code (none for plumbing), then the next point's
   ----------------------------------------------------------------------
 

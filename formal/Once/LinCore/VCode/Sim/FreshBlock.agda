@@ -106,7 +106,7 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
   open ProgramW ds f (univ ds f) refl using (U)
-  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (KR; kr-main; kr-loop; kr-call; T₀)
+  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (KR; kr-main; kr-loop; kr-while; kr-call; T₀)
   open Once.LinCore.VCode.Sim.Names.V fmt ans bw {FS} U wordOf ldConst using (ValN; EnvN; StkN; CfgN)
   open VRelW {FS} U wordOf using (Rd)
   open F {FS} U wordOf using (vv-below)
@@ -141,6 +141,7 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     kr-below : ∀ {ρ U′} {k} {r : Ret U′ T₀} {st} → KR (θ , H , al) ρ k r st → Fresh θ nx (OwnR r)
     kr-below kr-main i ()
     kr-below (kr-loop ρ L pl sz kr) = kr-below kr
+    kr-below (kr-while ρ L wl sz w kr) = kr-below kr
     kr-below {r = frm k′ es os r} (kr-call ρ L _ _ _ pe po c _ _ _ _ kr) i h pos =
       pick (split+ (own es i + held os i) (OwnR r i) h)
       where

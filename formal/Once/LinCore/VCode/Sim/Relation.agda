@@ -80,7 +80,7 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Lowering U ncty
   open In U using (CIn)
   open G U ncty using (KG)
-  open At U ncty using (VLow; vlow; module VLow; codeOf)
+  open At U ncty using (VLow; vlow; module VLow; codeOf; WhileM)
   open Md U ncty using (Mode; mK; dispM; IsK; IsT)
   open Rel {FS} U wordOf using (W)
   open VRelW {FS} U wordOf using (VV; Rd)
@@ -221,6 +221,13 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → SizedN (VLow.nm L) → KR rd (F , ρ) (VLow.m L) r st
             → KR rd (F , ρ) (dispM {A = A} {B = B} (length (St.blks (VLow.σ L))) (suc (length (St.blks (VLow.σ L)))))
                     (case k′ (loop {cnt = cnt} b ⨾ k′) ∷ⁱ r) st
+    -- (plan 0.159, ana Part B, B3) a while's round, at any of its modes (`WhileM`): the loop's frame; below it, what
+    -- the loop continues with
+    kr-while : ∀ {F E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
+                 {r : Ret T T₀} {st} {m}
+             → (ρ : Root F) → (L : VLow F (loop {cnt = cnt} b ⨾ k′)) → (cnt Data.Bool.Base.∧ canWhile b) ≡ Data.Bool.Base.true
+             → SizedN (VLow.nm L) → WhileM F L m → KR rd (F , ρ) (VLow.m L) r st
+             → KR rd (F , ρ) m (case k′ (loop {cnt = cnt} b ⨾ k′) ∷ⁱ r) st
     -- a block's end: the return to the caller, suspended at its next point
     kr-call : ∀ {F t Es B S V} {k′ : Codeᴵ (t ⊳ Es ∣ B ∷ S) V} {es : Slots (t ⊳ Es)} {os : Stk S} {r : Ret V T₀}
                 {fb bl e rs cs st}

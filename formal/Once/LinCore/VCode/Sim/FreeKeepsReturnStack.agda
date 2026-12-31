@@ -43,7 +43,7 @@ module K {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
   open ProgramW ds f (univ ds f) Relation.Binary.PropositionalEquality.refl using (U)
-  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (KR; kr-main; kr-loop; kr-call; T₀)
+  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (KR; kr-main; kr-loop; kr-while; kr-call; T₀)
   open Once.LinCore.VCode.Sim.FreeKeepsWords.N fmt ans bw {FS} U wordOf ldConst using (OffE; OffS; AllE; AllS; allE-map; allS-map; envN-frame; stkN-frame)
   open Once.LinCore.VCode.Sim.FreeKeepsWords.F fmt ans bw {FS} U wordOf using (Frm; Off)
   open Rel {FS} U wordOf using (W)
@@ -86,5 +86,6 @@ module K {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            → ∀ {F U′ κ} {r : Ret U′ T₀} {st} → OffR θ L r → KR (θ , H , al) F κ r st → KR (θ , H′ , al′) F κ r st
   kr-frame fm _ kr-main = kr-main
   kr-frame fm o (kr-loop ρ L pl sz kr) = kr-loop ρ L pl sz (kr-frame fm o kr)
+  kr-frame fm o (kr-while ρ L wl sz w kr) = kr-while ρ L wl sz w (kr-frame fm o kr)
   kr-frame fm {r = frm k es os r} (oe , os′ , or) (kr-call ρ L e₁ e₂ e₃ pe po c rf be bs bl kr) =
     kr-call ρ L e₁ e₂ e₃ (envN-frame fm _ es oe pe) (stkN-frame fm _ os os′ po) c rf be bs bl (kr-frame fm or kr)
