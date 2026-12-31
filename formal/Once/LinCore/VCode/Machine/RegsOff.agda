@@ -6,16 +6,19 @@
 -- but for the registers, an instruction gives memories equal but for the registers, and equal names while it has not
 -- halted (`offI`): its flat instructions read `Input1`/`Output` after it wrote them (`withI`/`withO`). A sunk constant
 -- leaves its word in `Output` earlier or later than the unsunk one: that is all the two runs' memories differ in.
--- A SigOp's run through the buffer is given (`OpOff`), the literal load's too (`LoadCell.LitOK`).
+-- A SigOp's run is given (`OpOff`, over its fitting its frame, `FitI`; `Machine.OpRegs`), the literal load's too.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _≡ᵇ_)
+open import Data.Nat using (ℕ; zero; suc; _≡ᵇ_; _<ᵇ_)
 import Data.Nat
 open import Data.Bool using (Bool; true; false; if_then_else_; _∧_)
 open import Data.List.Base using (List; []; _∷_; length)
 open import Data.Maybe.Base using (Maybe; just; nothing; maybe′)
+open import Data.Empty using (⊥)
+open import Data.Unit.Base using (⊤)
+open import Once.SigOp.Info using (module SigOpInfo)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst₂)
 open import Once.Spec.Numerics using (TargetNum)
@@ -28,6 +31,7 @@ open import Once.Type using (fits-int; fits-float)
 
 module Once.LinCore.VCode.Machine.RegsOff (fmt : TargetNum) where
 
+open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.LinCore.VCode.Syntax fmt
 
 module RO {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) where
@@ -207,41 +211,65 @@ module RO {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
   LitOff : Set
   LitOff = ∀ {b} (v : Lit b) s r al → OffO (run (ldConst v) (mem s al)) (run (ldConst v) (mem (record s { regs = r }) al))
 
-  OpOff : Set
-  OpOff = ∀ σ ws n s r al → Res (∅e , proj₂ (vopRun σ ws n (mem s al))) (∅e , proj₂ (vopRun σ ws n (mem (record s { regs = r }) al)))
-                          × (running (proj₂ (vopRun σ ws n (mem s al))) → proj₁ (vopRun σ ws n (mem s al)) ≡ proj₁ (vopRun σ ws n (mem (record s { regs = r }) al)))
-    where
-      ∅e : Env
-      ∅e _ = nothing
+  -- what a SigOp's run through the buffer needs: a scalar argument has its word, the buffer's addresses are inside the
+  -- frame's reservation. Else its address faults, `Input1` is stale, and the SigOp, run on it, sets the halt flag anew.
+  ArgOK : Kind → List W → Set
+  ArgOK k-reg []      = ⊥
+  {-# CATCHALL #-}
+  ArgOK kd    ws      = ⊤
 
-  offS : LitOff → OpOff → ∀ j e s r al → Res (stepI j e (mem s al)) (stepI j e (mem (record s { regs = r }) al))
-  offS L O (vmov d a)     e s r al = useR (e a) e s r al (λ x → res same (λ _ _ → refl))
-  offS L O (vld d p k)    e s r al = useR (e p) e s r al (λ x → namedR d e (ldO (frame-gate al k (sv-as-loc x)) k s (writeReg (LocState.regs s) Input1 x) (writeReg r Input1 x) al))
-  offS L O (vst p k a)    e s r al = useR (e p) e s r al (λ x → useR (e a) e s r al (λ y → keepR e
+  record Fit (σ : Sig) (ws : List W) (al : AllocState {FS}) : Set where
+    field
+      f-arg : ArgOK (kind (SigOpInfo.baseA (Sig.info σ))) ws
+      f-in  : (0 <ᵇ AllocState.frame-slots al) ≡ true
+      f-out : kind (SigOpInfo.conB (Sig.info σ)) ≡ k-mem → (length ws <ᵇ AllocState.frame-slots al) ≡ true
+
+  FitI : VIns ℕ → Env → AllocState {FS} → Set
+  FitI (vop σ as rs) e al = ∀ {ws} → gets e as ≡ just ws → pureW σ ≡ false → Fit σ ws al
+  {-# CATCHALL #-}
+  FitI i             e al = ⊤
+
+  record OpRes (p q : List W × Mem) : Set where
+    constructor opres
+    field
+      o-off : Off (proj₂ p) (proj₂ q)
+      o-ws  : running (proj₂ p) → proj₁ p ≡ proj₁ q
+
+  OpOff : Set
+  OpOff = ∀ σ ws n s r al → (pureW σ ≡ false → Fit σ ws al) → OpRes (vopRun σ ws n (mem s al)) (vopRun σ ws n (mem (record s { regs = r }) al))
+
+  offS : LitOff → OpOff → ∀ j e s r al → FitI j e al → Res (stepI j e (mem s al)) (stepI j e (mem (record s { regs = r }) al))
+  offS L O (vmov d a)     e s r al _ = useR (e a) e s r al (λ x → res same (λ _ _ → refl))
+  offS L O (vld d p k)    e s r al _ = useR (e p) e s r al (λ x → namedR d e (ldO (frame-gate al k (sv-as-loc x)) k s (writeReg (LocState.regs s) Input1 x) (writeReg r Input1 x) al))
+  offS L O (vst p k a)    e s r al _ = useR (e p) e s r al (λ x → useR (e a) e s r al (λ y → keepR e
       (stF (live-size al) (frame-gate al k (sv-as-loc x)) k y s (writeReg (writeReg (LocState.regs s) Input1 x) Output y) (writeReg (writeReg r Input1 x) Output y) al)))
-  offS L O (vaddr d p k)  e s r al = useR (e p) e s r al (λ x → namedR d e (adO (AllocState.block-size al) (heap-gate (sv-as-loc x)) k s (writeReg (LocState.regs s) Input1 x) (writeReg r Input1 x) al))
-  offS L O (valloc d k)   e s r al = namedR d e (offO same (λ _ → refl))
-  offS L O (vfree p k)    e s r al = useR (e p) e s r al (λ x → keepR e (ifF _ same same))
-  offS L O (vfreec f l k) e s r al = useR (e f) e s r al (λ x → useR (e l) e s r al (λ y → keepR e (ifF _
+  offS L O (vaddr d p k)  e s r al _ = useR (e p) e s r al (λ x → namedR d e (adO (AllocState.block-size al) (heap-gate (sv-as-loc x)) k s (writeReg (LocState.regs s) Input1 x) (writeReg r Input1 x) al))
+  offS L O (valloc d k)   e s r al _ = namedR d e (offO same (λ _ → refl))
+  offS L O (vfree p k)    e s r al _ = useR (e p) e s r al (λ x → keepR e (ifF _ same same))
+  offS L O (vfreec f l k) e s r al _ = useR (e f) e s r al (λ x → useR (e l) e s r al (λ y → keepR e (ifF _
       (chF k (suc (AllocState.next-heap-ref al)) x y s (writeReg (writeReg (LocState.regs s) Output x) Input1 y) (writeReg (writeReg r Output x) Input1 y) al) same)))
-  offS L O (vpush a)      e s r al = useR (e a) e s r al (λ x → keepR e same)
-  offS L O (vpop d)       e s r al = namedR d e (popO s r al)
-  offS L O (vpushz p k)   e s r al = useR (e p) e s r al (λ x → keepR e (pzF x k s (LocState.regs s) r al))
-  offS L O (vtake d k)    e s r al = namedR d e (offO same (λ _ → refl))
-  offS L O (vgive a k)    e s r al = useR (e a) e s r al (λ x → keepR e same)
-  offS L O (vbump d k)    e s r al = namedR d e (offO same (λ _ → refl))
-  offS L O (vbumpt d k)   e s r al = namedR d e (offO same (λ _ → refl))
-  offS L O vfits          e s r al = keepR e same
-  offS L O (vroom n)      e s r al = keepR e same
-  offS L O (vkeep a)      e s r al = useR (e a) e s r al (λ x → keepR e same)
-  offS L O (vlit d v)     e s r al = namedR d e (L v s r al)
-  offS L O (vtag d t)     e s r al = namedR d e (offO same (λ _ → refl))
-  offS L O (vcode d ℓ)    e s r al = namedR d e (offO same (λ _ → refl))
-  offS L O (vop σ as rs)  e s r al = useR (gets e as) e s r al (λ ws →
-      let o = O σ ws (length rs) s r al
-      in res (Res.r-off (proj₁ o)) (λ h y → cong (λ z → sets e rs z y) (proj₂ o h)))
-  offS L O (vnz d a)      e s r al = useR (e a) e s r al (λ x → namedR d e (nzO x s (LocState.regs s) r al))
-  offS L O (vz d a)       e s r al = useR (e a) e s r al (λ x → namedR d e (zO x s (LocState.regs s) r al))
-  offS L O (vcall f as rs)    e s r al = keepR e same
-  offS L O (vcallt f as rs)   e s r al = keepR e same
-  offS L O (vcallc c w as rs) e s r al = keepR e same
+  offS L O (vpush a)      e s r al _ = useR (e a) e s r al (λ x → keepR e same)
+  offS L O (vpop d)       e s r al _ = namedR d e (popO s r al)
+  offS L O (vpushz p k)   e s r al _ = useR (e p) e s r al (λ x → keepR e (pzF x k s (LocState.regs s) r al))
+  offS L O (vtake d k)    e s r al _ = namedR d e (offO same (λ _ → refl))
+  offS L O (vgive a k)    e s r al _ = useR (e a) e s r al (λ x → keepR e same)
+  offS L O (vbump d k)    e s r al _ = namedR d e (offO same (λ _ → refl))
+  offS L O (vbumpt d k)   e s r al _ = namedR d e (offO same (λ _ → refl))
+  offS L O vfits          e s r al _ = keepR e same
+  offS L O (vroom n)      e s r al _ = keepR e same
+  offS L O (vkeep a)      e s r al _ = useR (e a) e s r al (λ x → keepR e same)
+  offS L O (vlit d v)     e s r al _ = namedR d e (L v s r al)
+  offS L O (vtag d t)     e s r al _ = namedR d e (offO same (λ _ → refl))
+  offS L O (vcode d ℓ)    e s r al _ = namedR d e (offO same (λ _ → refl))
+  offS L O (vop σ as rs)  e s r al ft = go (gets e as) refl
+    where
+      go : ∀ mx → gets e as ≡ mx
+         → Res (maybe′ (λ ws → let q = vopRun σ ws (length rs) (mem s al) in sets e rs (proj₁ q) , proj₂ q) (e , faultM (mem s al)) mx)
+               (maybe′ (λ ws → let q = vopRun σ ws (length rs) (mem (record s { regs = r }) al) in sets e rs (proj₁ q) , proj₂ q) (e , faultM (mem (record s { regs = r }) al)) mx)
+      go nothing   g = res same (λ ())
+      go (just ws) g = let o = O σ ws (length rs) s r al (ft g) in res (OpRes.o-off o) (λ h y → cong (λ z → sets e rs z y) (OpRes.o-ws o h))
+  offS L O (vnz d a)      e s r al _ = useR (e a) e s r al (λ x → namedR d e (nzO x s (LocState.regs s) r al))
+  offS L O (vz d a)       e s r al _ = useR (e a) e s r al (λ x → namedR d e (zO x s (LocState.regs s) r al))
+  offS L O (vcall f as rs)    e s r al _ = keepR e same
+  offS L O (vcallt f as rs)   e s r al _ = keepR e same
+  offS L O (vcallc c w as rs) e s r al _ = keepR e same

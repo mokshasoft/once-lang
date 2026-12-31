@@ -298,32 +298,35 @@ module _ {P : ValueLocation FS → Set} where
   write-agree (AtDynamic hl) (SV-Lit p v)            a = heap-agree hl _ a
   write-agree (AtDynamic hl) (SV-Code c)             a = heap-agree hl _ a
 
-  zeros-agree : ∀ {s₁ s₂} n l → Agree P s₁ s₂ → Agree P (writeZeros n l s₁) (writeZeros n l s₂)
-  zeros-agree zero    l a = a
-  zeros-agree (suc n) l a = zeros-agree n (sucLoc l) (write-agree l zero-word a)
+-- ★ a relation each write keeps, a sigop's store at the same place and answer keeps: any agreement (`write-agree`), the
+-- memories equal (`Once.LinCore.VCode.Machine.OpRegs`)
+module WriteRel (R : LocState FS → LocState FS → Set)
+                (wr : ∀ {s₁ s₂} l w → R s₁ s₂ → R (writeLoc s₁ l w) (writeLoc s₂ l w)) where
+  zeros-rel : ∀ {s₁ s₂} n l → R s₁ s₂ → R (writeZeros n l s₁) (writeZeros n l s₂)
+  zeros-rel zero    l a = a
+  zeros-rel (suc n) l a = zeros-rel n (sucLoc l) (wr l zero-word a)
 
-  typed-agree : ∀ {s₁ s₂} (A : Ty 0) v l → Agree P s₁ s₂ → Agree P (writeTyped A v l s₁) (writeTyped A v l s₂)
-  typed-agree (var ())
-  typed-agree Unit                 v        l a = a
-  typed-agree Void                 v        l a = a
-  typed-agree Int                  v        l a = write-agree l _ a
-  typed-agree Float                v        l a = write-agree l _ a
-  typed-agree (A * B)              (x , y)  l a = typed-agree B y (offsetLoc l (tsize A)) (typed-agree A x l a)
-  typed-agree (A Once.Spec.Type.+ B) (inj₁ x) l a =
-    zeros-agree ((tsize A ⊔ tsize B) Data.Nat.∸ tsize A) (offsetLoc l (suc (tsize A))) (typed-agree A x (sucLoc l) (write-agree l (SV-Tag 0) a))
-  typed-agree (A Once.Spec.Type.+ B) (inj₂ y) l a =
-    zeros-agree ((tsize A ⊔ tsize B) Data.Nat.∸ tsize B) (offsetLoc l (suc (tsize B))) (typed-agree B y (sucLoc l) (write-agree l (SV-Tag 1) a))
-  typed-agree (A ⇒[ k ] B)         v        l a = a
-  typed-agree (μ F)                v        l a = a
-  typed-agree (ν F n)              v        l a = a
+  typed-rel : ∀ {s₁ s₂} (A : Ty 0) v l → R s₁ s₂ → R (writeTyped A v l s₁) (writeTyped A v l s₂)
+  typed-rel (var ())
+  typed-rel Unit                 v        l a = a
+  typed-rel Void                 v        l a = a
+  typed-rel Int                  v        l a = wr l _ a
+  typed-rel Float                v        l a = wr l _ a
+  typed-rel (A * B)              (x , y)  l a = typed-rel B y (offsetLoc l (tsize A)) (typed-rel A x l a)
+  typed-rel (A Once.Spec.Type.+ B) (inj₁ x) l a =
+    zeros-rel ((tsize A ⊔ tsize B) Data.Nat.∸ tsize A) (offsetLoc l (suc (tsize A))) (typed-rel A x (sucLoc l) (wr l (SV-Tag 0) a))
+  typed-rel (A Once.Spec.Type.+ B) (inj₂ y) l a =
+    zeros-rel ((tsize A ⊔ tsize B) Data.Nat.∸ tsize B) (offsetLoc l (suc (tsize B))) (typed-rel B y (sucLoc l) (wr l (SV-Tag 1) a))
+  typed-rel (A ⇒[ k ] B)         v        l a = a
+  typed-rel (μ F)                v        l a = a
+  typed-rel (ν F n)              v        l a = a
 
-  -- ★ a sigop's store, at the same place and answer
-  store-agree : ∀ {s₁ s₂} {B} m (l : Maybe (ValueLocation FS)) (v : Maybe (⟦ B ⟧)) → Agree P s₁ s₂
-              → Agree P (sigop-store-at {B = B} m l v s₁) (sigop-store-at {B = B} m l v s₂)
-  store-agree               false l        v        a = a
-  store-agree {B = B}       true  (just l) (just v) a = typed-agree B v l a
-  store-agree               true  (just l) nothing  a = a
-  store-agree               true  nothing  v        a = a
+  store-rel : ∀ {s₁ s₂} {B} m (l : Maybe (ValueLocation FS)) (v : Maybe (⟦ B ⟧)) → R s₁ s₂
+            → R (sigop-store-at {B = B} m l v s₁) (sigop-store-at {B = B} m l v s₂)
+  store-rel               false l        v        a = a
+  store-rel {B = B}       true  (just l) (just v) a = typed-rel B v l a
+  store-rel               true  (just l) nothing  a = a
+  store-rel               true  nothing  v        a = a
 
 ------------------------------------------------------------------------
 -- ★ (D562) A STACK STORE KEEPS WHAT LIES ABOVE IT: the heap, and every slot
@@ -669,21 +672,27 @@ module SigStep {A B : Ty 0} (si : SigOpInfo A B) (s₁ s₂ : LocState FS) (al :
   log = cong₂ Data.List._++_ lg (S.events (effect si))
     where import Data.List
 
-  -- the memory: any agreement kept (the same answer stored at the same place)
-  mem : ∀ {P} → Agree P s₁ s₂ → Agree P t₁ t₂
-  mem {P} a l p = to-t l (st (Once.CCC.Machine.SMCore.in-memory? B) refl l p)
+  -- the store: any relation each write keeps (the same answer stored at the same place)
+  store : ∀ (R : LocState FS → LocState FS → Set) → (∀ {u₁ u₂} l w → R u₁ u₂ → R (writeLoc u₁ l w) (writeLoc u₂ l w))
+        → R s₁ s₂ → R (sigop-store si s₁) (sigop-store si s₂)
+  store R wr a = st (Once.CCC.Machine.SMCore.in-memory? B) refl
     where
       open import Relation.Binary.PropositionalEquality.Core using (subst₂)
       M = Once.CCC.Machine.SMCore.in-memory? B
       L₁ = sv-as-loc (readReg (LocState.regs s₁) Output)
       L₂ = sv-as-loc (readReg (LocState.regs s₂) Output)
       -- an answer in memory: at the same place; none: no store
-      st : ∀ b → M ≡ b → Agree P (sigop-store-at {B = B} M L₁ (sigop-answer si s₁) s₁) (sigop-store-at {B = B} M L₂ (sigop-answer si s₂) s₂)
-      st true  e = subst₂ (λ x y → Agree P (sigop-store-at {B = B} M x y s₁) (sigop-store-at {B = B} M L₂ (sigop-answer si s₂) s₂))
+      st : ∀ b → M ≡ b → R (sigop-store-at {B = B} M L₁ (sigop-answer si s₁) s₁) (sigop-store-at {B = B} M L₂ (sigop-answer si s₂) s₂)
+      st true  e = subst₂ (λ x y → R (sigop-store-at {B = B} M x y s₁) (sigop-store-at {B = B} M L₂ (sigop-answer si s₂) s₂))
                           (sym (cong sv-as-loc (o1 e))) (sym (S.answer (effect si)))
-                          (store-agree {B = B} M L₂ (sigop-answer si s₂) a)
-      st false e = subst (λ b → Agree P (sigop-store-at {B = B} b L₁ (sigop-answer si s₁) s₁) (sigop-store-at {B = B} b L₂ (sigop-answer si s₂) s₂))
+                          (WriteRel.store-rel R wr {B = B} M L₂ (sigop-answer si s₂) a)
+      st false e = subst (λ b → R (sigop-store-at {B = B} b L₁ (sigop-answer si s₁) s₁) (sigop-store-at {B = B} b L₂ (sigop-answer si s₂) s₂))
                          (sym e) a
+
+  -- the memory: any agreement kept
+  mem : ∀ {P} → Agree P s₁ s₂ → Agree P t₁ t₂
+  mem {P} a l p = to-t l (store (Agree P) (λ {u₁} {u₂} → write-agree {P} {u₁} {u₂}) a l p)
+    where
       -- `t`'s memory is the store's
       to-t : ∀ l → readLoc (sigop-store si s₁) l ≡ readLoc (sigop-store si s₂) l → readLoc t₁ l ≡ readLoc t₂ l
       to-t (AtStack f k) e = e

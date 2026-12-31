@@ -130,36 +130,6 @@ module Kinds (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       ∧-r true  q′ = q′
       ∧-r false ()
 
-  -- a register answer: not in memory, and a register's
-  kind-reg : ∀ {B} (b : ST.Base ST.∅ₖ B) → V.kind b ≡ V.k-reg → (in-memory? B ≡ false) × (fits-in-reg? B ≡ nothing → ⊥)
-  kind-reg (ST.b-var {i = ()} _)
-  kind-reg ST.b-Int     _ = refl , λ ()
-  kind-reg ST.b-Float   _ = refl , λ ()
-  kind-reg ST.b-Unit    ()
-  kind-reg ST.b-Void    ()
-  kind-reg (ST.b-* _ _) ()
-  kind-reg (ST.b-+ _ _) ()
-
-  -- no answer: not in memory
-  kind-none : ∀ {B} (b : ST.Base ST.∅ₖ B) → V.kind b ≡ V.k-none → in-memory? B ≡ false
-  kind-none (ST.b-var {i = ()} _)
-  kind-none ST.b-Unit    _ = refl
-  kind-none ST.b-Void    _ = refl
-  kind-none ST.b-Int     ()
-  kind-none ST.b-Float   ()
-  kind-none (ST.b-* _ _) ()
-  kind-none (ST.b-+ _ _) ()
-
-  -- a structured answer: in memory
-  kind-mem : ∀ {B} (b : ST.Base ST.∅ₖ B) → V.kind b ≡ V.k-mem → in-memory? B ≡ true
-  kind-mem (ST.b-var {i = ()} _)
-  kind-mem (ST.b-* _ _) _ = refl
-  kind-mem (ST.b-+ _ _) _ = refl
-  kind-mem ST.b-Unit    ()
-  kind-mem ST.b-Void    ()
-  kind-mem ST.b-Int     ()
-  kind-mem ST.b-Float   ()
-
 ------------------------------------------------------------------------
 -- ★ (D564) a register answer is a literal: `NS`
 ------------------------------------------------------------------------

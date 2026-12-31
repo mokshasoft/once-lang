@@ -156,7 +156,8 @@ module VopStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   open Names k B using (rdC)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun)
   open InFun owner B fb col us using (toBuf; argC; ansC; outC; insC; put; fromBuf)
-  open Kinds ldConst k ro using (toE; kinds; kind-reg; kind-none; kind-mem)
+  open Kinds ldConst k ro using (toE; kinds)
+  open import Once.LinCore.VCode.Machine.AnswerKind fmt {FS} ldConst using (kind-reg; kind-none; kind-mem)
   module E = Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro
   open BufStep ldConst k ro B owner fb col us using (Rd)
   open OpStep ldConst k ro B owner fb col us
