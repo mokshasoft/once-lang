@@ -34018,3 +34018,29 @@ The arm's one gate (at b1e389168):
 
 Plan 0.159's other tree walks are DONE. Next: ana, finished (its hand loop, `hand/build.s`, from 0.159-ana-3's
 `Compile.AnaLoop`; then its proof). No Spec change.
+
+### D922 — Plan 0.159, ana DONE: the gate (2026-12-31)
+
+The unfold's loop is `bench/cata/hand/build.s`'s, closed end to end on x86-64, landed on 0.146-linear-core-4. A round that
+reads as one is a while (`Compile.While`): its state in registers, the test rotated to the bottom, an injection then a case
+the arm it picks, a roll of a known side its node, an arm's pure instructions sunk past what does not read them
+(`Compile.Sink`: only what cannot fault sinks, a constant and a word SigOp), the size classes smallest first. The proof:
+the while at the Image and its points in the simulation (`Sim.Step.*`, no owed case), the sinking a pass
+(`Passes.SunkState`, `SinkFn`, `SinkSim`), so `pass-sim` and `ops-kept` are proved wherever no loop form is taken. No new
+postulate. Root `VCodeCorrect/X86-64` exit 0; `decided-check` on the root's path `yes` in every allocator setting, plain
+and `--inline`, for the 16 B programs, the list-sum rows, `ana-capture` and `nu-ana-build`/`-deep`/`-force`. The arm's one
+gate (at 1962fcc11):
+
+- **Freeze** `--build`: 11,184 rows, no NOBUILD, no compiler exit status changed against D921. 2,206 of 3,728 rows differ
+  on each arch; instructions over all rows x86-64 1,763,438 to 1,654,240, x86-32 2,221,408 to 2,095,540, riscv64
+  2,222,680 to 2,103,312; text 23,309,986 to 21,935,608 bytes. Longer: `list-lent` (up to +180 of 3,887 on x86-64, +224 of
+  4,525 on riscv64), `tree-gather-lent` (+132 of 6,703), `list-write` (+51 of 3,023), five more by at most 8. Not approved;
+  the freeze files untouched.
+- **Exit tests** 292/292 on x86-64, x86-32 and riscv64; **seL4** on all three. Run with `ONCE_BUILD_TIMEOUT=30`: beside
+  other jobs seven programs' builds passed the 5 s limit (`tree-write` about 5 s of CPU); the compiler's CPU time on them
+  is not above the one before ana.
+- Fixed on the way: `AllocOutlineSizes`, broken since the size classes were sorted (the root did not check);
+  `check-extraction-sync` accepted a name found only in a stale module.
+- Open for the master merge: the emitted-code changes above and D920's and D921's lists.
+
+Plan 0.159's arms are all DONE. Next: the other archs' roots, the hand-gap sweep, the merge gates. No Spec change.
