@@ -35,16 +35,16 @@ import qualified MAlonzo.Code.Relation.Nullary.Decidable.Core
 d_Mem_22 a0 a1 a2 a3 a4 a5 = ()
 -- Once.LinCore.VCode.Emit.Lit._.Step.Mem.alloc
 d_alloc_108 ::
-  MAlonzo.Code.Once.LinCore.VCode.Syntax.T_Mem_340 ->
+  MAlonzo.Code.Once.LinCore.VCode.Syntax.T_Mem_358 ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1484
 d_alloc_108 v0
-  = coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_alloc_348 (coe v0)
+  = coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_alloc_366 (coe v0)
 -- Once.LinCore.VCode.Emit.Lit._.Step.Mem.loc
 d_loc_110 ::
-  MAlonzo.Code.Once.LinCore.VCode.Syntax.T_Mem_340 ->
+  MAlonzo.Code.Once.LinCore.VCode.Syntax.T_Mem_358 ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1098
 d_loc_110 v0
-  = coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_loc_346 (coe v0)
+  = coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_loc_364 (coe v0)
 -- Once.LinCore.VCode.Emit.Lit._.FlatState
 d_FlatState_114 a0 a1 = ()
 -- Once.LinCore.VCode.Emit.Lit._.FlatState.falloc
@@ -104,16 +104,16 @@ d_Pub_140 = erased
 d_Mem_154 a0 a1 a2 = ()
 -- Once.LinCore.VCode.Emit.Lit.Rel._.Mem.alloc
 d_alloc_166 ::
-  MAlonzo.Code.Once.LinCore.VCode.Syntax.T_Mem_340 ->
+  MAlonzo.Code.Once.LinCore.VCode.Syntax.T_Mem_358 ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1484
 d_alloc_166 v0
-  = coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_alloc_348 (coe v0)
+  = coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_alloc_366 (coe v0)
 -- Once.LinCore.VCode.Emit.Lit.Rel._.Mem.loc
 d_loc_168 ::
-  MAlonzo.Code.Once.LinCore.VCode.Syntax.T_Mem_340 ->
+  MAlonzo.Code.Once.LinCore.VCode.Syntax.T_Mem_358 ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1098
 d_loc_168 v0
-  = coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_loc_346 (coe v0)
+  = coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_loc_364 (coe v0)
 -- Once.LinCore.VCode.Emit.Lit.Rel.cur
 d_cur_170 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->

@@ -365,13 +365,13 @@ d_muLay_1530 ::
    AgdaAny -> MAlonzo.Code.Once.Res.T_Res_6) ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LF_136 ->
-  MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.T_MuLay_2488
+  MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.T_MuLay_2606
 d_muLay_1530 ~v0 ~v1 ~v2 = du_muLay_1530
 du_muLay_1530 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LF_136 ->
-  MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.T_MuLay_2488
+  MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.T_MuLay_2606
 du_muLay_1530
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_muLay_2496
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_muLay_2614
 -- Once.LinCore.VCode.Sim.Words.lastW
 d_lastW_1534 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
