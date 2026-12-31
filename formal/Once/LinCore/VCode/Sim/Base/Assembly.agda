@@ -18,7 +18,7 @@ open import Data.Bool.Base using (false; true)
 import Data.Bool.Base
 open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Maybe.Base using (just)
+open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -91,7 +91,7 @@ open import Once.LinCore.Events.Semantics fmt ans bw using (ios)
 open import Once.LinCore.Events.Total fmt ans bw using (WTr)
 open import Once.LinCore.Machine.OpStep fmt ans bw using (module Agree; evsOf)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine; module Step)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; MuLay; muLay; lay-cell; lay-null; flatK?; Ren; ren; code)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; MuLay; muLay; lay-cell; lay-null; flatK?; Ren; ren; code; FlatK)
 open import Once.LinCore.VCode.Compile.While fmt bw using (quietI)
 open import Once.LinCore.Lower fmt bw using (nameOf; idx; tl)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
@@ -181,7 +181,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Land.NullCall.LN fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-callT)
   open Once.LinCore.VCode.Sim.Step.FoldCall.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (MonoidArch)
   open Once.LinCore.VCode.Sim.Base.FoldCall.SM fmt ans bw {FS} ds f ldConst fr wordOf Pv fP fL using (land-call)
-  open Once.LinCore.VCode.Sim.Land.FlatCall.LF fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-flatOr)
+  open Once.LinCore.VCode.Sim.Land.FlatCall.LF fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-flatOr; land-flatT)
 
   -- ★ what `BaseSim.step₀` gives for a step
   Res : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′}
@@ -353,20 +353,28 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     -- (D739) a prim not landed by VPrimDone: lIn/lOutμ at a null layout (VPrimNull), the rest refuted
     prim-code run inv kin b pc ag fσ pp (no nc) = Once.LinCore.VCode.Sim.PrimNull.PN.prim-code-null fmt ans bw {FS} ds f ldConst fr wordOf Pv run inv b pc nc
 
-    -- (plan 0.159, ana Part B, B3) OWED TO B3: a while's test from an owing point lands in the test or pays the round,
-    -- by the instructions a test holds (`While.quietI`: shuffles, prims, word copies and frees) and its case (the
-    -- `brt`); every other step no test makes (`noQ`, `noC`)
-    postulate
-      owe-call : ∀ {σ′ : BSig} {Es S U′} {κ : Key σ′} {k : Codeᴵ (top σ′ ⊳ Es ∣ cod σ′ ∷ S) U′} {r : Ret U′ T₀}
-                   {es : Slots (top σ′ ⊳ Es)} {a : MV (dom σ′)} {os : Stk S} {n}
-               → OweF (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n})
-
-    -- ★ (B3) a prim in a while's test: quiet, so a renaming (its mode kept) or code VPrimDone lands (no null layout's
-    -- prim is quiet); each lands in the test, owing still
+    -- (B3) a landing that stays in a while's test
     LandT : ∀ {sh U′} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {sh′ U″} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′}
           → StepI c r m n t c′ r′ m′ n′ → VState → ℕ → Set
     LandT st σ k₀ = Σ (Land st σ k₀) λ La → TestB (Land.base′ La)
 
+    -- ★ (B3) a call in a while's test: quiet, so a flat copy or free (`FlatCall.quiet-flat`), landing in the test
+    call-tdec : ∀ {σ′ : BSig} {Es S U′} {κ : Key σ′} {k : Codeᴵ (top σ′ ⊳ Es ∣ cod σ′ ∷ S) U′} {r : Ret U′ T₀}
+                  {es : Slots (top σ′ ⊳ Es)} {a : MV (dom σ′)} {os : Stk S} {n h σ k₀}
+              → InvI (es ∥ a ∷ˢ os) r n h → CIn (call κ ⨾ k) → (b : BaseR (call κ ⨾ k) r (es ∥ a ∷ˢ os) n σ k₀) → TestB b
+              → (mf : Maybe (FlatK κ)) → flatK? κ ≡ mf
+              → LandT (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
+    call-tdec inv C b t (just fk) e = proj₁ (land-flatT fk e inv C b) , proj₂ (land-flatT fk e inv C b) t
+    call-tdec {κ = κ} inv C b t nothing e = ⊥-elim (Once.LinCore.VCode.Sim.Land.FlatCall.quiet-flat fmt ans bw κ (qB b t) e)
+
+    owe-call : ∀ {σ′ : BSig} {Es S U′} {κ : Key σ′} {k : Codeᴵ (top σ′ ⊳ Es ∣ cod σ′ ∷ S) U′} {r : Ret U′ T₀}
+                 {es : Slots (top σ′ ⊳ Es)} {a : MV (dom σ′)} {os : Stk S} {n}
+             → OweF (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n})
+    owe-call inv kin b t ag fσ = let L = call-tdec inv (proj₁ kin) b t (flatK? _) refl in settle (proj₁ L) (inj₁ (proj₂ L))
+
+
+    -- ★ (B3) a prim in a while's test: quiet, so a renaming (its mode kept) or code VPrimDone lands (no null layout's
+    -- prim is quiet); each lands in the test, owing still
     prim-tdone : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es v w os n n′ t}
                    (run : Run ds′ g mone v n (gives w n′) t) {h σ k₀}
                → InvI (es ∥ v ∷ˢ os) r n h → (b : BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀) → TestB b
