@@ -21,6 +21,12 @@ open import Data.List using (List; []; _∷_; _++_; foldr)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; prep; swap)
+import Data.List.Relation.Binary.Permutation.Propositional.Properties
+import Data.List.Relation.Binary.Permutation.Setoid.Properties
+import Relation.Binary.PropositionalEquality.Properties
+import Data.List.Relation.Unary.Unique.Propositional
+import Data.List.Relation.Unary.Unique.DecPropositional.Properties
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Bool.Base using (true; false)
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; _⊔_; z≤n; s≤s)
@@ -158,30 +164,44 @@ sortZ : List ℕ → List ℕ
 sortZ []       = []
 sortZ (x ∷ xs) = insZ x (sortZ xs)
 
+-- …the same sizes, in another order
 private
-  ∈-insZ : ∀ {z} k ys → z ∈ ys → z ∈ insZ k ys
-  ∈-insZ k (y ∷ ys) m = by (k Data.Nat.≤ᵇ y) m
+  insZ-↭ : ∀ k ys → insZ k ys ↭ (k ∷ ys)
+  insZ-↭ k []       = Data.List.Relation.Binary.Permutation.Propositional.↭-refl
+  insZ-↭ k (y ∷ ys) = by (k Data.Nat.≤ᵇ y)
     where
-      by : ∀ b → _ ∈ (y ∷ ys) → _ ∈ (if b then k ∷ y ∷ ys else y ∷ insZ k ys)
-      by true  m′          = there m′
-      by false (here e)    = here e
-      by false (there m′)  = there (∈-insZ k ys m′)
+      by : ∀ b → (if b then k ∷ y ∷ ys else y ∷ insZ k ys) ↭ (k ∷ y ∷ ys)
+      by true  = Data.List.Relation.Binary.Permutation.Propositional.↭-refl
+      by false = Data.List.Relation.Binary.Permutation.Propositional.↭-trans (prep y (insZ-↭ k ys)) (swap y k Data.List.Relation.Binary.Permutation.Propositional.↭-refl)
 
-  ∈-insZ-k : ∀ k ys → k ∈ insZ k ys
-  ∈-insZ-k k []       = here refl
-  ∈-insZ-k k (y ∷ ys) = by (k Data.Nat.≤ᵇ y)
-    where
-      by : ∀ b → k ∈ (if b then k ∷ y ∷ ys else y ∷ insZ k ys)
-      by true  = here refl
-      by false = there (∈-insZ-k k ys)
-
-  ∈-sortZ : ∀ {z} xs → z ∈ xs → z ∈ sortZ xs
-  ∈-sortZ (x ∷ xs) (here refl) = ∈-insZ-k x (sortZ xs)
-  ∈-sortZ (x ∷ xs) (there m)   = ∈-insZ x (sortZ xs) (∈-sortZ xs m)
+  sortZ-↭ : ∀ xs → sortZ xs ↭ xs
+  sortZ-↭ []       = Data.List.Relation.Binary.Permutation.Propositional.↭-refl
+  sortZ-↭ (x ∷ xs) = Data.List.Relation.Binary.Permutation.Propositional.↭-trans (insZ-↭ x (sortZ xs)) (prep x (sortZ-↭ xs))
 
 -- the program's sizes, once each, smallest first
 dsizes : AbstractTrace → List ℕ
 dsizes P = sortZ (deduplicate Data.Nat.Properties._≟_ (sizes P))
+
+private
+  dsizes-↭ : ∀ P → dsizes P ↭ deduplicate Data.Nat.Properties._≟_ (sizes P)
+  dsizes-↭ P = sortZ-↭ (deduplicate Data.Nat.Properties._≟_ (sizes P))
+
+-- …the program's sizes, no others, each once
+∈-dsizes⁺ : ∀ P {k} → k ∈ sizes P → k ∈ dsizes P
+∈-dsizes⁺ P m =
+  Data.List.Relation.Binary.Permutation.Propositional.Properties.∈-resp-↭ (Data.List.Relation.Binary.Permutation.Propositional.↭-sym (dsizes-↭ P))
+    (Data.List.Membership.Propositional.Properties.∈-deduplicate⁺ Data.Nat.Properties._≟_ m)
+
+∈-dsizes⁻ : ∀ P {k} → k ∈ dsizes P → k ∈ sizes P
+∈-dsizes⁻ P m =
+  Data.List.Membership.Propositional.Properties.∈-deduplicate⁻ Data.Nat.Properties._≟_ (sizes P)
+    (Data.List.Relation.Binary.Permutation.Propositional.Properties.∈-resp-↭ (dsizes-↭ P) m)
+
+dsizes-! : ∀ P → Data.List.Relation.Unary.Unique.Propositional.Unique (dsizes P)
+dsizes-! P =
+  Data.List.Relation.Binary.Permutation.Setoid.Properties.Unique-resp-↭ (Relation.Binary.PropositionalEquality.Properties.setoid ℕ)
+    (Data.List.Relation.Binary.Permutation.Propositional.↭⇒↭ₛ (Data.List.Relation.Binary.Permutation.Propositional.↭-sym (dsizes-↭ P)))
+    (Data.List.Relation.Unary.Unique.DecPropositional.Properties.deduplicate-! Data.Nat.Properties._≟_ (sizes P))
 
 slab-of : AbstractTrace → Bool → Classes
 slab-of P true  = record { count = suc (length (dsizes P)) ; cls = λ k → idx-of k (dsizes P) ; bsz = λ k → k }
@@ -196,8 +216,6 @@ slab P = slab-of P (fits-slab (length (dsizes P)))
 
 module Slab (P : AbstractTrace) where
   private
-    ∈-dd : ∀ {xs z} → z ∈ xs → z ∈ sortZ (deduplicate Data.Nat.Properties._≟_ xs)
-    ∈-dd {xs} m = ∈-sortZ (deduplicate Data.Nat.Properties._≟_ xs) (Data.List.Membership.Propositional.Properties.∈-deduplicate⁺ Data.Nat.Properties._≟_ m)
     b = length (dsizes P) ≤ᵇ 60
 
   C = slab P
@@ -216,7 +234,7 @@ module Slab (P : AbstractTrace) where
       { small    = s≤s (s≤s (s≤s (Data.Nat.Properties.≤-trans (s≤s (Data.Nat.Properties.≤ᵇ⇒≤ _ 60 (subst Data.Bool.T (sym e) _))) (Data.Nat.Properties.≤-reflexive refl))))
       ; in-range = λ k → s≤s (idx-≤ k (dsizes P))
       ; fits     = λ k → Data.Nat.Properties.≤-refl
-      ; uniform  = λ k k′ s s′ e′ → idx-inj (dsizes P) (∈-dd s) (∈-dd s′) e′ }
+      ; uniform  = λ k k′ s s′ e′ → idx-inj (dsizes P) (∈-dsizes⁺ P s) (∈-dsizes⁺ P s′) e′ }
     asks false _ = record { small = Pool.small P ; in-range = Pool.in-range P ; fits = Pool.fits P ; uniform = Pool.uniform P }
 
   A = asks b refl

@@ -590,8 +590,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
     module Ol where
       open import Once.CCC.Codegen.AllocExpand using (alloc-fn; free-fn; site-call; prim-routines; skip; skip-label; outline)
       open import Once.CCC.Codegen.AllocOutline {FS} using (label-site; entry-site; alloc-fn-inj; free-fn-inj; alloc≢free)
-      import Data.List.Relation.Unary.Unique.DecPropositional.Properties
-
+      
       ksᵒ : List ℕ
       ksᵒ = Once.CCC.Codegen.AllocExpandClasses.dsizes image
 
@@ -675,7 +674,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
       ents-dstᵒ : AllPairs _≢_ (Ents imageᵒ)
       ents-dstᵒ = subst (AllPairs _≢_) (sym ents-out)
-                    (AP-++⁺ (rents-dst ksᵒ (Data.List.Relation.Unary.Unique.DecPropositional.Properties.deduplicate-! Data.Nat.Properties._≟_ (Once.CCC.Codegen.AllocExpandClasses.sizes image)))
+                    (AP-++⁺ (rents-dst ksᵒ (Once.CCC.Codegen.AllocExpandClasses.dsizes-! image))
                             ents-dst
                             (Data.List.Relation.Unary.All.map (λ { (f , refl , lead) → Data.List.Relation.Unary.All.map (rou≢img f lead) ents-shape }) (rents-lead ksᵒ)))
 

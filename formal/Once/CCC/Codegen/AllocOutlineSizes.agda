@@ -17,13 +17,12 @@ module Once.CCC.Codegen.AllocOutlineSizes {FS : FrameSemantics} where
 open import Data.List using (List; []; _∷_; _++_; map)
 open import Data.Bool.Base using (false; true)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-deduplicate⁺; ∈-deduplicate⁻)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (All)
 import Data.List.Relation.Unary.All
 open import Data.Maybe.Base using (just)
 open import Data.Nat using (ℕ; zero; suc; _≤_)
-import Data.Nat.Properties
 open import Data.Product.Base using (Σ; _×_; _,_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
@@ -33,7 +32,7 @@ open import Once.CCC.Machine.AllocMin using (AllocMinI)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (fetch)
 open import Once.CCC.Codegen.AllocExpand using (prim-routines; skip; skip-label; outline; site-call)
-open import Once.CCC.Codegen.AllocExpandClasses using (size-of; sizes; dsizes; Sz)
+open import Once.CCC.Codegen.AllocExpandClasses using (size-of; sizes; dsizes; Sz; ∈-dsizes⁺; ∈-dsizes⁻)
 open import Once.CCC.Codegen.AllocExpandClasses using (module Fetch)
 
 ------------------------------------------------------------------------
@@ -140,7 +139,7 @@ size-min (szv-none e) m e′ = ⊥-elim (cons-nil (trans (sym e′) e))
 
 -- ★ the program's distinct sizes: one word at least
 dsizes-pos : ∀ P → All AllocMinI P → ∀ k → k ∈ dsizes P → 1 ≤ k
-dsizes-pos P am k m = pos (size-at P k (∈-deduplicate⁻ Data.Nat.Properties._≟_ (sizes P) m))
+dsizes-pos P am k m = pos (size-at P k (∈-dsizes⁻ P m))
   where
     lk : ∀ n {i} → fetch P n ≡ just i → AllocMinI i
     lk n {i} f = Data.List.Relation.Unary.All.lookup am (fetch-∈ P n f)
@@ -153,13 +152,13 @@ dsizes-pos P am k m = pos (size-at P k (∈-deduplicate⁻ Data.Nat.Properties._
 
 -- ★ every size of the program is among them
 in-dsizes : ∀ P n k → (Σ AbstractReg λ ar → fetch P n ≡ just (instr-alloc-heap ar k)) ⊎ (fetch P n ≡ just (instr-free-heap k)) → k ∈ dsizes P
-in-dsizes P n k (inj₁ (r , f)) = ∈-deduplicate⁺ Data.Nat.Properties._≟_ (Fetch.sz-alloc {FS} P n false r k f)
-in-dsizes P n k (inj₂ f) = ∈-deduplicate⁺ Data.Nat.Properties._≟_ (Fetch.sz-free {FS} P n k f)
+in-dsizes P n k (inj₁ (r , f)) = ∈-dsizes⁺ P (Fetch.sz-alloc {FS} P n false r k f)
+in-dsizes P n k (inj₂ f) = ∈-dsizes⁺ P (Fetch.sz-free {FS} P n k f)
 
 -- …a chain free's too (D640)
 in-dsizes-chain : ∀ P n k {cf cl} → fetch P n ≡ just (instr-free-chain k cf cl) → k ∈ dsizes P
-in-dsizes-chain P n k f = ∈-deduplicate⁺ Data.Nat.Properties._≟_ (Fetch.sz-chain {FS} P n k f)
+in-dsizes-chain P n k f = ∈-dsizes⁺ P (Fetch.sz-chain {FS} P n k f)
 
 -- …and a push function's bump's (D833 option a: inline, its class's head popped first)
 in-dsizes-bumpt : ∀ P n r k → fetch P n ≡ just (instr-list (l-bumpt r k)) → k ∈ dsizes P
-in-dsizes-bumpt P n r k f = ∈-deduplicate⁺ Data.Nat.Properties._≟_ (Fetch.sz-alloc {FS} P n true r k f)
+in-dsizes-bumpt P n r k f = ∈-dsizes⁺ P (Fetch.sz-alloc {FS} P n true r k f)

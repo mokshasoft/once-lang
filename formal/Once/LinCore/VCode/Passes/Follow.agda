@@ -100,11 +100,6 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) w
   pass-refl {fr} {P} {v} = record { K = 0 ; match = λ N t → matched N refl
                                       (subst (λ x → CtrlsAt fr P N v ≤ x) (sym (Data.Nat.Properties.+-identityʳ (CtrlsAt fr P N v))) Data.Nat.Properties.≤-refl) t }
 
-  -- (B4) a pass's simulation at equal sizings, programs and starts (`Passes.Owed`)
-  pass-at : ∀ {fr fr₁ fr′ P P₁ P′ P₁′ v v₁ v′ v₁′} (e : fr ≡ fr₁) → P ≡ P₁ → P′ ≡ P₁′ → subst St e v ≡ v₁ → v′ ≡ v₁′
-          → PassSim fr₁ fr′ P₁ P₁′ v₁ v₁′ → PassSim fr fr′ P P′ v v′
-  pass-at refl refl refl refl refl S = S
-
 module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr fr′ : VFun ℕ → ℕ) where
   private
     module M  = Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr

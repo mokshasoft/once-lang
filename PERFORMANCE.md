@@ -53,6 +53,10 @@ The patterns and their fixes:
    - Keep one spelling of a state everywhere it sits under `stepS`.
    - State a fact at a variable universe equation (`∀ V (eV : univ ds f ≡ V) → …`), matched to `refl` where
      the fact is used.
+   At a use near the apex, state the lemma at VARIABLES with an equation for each program, start and size
+   (`Passes.SinkSim.sink-at`: every equation matched by `refl`, once) and give the variables explicitly at the
+   use, instead of applying it at the concrete terms and transporting (`Passes.Owed`: 365 s to 140 s, of which
+   135 s is loading interfaces: `--profile=internal`, `Deserialization`; no edit of the module reduces that).
 5. **Literal step counts.** `stepsS P 3 σ` reduces on the numeral, so a mismatch runs the machine.
    - State each round's run at a **variable** count (`∀ n → stepsS P n σ ≡ …`).
    - Make a lemma's literal count a record field and make the record `opaque` at each use.

@@ -17,7 +17,7 @@ open import Data.List.Base using (List; []; _∷_; map)
 open import Data.List.Relation.Unary.All using ([])
 open import Data.List.Relation.Binary.Pointwise.Base using (Pointwise; []; _∷_)
 open import Data.Unit.Base using (tt)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; Lit)
@@ -26,7 +26,7 @@ open import Once.CCC.Machine.SMCore using (AbstractInstr; AbstractTrace; StoredV
 
 module Once.LinCore.VCode.Passes.SinkSim (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; module Step)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; module Step; module Machine)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (sinkFn)
 open import Once.LinCore.VCode.Passes.Sunk fmt using (refl-sk)
 open import Once.LinCore.VCode.Passes.SunkState fmt ans bw using (FnR; module SU)
@@ -61,3 +61,16 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
     where
       open RO {FS} ldConst using (same)
       open SU {FS} ldConst litW litE fr₀ fr P (map sinkFn P) (fns-sink P) using (sim; rel; Out; module Out)
+
+  -- ★ the same, at a sizing, a program, a start and a main known up to equations: they are variables here, so a user
+  -- compares no two spellings of its program (`Passes.Owed`)
+  sink-at : ∀ {fr₁ : VFun ℕ → ℕ} {P₁ P VP VP₀ : List (VFun ℕ)} {k : ℕ} {ro : RegOps} {H : Once.Spec.Name.CanonicalName → ℕ} {image : AbstractTrace}
+              {mF mF′ : VFun ℕ} {ef : FrameSemantics.Frame FS} {er : Registers FS} {v₁ : Machine.VState {FS} {ℕ} Data.Nat._≟_ ldConst fr₁}
+              (e : fr₁ ≡ λ g → fr (sinkFn g))
+          → P₁ ≡ P → VP ≡ map sinkFn P
+          → subst (Machine.VState {FS} {ℕ} Data.Nat._≟_ ldConst) e v₁
+            ≡ Once.LinCore.VCode.Emit.Start.Start.v₀ fmt ans bw {FS} ldConst (λ g → fr (sinkFn g)) VP₀ k ro H image mF ef er
+          → mF′ ≡ sinkFn mF
+          → PassSim {FS} ldConst fr₁ fr P₁ VP v₁ (Once.LinCore.VCode.Emit.Start.Start.v₀ fmt ans bw {FS} ldConst fr VP₀ k ro H image mF′ ef er)
+  sink-at {P = P} {VP₀ = VP₀} {k} {ro} {H} {image} {mF} {_} {ef} {er} refl refl refl refl refl =
+    sink-sim P VP₀ VP₀ k ro H H image image mF ef er

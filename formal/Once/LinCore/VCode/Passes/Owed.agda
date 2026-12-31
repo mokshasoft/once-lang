@@ -50,7 +50,6 @@ import Once.LinCore.VCode.Image.Ops
 import Once.LinCore.VCode.Layers
 import Once.LinCore.VCode.Passes.Compiled
 import Once.LinCore.VCode.Passes.SinkSim
-import Once.LinCore.VCode.Emit.Start
 import Once.LinCore.VCode.Compile.Lower
 import Once.LinCore.Core.FlatTypes
 import Once.LinCore.Core.Syntax
@@ -140,27 +139,26 @@ module G {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) where
       litE {Once.LinCore.Core.FlatTypes.int}   v m = refl
       litE {Once.LinCore.Core.FlatTypes.float} v m = refl
 
-      -- (plan 0.159 B4) no loop form taken: the sinking alone stands between (`Passes.SinkSim.sink-sim`), each function
+      -- (plan 0.159 B4) no loop form taken: the sinking alone stands between (`Passes.SinkSim.sink-at`), each function
       -- sized as its sunk form (`Apex.Instance.I.fr-eq`), the program (`Passes.Compiled.prog-vp`) and the start
       -- (`Apex.Instance.I.start-eq`, `Passes.Compiled.compiled-main-eq`) the lowering's, sunk
       byPass : (decl : Decl) → Dec (Once.LinCore.VCode.Passes.Compiled.NoPass FS ds f k ro)
              → Once.LinCore.VCode.Passes.Follow.PassSim (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst fr₀ L.fr
                                    (V.VLowered.vprog (Vw decl)) VP (V.VLowered.v-start (Vw decl)) L.v₀
       byPass decl (yes np) =
-        Once.LinCore.VCode.Passes.Follow.pass-at (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst
+        Once.LinCore.VCode.Passes.SinkSim.sink-at (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst litW litE L.fr
+          {fr₀} {V.VLowered.vprog (Vw decl)}
+          {Once.LinCore.VCode.Sim.Owed.Function.F.Prog (fs-numerics FS) (fs-ffi FS) bw {FS} ds f ldConst fr₀ (Once.LinCore.Machine.Literals.wordOf FS bw)}
+          {VP} {VP} {k} {ro} {H} {L.image}
+          {Once.LinCore.VCode.Compile.Lower.ProgramV.mainV (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl}
+          {mainF} {entry-frame} {entry-regs} {V.VLowered.v-start (Vw decl)}
           (Once.LinCore.VCode.Apex.Instance.I.fr-eq FS bw ds f k ro entry-frame entry-regs [])
           (trans (MW.vprog-is decl) (Once.LinCore.VCode.Apex.Instance.I.Pv-def FS bw ds f k ro entry-frame entry-regs []))
           (Once.LinCore.VCode.Passes.Compiled.prog-vp FS ds f k ro fr₀ (Once.LinCore.Machine.Literals.wordOf FS bw) np)
-          (trans (cong (subst (Once.LinCore.VCode.Syntax.Machine.VState (fs-numerics FS) {FS} {ℕ} Data.Nat._≟_ ldConst)
-                              (Once.LinCore.VCode.Apex.Instance.I.fr-eq FS bw ds f k ro entry-frame entry-regs []))
+          (trans (cong (subst (Once.LinCore.VCode.Syntax.Machine.VState (fs-numerics FS) {FS} {ℕ} Data.Nat._≟_ ldConst) (Once.LinCore.VCode.Apex.Instance.I.fr-eq FS bw ds f k ro entry-frame entry-regs []))
                        (MW.v-start-is decl))
                  (Once.LinCore.VCode.Apex.Instance.I.start-eq FS bw ds f k ro entry-frame entry-regs [] VP L.image (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl))
-          (cong (λ m → Once.LinCore.VCode.Emit.Start.Start.v₀ (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst L.fr VP k ro H L.image m entry-frame entry-regs)
-                (Once.LinCore.VCode.Passes.Compiled.compiled-main-eq FS ds f k ro))
-          (Once.LinCore.VCode.Passes.SinkSim.sink-sim (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst litW litE L.fr
-             (Once.LinCore.VCode.Sim.Owed.Function.F.Prog (fs-numerics FS) (fs-ffi FS) bw {FS} ds f ldConst fr₀ (Once.LinCore.Machine.Literals.wordOf FS bw))
-             VP VP k ro H H L.image L.image
-             (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl) entry-frame entry-regs)
+          (Once.LinCore.VCode.Passes.Compiled.compiled-main-eq FS ds f k ro)
       byPass decl (no ¬np) = pass-sim-owed decl ¬np
 
     -- ★★ what the passes owe: the lowering's program, run, is the emitted one, run — the sinking's simulation for a program
