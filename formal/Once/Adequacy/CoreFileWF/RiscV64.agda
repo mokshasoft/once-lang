@@ -45,7 +45,7 @@ empty-wf = record { defined-once = [] ; resolved = [] ; entry-in = tt ; defs-val
 
 core-wf : ∀ b rsv (t″ : AbstractTrace) (bs : List ArithBlock) (ex : List String)
         → ImageWF (instr-ctrl (c-start b rsv) ∷ t″) bs ex
-        → All (CmpFit false) (instr-ctrl (c-start b rsv) ∷ t″)
+        → All (CmpFit false true) (instr-ctrl (c-start b rsv) ∷ t″)
         → F.AsmWF (F.mkImage (proj₂ (L.compile-trace-cnt C.entry-owner 0 (instr-ctrl (c-start b rsv) ∷ t″))) (just 0) (file-table A.block-payload bs) ex)
 core-wf b rsv t″ bs ex (u , r , ev) fit = record
   { defined-once  = subst Unique (sym defs≡) u
