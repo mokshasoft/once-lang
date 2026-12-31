@@ -68,7 +68,7 @@ module T {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   open Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns)
   open RegAns ldConst using (RegEx; RegX; rAns; module RegEx)
   open Once.LinCore.VCode.Emit.Stop fmt {FS} using (ldOut; heapOf)
-  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; VResR; ResOp; RegInV; AnsExV; LoadOK; tr-0; tr-step; tr-1; tr-+; tr-straight)
+  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; VResR; ResOp; RegInV; opx; arg-dec; LoadOK; tr-0; tr-step; tr-1; tr-+; tr-straight)
   open Lowering U ncty using (consHead; genRound)
   open L {FS} U ncty wordOf ldConst fr P
   open B {FS} U ncty wordOf ldConst fr P
@@ -102,10 +102,8 @@ module T {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
 
   -- the add: its answer not in memory, its operands decode (the add's `RegEx`)
   op-res : ∀ s as (e : Env) m {ws} → in-memory? (Sig.sB s) ≡ false → gets e as ≡ just ws → RegX s ws m
-         → ∀ {ws′} → gets e as ≡ just ws′ → AnsExV s ws′ m × (pureW s ≡ true → RegInV s ws′)
-  op-res s as e m {ws} nim g X {ws′} g′ =
-    (λ t → ⊥-elim (f≢t (trans (sym nim) t)))
-    , λ _ → subst (RegInV s) (Data.Maybe.Properties.just-injective (trans (sym g) g′)) (dec X)
+         → ResOp s as e m
+  op-res s as e m {ws} nim g X = ws , g , opx (λ t → ⊥-elim (f≢t (trans (sym nim) t))) (λ _ → dec X) (arg-dec s ws (dec X))
     where
       dec : RegX s ws m → RegInV s ws
       dec (inj₁ (_ , d)) = d
@@ -137,7 +135,7 @@ module T {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
              → Tr roundN (vstate frm bl consBody e m st)
     round-tr frm bl st e m {i} {h} {a} ia ih gi ea ecl hh hm al =
       tr-then (genSteps g) (vstate frm bl consBody e m st) (vstate frm bl c₁ e₁ m₁ st) (GenMade.runs M) (gen-tr g wE kW s (argsOf hFirst h₁ a₁) (r₁ ∷ []) c₂ frm bl st e m {i} {h} gi ecl hh hm)
-        (tr-at (vstate frm bl c₁ e₁ m₁ st) (vstate frm bl c₂ e₂ m₂ st) (op-step frm bl c₂ st s (argsOf hFirst h₁ a₁) r₁ ws e₁ m₁ gs h₁m X) (λ _ {_} g′ → op-res s (argsOf hFirst h₁ a₁) e₁ m₁ nim gs X g′)
+        (tr-at (vstate frm bl c₁ e₁ m₁ st) (vstate frm bl c₂ e₂ m₂ st) (op-step frm bl c₂ st s (argsOf hFirst h₁ a₁) r₁ ws e₁ m₁ gs h₁m X) (λ _ → op-res s (argsOf hFirst h₁ a₁) e₁ m₁ nim gs X)
           (tr-straight (vmov p₁ cl₁ ∷ vld n₁ cl₁ cellLink ∷ []) brtC (vstate frm bl c₂ e₂ m₂ st) refl (tt , tt , tt)))
       where
         M  = gen-make g wE kW c₁ frm bl st e m {i} {h} gi ecl hh hm

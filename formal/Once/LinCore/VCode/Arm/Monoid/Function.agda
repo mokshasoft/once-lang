@@ -189,7 +189,7 @@ module C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
       tr-at (vstate frm bl (vlit {b = int} k₂ c′ ⨾ vop s (argsOf hFirst k₂ a₂) (r₂ ∷ []) ⨾ ret (r₂ ∷ [])) e m st)
             (vstate frm bl (vop s (argsOf hFirst k₂ a₂) (r₂ ∷ []) ⨾ ret (r₂ ∷ [])) e₁ m₁ st)
             (lit-step (vop s (argsOf hFirst k₂ a₂) (r₂ ∷ []) ⨾ ret (r₂ ∷ [])) k₂ c′ e m hm) (λ _ → tt)
-        (tr-1 (λ _ {_} g′ → op-res s (argsOf hFirst k₂ a₂) e₁ m₁ nim gs X g′))
+        (tr-1 (λ _ → op-res s (argsOf hFirst k₂ a₂) e₁ m₁ nim gs X))
       where
         e₁ = set e k₂ (litW {int} c′)
         m₁ = run (ldConst {int} c′) m

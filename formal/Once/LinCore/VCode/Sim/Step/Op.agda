@@ -89,7 +89,7 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open FitS using (f-code)
   open Once.LinCore.VCode.Machine.OpRun.O fmt ans bw {FS} U wordOf ldConst using (op-runV; op-runW; OpOut; module OpOut; cmp-runV; cmp-runW; CmpOut; module CmpOut)
   open Once.LinCore.VCode.Trace.OpResidue.OR fmt ans bw {FS} U wordOf ldConst fr P using (op-res; op-resW; cmp-res; cmp-resW)
-  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; ResOp; AnsExV; RegInV; res-at; tr-step; tr-0)
+  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; ResOp; OpEx; module OpEx; res-at; tr-step; tr-0)
 
   logOf : VState → _
   logOf σ = LocState.ev-log (Mem.loc (VState.vmem σ))
@@ -189,12 +189,12 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           nd₀ = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (needOpS s (length na) (length rs)) (needS cK))
                   (subst (λ cd → needS cd ≤ VState.frame σ) cdE (f-code fit))
           Cn  = λ fs l → subst (λ mo → OpValM s mo x y E fs) eq (C fs l)
-          ORes = AnsExV s ws m × (pureW s ≡ true → RegInV s ws)
+          ORes = OpEx s ws m
           byW : ∀ b → pureW s ≡ b → (if b then 0 else needOp s (length na) (length rs)) ≤ VState.frame σ
               → OpOut s y E m (vopRun s ws K m) × ORes
-          byW true  q _  = op-runW s ws m ru (vv-vw (sdom s) pa) Cn q (proj₂ R q) , R
+          byW true  q _  = op-runW s ws m ru (vv-vw (sdom s) pa) Cn q (OpEx.x-dec R q) , R
             where R = op-resW s ws m ru (vv-vw (sdom s) pa) Cn q
-          byW false q le = op-runV s ws m ru nd (vv-vw (sdom s) pa) Cn (proj₂ R) , R
+          byW false q le = op-runV s ws m ru nd (vv-vw (sdom s) pa) Cn (OpEx.x-dec R) , R
             where
               nd : needOp s (length ws) K ≤ AllocState.frame-slots (Mem.alloc m)
               nd = subst₂ (λ a b → needOp s a b ≤ AllocState.frame-slots (Mem.alloc m)) (sym lws) lrs (subst (needOp s (length na) (length rs) ≤_) frm le)
@@ -206,8 +206,7 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           O′  = subst (λ j → OpOut s y E m (vopRun s ws j m)) (sym lrs) O
           -- (D747) the vop's residue: its answer in memory exists, a register sigop's argument decodes
           resO : ResOp s na e m
-          resO {ws′} g′ = subst (λ z → AnsExV s z m × (pureW s ≡ true → RegInV s z)) (Data.Maybe.Properties.just-injective (trans (sym ga) g′))
-                            (proj₂ OR)
+          resO = ws , ga , proj₂ OR
           wy  = proj₁ (vopRun s ws (length rs) m)
           m′  = proj₂ (vopRun s ws (length rs) m)
           e₁  = sets e rs wy
@@ -256,12 +255,12 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           nd₀ = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (needOpS s′ (length na) 1) (needS (vnz (suc c) c ⨾ cK)))
                   (subst (λ cd → needS cd ≤ VState.frame σ) cdE (f-code fit))
           Cm  = λ fs l → subst (λ mo → OpValM s mo x y E fs) eq (C fs l)
-          CRes = AnsExV s′ ws m × (pureW s′ ≡ true → RegInV s′ ws)
+          CRes = OpEx s′ ws m
           byW : ∀ b → pureW s′ ≡ b → (if b then 0 else needOp s′ (length na) 1) ≤ VState.frame σ
               → CmpOut s y E m (vopRun s′ ws 1 m) × CRes
-          byW true  qw _  = cmp-runW s o ws m ru (vv-vw (sdom s) pa) Cm qw (proj₂ R qw) , R
+          byW true  qw _  = cmp-runW s o ws m ru (vv-vw (sdom s) pa) Cm qw (OpEx.x-dec R qw) , R
             where R = cmp-resW s o ws m ru (vv-vw (sdom s) pa) Cm
-          byW false qw le = cmp-runV s o ws m ru nd (vv-vw (sdom s) pa) Cm (proj₂ R) , R
+          byW false qw le = cmp-runV s o ws m ru nd (vv-vw (sdom s) pa) Cm (OpEx.x-dec R) , R
             where
               nd : needOp s′ (length ws) 1 ≤ AllocState.frame-slots (Mem.alloc m)
               nd = subst (λ a → needOp s′ a 1 ≤ AllocState.frame-slots (Mem.alloc m)) (sym lws) (subst (needOp s′ (length na) 1 ≤_) frm le)
@@ -271,8 +270,7 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           Q   = proj₁ QR
           -- (D747) the compare block's vop's residue, then the truth's (nothing)
           resO : ResOp s′ na e m
-          resO {ws′} g′ = subst (λ z → AnsExV s′ z m × (pureW s′ ≡ true → RegInV s′ z)) (Data.Maybe.Properties.just-injective (trans (sym ga) g′))
-                            (proj₂ QR)
+          resO = ws , ga , proj₂ QR
           cd₁ : VState.code (stepS P σ) ≡ vnz (suc c) c ⨾ cK
           cd₁ = cong VState.code (trans (cong (stepS P) eqσ) (op-step (VState.frame σ) (VState.blocks σ) (vnz (suc c) c ⨾ cK) (VState.stack σ) s′ na (c ∷ []) e m ga ru))
           q   = vopRun s′ ws 1 m

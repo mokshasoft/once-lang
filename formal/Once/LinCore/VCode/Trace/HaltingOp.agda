@@ -52,6 +52,7 @@ import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Machine.FrameCoversCode
 import Once.LinCore.VCode.Machine.OpRun
 import Once.LinCore.VCode.Sim.Step.Op
+import Once.LinCore.VCode.Trace.OpResidue
 import Once.LinCore.VCode.Trace.Residue
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect; EffectShape; Pure; Emits; Halts; Answers)
 open import Once.CCC.Machine.SMCore using (in-memory?; module AbstractExec)
@@ -77,7 +78,8 @@ module HT {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open FitS using (f-code)
   open Once.LinCore.VCode.Machine.OpRun.O fmt ans bw {FS} U wordOf ldConst using (armed; module Armed; vw-flat; fsOf)
   open Once.LinCore.VCode.Sim.Step.Op.SO fmt ans bw {FS} ds f ldConst fr wordOf P using (vv-vw; logOf)
-  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; ResOp; AnsExV; regShape-np; res-at; tr-step; tr-0)
+  open Once.LinCore.VCode.Trace.OpResidue.OR fmt ans bw {FS} U wordOf ldConst fr P using (arg-op)
+  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; ResOp; opx; regShape-np; res-at; tr-step; tr-0)
   open AbstractExec {FS} using (exec-sigop-halts; exec-sigop-faults; exec-sigop-halts-of; exec-sigop-faults-of)
 
   private
@@ -157,5 +159,4 @@ module HT {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           np  : pureS (effect (Sig.info (opSig s mo))) ≡ false
           np  = subst (λ q → pureS (effect (Sig.info (opSig s q))) ≡ false) eq np₀
           resO : ResOp (opSig s mo) na e m
-          resO {ws′} _ = (λ q → ⊥-elim (t≢f (trans (sym q) (ans-no s mo (proj₁ CA)))))
-                       , (λ q → ⊥-elim (rs-no (opSig s mo) np q))
+          resO = ws , proj₁ (proj₂ pv) , opx (λ q → ⊥-elim (t≢f (trans (sym q) (ans-no s mo (proj₁ CA))))) (λ q → ⊥-elim (rs-no (opSig s mo) np q)) (arg-op s mo ws vx)

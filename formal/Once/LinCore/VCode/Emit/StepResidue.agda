@@ -86,7 +86,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   open Rel {FS} ldConst using (module MemRel)
   open Assemble {FS} ldConst fr VP k ro H image using (Live; module Live; Rel; LitC; module CJ; module CFu; module CE)
   open AssembleOp {FS} ldConst fr VP k ro H image using (module CVS; module CFz; module CL; module CRX)
-  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr VP using (VRes; VResR; running; ResOp; CallOK; LoadOK)
+  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr VP using (VRes; VResR; running; ResOp; res-op; module OpEx; CallOK; LoadOK)
   open Once.LinCore.VCode.Emit.Op.Kinds fmt {FS} ldConst k ro using (shape-eq; reg-word)
   open MemOps {FS} using (readLoc)
   open Once.LinCore.VCode.Emit.FusedTag.FusedTags fmt ans bw {FS} ldConst fr VP k ro H image I using (module CT)
@@ -129,7 +129,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       -- ★ a SigOp's residue
       opG : ∀ {s as rs c frm bl e m st fs} (L : Live (vstate frm bl (vop s as rs ⨾ c) e m st) fs) → ResOp s as e m
           → HypI (Live.P L) (vop s as rs) c e m fs
-      opG {s} L R = (λ {ws} g → proj₁ (R {ws} g)) , (λ sh {ws} g → proj₂ (R {ws} g) (trans (sym (shape-eq s)) sh))
+      opG {s} {as} {e = e} {m} L R = (λ {ws} g → OpEx.x-ans (res-op {s} {as} {e} {m} R {ws} g)) , (λ sh {ws} g → OpEx.x-dec (res-op {s} {as} {e} {m} R {ws} g) (trans (sym (shape-eq s)) sh))
 
       -- ★ a cell call's residue: the code word and its block through the memory relation, the callee from the program
       callG : ∀ {x w as rs c σ fs} (L : Live σ fs) → CallOK (VState.env σ) (VState.vmem σ) x w as rs
@@ -150,7 +150,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
           → regS s ≡ true
           → CFz.FzEx (Live.P L) e m h p j (vop s as rs ⨾ c′)
       ldV {h} {p} {j} {s} {as} {rs} {c′} {frm} {bl} {e} {m} {st} {fs} L r w rg {x} ep =
-        w₀ , lw , λ {ws} g → proj₂ (R₁ hr₁ (subst (λ z → gets (set e h z) as ≡ just ws) (sym out-eq) g)) (reg-word s rg)
+        w₀ , lw , λ {ws} g → OpEx.x-dec (res-op {s} {as} {set e h (outOf m₁)} {m₁} (R₁ hr₁) (subst (λ z → gets (set e h z) as ≡ just ws) (sym out-eq) g)) (reg-word s rg)
         where
           P₀ = Live.P L
           Rn = Live.run L
@@ -189,7 +189,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
           → CG.RShape s ≡ true
           → CFz.LitEx (Live.P L) e d n (vop s as rs ⨾ c′)
       liV {d} {n} {s} {as} {rs} {c′} {frm} {bl} {e} {m} {st} {fs} L w shp {ws} g =
-        proj₂ (subst VResR (CFz.Known.k-step {P₀} K frm bl (vop s as rs ⨾ c′) st) w (CFz.Known.k-runs {P₀} K) g) (trans (sym (shape-eq s)) shp)
+        OpEx.x-dec (res-op {s} {as} {set e d (CFz.Known.w {P₀} K)} {CFz.Known.m₁ {P₀} K} (subst VResR (CFz.Known.k-step {P₀} K frm bl (vop s as rs ⨾ c′) st) w (CFz.Known.k-runs {P₀} K)) g) (trans (sym (shape-eq s)) shp)
         where
           P₀ = Live.P L
           K  = CFz.LitAt.K P₀ d n (vop s as rs ⨾ c′) frm bl e m st fs (Live.run L) (lc (+ n)) (Once.LinCore.VCode.Emit.RegisterResidue.Inst.immop I)

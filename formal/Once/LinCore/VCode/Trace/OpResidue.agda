@@ -62,11 +62,13 @@ open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.Machine.OpStep fmt ans bw using (module Agree)
 open import Once.LinCore.Machine.ArgumentDecode fmt ans bw using (tsize-wsz)
 import Once.LinCore.VCode.Machine.OpRun
+import Once.LinCore.VCode.Machine.RegsOff
 import Once.LinCore.VCode.Trace.Residue
 
 module OR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ)) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; argM; ansM; bufIn; kind; Kind; k-reg; k-mem; k-none; pureW; pureS; wordsA; regA)
+  open Once.LinCore.VCode.Machine.RegsOff.RO fmt {FS} ldConst using (ArgOK)
   open Rel {FS} U wordOf using (W; VW; SlotsAt; vone; vpair; vinl; vinr; vbase; vw-len)
   open Agree {FS} U wordOf using (OpValN; OpValM; arg; at-arg; argV; argD)
   open FlatMachine {FS} using (FlatState; module FlatState; present)
@@ -74,7 +76,7 @@ module OR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
   open AbstractExec {FS} using (readTyped; readTyped-int; readTyped-float; combine-typed; decode-at; tsize;
                                 exec-sigop-halts; exec-sigop-halts-of; unread?; sigop-answer)
   open Once.LinCore.VCode.Machine.OpRun.O fmt ans bw {FS} U wordOf ldConst using (Armed; module Armed; Armed-at; fsOf; vw-flat; lea-run; needs)
-  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (AnsExV; RegInV)
+  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (AnsExV; RegInV; OpEx; opx; module OpEx)
   open import Once.LinCore.Moves {FS} using (slot)
 
   ----------------------------------------------------------------------
@@ -295,14 +297,33 @@ module OR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
         R0 : OpValN false s x y E fs
         R0 = subst (λ k → OpValN k s x y E fs) (reg-mem (SigOpInfo.conB (Sig.info s)) (rs-reg s rs)) (C fs (Armed.a-log A))
 
+  -- a scalar argument's word is there (its value's words)
+  arg-vw : ∀ (s : Sig) {rd} {x : MV ⌜ sdom s ⌝} ws → VW rd x ws → ArgOK (kind (SigOpInfo.baseA (Sig.info s))) ws
+  arg-vw (sig (mk-info' nm c (ST.b-var {i = ()} _) bB))
+  arg-vw (sig (mk-info' nm c ST.b-Unit bB))    ws  v     = tt
+  arg-vw (sig (mk-info' nm c ST.b-Void bB))    ws  v     = tt
+  arg-vw (sig (mk-info' nm c ST.b-Int bB))     ._  vbase = tt
+  arg-vw (sig (mk-info' nm c ST.b-Float bB))   ._  vbase = tt
+  arg-vw (sig (mk-info' nm c (ST.b-* _ _) bB)) ws  v     = tt
+  arg-vw (sig (mk-info' nm c (ST.b-+ _ _) bB)) ws  v     = tt
+
+  -- a comparison's argument is a pair
+  arg-cmp : ∀ (s : Sig) (o : CmpAt (Sig.sA s)) ws → ArgOK (kind (SigOpInfo.baseA (Sig.info (opSig s (just o))))) ws
+  arg-cmp (sig (mk-info' nm c (ST.b-* ST.b-Int ST.b-Int) bB))     (int-c op) ws = tt
+  arg-cmp (sig (mk-info' nm c (ST.b-* ST.b-Float ST.b-Float) bB)) (flt-c op) ws = tt
+
+  arg-op : ∀ (s : Sig) (mo : Maybe (CmpAt (Sig.sA s))) {rd} {x : MV ⌜ sdom s ⌝} ws → VW rd x ws → ArgOK (kind (SigOpInfo.baseA (Sig.info (opSig s mo)))) ws
+  arg-op s nothing  ws v = arg-vw s ws v
+  arg-op s (just o) ws v = arg-cmp s o ws
+
   -- ★★ AN OP'S RESIDUE (not a comparison): by the contract at the machine's history, in a frame covering its buffer
   op-res : ∀ (s : Sig) {x : MV ⌜ sdom s ⌝} {y : MV ⌜ scod s ⌝} {E} ws m
          → LocState.halted (Mem.loc m) ≡ false
          → needOp s (length ws) (wsz ⌜ scod s ⌝) ≤ AllocState.frame-slots (Mem.alloc m)
          → VW (LocState.heapMem (Mem.loc m)) x ws
          → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → OpValN (inMem (SigOpInfo.conB (Sig.info s))) s x y E fs)
-         → AnsExV s ws m × (pureW s ≡ true → RegInV s ws)
-  op-res s ws m hm nd vx C = ans-ex s ws m hm nd vx C , reg-ex s ws m hm nd vx C
+         → OpEx s ws m
+  op-res s ws m hm nd vx C = opx (ans-ex s ws m hm nd vx C) (reg-ex s ws m hm nd vx C) (arg-vw s ws vx)
 
   private
     -- a word SigOp's answer is not in memory (its codomain a register's)
@@ -321,8 +342,8 @@ module OR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
           → LocState.halted (Mem.loc m) ≡ false
           → VW (LocState.heapMem (Mem.loc m)) x ws
           → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → OpValN (inMem (SigOpInfo.conB (Sig.info s))) s x y E fs)
-          → pureW s ≡ true → AnsExV s ws m × (pureW s ≡ true → RegInV s ws)
-  op-resW s ws m hm vx C q = ans-w s ws m q , proj₂ (op-res s ws m′ hm Data.Nat.Properties.≤-refl vx C)
+          → pureW s ≡ true → OpEx s ws m
+  op-resW s ws m hm vx C q = opx (ans-w s ws m q) (OpEx.x-dec (op-res s ws m′ hm Data.Nat.Properties.≤-refl vx C)) (arg-vw s ws vx)
     where
       m′ : Mem
       m′ = record m { alloc = record (Mem.alloc m) { frame-slots = needOp s (length ws) (wsz ⌜ scod s ⌝) } }
@@ -353,16 +374,16 @@ module OR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
           → needOp (opSig s (just o)) (length ws) 1 ≤ AllocState.frame-slots (Mem.alloc m)
           → VW (LocState.heapMem (Mem.loc m)) x ws
           → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → OpValM s (just o) x y E fs)
-          → AnsExV (opSig s (just o)) ws m × (pureW (opSig s (just o)) ≡ true → RegInV (opSig s (just o)) ws)
-  cmp-res s o ws m hm nd vx C = (λ ()) , cmp-reg s o ws m hm nd vx C
+          → OpEx (opSig s (just o)) ws m
+  cmp-res s o ws m hm nd vx C = opx (λ ()) (cmp-reg s o ws m hm nd vx C) (arg-cmp s o ws)
 
   -- ★ (route 1) …and with no frame when its block SigOp is a word SigOp (the residue at a ghost memory)
   cmp-resW : ∀ (s : Sig) (o : CmpAt (Sig.sA s)) {x : MV ⌜ sdom s ⌝} {y : MV ⌜ scod s ⌝} {E} ws m
            → LocState.halted (Mem.loc m) ≡ false
            → VW (LocState.heapMem (Mem.loc m)) x ws
            → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → OpValM s (just o) x y E fs)
-           → AnsExV (opSig s (just o)) ws m × (pureW (opSig s (just o)) ≡ true → RegInV (opSig s (just o)) ws)
-  cmp-resW s o ws m hm vx C = (λ ()) , cmp-reg s o ws m′ hm Data.Nat.Properties.≤-refl vx C
+           → OpEx (opSig s (just o)) ws m
+  cmp-resW s o ws m hm vx C = opx (λ ()) (cmp-reg s o ws m′ hm Data.Nat.Properties.≤-refl vx C) (arg-cmp s o ws)
     where
       m′ : Mem
       m′ = record m { alloc = record (Mem.alloc m) { frame-slots = needOp (opSig s (just o)) (length ws) 1 } }

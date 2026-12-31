@@ -164,7 +164,7 @@ module LO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       tr-then (genSteps g) (vstate frm bl consBody e m st) (vstate frm bl c₁ e₁ m₁ st) (GenMade.runs M)
         (gen-tr g wE kW s (argsOf hFirst h₁ a₁) (r₁ ∷ []) c₃ frm bl st e m {i} {h} gi ecl hh hm)
         (tr-at (vstate frm bl c₁ e₁ m₁ st) (vstate frm bl c₃ e₂ m₂ st) (op-step frm bl c₃ st s (argsOf hFirst h₁ a₁) r₁ ws e₁ m₁ gs h₁m X)
-               (λ _ {_} g′ → op-res s (argsOf hFirst h₁ a₁) e₁ m₁ nim gs X g′)
+               (λ _ → op-res s (argsOf hFirst h₁ a₁) e₁ m₁ nim gs X)
           (tr-straight (vld n₁ cl₁ cellLink ∷ []) brtC (vstate frm bl c₃ e₂ m₂ st) refl (tt , tt)))
       where
         M  = gen-make g wE kW c₁ frm bl st e m {i} {h} gi ecl hh hm

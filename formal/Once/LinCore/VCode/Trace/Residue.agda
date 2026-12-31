@@ -57,6 +57,8 @@ open import Once.LinCore.VCode.Machine.Straight fmt using (Straight; module Stra
 import Once.LinCore.VCode.Check.Soundness
 import Once.LinCore.VCode.Emit.Stop
 import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Machine.RegsOff
+import Data.Maybe.Properties
 open Value using (⟦_⟧)
 
 ------------------------------------------------------------------------
@@ -69,6 +71,8 @@ module VR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
   open AbstractExec {FS} using (sigop-answer)
   open FlatMachine {FS} using (present)
   open Once.LinCore.VCode.Emit.Stop fmt {FS} using (ldOut; heapOf)
+
+  open Once.LinCore.VCode.Machine.RegsOff.RO fmt {FS} ldConst using (ArgOK)
 
   W : Set
   W = StoredValue FS
@@ -105,9 +109,38 @@ module VR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
     × findFn P (e-thunk ℓ) ≡ just F × length as ≡ length (VFun.params F)
     × Once.LinCore.VCode.Check.Soundness.retF fmt (just (length rs)) F ≡ true
 
-  -- a vop's residue
+  -- ★ what a sigop's run on argument words `ws` has: its in-memory answer, a word SigOp's argument decoding, a scalar
+  -- argument's word
+  record OpEx (s : Sig) (ws : List W) (m : Mem) : Set where
+    constructor opx
+    field
+      x-ans : AnsExV s ws m
+      x-dec : pureW s ≡ true → RegInV s ws
+      x-arg : ArgOK (kind (SigOpInfo.baseA (Sig.info s))) ws
+
+  -- a vop's residue (plan 0.159 B4: its operands have words, which the sinking of a word SigOp reads —
+  -- `Passes.SunkState`; the lowering's proofs know them, they step it)
   ResOp : Sig → List ℕ → Env → Mem → Set
-  ResOp s as e m = ∀ {ws} → gets e as ≡ just ws → AnsExV s ws m × (pureW s ≡ true → RegInV s ws)
+  ResOp s as e m = Σ (List W) λ ws → (gets e as ≡ just ws) × OpEx s ws m
+
+  -- …at any words the operands are read as
+  res-op : ∀ {s as e m} → ResOp s as e m → ∀ {ws} → gets e as ≡ just ws → OpEx s ws m
+  res-op {s} {m = m} (w , g , x) g′ = subst (λ z → OpEx s z m) (Data.Maybe.Properties.just-injective (trans (sym g) g′)) x
+
+  -- an argument that decodes has its word; a register's, none
+  arg-dec : ∀ s ws → RegInV s ws → ArgOK (kind (SigOpInfo.baseA (Sig.info s))) ws
+  arg-dec s ws d = go (SigOpInfo.baseA (Sig.info s)) ws d
+    where
+      go : ∀ {A} (b : ST.Base ST.∅ₖ A) ws → present (decodeWs b ws) ≡ true → ArgOK (kind b) ws
+      go (ST.b-var {i = ()} _)
+      go ST.b-Unit    ws       _ = tt
+      go ST.b-Void    ws       _ = tt
+      go ST.b-Int     []       ()
+      go ST.b-Int     (_ ∷ _)  _ = tt
+      go ST.b-Float   []       ()
+      go ST.b-Float   (_ ∷ _)  _ = tt
+      go (ST.b-* _ _) ws       _ = tt
+      go (ST.b-+ _ _) ws       _ = tt
 
   -- a load's: only before a vop
   ResL : ℕ → ℕ → VCode ℕ → Env → Mem → Set
