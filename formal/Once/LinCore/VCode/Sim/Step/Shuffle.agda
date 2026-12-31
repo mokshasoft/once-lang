@@ -17,7 +17,7 @@ open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Bool.Base using (Bool; true; false; not)
 open import Data.Empty using (⊥)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_)
-open import Relation.Binary.PropositionalEquality using (refl; trans)
+open import Relation.Binary.PropositionalEquality using (refl; trans; sym; subst)
 open import Data.Unit.Base using (tt)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -51,7 +51,7 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
   open At U ncty using (VLow; vlow; module VLow; Next; module Next; nextAt; StraightL; codeOf)
   open Lowering U ncty using (seqI; siteOn?)
-  open Md U ncty using (mK; mT₁; mT₂; mArm; plainB)
+  open Md U ncty using (mK; mT₁; mT₂; mArm; plainB; IsT)
 
   -- ★ a plumbing shuffle is straight, but at an `unpair` the accumulator site (plan 0.159 arm 3, foldl) is decided on
   -- the point's evidence: off, straight; on, the entry's landing (`VCode.Sim.Base.Assembly`)
@@ -129,3 +129,19 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ; v-here = trans hc (trans (Next.at Nx) (Relation.Binary.PropositionalEquality.cong (λ is → seqI is (codeOf F (Next.L′ Nx))) (shuffle-ins s L sg pl))) , hb , hf , shuffle-names s L sg pl hn , shuffle-below s L sg pl hbl
       ; v-kr   = Relation.Binary.PropositionalEquality.subst (λ κ → KR _ _ κ _ _) (Relation.Binary.PropositionalEquality.sym (Next.kk Nx)) kr
       ; v-run  = ru }
+
+  -- ★ (plan 0.159, ana Part B, B3) no accumulator site in a while's test
+  site-notT : ∀ {sh sh′ U′} {i : Insᴵ sh sh′} {k : Codeᴵ sh′ U′} {r : Ret U′ T₀} {m m′ n t σ} {s : Shuffle i m m′ t}
+              (V : VRelated (i ⨾ k) r m n σ) → SiteAt s V → InT (VRelated.v-pt V) → ⊥
+  site-notT record { v-pt = vp-low ρ (vlow _ _ (mK _ _) _ _ _) } _ ()
+  site-notT record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) _ _ _) } (site-up ()) _
+  site-notT record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _ _) _ _ _) } (site-up ()) _
+  site-notT record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) _ _ _) } _ ()
+
+  -- ★ (B3) a shuffle keeps a point in a while's test (its next point in its walk: `Next.kk`)
+  shuffle-InT : ∀ {sh sh′ U′} {i : Insᴵ sh sh′} {k : Codeᴵ sh′ U′} {r : Ret U′ T₀} {m m′ n t σ}
+              → (s : Shuffle i m m′ t) → (pl : Once.LinCore.VCode.Sim.ShuffleRenaming.Plumb fmt ans bw i)
+              → (V : VRelated (i ⨾ k) r m n σ) → (sg : StraightV V)
+              → InT (VRelated.v-pt V) → InT (VRelated.v-pt (step-shuffle s pl V sg))
+  shuffle-InT s pl record { v-pt = vp-low {F} ρ L } sg t = subst IsT (sym (Next.kk (nextAt F L sg))) t
+

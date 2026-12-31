@@ -47,7 +47,7 @@ open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI; Shuffle; Xchg)
 open import Once.LinCore.Apex.Lowered fmt ans bw using (mainᴵ)
 open import Once.LinCore.VCode.Sim.Step.Eliminator fmt ans bw using (StepCases; step-elim)
 open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (NotSum; ArmKey; NotArm)
-open import Once.LinCore.VCode.Sim.Base.Shuffle fmt ans bw using (plumb?; NpCases; np-elim)
+open import Once.LinCore.VCode.Sim.Base.Shuffle fmt ans bw using (plumb?; NpCases; np-elim; quiet-plumb)
 import Once.LinCore.VCode.Sim.Base.Shuffle
 import Once.LinCore.VCode.Sim.Step.Shuffle
 import Once.LinCore.VCode.Sim.Base.FoldCall
@@ -162,8 +162,8 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Ahead {P = Pv} {v₀ = v₀} DebtR using (AheadR; ahead; BaseSim; aheadSim)
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (no-halted₀)
   open Once.LinCore.VCode.Sim.Base.Shuffle.SB fmt ans bw {FS} ds f ldConst fr wordOf using (module LS)
-  open LS Pv using (land-shuffle)
-  open Once.LinCore.VCode.Sim.Step.Shuffle.SS fmt ans bw {FS} ds f ldConst fr wordOf using (SiteOnV; SiteAt; site-up; shuffle-straight; StraightV)
+  open LS Pv using (land-shuffle; shuffle-test)
+  open Once.LinCore.VCode.Sim.Step.Shuffle.SS fmt ans bw {FS} ds f ldConst fr wordOf using (SiteOnV; SiteAt; site-up; shuffle-straight; StraightV; site-notT)
   open Once.LinCore.VCode.Sim.Base.Prim.PB fmt ans bw {FS} ds f ldConst fr wordOf using (PrimCode; module LP)
   open LP Pv using (land-prim)
   open Once.LinCore.VCode.Sim.Base.LayerOut.OB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-eout-any; land-eoutq-any)
@@ -355,13 +355,22 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     -- by the instructions a test holds (`While.quietI`: shuffles, prims, word copies and frees) and its case (the
     -- `brt`); every other step no test makes (`noQ`, `noC`)
     postulate
-      owe-shuffle : ∀ {sh sh′} {i : Insᴵ sh sh′} {m m′ t} (s : Shuffle i m m′ t) {U} {k : Codeᴵ sh′ U} {r : Ret U T₀} {n}
-                  → OweF (StepI.i-shuffle {k = k} {r = r} {n = n} s)
       owe-prim : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es v w os n n′ t}
                    (run : Run ds′ g mone v n (gives w n′) t) → OweF (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run)
       owe-call : ∀ {σ′ : BSig} {Es S U′} {κ : Key σ′} {k : Codeᴵ (top σ′ ⊳ Es ∣ cod σ′ ∷ S) U′} {r : Ret U′ T₀}
                    {es : Slots (top σ′ ⊳ Es)} {a : MV (dom σ′)} {os : Stk S} {n}
                → OweF (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n})
+
+    -- ★ (B3) a shuffle in a while's test: quiet, so plumbing; no site there; it lands in the test, owing still
+    owe-st : ∀ {sh sh′ U′} {i : Insᴵ sh sh′} {k : Codeᴵ sh′ U′} {r : Ret U′ T₀} {m m′ n t σ h k₀}
+               (s : Shuffle i m m′ t) (pl : Plumb i) → InvI m r n h → (b : BaseR (i ⨾ k) r m n σ k₀) → TestB b
+           → StraightV (BaseR.rel b) ⊎ SiteAt s (BaseR.rel b) → Res (StepI.i-shuffle {k = k} {r = r} {n = n} s) σ k₀
+    owe-st s pl inv b t (inj₁ sg) = settle (land-shuffle s pl inv b sg) (inj₁ (shuffle-test s pl inv b sg t))
+    owe-st s pl inv b t (inj₂ si) = ⊥-elim (site-notT (BaseR.rel b) si t)
+
+    owe-shuffle : ∀ {sh sh′} {i : Insᴵ sh sh′} {m m′ t} (s : Shuffle i m m′ t) {U} {k : Codeᴵ sh′ U} {r : Ret U T₀} {n}
+                → OweF (StepI.i-shuffle {k = k} {r = r} {n = n} s)
+    owe-shuffle s inv kin b t ag fσ = owe-st s (quiet-plumb s (qB b t)) inv b t (shuffle-straight s (quiet-plumb s (qB b t)) (BaseR.rel b))
 
     -- ★ (plan 0.159, ana Part B) a loop: the plain loop's entry (LoopEntry), else a while's (B3: owing at its test, the
     -- round's credit spent)
