@@ -24,7 +24,6 @@ import qualified MAlonzo.Code.Data.Irrelevant
 import qualified MAlonzo.Code.Data.List.Relation.Unary.Any
 import qualified MAlonzo.Code.Data.Nat.Base
 import qualified MAlonzo.Code.Data.Nat.Properties
-import qualified MAlonzo.Code.Data.Sum.Base
 import qualified MAlonzo.Code.Function.Base
 import qualified MAlonzo.Code.Once.CCC.FrameSemantics
 import qualified MAlonzo.Code.Once.CCC.Label
@@ -50,6 +49,7 @@ import qualified MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.ImagePath
 import qualified MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.ImageRun
 import qualified MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop
 import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.Lower
+import qualified MAlonzo.Code.Once.LinCore.VCode.Emit.RegisterSigop
 import qualified MAlonzo.Code.Once.LinCore.VCode.Sim.AheadRun
 import qualified MAlonzo.Code.Once.LinCore.VCode.Sim.Relation
 import qualified MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall
@@ -734,13 +734,13 @@ d_muLay_1430 ::
    AgdaAny -> MAlonzo.Code.Once.Res.T_Res_6) ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LF_136 ->
-  MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.T_MuLay_2606
+  MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.T_MuLay_2558
 d_muLay_1430 ~v0 ~v1 ~v2 = du_muLay_1430
 du_muLay_1430 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LF_136 ->
-  MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.T_MuLay_2606
+  MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.T_MuLay_2558
 du_muLay_1430
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_muLay_2614
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_muLay_2566
 -- Once.LinCore.VCode.Arm.Monoid.Step._.Lowering.monoidFoldFun
 d_monoidFoldFun_1688 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -773,7 +773,7 @@ du_monoidFoldFun_1688 ::
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
 du_monoidFoldFun_1688 v0 v1 v2 v3 v4 v5
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_monoidFoldFun_6968
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_monoidFoldFun_6908
       v2 v3 v4 v5
 -- Once.LinCore.VCode.Arm.Monoid.Step._.Ctx
 d_Ctx_2855 a0 a1 a2 a3 a4 a5 = ()
@@ -1256,82 +1256,82 @@ d_T'8320'_3526 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 ~v7 ~v8 ~v9 ~v10 ~v11
 du_T'8320'_3526 ::
   MAlonzo.Code.Once.LinCore.Image.Configurations.T_Sh_956
 du_T'8320'_3526
-  = coe MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.du_T'8320'_6014
+  = coe MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.du_T'8320'_6136
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST._.VRelated
 d_VRelated_3528 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14
                 a15 a16 a17 a18
   = ()
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST._.FrameKeep.k-frame
 d_k'45'frame_3536 ::
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_FrameKeep_6276 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_FrameKeep_6670 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_k'45'frame_3536 = erased
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST._.FrameKeep.k-free
 d_k'45'free_3538 ::
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_FrameKeep_6276 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_FrameKeep_6670 ->
   Integer ->
   MAlonzo.Code.Data.Nat.Base.T__'8804'__22 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_k'45'free_3538 = erased
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST._.FrameKeep.k-next
 d_k'45'next_3540 ::
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_FrameKeep_6276 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_FrameKeep_6670 ->
   MAlonzo.Code.Data.Nat.Base.T__'8804'__22
 d_k'45'next_3540 v0
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.d_k'45'next_6304
+      MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.d_k'45'next_6698
       (coe v0)
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST._.FrameKeep.k-saved
 d_k'45'saved_3542 ::
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_FrameKeep_6276 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_FrameKeep_6670 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_k'45'saved_3542 = erased
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST._.FrameKeep.k-slots
 d_k'45'slots_3544 ::
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_FrameKeep_6276 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_FrameKeep_6670 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_k'45'slots_3544 = erased
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST._.FrameKeep.k-stack
 d_k'45'stack_3546 ::
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_FrameKeep_6276 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_FrameKeep_6670 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_k'45'stack_3546 = erased
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST._.VRelated.v-here
 d_v'45'here_3550 ::
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6436 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6830 ->
   AgdaAny
 d_v'45'here_3550 v0
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.d_v'45'here_6466
+      MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.d_v'45'here_6860
       (coe v0)
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST._.VRelated.v-kr
 d_v'45'kr_3552 ::
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6436 ->
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_KR_6062
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6830 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_KR_6424
 d_v'45'kr_3552 v0
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.d_v'45'kr_6468
+      MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.d_v'45'kr_6862
       (coe v0)
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST._.VRelated.v-pt
 d_v'45'pt_3554 ::
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6436 ->
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VPnt_5916
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6830 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VPnt_6038
 d_v'45'pt_3554 v0
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.d_v'45'pt_6464
+      MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.d_v'45'pt_6858
       (coe v0)
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST._.VRelated.v-run
 d_v'45'run_3556 ::
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6436 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6830 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_v'45'run_3556 = erased
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST._.VRelated.v-θ
 d_v'45'θ_3558 ::
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6436 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6830 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 -> Integer
 d_v'45'θ_3558 v0
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.d_v'45'θ_6462 (coe v0)
+      MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.d_v'45'θ_6856 (coe v0)
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST._.VState
 d_VState_3574 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 = ()
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST._.stepsS
@@ -1426,26 +1426,26 @@ d_vmem_3592 v0
 d_MonoidArch_3596 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 = ()
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST._.MonoidArch.bits
 d_bits_3606 ::
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3750 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3762 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_bits_3606 = erased
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST._.MonoidArch.lit-int
 d_lit'45'int_3612 ::
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3750 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3762 ->
   Integer -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_lit'45'int_3612 = erased
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST._.MonoidArch.lit-kept
 d_lit'45'kept_3614 ::
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3750 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3762 ->
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   AgdaAny ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_Mem_358 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
-  MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop.T_Kept_2944
+  MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop.T_Kept_2926
 d_lit'45'kept_3614 = erased
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST._.MonoidArch.lit-out
 d_lit'45'out_3616 ::
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3750 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3762 ->
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   AgdaAny ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_Mem_358 ->
@@ -1454,16 +1454,16 @@ d_lit'45'out_3616 ::
 d_lit'45'out_3616 = erased
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST._.MonoidArch.litW
 d_litW_3618 ::
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3750 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3762 ->
   MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 ->
   AgdaAny -> MAlonzo.Code.Once.CCC.Machine.SMCore.T_StoredValue_64
 d_litW_3618 v0
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.d_litW_3816
+      MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.d_litW_3828
       (coe v0)
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST._.MonoidArch.rx
 d_rx_3620 ::
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3750 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3762 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Entry.T_Entry_10 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Sig_682 ->
   Bool ->
@@ -1476,14 +1476,11 @@ d_rx_3620 ::
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
-  MAlonzo.Code.Data.Sum.Base.T__'8846'__30
-d_rx_3620 v0
-  = coe
-      MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.d_rx_3812
-      (coe v0)
+  MAlonzo.Code.Once.LinCore.VCode.Emit.RegisterSigop.T_RegX_482
+d_rx_3620 = erased
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST._.MonoidArch.w-int
 d_w'45'int_3622 ::
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3750 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3762 ->
   Integer -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_w'45'int_3622 = erased
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST._.Tr
@@ -1528,8 +1525,8 @@ data T_SumStep_3660
   = C_constructor_3750 Integer Integer Integer
                        [MAlonzo.Code.Once.LinCore.Core.Values.T_Ev_1078]
                        MAlonzo.Code.Once.LinCore.Image.Simulation.T_StepsI_2570
-                       MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6436
-                       MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_FrameKeep_6276
+                       MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6830
+                       MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_FrameKeep_6670
                        (Integer ->
                         MAlonzo.Code.Data.Nat.Base.T__'8804'__22 ->
                         MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 -> AgdaAny)
@@ -1581,7 +1578,7 @@ d_iot_3736 = erased
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST.SumStep.base
 d_base_3738 ::
   T_SumStep_3660 ->
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6436
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6830
 d_base_3738 v0
   = case coe v0 of
       C_constructor_3750 v1 v2 v3 v4 v5 v9 v12 v13 -> coe v9
@@ -1606,7 +1603,7 @@ d_inj'8242'_3744 = erased
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST.SumStep.keep
 d_keep_3746 ::
   T_SumStep_3660 ->
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_FrameKeep_6276
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_FrameKeep_6670
 d_keep_3746 v0
   = case coe v0 of
       C_constructor_3750 v1 v2 v3 v4 v5 v9 v12 v13 -> coe v12
@@ -1661,7 +1658,7 @@ d_θ'45'subst_3772 ::
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VState_1088 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VState_1088 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6436 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6830 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_θ'45'subst_3772 = erased
 -- Once.LinCore.VCode.Arm.Monoid.Step.ST._.own-step
@@ -1695,7 +1692,7 @@ d_own'45'step_3854 ::
    MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Monoid.T_MonoidFold_842 ->
    MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
    MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12) ->
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3750 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3762 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LF_136 ->
@@ -1726,7 +1723,7 @@ d_own'45'step_3854 ::
   MAlonzo.Code.Once.LinCore.Image.Configurations.T_Cfg_1032 ->
   Integer ->
   [MAlonzo.Code.Once.LinCore.Core.Values.T_Ev_1078] ->
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6436 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6830 ->
   MAlonzo.Code.Once.LinCore.Image.HoldsImage.T_InvH_2700 ->
   (MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
    MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
@@ -1814,7 +1811,7 @@ d_κ_3916 ::
    MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Monoid.T_MonoidFold_842 ->
    MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
    MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12) ->
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3750 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3762 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LF_136 ->
@@ -1845,7 +1842,7 @@ d_κ_3916 ::
   MAlonzo.Code.Once.LinCore.Image.Configurations.T_Cfg_1032 ->
   Integer ->
   [MAlonzo.Code.Once.LinCore.Core.Values.T_Ev_1078] ->
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6436 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6830 ->
   MAlonzo.Code.Once.LinCore.Image.HoldsImage.T_InvH_2700 ->
   (MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
    MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
@@ -1908,7 +1905,7 @@ d_split_3926 ::
    MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Monoid.T_MonoidFold_842 ->
    MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
    MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12) ->
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3750 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3762 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LF_136 ->
@@ -1939,7 +1936,7 @@ d_split_3926 ::
   MAlonzo.Code.Once.LinCore.Image.Configurations.T_Cfg_1032 ->
   Integer ->
   [MAlonzo.Code.Once.LinCore.Core.Values.T_Ev_1078] ->
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6436 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6830 ->
   MAlonzo.Code.Once.LinCore.Image.HoldsImage.T_InvH_2700 ->
   (MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
    MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
@@ -2081,7 +2078,7 @@ d_sum'45'step_4048 ::
    MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Monoid.T_MonoidFold_842 ->
    MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
    MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12) ->
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3750 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3762 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
@@ -2110,7 +2107,7 @@ d_sum'45'step_4048 ::
   MAlonzo.Code.Once.LinCore.Image.Configurations.T_Cfg_1032 ->
   Integer ->
   [MAlonzo.Code.Once.LinCore.Core.Values.T_Ev_1078] ->
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6436 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6830 ->
   MAlonzo.Code.Once.LinCore.Image.HoldsImage.T_InvH_2700 ->
   (MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
    MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
@@ -2150,7 +2147,7 @@ du_sum'45'step_4048 ::
    AgdaAny ->
    MAlonzo.Code.Once.CCC.Machine.SMCore.T_StoredValue_64) ->
   [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228] ->
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3750 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3762 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
@@ -2171,7 +2168,7 @@ du_sum'45'step_4048 ::
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Entry.T_Gen_16 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Sig_682 ->
   Bool ->
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6436 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6830 ->
   MAlonzo.Code.Once.LinCore.Image.HoldsImage.T_InvH_2700 ->
   T_SumStep_3660
 du_sum'45'step_4048 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13
@@ -2204,12 +2201,12 @@ du_sum'45'step_4048 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13
                    (coe v24) (coe v26)
                    (coe
                       MAlonzo.Code.Once.LinCore.Image.SimulationLoop.C_ctx_474 v15 v16
-                      (coe MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.du_T'8320'_6014)
+                      (coe MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.du_T'8320'_6136)
                       v17 v23 v25 v21 v22))
                 (coe
                    (\ v42 v43 ->
                       coe
-                        MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.du_sum'45'call_4516
+                        MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.du_sum'45'call_4528
                         (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5) (coe v6)
                         (coe v7) (coe v8) (coe v9) (coe v10) (coe v11) (coe v14) (coe v15)
                         (coe v16) (coe v17) (coe v18) (coe v21) (coe v22) (coe v23)
@@ -2250,7 +2247,7 @@ d_nat'45'step_4146 ::
    MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Monoid.T_MonoidFold_842 ->
    MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
    MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12) ->
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3750 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3762 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
@@ -2278,7 +2275,7 @@ d_nat'45'step_4146 ::
   MAlonzo.Code.Once.LinCore.Image.Configurations.T_Cfg_1032 ->
   Integer ->
   [MAlonzo.Code.Once.LinCore.Core.Values.T_Ev_1078] ->
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6436 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6830 ->
   MAlonzo.Code.Once.LinCore.Image.HoldsImage.T_InvH_2700 ->
   (MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
    MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
@@ -2318,7 +2315,7 @@ du_nat'45'step_4146 ::
    AgdaAny ->
    MAlonzo.Code.Once.CCC.Machine.SMCore.T_StoredValue_64) ->
   [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228] ->
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3750 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.T_MonoidArch_3762 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
@@ -2338,7 +2335,7 @@ du_nat'45'step_4146 ::
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Entry.T_Gen_16 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Sig_682 ->
   Bool ->
-  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6436 ->
+  MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.T_VRelated_6830 ->
   MAlonzo.Code.Once.LinCore.Image.HoldsImage.T_InvH_2700 ->
   T_SumStep_3660
 du_nat'45'step_4146 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13
@@ -2372,12 +2369,12 @@ du_nat'45'step_4146 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13
                       (coe v23) (coe v25)
                       (coe
                          MAlonzo.Code.Once.LinCore.Image.SimulationLoop.C_ctx_474 v15 v16
-                         (coe MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.du_T'8320'_6014)
+                         (coe MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.du_T'8320'_6136)
                          v17 v22 v24 v20 v21))
                    (coe
                       (\ v35 v36 ->
                          coe
-                           MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.du_nat'45'call_4626
+                           MAlonzo.Code.Once.LinCore.VCode.Sim.Step.FoldCall.du_nat'45'call_4638
                            (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5) (coe v6)
                            (coe v7) (coe v8) (coe v9) (coe v10) (coe v11) (coe v14) (coe v15)
                            (coe v16) (coe v17) (coe v20) (coe v21) (coe v22) (coe v23)

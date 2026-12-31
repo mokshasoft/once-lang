@@ -329,7 +329,7 @@ du_pushOK_484 ::
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26 -> Bool
 du_pushOK_484
-  = coe MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_pushOK_1836
+  = coe MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_pushOK_1830
 -- Once.LinCore.VCode.Check.Program.P._.vopI
 d_vopI_486 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -355,7 +355,7 @@ d_vopI_486 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 ~v7 ~v8 ~v9 ~v10 ~v11
 du_vopI_486 ::
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26 -> Bool
 du_vopI_486
-  = coe MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_vopI_1762
+  = coe MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_vopI_1756
 -- Once.LinCore.VCode.Check.Program.P._.vopP
 d_vopP_488 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -381,7 +381,7 @@ d_vopP_488 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 ~v7 ~v8 ~v9 ~v10 ~v11
 du_vopP_488 ::
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26 -> Bool
 du_vopP_488
-  = coe MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_vopP_1832
+  = coe MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_vopP_1826
 -- Once.LinCore.VCode.Check.Program.P.cv₀
 d_cv'8320'_490 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -410,7 +410,7 @@ du_cv'8320'_490 ::
 du_cv'8320'_490 v0
   = coe
       MAlonzo.Code.Once.LinCore.VCode.Check.Soundness.du_allIF_1956
-      (coe MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_vopI_1762)
+      (coe MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_vopI_1756)
       (coe v0)
 -- Once.LinCore.VCode.Check.Program.P.cvPush
 d_cvPush_492 ::
@@ -458,12 +458,12 @@ du_cvPush_492 v0 v1 v2 v3 v4 v5 v6
             MAlonzo.Code.Data.Bool.Base.d__'8743'__24
             (coe
                MAlonzo.Code.Once.LinCore.VCode.Check.Soundness.du_allIF_1956
-               (coe MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_vopP_1832)
+               (coe MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_vopP_1826)
                (coe v6))
             (coe
                MAlonzo.Code.Once.LinCore.VCode.Check.Soundness.du_allIF_1956
                (coe
-                  MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_pushOK_1836
+                  MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_pushOK_1830
                   (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_name_246 (coe v6)))
                (coe v6))))
 -- Once.LinCore.VCode.Check.Program.P.cvP

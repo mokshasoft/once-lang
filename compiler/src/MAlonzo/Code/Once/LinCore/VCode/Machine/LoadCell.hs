@@ -757,7 +757,7 @@ du_ldN_326 ::
   Integer ->
   [Integer] -> [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26]
 du_ldN_326
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_ldN_2544
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_ldN_2496
 -- Once.LinCore.VCode.Machine.LoadCell._.stN
 d_stN_328 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -775,7 +775,7 @@ du_stN_328 ::
   Integer ->
   [Integer] -> [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26]
 du_stN_328
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_stN_2558
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_stN_2510
 -- Once.LinCore.VCode.Machine.LoadCell._.VIns
 d_VIns_553 a0 a1 a2 a3 = ()
 -- Once.LinCore.VCode.Machine.LoadCell._.VCode
@@ -808,7 +808,7 @@ du_seqI_668 ::
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VCode_188
 du_seqI_668 v0 v1 v2 v3
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_seqI_3490 v2 v3
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_seqI_3442 v2 v3
 -- Once.LinCore.VCode.Machine.LoadCell.L._.At
 d_At_2038 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -1503,7 +1503,7 @@ du_seqI_2142 ::
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VCode_188 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VCode_188
 du_seqI_2142
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_seqI_3490
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_seqI_3442
 -- Once.LinCore.VCode.Machine.LoadCell.L.ldM
 d_ldM_2144 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->

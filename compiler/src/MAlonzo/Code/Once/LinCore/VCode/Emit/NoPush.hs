@@ -113,7 +113,7 @@ du_pushOK_368 ::
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26 -> Bool
 du_pushOK_368
-  = coe MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_pushOK_1836
+  = coe MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_pushOK_1830
 -- Once.LinCore.VCode.Emit.NoPush.Covered._.vopI
 d_vopI_370 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -128,7 +128,7 @@ d_vopI_370 ~v0 ~v1 ~v2 ~v3 ~v4 = du_vopI_370
 du_vopI_370 ::
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26 -> Bool
 du_vopI_370
-  = coe MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_vopI_1762
+  = coe MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_vopI_1756
 -- Once.LinCore.VCode.Emit.NoPush.Covered._.vopP
 d_vopP_372 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -143,7 +143,7 @@ d_vopP_372 ~v0 ~v1 ~v2 ~v3 ~v4 = du_vopP_372
 du_vopP_372 ::
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26 -> Bool
 du_vopP_372
-  = coe MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_vopP_1832
+  = coe MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_vopP_1826
 -- Once.LinCore.VCode.Emit.NoPush.Covered.∧-l
 d_'8743''45'l_378 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->

@@ -275,7 +275,7 @@ d_cellLink_270 ~v0 ~v1 ~v2 = du_cellLink_270
 du_cellLink_270 :: Integer
 du_cellLink_270
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_cellLink_2602
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_cellLink_2554
 -- Once.LinCore.VCode.Arm.Recursion.Slots._.Lowering.cellOff
 d_cellOff_380 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -300,7 +300,7 @@ du_cellOff_380 ::
   Integer -> Integer -> Integer
 du_cellOff_380 v0 v1 v2 v3
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_cellOff_7942 v2 v3
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_cellOff_7882 v2 v3
 -- Once.LinCore.VCode.Arm.Recursion.Slots._.Flat
 d_Flat_1954 a0 a1 a2 a3 = ()
 -- Once.LinCore.VCode.Arm.Recursion.Slots.nth
@@ -497,7 +497,7 @@ d_cellOff_2128 ::
 d_cellOff_2128 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 = du_cellOff_2128
 du_cellOff_2128 :: Integer -> Integer -> Integer
 du_cellOff_2128
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_cellOff_7942
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_cellOff_7882
 -- Once.LinCore.VCode.Arm.Recursion.Slots.CellAt.at-get
 d_at'45'get_2142 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->

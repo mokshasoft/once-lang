@@ -444,7 +444,7 @@ d_cellOrd_392 ::
 d_cellOrd_392 ~v0 ~v1 ~v2 = du_cellOrd_392
 du_cellOrd_392 :: [Integer] -> [Integer]
 du_cellOrd_392
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_cellOrd_2596
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_cellOrd_2548
 -- Once.LinCore.VCode.Sim.Names._.freshV
 d_freshV_394 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -471,7 +471,7 @@ d_initN_396 ::
 d_initN_396 ~v0 ~v1 ~v2 = du_initN_396
 du_initN_396 :: [Integer] -> [Integer]
 du_initN_396
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_initN_2586
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_initN_2538
 -- Once.LinCore.VCode.Sim.Names._.lastN
 d_lastN_398 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -484,7 +484,7 @@ d_lastN_398 ::
 d_lastN_398 ~v0 ~v1 ~v2 = du_lastN_398
 du_lastN_398 :: [Integer] -> Integer
 du_lastN_398
-  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_lastN_2576
+  = coe MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_lastN_2528
 -- Once.LinCore.VCode.Sim.Names._.Nms.envN
 d_envN_402 ::
   MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.T_Nms_2258 ->
