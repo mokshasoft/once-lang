@@ -75,6 +75,7 @@ import Once.LinCore.VCode.Sim.Base.Case
 import Once.LinCore.VCode.Sim.Base.MainEnd
 import Once.LinCore.VCode.Sim.Step.LoopEntry
 import Once.LinCore.VCode.Sim.Step.LoopDispatch
+import Once.LinCore.VCode.Sim.Step.WhileTest
 import Once.LinCore.VCode.Sim.Step.BlockReturn
 import Once.LinCore.VCode.Sim.Land.NullCall
 import Once.LinCore.VCode.Sim.Step.FoldCall
@@ -173,6 +174,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Base.Case.CB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (Disp; land-case₁; land-case₂; land-ecase₁; land-ecase₂)
   open Once.LinCore.VCode.Sim.Step.LoopEntry.SL fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-loop; land-while; land-reti; land-disp₂)
   open Once.LinCore.VCode.Sim.Step.LoopDispatch.SD fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-disp₁)
+  open Once.LinCore.VCode.Sim.Step.WhileTest.WT fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-test₁; land-test₂)
   open Once.LinCore.VCode.Sim.Step.BlockReturn.SR fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-ret)
   open Once.LinCore.VCode.Sim.Land.NullCall.LN fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-callT)
   open Once.LinCore.VCode.Sim.Step.FoldCall.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (MonoidArch)
@@ -360,10 +362,6 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       owe-call : ∀ {σ′ : BSig} {Es S U′} {κ : Key σ′} {k : Codeᴵ (top σ′ ⊳ Es ∣ cod σ′ ∷ S) U′} {r : Ret U′ T₀}
                    {es : Slots (top σ′ ⊳ Es)} {a : MV (dom σ′)} {os : Stk S} {n}
                → OweF (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n})
-      owe-case₁ : ∀ {Es A B S U} {c₁ : Codeᴵ (Es ∣ A ∷ S) U} {c₂ : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es a os n}
-                → OweF (StepI.i-case₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {a = a} {os = os} {n = n})
-      owe-case₂ : ∀ {Es A B S U} {c₁ : Codeᴵ (Es ∣ A ∷ S) U} {c₂ : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es b os n}
-                → OweF (StepI.i-case₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {b = b} {os = os} {n = n})
 
     -- ★ (plan 0.159, ana Part B) a loop: the plain loop's entry (LoopEntry), else a while's (B3: owing at its test, the
     -- round's credit spent)
@@ -417,8 +415,10 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ; s-xchg    = λ g → both (caseF (xchg-case g)) (λ inv kin b t ag fσ → ⊥-elim (ft (qB b t)))
       ; s-prim    = λ run → both (λ inv kin b ag fσ → land-fuse run inv b (λ pp → land-prim run inv b (λ pc → prim-code run inv kin b pc ag fσ pp (primDone? _)))) (owe-prim run)
       ; s-opend   = λ p → halt-case p
-      ; s-case₁   = both (caseF (λ inv kin b ag → land-case₁ inv b (land-disp₁ inv b))) owe-case₁
-      ; s-case₂   = both (caseF (λ inv kin b ag → land-case₂ inv b (land-disp₂ inv b))) owe-case₂
+      ; s-case₁   = both (caseF (λ inv kin b ag → land-case₁ inv b (λ d → land-disp₁ inv b d (λ t → proj₁ (land-test₁ inv b t)))))
+                         (λ inv kin b t ag fσ → let L = land-test₁ inv b t in settle (proj₁ L) (inj₂ (proj₂ L)))
+      ; s-case₂   = both (caseF (λ inv kin b ag → land-case₂ inv b (λ d → land-disp₂ inv b d (λ t → proj₁ (land-test₂ inv b t)))))
+                         (λ inv kin b t ag fσ → let L = land-test₂ inv b t in settle (proj₁ L) (inj₂ (proj₂ L)))
       ; s-ecase₁  = λ q → both (caseF (λ inv kin b ag → land-ecase₁ q inv b)) (λ inv kin b t ag fσ → ⊥-elim (ft (cB b t)))
       ; s-ecase₂  = λ q → both (caseF (λ inv kin b ag → land-ecase₂ q inv b)) (λ inv kin b t ag fσ → ⊥-elim (ft (cB b t)))
       ; s-call    = both (caseF (λ inv kin b ag → land-call arch

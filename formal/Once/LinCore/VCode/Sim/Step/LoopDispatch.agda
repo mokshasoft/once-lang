@@ -93,27 +93,20 @@ module SD {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   withTop-sized : ∀ {Es A B S} (t : Nms (Es ∣ A ∷ S)) bs → SizedN t → length bs ≡ wsz B → SizedN (withTop {B = B} t bs)
   withTop-sized (es ∥ₙ (a ∷ os)) bs (se , (_ , so)) l = se , (l , so)
 
-  -- (plan 0.159, ana Part B, B2) OWED TO B3: a while's round's test (`Lower.whileK`), proved there
-  postulate
-    owed-while-test₁ : ∀ {Es A B S U′} {c₁ : Codeᴵ (Es ∣ A ∷ S) U′} {c₂ : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
-                         {es : Slots Es} {a : MV A} {os : Stk S} {n σ h k₀}
-                     → InvI (es ∥ minl {B = B} a ∷ˢ os) r n h → (bb : BaseR (case c₁ c₂) r (es ∥ minl {B = B} a ∷ˢ os) n σ k₀)
-                     → InT (VRelated.v-pt (BaseR.rel bb))
-                     → Land (StepI.i-case₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
-
   land-disp₁ : ∀ {Es A B S U′} {c₁ : Codeᴵ (Es ∣ A ∷ S) U′} {c₂ : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
                  {es : Slots Es} {a : MV A} {os : Stk S} {n σ h k₀}
              → InvI (es ∥ minl {B = B} a ∷ˢ os) r n h → (bb : BaseR (case c₁ c₂) r (es ∥ minl {B = B} a ∷ˢ os) n σ k₀)
              → (LowPt (VRelated.v-pt (BaseR.rel bb)) → ⊥)
+             → (InT (VRelated.v-pt (BaseR.rel bb)) → Land (StepI.i-case₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀)
              → Land (StepI.i-case₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
-  land-disp₁ inv (base record { v-pt = vp-low ρ (vlow _ _ (mK _ _) _ _ _) } _ _ _ _) d = ⊥-elim (d (low isK))
+  land-disp₁ inv (base record { v-pt = vp-low ρ (vlow _ _ (mK _ _) _ _ _) } _ _ _ _) d _ = ⊥-elim (d (low isK))
   -- (B3) a while's round's case: its test
-  land-disp₁ inv bb@(base record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) _ _ _) } _ _ _ _) d = owed-while-test₁ inv bb tt
-  land-disp₁ inv bb@(base record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _ _) _ _ _) } _ _ _ _) d = owed-while-test₁ inv bb tt
-  land-disp₁ inv (base record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) (() , _) _ _) } _ _ _ _) d
+  land-disp₁ inv (base record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) _ _ _) } _ _ _ _) d t = t tt
+  land-disp₁ inv (base record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _ _) _ _ _) } _ _ _ _) d t = t tt
+  land-disp₁ inv (base record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) (() , _) _ _) } _ _ _ _) d _
   land-disp₁ {A = A} {B} {c₁ = c₁} {c₂} {r} {es} {a} {os} {n} {σ} {k₀ = k₀} inv
     (base record { v-θ = θ ; v-pt = vp-disp {F} ρ L@(vlow nm ev k ok σL fi) pl (v ∥ₙ (ab ∷ o))
-                 ; v-here = (hc , hb , hf , (pe , (_ , gab , vinl va _) , po) , sz) ; v-kr = kr ; v-run = ru } (hf₁ , _) inj hfr fok) d =
+                 ; v-here = (hc , hb , hf , (pe , (_ , gab , vinl va _) , po) , sz) ; v-kr = kr ; v-run = ru } (hf₁ , _) inj hfr fok) d _ =
     let La = loopAt F L pl
         hh = length (St.blks σL)
         s₂ = proj₂ (reserve (proj₂ (reserve σL)))

@@ -360,27 +360,20 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     cnt-le₂ true  k = ≤-refl
     cnt-le₂ false k = n≤1+n k
 
-  -- (plan 0.159, ana Part B, B2) OWED TO B3: a while's round's test (`Lower.whileK`), proved there
-  postulate
-    owed-while-test₂ : ∀ {Es A B S U′} {c₁ : Codeᴵ (Es ∣ A ∷ S) U′} {c₂ : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
-                         {es : Slots Es} {b′ : MV B} {os : Stk S} {n σ h k₀}
-                     → InvI (es ∥ minr {A = A} b′ ∷ˢ os) r n h → (bb : BaseR (case c₁ c₂) r (es ∥ minr {A = A} b′ ∷ˢ os) n σ k₀)
-                     → InT (VRelated.v-pt (BaseR.rel bb))
-                     → Land (StepI.i-case₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {b = b′} {os = os} {n = n}) σ k₀
-
   land-disp₂ : ∀ {Es A B S U′} {c₁ : Codeᴵ (Es ∣ A ∷ S) U′} {c₂ : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
                  {es : Slots Es} {b′ : MV B} {os : Stk S} {n σ h k₀}
              → InvI (es ∥ minr {A = A} b′ ∷ˢ os) r n h → (bb : BaseR (case c₁ c₂) r (es ∥ minr {A = A} b′ ∷ˢ os) n σ k₀)
              → (LowPt (VRelated.v-pt (BaseR.rel bb)) → ⊥)
+             → (InT (VRelated.v-pt (BaseR.rel bb)) → Land (StepI.i-case₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {b = b′} {os = os} {n = n}) σ k₀)
              → Land (StepI.i-case₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {b = b′} {os = os} {n = n}) σ k₀
-  land-disp₂ inv (base record { v-pt = vp-low ρ (vlow _ _ (mK _ _) _ _ _) } _ _ _ _) d = ⊥-elim (d (low isK))
+  land-disp₂ inv (base record { v-pt = vp-low ρ (vlow _ _ (mK _ _) _ _ _) } _ _ _ _) d _ = ⊥-elim (d (low isK))
   -- (B3) a while's round's case: its test
-  land-disp₂ inv bb@(base record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) _ _ _) } _ _ _ _) d = owed-while-test₂ inv bb tt
-  land-disp₂ inv bb@(base record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _ _) _ _ _) } _ _ _ _) d = owed-while-test₂ inv bb tt
-  land-disp₂ inv (base record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) (() , _) _ _) } _ _ _ _) d
+  land-disp₂ inv (base record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) _ _ _) } _ _ _ _) d t = t tt
+  land-disp₂ inv (base record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _ _) _ _ _) } _ _ _ _) d t = t tt
+  land-disp₂ inv (base record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) (() , _) _ _) } _ _ _ _) d _
   land-disp₂ {A = A} {B} {c₁ = k′} {c₂} {r} {es} {b′} {os} {n} {σ} {k₀ = k₀} inv
     (base record { v-θ = θ ; v-pt = vp-disp {F} {cnt = cnt} {b = body} ρ L@(vlow nm ev k ok σL fi) pl (v ∥ₙ (ab ∷ o))
-                 ; v-here = (hc , hb , hf , (pe , (_ , gab , vinr vb _) , po) , sz) ; v-kr = kr ; v-run = ru } hfc@(_ , (hfb , _)) inj hfr fok) d =
+                 ; v-here = (hc , hb , hf , (pe , (_ , gab , vinr vb _) , po) , sz) ; v-kr = kr ; v-run = ru } hfc@(_ , (hfb , _)) inj hfr fok) d _ =
     let La = loopAt F L pl
         s₂ = proj₂ (reserve (proj₂ (reserve σL)))
         tg = tag-of (VState.env σ) ab gab
