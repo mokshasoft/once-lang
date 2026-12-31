@@ -385,7 +385,7 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         s′ = opSig s (just o)
         C : ∀ fs → LocState.ev-log (FlatState.floc fs) ≡ LocState.ev-log (Mem.loc m) → OpValM s (just o) x (mvF (scod s) y₀) [] fs
         C fs _ = subst (λ mo → OpValM s mo x (mvF (scod s) y₀) [] fs) ec (oV {s} {x} eo fs)
-        R = cmp-resW s o ws m h vx C
+        R = cmp-resW s o ws m h vx C pw
         Q = cmp-runW s o ws m h vx C pw (OpEx.x-dec R pw)
         vr : vopRun s′ ws 1 m ≡ (wAns s′ ws ∷ [] , m)
         vr = trans (cong (λ b → if b then wordRun s′ ws m else opRun s′ ws 1 m) pw) (cong (λ b → wAns s′ ws ∷ [] , (if b then m else faultM m)) (OpEx.x-dec R pw))

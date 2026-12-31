@@ -23,8 +23,10 @@ open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
 open import Once.LinCore.Core.FlatTypes using (Lit)
-open import Once.SigOp.Info using (module SigOpInfo)
+open import Once.SigOp.Info using (module SigOpInfo; effect)
 open import Once.Type using (fits-in-reg?)
+
+import Once.LinCore.Machine.ReadLocal
 
 module Once.LinCore.VCode.Machine.OpRegs (fmt : TargetNum) where
 
@@ -44,19 +46,18 @@ module OR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
   regsM : Mem → Registers FS
   regsM m = LocState.regs (Mem.loc m)
 
-  private
-    -- memories equal but for the registers: the second is the first at its registers
-    form : ∀ {m m′} → Off m m′ → m′ ≡ mem (record (Mem.loc m) { regs = regsM m′ }) (Mem.alloc m)
-    form {m′ = mem s′ al′} (off a s h t l f u r) = go a s h t l f u r
-      where
-        go : ∀ {al st hp hl lg lf fl rd} → al ≡ al′ → st ≡ LocState.stackMem s′ → hp ≡ LocState.heapMem s′ → hl ≡ LocState.halted s′
-           → lg ≡ LocState.ev-log s′ → lf ≡ LocState.left s′ → fl ≡ LocState.faulted s′ → rd ≡ LocState.rdead s′
-           → mem s′ al′ ≡ mem (record { regs = LocState.regs s′ ; stackMem = st ; heapMem = hp ; halted = hl ; ev-log = lg ; left = lf ; faulted = fl ; rdead = rd }) al
-        go refl refl refl refl refl refl refl refl = refl
+  -- memories equal but for the registers: the second is the first at its registers
+  form : ∀ {m m′} → Off m m′ → m′ ≡ mem (record (Mem.loc m) { regs = regsM m′ }) (Mem.alloc m)
+  form {m′ = mem s′ al′} (off a s h t l f u r) = go a s h t l f u r
+    where
+      go : ∀ {al st hp hl lg lf fl rd} → al ≡ al′ → st ≡ LocState.stackMem s′ → hp ≡ LocState.heapMem s′ → hl ≡ LocState.halted s′
+         → lg ≡ LocState.ev-log s′ → lf ≡ LocState.left s′ → fl ≡ LocState.faulted s′ → rd ≡ LocState.rdead s′
+         → mem s′ al′ ≡ mem (record { regs = LocState.regs s′ ; stackMem = st ; heapMem = hp ; halted = hl ; ev-log = lg ; left = lf ; faulted = fl ; rdead = rd }) al
+      go refl refl refl refl refl refl refl refl = refl
 
-    -- a property of the second from the first at any registers
-    lift : ∀ (P : Mem → Set) {m m′} → Off m m′ → P (mem (record (Mem.loc m) { regs = regsM m′ }) (Mem.alloc m)) → P m′
-    lift P o p = subst P (sym (form o)) p
+  -- a property of the second from the first at any registers
+  lift : ∀ (P : Mem → Set) {m m′} → Off m m′ → P (mem (record (Mem.loc m) { regs = regsM m′ }) (Mem.alloc m)) → P m′
+  lift P o p = subst P (sym (form o)) p
 
   -- ★ the argument's words stored
   storeOff : ∀ k w s r al → Off (run (store-at-slot k) (withO w (mem s al))) (run (store-at-slot k) (withO w (mem (record s { regs = r }) al)))
@@ -138,6 +139,25 @@ module OR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
          → At k-mem (leaR a s al b) (leaR a (record s { regs = regsM m′ }) al b)
       go true _ e k = att (inn same e k) (λ _ → refl , refl)
 
+  -- ★ the memory the sigop runs at: its words in the buffer, `Input1` its argument, `Output` its answer's address
+  atOp : Sig → List W → Mem → Mem
+  atOp σ ws m = ansM (kind (SigOpInfo.conB (Sig.info σ))) (length ws) (argM (kind (SigOpInfo.baseA (Sig.info σ))) ws (bufIn 0 ws m))
+
+  opAt : ∀ σ ws {m m′} → Off m m′ → Fit σ ws (Mem.alloc m) → At (kind (SigOpInfo.conB (Sig.info σ))) (atOp σ ws m) (atOp σ ws m′)
+  opAt σ ws {m} {m′} o ft = ansAt kB (length ws) I (λ q → slots (length ws) (trans (argAl kA ws m₁) b-al) (Fit.f-out ft q))
+    where
+      kA = kind (SigOpInfo.baseA (Sig.info σ))
+      kB = kind (SigOpInfo.conB (Sig.info σ))
+      m₁ = bufIn 0 ws m
+      m₁′ = bufIn 0 ws m′
+      b-al : Mem.alloc m₁ ≡ Mem.alloc m
+      b-al = bufAl 0 ws m
+      slots : ∀ k {x} → x ≡ Mem.alloc m → (k <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true → (k <ᵇ AllocState.frame-slots x) ≡ true
+      slots k e q = subst (λ z → (k <ᵇ AllocState.frame-slots z) ≡ true) (sym e) q
+      I : In (argM kA ws m₁) (argM kA ws m₁′)
+      I = lift (λ x → In (argM kA ws m₁) (argM kA ws x)) (bufOff 0 ws o)
+               (argIn kA ws (Mem.loc m₁) (regsM m₁′) (Mem.alloc m₁) (Fit.f-arg ft) (slots 0 b-al (Fit.f-in ft)))
+
   -- ★ the step: the memory, and the answer's word when a register holds it
   private
     SameM : LocState FS → LocState FS → Set
@@ -182,6 +202,31 @@ module OR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
           M : SameM (AbstractExec.sigop-store {FS} si s) (AbstractExec.sigop-store {FS} si (record s { regs = r }))
           M = S.store SameM (λ {u} {v} → sameM-wr {u} {v}) (refl , refl)
 
+  -- …and the answer it stores, one in memory: read off the same argument
+  answerAt : ∀ σ {m m′} → At (kind (SigOpInfo.conB (Sig.info σ))) m m′
+           → AbstractExec.sigop-answer {FS} (Sig.info σ) (Mem.loc m) ≡ AbstractExec.sigop-answer {FS} (Sig.info σ) (Mem.loc m′)
+  answerAt σ {m} {m′} (att (inn o e k) f) =
+    lift (λ x → At (kind conB) m x → AbstractExec.sigop-answer {FS} si s ≡ AbstractExec.sigop-answer {FS} si (Mem.loc x)) o
+         (go (regsM m′)) (att (inn o e k) f)
+    where
+      si = Sig.info σ
+      open SigOpInfo si using (conB)
+      s = Mem.loc m
+      B = Sig.sB σ
+      go : ∀ r → At (kind conB) m (mem (record s { regs = r }) (Mem.alloc m)) → AbstractExec.sigop-answer {FS} si s ≡ AbstractExec.sigop-answer {FS} si (record s { regs = r })
+      go r (att (inn _ e k) f) = SA.answer (effect si)
+        where
+          rk : ∀ b → in-memory? B ≡ b
+             → (reg-ok (LocState.regs s) Input1 ∧ (not b ∨ reg-ok (LocState.regs s) Output)) ≡ (reg-ok r Input1 ∧ (not b ∨ reg-ok r Output))
+          rk true  q = cong₂ _∧_ k (proj₂ (f (mem-kind conB q)))
+          rk false q = cong (_∧ true) k
+          module SA = Once.LinCore.Machine.ReadLocal.Sig {FS} si s (record s { regs = r }) e (λ q → proj₁ (f (mem-kind conB q))) refl
+                        (λ loc _ i _ → rdR s r (offsetLoc loc i)) (rk (in-memory? B) refl)
+
+  answerOff : ∀ σ ws {m m′} → Off m m′ → Fit σ ws (Mem.alloc m)
+            → AbstractExec.sigop-answer {FS} (Sig.info σ) (Mem.loc (atOp σ ws m)) ≡ AbstractExec.sigop-answer {FS} (Sig.info σ) (Mem.loc (atOp σ ws m′))
+  answerOff σ ws o ft = answerAt σ (opAt σ ws o ft)
+
   -- ★ the answer's words read back
   loadO : ∀ k s r al → OffO (run (load-from-slot k) (mem s al)) (run (load-from-slot k) (mem (record s { regs = r }) al))
   loadO k s r al = go (k <ᵇ AllocState.frame-slots al) (LocState.stackMem s (AllocState.current-frame al) k)
@@ -221,7 +266,6 @@ module OR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
   opOff : OpOff
   opOff σ ws n s r al = go (pureW σ)
     where
-      kA = kind (SigOpInfo.baseA (Sig.info σ))
       kB = kind (SigOpInfo.conB (Sig.info σ))
       m₀ = mem s al
       m₀′ = mem (record s { regs = r }) al
@@ -230,17 +274,11 @@ module OR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
       word false = same
       buf : Fit σ ws al → OpRes (opRun σ ws n m₀) (opRun σ ws n m₀′)
       buf ft = ansOff kB (length ws) n (proj₁ S) (proj₂ S)
-        where
-          m₁ = bufIn 0 ws m₀
-          m₁′ = bufIn 0 ws m₀′
-          b-al : Mem.alloc m₁ ≡ al
-          b-al = bufAl 0 ws m₀
-          slots : ∀ k {x} → x ≡ al → (k <ᵇ AllocState.frame-slots al) ≡ true → (k <ᵇ AllocState.frame-slots x) ≡ true
-          slots k e q = subst (λ z → (k <ᵇ AllocState.frame-slots z) ≡ true) (sym e) q
-          I : In (argM kA ws m₁) (argM kA ws m₁′)
-          I = lift (λ x → In (argM kA ws m₁) (argM kA ws x)) (bufOff 0 ws same)
-                   (argIn kA ws (Mem.loc m₁) (regsM m₁′) (Mem.alloc m₁) (Fit.f-arg ft) (slots 0 b-al (Fit.f-in ft)))
-          S = sigAt σ (ansAt kB (length ws) I (λ q → slots (length ws) (trans (argAl kA ws m₁) b-al) (Fit.f-out ft q)))
+        where S = sigAt σ (opAt σ ws {m₀} {m₀′} same ft)
       go : ∀ b → (b ≡ false → Fit σ ws al) → OpRes (if b then wordRun σ ws m₀ else opRun σ ws n m₀) (if b then wordRun σ ws m₀′ else opRun σ ws n m₀′)
       go true  _  = opres (word (present (decodeWs (SigOpInfo.baseA (Sig.info σ)) ws))) (λ _ → refl)
       go false ft = buf (ft refl)
+
+  -- ★★ a step, from any two memories equal but for the registers
+  stepOff : LitOff → ∀ j e {m m′} → Off m m′ → FitI j e (Mem.alloc m) → Res (stepI j e m) (stepI j e m′)
+  stepOff L j e {m} {m′} o ft = lift (λ x → Res (stepI j e m) (stepI j e x)) o (offS L opOff j e (Mem.loc m) (regsM m′) (Mem.alloc m) ft)

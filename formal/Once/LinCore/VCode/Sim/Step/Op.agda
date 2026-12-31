@@ -259,7 +259,7 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           byW : ∀ b → pureW s′ ≡ b → (if b then 0 else needOp s′ (length na) 1) ≤ VState.frame σ
               → CmpOut s y E m (vopRun s′ ws 1 m) × CRes
           byW true  qw _  = cmp-runW s o ws m ru (vv-vw (sdom s) pa) Cm qw (OpEx.x-dec R qw) , R
-            where R = cmp-resW s o ws m ru (vv-vw (sdom s) pa) Cm
+            where R = cmp-resW s o ws m ru (vv-vw (sdom s) pa) Cm qw
           byW false qw le = cmp-runV s o ws m ru nd (vv-vw (sdom s) pa) Cm (OpEx.x-dec R) , R
             where
               nd : needOp s′ (length ws) 1 ≤ AllocState.frame-slots (Mem.alloc m)
