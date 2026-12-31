@@ -32,8 +32,8 @@ open import Once.CCC.Machine.AllocMin using (AllocMinI)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (fetch)
 open import Once.CCC.Codegen.AllocExpand using (prim-routines; skip; skip-label; outline; site-call)
-open import Once.CCC.Codegen.AllocExpandClasses using (size-of; sizes; dsizes; Sz; ∈-dsizes⁺; ∈-dsizes⁻)
-open import Once.CCC.Codegen.AllocExpandClasses using (module Fetch)
+open import Once.CCC.Codegen.AllocExpandClasses using (size-of; sizes; dsizes; Sz)
+open import Once.CCC.Codegen.AllocClassFacts using (∈-dsizes⁺; ∈-dsizes⁻; module Fetch)
 
 ------------------------------------------------------------------------
 -- An instruction's size, viewed

@@ -94,6 +94,7 @@ import Once.CCC.Codegen.AllocOutline
 
 import Once.CCC.Codegen.AllocExpand
 import Once.CCC.Codegen.AllocExpandClasses
+import Once.CCC.Codegen.AllocClassFacts
 import Once.LinCore.Image.ExpansionSymbols
 -- D488 (a3): a check's references, per part: the record (its limit), then `once_exhausted`
 -- (D491: the stack part first — the record, `once_exhausted`, the record)
@@ -674,7 +675,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
       ents-dstᵒ : AllPairs _≢_ (Ents imageᵒ)
       ents-dstᵒ = subst (AllPairs _≢_) (sym ents-out)
-                    (AP-++⁺ (rents-dst ksᵒ (Once.CCC.Codegen.AllocExpandClasses.dsizes-! image))
+                    (AP-++⁺ (rents-dst ksᵒ (Once.CCC.Codegen.AllocClassFacts.dsizes-! image))
                             ents-dst
                             (Data.List.Relation.Unary.All.map (λ { (f , refl , lead) → Data.List.Relation.Unary.All.map (rou≢img f lead) ents-shape }) (rents-lead ksᵒ)))
 
