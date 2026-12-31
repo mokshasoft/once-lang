@@ -68,12 +68,6 @@ private
 Pures : List (VIns ℕ) → Set
 Pures = All (λ i → kindI i ≡ k-pure)
 
-data BlkR : VBlock ℕ → VBlock ℕ → Set where
-  blkR : ∀ {ps c c′} → Sk [] c c′ → BlkR (vblock ps c) (vblock ps c′)
-
-Blks : List (VBlock ℕ) → List (VBlock ℕ) → Set
-Blks = Pointwise BlkR
-
 record FnR (fr fr′ : VFun ℕ → ℕ) (f f′ : VFun ℕ) : Set where
   field
     f-name  : VFun.name f ≡ VFun.name f′

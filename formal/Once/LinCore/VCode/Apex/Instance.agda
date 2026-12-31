@@ -62,6 +62,8 @@ import Once.LinCore.VCode.Apex.OwedMachine
 import Once.LinCore.VCode.Arm.Monoid.Literal
 import Once.LinCore.VCode.Sim.Step.FoldCall
 import Once.LinCore.VCode.Passes.Compiled
+import Once.LinCore.VCode.Passes.SinkFn
+import Once.LinCore.Core.Syntax
 import Once.LinCore.VCode.Machine.FrameOf
 import Once.LinCore.VCode.Emit.Start
 import Once.LinCore.VCode.Compile.Lower
@@ -82,14 +84,17 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   opaque
     -- (plan 0.159 route 1) the lowering's program runs at the EMITTED sizing (`EmitAt.Prog.frOf` over the compiler's
     -- bounds and free functions, `Passes.Compiled.compiled`): no sizing stage stands between it and the emitted program
+    -- (B4) a function's size its sunk form's (`Lower.sinkFn`): what the program emits
     fr : VFun ℕ → ℕ
-    fr = Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.frOf (fs-numerics Mach) ldConst k ro
+    fr g = Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.frOf (fs-numerics Mach) ldConst k ro
            (Once.LinCore.VCode.Passes.Compiled.Compiled.H (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro))
            (Once.LinCore.VCode.Passes.Compiled.Compiled.free (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro))
+           (Once.LinCore.VCode.Compile.Lower.sinkFn (fs-numerics Mach) bw g)
 
-    fr-eq : fr ≡ Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.frOf (fs-numerics Mach) ldConst k ro
-                   (Once.LinCore.VCode.Passes.Compiled.Compiled.H (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro))
-                   (Once.LinCore.VCode.Passes.Compiled.Compiled.free (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro))
+    fr-eq : fr ≡ λ g → Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.frOf (fs-numerics Mach) ldConst k ro
+           (Once.LinCore.VCode.Passes.Compiled.Compiled.H (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro))
+           (Once.LinCore.VCode.Passes.Compiled.Compiled.free (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro))
+                   (Once.LinCore.VCode.Compile.Lower.sinkFn (fs-numerics Mach) bw g)
     fr-eq = refl
 
     Pv : List (VFun ℕ)
@@ -115,8 +120,8 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     fL = Once.LinCore.VCode.Sim.Owed.Function.F.find-lent (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf
 
   -- ★ (plan 0.159 route 1) the lowering's program is the simulation's (`Sim.Owed.Function.F.Prog`; `Passes.Compiled.prog-vp`
-  -- relates it to the emitted one) and its start the emission's at the emitted sizing, at any image and any main that is a
-  -- universe equation's `mainV` (`Passes.Compiled.compiled-main-eq` gives one): `Passes.Owed.pass-sim`'s `pass-eq fr-eq …`.
+  -- relates it to the emitted one) and its start the emission's at the emitted sizing, at any image, the main a universe equation's
+  -- `mainV`: what `Passes.Owed.pass-sim` hands the sinking's simulation (`Passes.SinkSim.sink-sim`).
   -- (D700: nothing here compares the program across two spellings of the universe; `fr` stays sealed)
   opaque
     unfolding Pv m₀
@@ -124,12 +129,12 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     Pv-def : Pv ≡ Once.LinCore.VCode.Sim.Owed.Function.F.Prog (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf
     Pv-def = refl
 
-    start-eq : ∀ (VP′ : List (VFun ℕ)) (image′ : AbstractTrace) V (eV : univ ds f ≡ V) (mainF′ : VFun ℕ) → mainF′ ≡ (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV (fs-numerics Mach) bw ds f V eV)
+    start-eq : ∀ (VP′ : List (VFun ℕ)) (image′ : AbstractTrace) V (eV : univ ds f ≡ V)
              → subst (Machine.VState {Mach} {ℕ} Data.Nat._≟_ ldConst) fr-eq
                  (Once.LinCore.VCode.Sim.Base.MainEnd.EB.vstart (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv m₀)
-               ≡ Once.LinCore.VCode.Emit.Start.Start.v₀ (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst (Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.frOf (fs-numerics Mach) ldConst k ro (Once.LinCore.VCode.Passes.Compiled.Compiled.H (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro)) (Once.LinCore.VCode.Passes.Compiled.Compiled.free (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro)))
-                   VP′ k ro (Once.LinCore.VCode.Passes.Compiled.Compiled.H (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro)) image′ mainF′ entry-frame entry-regs
-    start-eq VP′ image′ V eV .(Once.LinCore.VCode.Compile.Lower.ProgramV.mainV (fs-numerics Mach) bw ds f V eV) refl =
+               ≡ Once.LinCore.VCode.Emit.Start.Start.v₀ (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst (λ g → Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.frOf (fs-numerics Mach) ldConst k ro (Once.LinCore.VCode.Passes.Compiled.Compiled.H (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro)) (Once.LinCore.VCode.Passes.Compiled.Compiled.free (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro)) (Once.LinCore.VCode.Compile.Lower.sinkFn (fs-numerics Mach) bw g))
+                   VP′ k ro (Once.LinCore.VCode.Passes.Compiled.Compiled.H (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro)) image′ (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV (fs-numerics Mach) bw ds f V eV) entry-frame entry-regs
+    start-eq VP′ image′ V eV =
       trans (cong (subst (Machine.VState {Mach} {ℕ} Data.Nat._≟_ ldConst) fr-eq)
                   (Once.LinCore.VCode.Apex.OwedInstance.Start.start-at (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv
                      entry-frame entry-regs image V eV VP′ k ro (Once.LinCore.VCode.Passes.Compiled.Compiled.H (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro))))
@@ -173,9 +178,15 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
     -- (route 1) the emitted sizing covers every function's code (`VCode.Machine.FrameOf.fit-frOf`)
     o-fit : ∀ g → Once.LinCore.VCode.Machine.FrameCoversCode.F.FitF (fs-numerics Mach) bw {Mach} ldConst fr g
-    o-fit = Once.LinCore.VCode.Machine.FrameOf.FO.fit-frOf (fs-numerics Mach) bw {Mach} ldConst k ro
-              (Once.LinCore.VCode.Passes.Compiled.Compiled.H (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro))
-              (Once.LinCore.VCode.Passes.Compiled.Compiled.free (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro))
+    o-fit g = Once.LinCore.VCode.Passes.SinkFn.fit-sink (fs-numerics Mach) bw {Mach} ldConst (λ v → wordOf (Once.LinCore.Core.Syntax.lit (fs-numerics Mach) v))
+                (Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.frOf (fs-numerics Mach) ldConst k ro
+           (Once.LinCore.VCode.Passes.Compiled.Compiled.H (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro))
+           (Once.LinCore.VCode.Passes.Compiled.Compiled.free (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro)))
+                g
+                (Once.LinCore.VCode.Machine.FrameOf.FO.fit-frOf (fs-numerics Mach) bw {Mach} ldConst k ro
+                  (Once.LinCore.VCode.Passes.Compiled.Compiled.H (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro))
+                  (Once.LinCore.VCode.Passes.Compiled.Compiled.free (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro))
+                  (Once.LinCore.VCode.Compile.Lower.sinkFn (fs-numerics Mach) bw g))
 
     o-fn : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) → NotSum κ → NotArm κ
          → Machine.findFn {Mach} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p)))

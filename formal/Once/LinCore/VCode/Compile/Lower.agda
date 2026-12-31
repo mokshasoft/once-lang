@@ -61,6 +61,7 @@ import Once.LinCore.VCode.Compile.ListBack
 import Once.LinCore.VCode.Compile.Simplify
 import Once.LinCore.VCode.Compile.While
 open Once.LinCore.VCode.Compile.While fmt bw using (FinS; fin-l; fin-r; fin-o; finS; popsOK; roundOK)
+import Once.LinCore.VCode.Compile.Alloc
 import Once.LinCore.VCode.Compile.Sink
 open import Once.LinCore.CoreOpt.Silent fmt using (silent)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (wordsOnly)
@@ -156,27 +157,15 @@ sinkA c = Once.LinCore.VCode.Compile.Sink.sinkC fmt (Once.LinCore.VCode.Compile.
 sinkBk : VBlock ℕ → VBlock ℕ
 sinkBk b = vblock (VBlock.params b) (sinkA (VBlock.body b))
 
-mapAt : ∀ {A : Set} → List A → ℕ → (A → A) → List A
-mapAt []       n       g = []
-mapAt (x ∷ xs) zero    g = g x ∷ xs
-mapAt (x ∷ xs) (suc n) g = x ∷ mapAt xs n g
-
-sinkAt : List ℕ → List (VBlock ℕ) → List (VBlock ℕ)
-sinkAt []       bs = bs
-sinkAt (l ∷ ls) bs = sinkAt ls (mapAt bs l sinkBk)
+-- the blocks from label `n` on: each whose label is an arm's, sunk
+sinkAt : ℕ → List ℕ → List (VBlock ℕ) → List (VBlock ℕ)
+sinkAt n ls []       = []
+sinkAt n ls (b ∷ bs) = (if Once.LinCore.VCode.Compile.Alloc.memN fmt n ls then sinkBk b else b) ∷ sinkAt (suc n) ls bs
 
 -- ★ (plan 0.159 B4) a function with its arm blocks sunk: what the lowering emits (`ProgramV.vprogₛ`); the simulation
 -- runs it unsunk (`vprog`), the two related by `Passes.Follow.PassSim`
 sinkFn : VFun ℕ → VFun ℕ
-sinkFn f = record f { blocks = sinkAt (VFun.arms f) (VFun.blocks f) }
-
--- …a function with no arm block as it is
-sinkFn-id : ∀ f → VFun.arms f ≡ [] → sinkFn f ≡ f
-sinkFn-id (vfun′ x fr ps c bs w .[]) refl = refl
-
-sinkFns-id : ∀ fs → All (λ g → VFun.arms g ≡ []) fs → Data.List.map sinkFn fs ≡ fs
-sinkFns-id []       []       = refl
-sinkFns-id (f ∷ fs) (a ∷ as) = Relation.Binary.PropositionalEquality.cong₂ _∷_ (sinkFn-id f a) (sinkFns-id fs as)
+sinkFn f = record f { blocks = sinkAt 0 (VFun.arms f) (VFun.blocks f) }
 
 ------------------------------------------------------------------------
 -- 2. ★ PLUMBING AS RENAMING: a generator that only rearranges words

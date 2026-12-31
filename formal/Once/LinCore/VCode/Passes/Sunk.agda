@@ -18,12 +18,13 @@ open import Data.Empty using (⊥; ⊥-elim)
 import Data.List.Base
 open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.List.Relation.Binary.Pointwise.Base using (Pointwise)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.VCode.Passes.Sunk (fmt : TargetNum) where
 
-open import Once.LinCore.VCode.Syntax fmt using (VIns; VCode; _⨾_; jmp; brt; ret; leave)
+open import Once.LinCore.VCode.Syntax fmt using (VIns; VCode; _⨾_; jmp; brt; ret; leave; VBlock; vblock)
 open import Once.LinCore.VCode.Compile.Sink fmt
   using (Kind; k-pure; k-no; kindI; loadI; passK; hops; place; placeIf; sinkC; sinkT; anyIn; constI; callI; trades)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (useI; defI)
@@ -160,3 +161,31 @@ sinkT-next ks (jmp l as)          = n-ctl c-jmp
 sinkT-next ks (brt t l₀ a₀ l₁ a₁) = n-ctl c-brt
 sinkT-next ks (ret xs)            = n-ctl c-ret
 sinkT-next ks leave               = n-ctl c-leave
+
+------------------------------------------------------------------------
+-- 5. ★ BLOCKS
+------------------------------------------------------------------------
+
+data BlkR : VBlock ℕ → VBlock ℕ → Set where
+  blkR : ∀ {ps c c′} → Sk [] c c′ → BlkR (vblock ps c) (vblock ps c′)
+
+Blks : List (VBlock ℕ) → List (VBlock ℕ) → Set
+Blks = Pointwise BlkR
+
+-- a code as it is
+refl-sk : ∀ c → Sk [] c c
+refl-sk (i ⨾ c)             = go (loadI i) refl
+  where
+    nx : ∀ c → Next c c
+    nx (i ⨾ c)             = n-ins
+    nx (jmp l as)          = n-ctl c-jmp
+    nx (brt t l₀ a₀ l₁ a₁) = n-ctl c-brt
+    nx (ret xs)            = n-ctl c-ret
+    nx leave               = n-ctl c-leave
+    go : ∀ b → loadI i ≡ b → Sk [] (i ⨾ c) (i ⨾ c)
+    go true  l = load l (nx c) (refl-sk c)
+    go false l = step l [] (refl-sk c)
+refl-sk (jmp l as)          = ctl c-jmp
+refl-sk (brt t l₀ a₀ l₁ a₁) = ctl c-brt
+refl-sk (ret xs)            = ctl c-ret
+refl-sk leave               = ctl c-leave
