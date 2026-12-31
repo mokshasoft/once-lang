@@ -260,8 +260,6 @@ entry-view cprog = record
   ; hstarted   = false
   ; dom-above  = rec-above
   ; base-front = m<m+n X.heap-base (s≤s z≤n)
-  ; front-lim  = λ ()
-  ; lim-lo     = λ ()
   ; front-slotted = 65 , refl
   ; dom-slotted   = λ {hl} _ → suc (heap-offset hl) , refl
   }
@@ -294,9 +292,9 @@ entry-corr : ∀ (prog : AbstractTrace)
 entry-corr prog = record
   { dataCorr = record
       { gp-eq = λ _ _ () ; in1-eq  = λ ()
-      -- D097: the entry `%ebx` is 0 and the entry `fclosure` is the D074 tag
+      -- D097: the entry `%edx` is 0 and the entry `fclosure` is the D074 tag
       -- filler, which encodes to 0 — the same match the other registers make.
-      ; clos-eq  = refl
+      ; clos-eq  = λ ()
       ; out-eq  = λ ()
       ; halt-eq = refl
       ; sp-eq  = sym entry-frame-base   -- initState's %esp IS the entry frame's base
@@ -308,7 +306,8 @@ entry-corr prog = record
       -- (`dom-sized`'s is `offset < 0`). Both absurd, both `λ _ ()`.
       ; dom-written = λ _ ()
       ; dom-sized = λ _ ()
-      ; heap-eq = λ _ ()
+      ; heap-eq = λ _ _ ()
+      ; head-eq = λ ()            -- D818: no record word in a register
       -- LAYOUT SEPARATION at entry: the heap frontier is 0 and both the mark and
       -- %esp are the loader's `stack-top`, so the heap is (vacuously) below the
       -- stack. This is the base case of the invariant that replaced the
@@ -330,7 +329,7 @@ entry-corr prog = record
       ; stack-eq = ≤-reflexive (sym entry-frame-base) , (λ _ _ _ ()) , tt
       -- D488: the limit is not set before the start
       ; lim-eq = λ ()
-      ; rdead-def = λ _ ()
+      ; rdead-def = λ _ _ ()
       }
   ; pc-off = refl
   -- NOTHING IS OWED AT ENTRY (D093): `mkFlat` starts the ghost return stack

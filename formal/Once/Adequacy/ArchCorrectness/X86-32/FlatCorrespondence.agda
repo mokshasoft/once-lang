@@ -46,7 +46,7 @@ open X.State using (memory) renaming (regs to xregs; halted to xhalted)
 open import Once.Target.X86-32.PhysReg using (Reg; esi; edx)
 open import Once.Adequacy.ArchCorrectness.X86-32.RegRoles using (x86-32-roles)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
-  using (RegRoles; Role; role-of)
+  using (RegRoles; Role; role-of; role-clos)
 open import Once.CCC.Machine.SMCore using (AbstractReg; Output; Input1; Gp)
 open import Once.CCC.Target.X86-32.AbstractToX86-32 using (reg-for)
 open RegRoles x86-32-roles using (reg-of; Realised)
@@ -60,7 +60,7 @@ rreg s r = X.readReg (X.State.regs s) r
 import Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence
 module FlatCorrespondence = Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence
        FS slot-size word-eq Reg x86-32-roles X.State rreg memory xhalted X.heap-base
-  using (chain-corr; FlatCorr; rec-cell; rec-cell-addr; sim-load-rec; sim-store-rec; sim-load-rec-dead; sim-store-rec-dead; mv-src-valid; rec-val-valid; RecDef;  start-view; sim-set-lim; Floor; Fresh; mkFloor; mkFresh; module Floor; module Fresh; module KeepsRoles; GapNext; HeapView; KeepsRoles; RetAddrs; RowAt; mhd; mtl; call-mhd; Sets2Roles; SetsMem; SetsRole; SetsRoleMem; Word; corr-store-gap; descend-view; enc-sv; extend-view; frames-of; haddr-offset; keep-all; lit-word; read-write-hit; read-write-miss; ret-agree-above; ret-head; ret-unlink; ret-write-in-frame; sep; sim-addr-at; sim-alloc-heap; sim-call-frame; sim-lea-slot; sim-load-at; sim-load-code-addr; sim-load-const; sim-load-const-float; sim-load-slot; sim-load-tag; sim-load-reg; reg-eq; sim-out-nz; sim-out-z;  sim-ret; sim-save-closure-reg; sim-store-at; sim-store-slot; sim-thunk; slots; stack-eq-cur; windows-reanchor; writeMem; gate-win; ret-write-in-window; sim-load-at-stack; sim-store-at-stack; stack-addr; stack-read; range-win; stack-arg-read; Window; windows-leave; ValidReg; RegsReal; load-dst; load-src-valid; store-val-valid; store-at-valid; module FlatCorr; module HeapView; module SetsRole)
+  using (chain-corr; room-word; FlatCorr; sim-push-word; sim-pop-word; ret-push; ret-pop-at; pop-one; pop-reg; pop-push; sep; rec-cell; rec-cell-addr; sim-load-rec; sim-store-rec; sim-load-rec-dead; sim-store-rec-dead; InMem; sim-store-rec-hd; sim-store-rec-hd-dead; regs-off; LinkOK; link-ok; link-view; sim-link; NextOK; RegsOff; next-ok; next-view; sim-next; sim-next-hd; live-sized; reg-rd-valid; mv-src-valid; rec-val-valid; RecDef;  start-view; sim-set-lim; Floor; Fresh; mkFloor; mkFresh; module Floor; module Fresh; module KeepsRoles; GapNext; HeapView; KeepsRoles; RetAddrs; RowAt; mhd; mtl; call-mhd; Sets2Roles; SetsMem; SetsRole; SetsRoleMem; Word; corr-store-gap; descend-view; enc-sv; extend-view; frames-of; haddr-offset; keep-all; lit-word; read-write-hit; read-write-miss; ret-agree-above; ret-head; ret-unlink; ret-write-in-frame; sim-addr-at; sim-alloc-heap; sim-call-frame; sim-lea-slot; sim-load-at; sim-load-code-addr; sim-load-const; sim-load-const-float; sim-load-slot; sim-load-tag; sim-load-reg; sim-out-nz; sim-out-z; reg-eq; sim-ret; sim-save-closure-reg; sim-store-at; sim-store-slot; sim-thunk; slots; stack-eq-cur; windows-reanchor; writeMem; gate-win; ret-write-in-window; sim-load-at-stack; sim-store-at-stack; stack-addr; stack-read; range-win; stack-arg-read; Window; windows-leave; ValidReg; RegsReal; load-dst; load-src-valid; store-val-valid; store-at-valid; module FlatCorr; module HeapView; module SetsRole)
 open FlatCorrespondence
 open SetsRole using (at-role; off-role)
 
@@ -115,6 +115,14 @@ sets-role-x86 : ∀ (s : X.State) (ρ : Role) (v : Word) (fl : X.Flags) (p : ℕ
 sets-role-x86 s ρ v fl p {re} = record
   { at-role = write-hit (xregs s) (reg-of ρ) v refl
   ; off-role = λ ρ' {re'} ne → OR.off ρ ρ' re re' ne (xregs s) v
+  ; keeps-mem = refl ; keeps-halt = refl }
+
+-- (D924) the closure's save: `edx`, no realised role's, so the write leaves every one of them
+sets-clos-x86 : ∀ (s : X.State) (v : Word) (fl : X.Flags) (p : ℕ)
+  → SetsRole s (mkstate (xwriteReg (xregs s) edx v) (memory s) fl p (xhalted s)) role-clos v
+sets-clos-x86 s v fl p = record
+  { at-role = write-hit (xregs s) edx v refl
+  ; off-role = λ ρ' {re'} _ → OR.keep-other edx no-role-edx ρ' re' (xregs s) v
   ; keeps-mem = refl ; keeps-halt = refl }
 
 
