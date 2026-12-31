@@ -81,7 +81,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence
   (heap-base : ℕ)
   where
 
-open RegRoles roles using (reg-of; sp-reg; clos-reg; heap-reg; out-reg; in1-reg; areg; Realised; hd-on; hd-word; hd-reg)
+open RegRoles roles using (reg-of; sp-reg; clos-reg; heap-reg; out-reg; in1-reg; areg; Realised; hd-on; hd-word; hd-reg; clos-on)
 
 -- Both of these are `n * slot-size` at every target — the emitted displacement
 -- of a slot and the byte size of a reservation. Defining them from the
@@ -736,7 +736,8 @@ record FlatCorr (hv : HeapView) (fs : FlatState) (s : State) : Set where
     -- register lives at the FLAT level). Untracked until now, because nothing
     -- READ it — the call does: `call *0x8(%r12)` dereferences it, so without
     -- this field the concrete call's target is unrelated to anything abstract.
-    clos-eq  : rreg s clos-reg ≡ enc-sv hv (fclosure fs)
+    -- (D924) where the arch keeps it in a register of its own; else `CompiledCorr.clos-at` says it, at a call's moves
+    clos-eq  : T clos-on → rreg s clos-reg ≡ enc-sv hv (fclosure fs)
     halt-eq : xhalted s ≡ halted (floc fs)
     -- THE STACK ANCHOR (plan 0.61): `%rsp` IS the current frame's base. Frames
     -- move with the stack pointer, so this holds at every step — and it is what
@@ -882,8 +883,8 @@ module _ {hv : HeapView} {fs : FlatState} {s s' : State} {ρ : Role} {v : Word}
   keep-out ne ok = trans (off-role st role-out ne) (out-eq corr ok)
 
 
-  keep-clos : ¬ (role-clos ≡ ρ) → rreg s' clos-reg ≡ enc-sv hv (fclosure fs)
-  keep-clos ne = trans (off-role st role-clos ne) (clos-eq corr)
+  keep-clos : ¬ (role-clos ≡ ρ) → T clos-on → rreg s' clos-reg ≡ enc-sv hv (fclosure fs)
+  keep-clos ne on = trans (off-role st role-clos {on} ne) (clos-eq corr on)
 
   keep-sp : ¬ (role-sp ≡ ρ)
           → rreg s' sp-reg ≡ frame-base (current-frame (falloc fs))
@@ -941,7 +942,7 @@ keep-all {hv} {fs} corr kr = record
   { in1-eq      = λ ok → trans (kr-role kr role-in1) (in1-eq corr ok)
   ; out-eq      = λ ok → trans (kr-role kr role-out) (out-eq corr ok)
   ; gp-eq       = λ i re ok → trans (kr-role kr (role-gp i) {re}) (gp-eq corr i re ok)
-  ; clos-eq     = trans (kr-role kr role-clos) (clos-eq corr)
+  ; clos-eq     = λ on → trans (kr-role kr role-clos {on}) (clos-eq corr on)
   ; halt-eq     = trans (kr-halt kr) (halt-eq corr)
   ; sp-eq       = trans (kr-role kr role-sp) (sp-eq corr)
   ; frontier-eq = trans (kr-role kr role-heap) (frontier-eq corr)
@@ -995,8 +996,8 @@ module _ {hv : HeapView} {fs : FlatState} {s s' : State} {wa : ℕ} {wv : Word}
   mkeep-out ok = trans (mem-regs sm role-out) (out-eq corr ok)
 
 
-  mkeep-clos : rreg s' clos-reg ≡ enc-sv hv (fclosure fs)
-  mkeep-clos = trans (mem-regs sm role-clos) (clos-eq corr)
+  mkeep-clos : T clos-on → rreg s' clos-reg ≡ enc-sv hv (fclosure fs)
+  mkeep-clos on = trans (mem-regs sm role-clos) (clos-eq corr on)
 
   mkeep-sp : rreg s' sp-reg ≡ frame-base (current-frame (falloc fs))
   mkeep-sp = trans (mem-regs sm role-sp) (sp-eq corr)
@@ -1887,7 +1888,7 @@ sim-push-word {hv} v fs s mid s' corr lo' lo'≤lo front-lo' lo'≤a fits st sm 
   { gp-eq = λ i re ok → trans (mem-regs sm (role-gp i)) (keep-gp corr st (λ _ ()) i re ok)
   ; in1-eq = λ ok → trans (mem-regs sm role-in1) (keep-in1 corr st (λ ()) ok)
   ; out-eq = λ ok → trans (mem-regs sm role-out) (keep-out corr st (λ ()) ok)
-  ; clos-eq = trans (mem-regs sm role-clos) (keep-clos corr st (λ ()))
+  ; clos-eq = λ on → trans (mem-regs sm role-clos) (keep-clos corr st (λ ()) on)
   ; halt-eq = trans (mem-halt sm) (keep-halt corr st)
   ; sp-eq = trans (mem-regs sm role-sp) (trans (at-role st) newbase)
   ; frontier-eq = trans (mem-regs sm role-heap) (keep-heap-reg corr st (λ ()))
@@ -2025,7 +2026,7 @@ sim-save-closure-reg : {hv : HeapView} (fs : FlatState) (s s' : State) → FlatC
   → FlatCorr hv (flat-exec-instr instr-save-closure-reg [] fs) s'
 sim-save-closure-reg {hv} fs s s' corr ok st = subst (λ b → FlatCorr hv (save-closure-at b fs) s') (sym ok) (record
   { gp-eq = keep-gp corr st (λ _ ()) ; in1-eq = keep-in1 corr st (λ ()) ; out-eq = keep-out corr st (λ ())
-  ; clos-eq = trans (at-role st) (in1-eq corr ok) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; head-eq = keep-head corr st (λ ()) ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st })
+  ; clos-eq = (λ _ → trans (at-role st) (in1-eq corr ok)) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; head-eq = keep-head corr st (λ ()) ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st })
 
 
 ------------------------------------------------------------------------
@@ -2307,7 +2308,7 @@ sim-alloc-heap {hv} d n fs s s' corr wf1 wfcl wfgp wf-heap wf-stack fresh-abs rm
   { gp-eq   = λ i re ok → alloc-reg d n fs s s' corr rm wfgp s2 (Gp i) (λ j e → subst (λ q → Realised (role-of q)) e re) ok
   ; in1-eq  = λ ok → alloc-reg d n fs s s' corr rm wfgp s2 Input1 (λ i ()) ok
   ; out-eq  = λ ok → alloc-reg d n fs s s' corr rm wfgp s2 Output (λ i ()) ok
-  ; clos-eq  = trans (trans (off-roles s2 role-clos (clos≢role d) (λ ())) (clos-eq corr)) (sym (enc-ext hv st n dfr rm (fclosure fs) wfcl))
+  ; clos-eq  = λ on → trans (trans (off-roles s2 role-clos {on} (clos≢role d) (λ ())) (clos-eq corr on)) (sym (enc-ext hv st n dfr rm (fclosure fs) wfcl))
   ; halt-eq = trans (keeps-halt₂ s2) (halt-eq corr)
   ; sp-eq  = trans (off-roles s2 role-sp (sp≢role d) (λ ())) (sp-eq corr)
   ; frontier-eq  = trans (at-role₂ s2) (cong (_+ slots n) (frontier-eq corr))
@@ -2406,7 +2407,7 @@ corr-regs-agree {hv} fs s s' corr rr mm hh = record
   { in1-eq = λ ok → trans (rr role-in1) (in1-eq corr ok)
   ; gp-eq = λ i re ok → trans (rr (role-gp i)) (gp-eq corr i re ok)
   ; out-eq = λ ok → trans (rr role-out) (out-eq corr ok)
-  ; clos-eq = trans (rr role-clos) (clos-eq corr)
+  ; clos-eq = λ on → trans (rr role-clos) (clos-eq corr on)
   ; halt-eq = trans hh (halt-eq corr)
   ; sp-eq = trans (rr role-sp) (sp-eq corr)
   ; frontier-eq = trans (rr role-heap) (frontier-eq corr)
@@ -2435,7 +2436,7 @@ corr-store-gap {hv} fs s s' v corr rr hh mm gn = record
   { in1-eq = λ ok → trans (rr in1-reg) (in1-eq corr ok)
   ; gp-eq = λ i re ok → trans (rr (reg-of (role-gp i))) (gp-eq corr i re ok)
   ; out-eq = λ ok → trans (rr out-reg) (out-eq corr ok)
-  ; clos-eq = trans (rr clos-reg) (clos-eq corr)
+  ; clos-eq = λ on → trans (rr clos-reg) (clos-eq corr on)
   ; halt-eq = trans hh (halt-eq corr)
   ; sp-eq = trans (rr sp-reg) (sp-eq corr)
   ; frontier-eq = trans (rr heap-reg) (frontier-eq corr)
@@ -3084,7 +3085,7 @@ sim-set-kill : {hv : HeapView} (fs : FlatState) (s s' : State) (n : ℕ) (r : Ab
   → FlatCorr hv (record fs { floc = record (floc fs) { regs = writeReg (rkill true (regs (floc fs))) r v } ; fpc = n }) s'
 sim-set-kill {hv} fs s s' n r v corr st e = record
   { in1-eq = kill-in1 {hv} fs s' r v (k-at st) e ; out-eq = kill-out {hv} fs s' r v (k-at st) e ; gp-eq = kill-gp fs s s' r v corr st e
-  ; clos-eq = trans (k-off st role-clos (no-clos r) tt) (clos-eq corr) ; halt-eq = trans (k-halt st) (halt-eq corr)
+  ; clos-eq = (λ on → trans (k-off st role-clos {on} (no-clos r) tt) (clos-eq corr on)) ; halt-eq = trans (k-halt st) (halt-eq corr)
   ; sp-eq = trans (k-off st role-sp (no-sp r) tt) (sp-eq corr) ; frontier-eq = trans (k-off st role-heap (no-heap r) tt) (frontier-eq corr)
   ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr
   ; heap-eq = λ hl im d → trans (cong (λ m → readMem m (haddr hv hl)) (k-mem st)) (heap-eq corr hl im d)

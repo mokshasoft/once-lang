@@ -137,7 +137,7 @@ gp-∈′ n (inj₁ lt)   = there (gp-∈ n lt)
 gp-∈′ n (inj₂ refl) = here refl
 
 module Roles (R : RegRoles Reg) where
-  open RegRoles R using (reg-of; gp-k; Realised; hd-on)
+  open RegRoles R using (reg-of; gp-k; Realised; hd-on; clos-on)
 
   -- D818: the head word's register, when the arch keeps one
   hdL : Bool → List Role
@@ -147,17 +147,25 @@ module Roles (R : RegRoles Reg) where
   hd-∈ : ∀ b → T b → role-hd ∈ hdL b
   hd-∈ true _ = here refl
 
+  -- D924: the closure's register, when the arch keeps one
+  closL : Bool → List Role
+  closL true  = role-clos ∷ []
+  closL false = []
+
+  clos-∈ : ∀ b → T b → role-clos ∈ closL b
+  clos-∈ true _ = here refl
+
   realisedL : List Role
-  realisedL = role-sp ∷ role-clos ∷ role-heap ∷ role-out ∷ role-in1 ∷ hdL hd-on ++ gps gp-k
+  realisedL = role-sp ∷ role-heap ∷ role-out ∷ role-in1 ∷ closL clos-on ++ hdL hd-on ++ gps gp-k
 
   ∈-realised : ∀ ρ → Realised ρ → ρ ∈ realisedL
   ∈-realised role-sp     _  = here refl
-  ∈-realised role-clos   _  = there (here refl)
-  ∈-realised role-heap   _  = there (there (here refl))
-  ∈-realised role-out    _  = there (there (there (here refl)))
-  ∈-realised role-in1    _  = there (there (there (there (here refl))))
-  ∈-realised role-hd     t  = there (there (there (there (there (∈-++⁺ˡ (hd-∈ hd-on t))))))
-  ∈-realised (role-gp i) lt = there (there (there (there (there (∈-++⁺ʳ (hdL hd-on) (gp-∈ gp-k lt))))))
+  ∈-realised role-heap   _  = there (here refl)
+  ∈-realised role-out    _  = there (there (here refl))
+  ∈-realised role-in1    _  = there (there (there (here refl)))
+  ∈-realised role-clos   t  = there (there (there (there (∈-++⁺ˡ (clos-∈ clos-on t)))))
+  ∈-realised role-hd     t  = there (there (there (there (∈-++⁺ʳ (closL clos-on) (∈-++⁺ˡ (hd-∈ hd-on t))))))
+  ∈-realised (role-gp i) lt = there (there (there (there (∈-++⁺ʳ (closL clos-on) (∈-++⁺ʳ (hdL hd-on) (gp-∈ gp-k lt))))))
 
   -- a decision over the realised roles holds at each of them
   realised-all : ∀ (p : Role → Bool) → T (allᵇ p realisedL) → ∀ ρ → Realised ρ → T (p ρ)

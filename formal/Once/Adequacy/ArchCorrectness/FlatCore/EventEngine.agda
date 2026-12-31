@@ -33,7 +33,8 @@
 
 open import Once.CCC.Codegen.RoomChecks using (r0)
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _≤_; _<_; NonZero; _≡ᵇ_)
-open import Data.Bool.Base using (Bool; true; false)
+open import Data.Bool.Base using (Bool; true; false; not)
+import Data.Bool.Base
 import Data.Maybe.Relation.Unary.All
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.List.Base using (List; []; _∷_; _++_; drop; length)
@@ -87,7 +88,7 @@ open EI FS Reg using (Moves; moves-none; moves-one)
 open import Data.Product.Base using (Σ; _,_; _×_; proj₁; proj₂)
 open import Once.Type using (fits-int; fits-float)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Unit.Base using (⊤)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.Maybe.Properties using (just-injective)
 open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong)
 
@@ -124,8 +125,9 @@ module RunContext′ = Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS sl
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o FS slot-size word-eq
   using (module RunLow; low-step-past; run-ptr-bounds)
   renaming (RunLow to RunAt)
-open import Once.Adequacy.ArchCorrectness.FlatCore.ZfArrive o FS slot-size word-eq using (zf-arrive; Reads)
+open import Once.Adequacy.ArchCorrectness.FlatCore.ZfArrive o FS slot-size word-eq using (zf-arrive; Reads; inner?; clos-arrive)
 open import Once.CCC.Machine.ZeroFlag using (at; ZfKeep; Known; kn-set; kn-keep; zk; zk-st)
+open import Once.CCC.Machine.ClosureMoves using (known-at; MoveI; mv-load; mv-store; Saved; sv-save; sv-move)
 
 -- …and the data correspondence itself, which `CompiledCorrespondence` keeps
 -- private (an instance re-opened publicly would clash with the `C` every arch
@@ -139,7 +141,7 @@ open CFC using (HeapView; slots)
 -- THE TRACE LOOP. `RT.run-events` here IS the arch's `run-events`: both are
 -- the same application of `RunTraceCore.RunTrace`.
 ------------------------------------------------------------------------
-open RegRoles roles using (in1-reg; sp-reg; out-reg)
+open RegRoles roles using (in1-reg; sp-reg; out-reg; clos-reg; clos-on)
 import Once.Arith.Backend.RunTraceCore as Core
 module RT = Core.RunTrace State (List Instr) Instr Payload
                           xhalted xpc mfetch mexecInstr matchCall ret-call dispatchArith
@@ -158,7 +160,7 @@ import Once.CCC.FrameSemantics
 open AllocState using (next-heap-ref)
 open LocState using (halted; regs)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open FlatMachine {FS} using (FlatState; fetch; flat-exec-instr; module FlatState)
+open FlatMachine {FS} using (FlatState; fetch; flat-exec-instr; straight-keeps; module FlatState)
 open FlatState using (falloc; fclosure; fpc; floc; fret)
 open MemOps {FS} using (readLoc)
 open import Once.CCC.Machine.FlatStoreWF FS using (FlatWF; flat-wf-step; cl-step; sv-below; svm-below)
@@ -257,6 +259,98 @@ zf-post prog fs .(instr-store r p)                     s′ zp g (kn-keep k (zk-
 flags-post : ∀ prog fs i s′ → RunAt prog fs → fetch prog (fpc fs) ≡ just i → ZfPost prog fs i s′
            → FlagsAt prog (flat-exec-instr i prog fs) s′
 flags-post prog fs i s′ run ftq zp hp j g fj rd k = zf-post prog fs i s′ zp g (zf-arrive prog fs i run ftq hp j g fj rd k)
+
+------------------------------------------------------------------------
+-- (D924) THE SAVED CLOSURE, where the target keeps it in a scratch register from its save to the call only (`Scratch`:
+-- `clos-on` false). The run's fact as the flags' is: the call is reached from the save over loads and stores
+-- (`ZfArrive.clos-arrive`), which write no such register. Where `clos-on`, the correspondence says it at every step
+-- (`FlatCorr.clos-eq`), and nothing is claimed here.
+------------------------------------------------------------------------
+Scratch : Set
+Scratch = Data.Bool.Base.T (not clos-on)
+
+ClosIs : HeapView → FlatState → State → Set
+ClosIs hv fs s = rreg s clos-reg ≡ CFC.enc-sv hv (fclosure fs)
+
+ClosAt : HeapView → AbstractTrace → FlatState → State → Set
+ClosAt hv prog fs s = Scratch → halted (floc fs) ≡ false → ∀ i → fetch prog (fpc fs) ≡ just i → inner? i ≡ true
+                    → known-at false prog (fpc fs) ≡ true → ClosIs hv fs s
+
+-- what a step owes past it: nothing, unless it is the save, or a load or store the closure was known at
+ClosPost : HeapView → AbstractTrace → FlatState → AbstractInstr → State → Set
+ClosPost hv prog fs instr-save-closure-reg s′ = Scratch → ClosIs hv (flat-exec-instr instr-save-closure-reg prog fs) s′
+ClosPost hv prog fs (instr-load a d)       s′ =
+  Scratch → known-at false prog (fpc fs) ≡ true → ClosIs hv (flat-exec-instr (instr-load a d) prog fs) s′
+ClosPost hv prog fs (instr-store r p)      s′ =
+  Scratch → known-at false prog (fpc fs) ≡ true → ClosIs hv (flat-exec-instr (instr-store r p) prog fs) s′
+{-# CATCHALL #-}
+ClosPost hv prog fs _                      s′ = ⊤
+
+clos-saved : ∀ {hv} prog fs i s′ → ClosPost hv prog fs i s′ → Scratch → Saved (known-at false prog (fpc fs)) i
+           → ClosIs hv (flat-exec-instr i prog fs) s′
+clos-saved prog fs .instr-save-closure-reg s′ cp sc sv-save                  = cp sc
+clos-saved prog fs .(instr-load a d)       s′ cp sc (sv-move (mv-load a d) k)  = cp sc k
+clos-saved prog fs .(instr-store r p)      s′ cp sc (sv-move (mv-store r p) k) = cp sc k
+
+clos-post : ∀ {hv} prog fs i s′ → RunAt prog fs → fetch prog (fpc fs) ≡ just i → ClosPost hv prog fs i s′
+          → ClosAt hv prog (flat-exec-instr i prog fs) s′
+clos-post {hv} prog fs i s′ run ftq cp sc hp j fj t k = clos-saved {hv} prog fs i s′ cp sc (clos-arrive prog fs i run ftq hp j fj t k)
+
+-- ★ the run's register facts, as the induction carries them
+RegsAt : HeapView → AbstractTrace → FlatState → State → Set
+RegsAt hv prog fs s = FlagsAt prog fs s × ClosAt hv prog fs s
+
+regs-post : ∀ {hv} prog fs i s′ → RunAt prog fs → fetch prog (fpc fs) ≡ just i → ZfPost prog fs i s′ → ClosPost hv prog fs i s′
+          → RegsAt hv prog (flat-exec-instr i prog fs) s′
+regs-post {hv} prog fs i s′ run ftq zp cp = flags-post prog fs i s′ run ftq zp , clos-post {hv} prog fs i s′ run ftq cp
+
+-- what a block step of a move or of the save reads that off: where the machine was before it (`clos-step`)
+ClosPre : HeapView → AbstractTrace → FlatState → AbstractInstr → State → Set
+ClosPre hv prog fs instr-save-closure-reg s = CompiledCorr hv prog fs s × (regRd (floc fs) Input1 ≡ true)
+ClosPre hv prog fs (instr-load a d)       s = CompiledCorr hv prog fs s × ClosAt hv prog fs s
+ClosPre hv prog fs (instr-store r p)      s = CompiledCorr hv prog fs s × ClosAt hv prog fs s
+{-# CATCHALL #-}
+ClosPre hv prog fs _                      s = ⊤
+
+-- (…from the target's own two facts, `Supply.move-keeps` and `save-sets`)
+MoveKeeps : Set
+MoveKeeps = Scratch → ∀ prog fs s s′ i → MoveI i → fetch prog (fpc fs) ≡ just i → xpc s ≡ blk-off prog (fpc fs) → xhalted s ≡ false
+          → exec (blk-len i) (compile-trace prog) s ≡ just s′ → rreg s′ clos-reg ≡ rreg s clos-reg
+
+SaveSets : Set
+SaveSets = Scratch → ∀ prog fs s s′ → fetch prog (fpc fs) ≡ just instr-save-closure-reg → xpc s ≡ blk-off prog (fpc fs) → xhalted s ≡ false
+         → exec (blk-len instr-save-closure-reg) (compile-trace prog) s ≡ just s′ → rreg s′ clos-reg ≡ rreg s in1-reg
+
+-- a move leaves the flat closure alone
+move-closure : ∀ prog fs i → MoveI i → fclosure (flat-exec-instr i prog fs) ≡ fclosure fs
+move-closure prog fs .(instr-load a d)  (mv-load a d)  = straight-keeps (λ t → fclosure t ≡ fclosure fs) (instr-load a d) fs refl refl
+move-closure prog fs .(instr-store r p) (mv-store r p) = straight-keeps (λ t → fclosure t ≡ fclosure fs) (instr-store r p) fs refl refl
+
+module ClosStep (mk : MoveKeeps) (ss : SaveSets) where
+  moved : ∀ {hv} prog fs s i s′ → MoveI i → inner? i ≡ true → halted (floc fs) ≡ false → fetch prog (fpc fs) ≡ just i
+        → exec (blk-len i) (compile-trace prog) s ≡ just s′ → CompiledCorr hv prog fs s → ClosAt hv prog fs s
+        → Scratch → known-at false prog (fpc fs) ≡ true → ClosIs hv (flat-exec-instr i prog fs) s′
+  moved {hv} prog fs s i s′ m t h ftq ex cc ca sc k =
+    trans (mk sc prog fs s s′ i m ftq (pc-off cc) (trans (CFC.FlatCorr.halt-eq (dataCorr cc)) h) ex)
+      (trans (ca sc h i ftq t k) (cong (CFC.enc-sv hv) (sym (move-closure prog fs i m))))
+
+  clos-step : ∀ {hv} prog fs s i s′ → halted (floc fs) ≡ false → fetch prog (fpc fs) ≡ just i
+            → exec (blk-len i) (compile-trace prog) s ≡ just s′ → ClosPre hv prog fs i s → ClosPost hv prog fs i s′
+  clos-step prog fs s (instr-load a d)  s′ h ftq ex (cc , ca) = moved prog fs s (instr-load a d) s′ (mv-load a d) refl h ftq ex cc ca
+  clos-step prog fs s (instr-store r p) s′ h ftq ex (cc , ca) = moved prog fs s (instr-store r p) s′ (mv-store r p) refl h ftq ex cc ca
+  clos-step {hv} prog fs s instr-save-closure-reg s′ h ftq ex (cc , ok) sc =
+    trans (ss sc prog fs s s′ ftq (pc-off cc) (trans (CFC.FlatCorr.halt-eq (dataCorr cc)) h) ex)
+      (trans (CFC.FlatCorr.in1-eq (dataCorr cc) ok)
+             (cong (λ b → CFC.enc-sv hv (fclosure (FlatMachine.save-closure-at {FS} b fs))) (sym ok)))
+  clos-step prog fs s instr-call-closure       s′ h ftq ex cp = tt
+  clos-step prog fs s (instr-ctrl _)           s′ h ftq ex cp = tt
+  clos-step prog fs s (instr-sigop _)          s′ h ftq ex cp = tt
+  clos-step prog fs s (instr-room _)           s′ h ftq ex cp = tt
+  clos-step prog fs s (instr-reg-op _)         s′ h ftq ex cp = tt
+  clos-step prog fs s (instr-list _)           s′ h ftq ex cp = tt
+  clos-step prog fs s (instr-alloc-heap _ _)   s′ h ftq ex cp = tt
+  clos-step prog fs s (instr-free-heap _)      s′ h ftq ex cp = tt
+  clos-step prog fs s (instr-free-chain _ _ _) s′ h ftq ex cp = tt
 
 ------------------------------------------------------------------------
 -- WITNESS-FREE BLOCK CHAINING: if `exec L` reaches a NON-halted `s'`, then
@@ -709,6 +803,7 @@ CPushAtStepField = ∀ {hv : HeapView} prog fs s r k → (pa : PushAt hv prog fs
 BumptStepField : Set₁
 BumptStepField = ∀ {hv : HeapView} prog fs s r n → (cc : CompiledCorr hv prog fs s)
   → halted (floc fs) ≡ false
+  → CFC.HeapView.hstarted hv ≡ true
   → fetch prog (fpc fs) ≡ just (instr-list (l-bumpt r n))
   → FlatMachine.gate-ok {FS} (instr-list (l-bumpt r n)) (floc fs) (falloc fs) ≡ true
   → CFC.RegsReal
@@ -805,6 +900,8 @@ record Supply : Set₁ where
                      × CompiledCorr hv prog (flat-exec-instr (instr-room r0) prog fs) s'))
     lroom-step : ∀ {hv : HeapView} prog fs s n → CompiledCorr hv prog fs s
                → halted (floc fs) ≡ false
+               -- (the limit's record is written: a check may read it on its way to `once_exhausted`, as x86-32's does)
+               → CFC.HeapView.hstarted hv ≡ true
                → fetch prog (fpc fs) ≡ just (instr-list (l-room n))
                → LRoomStep hv prog fs s n
     -- (the other tree walks W2) a checked push in a walk's region: its check, then the push (`CPushStepField`), and
@@ -815,6 +912,9 @@ record Supply : Set₁ where
     bumpt-step : BumptStepField
     fits-step  : FitsStepField
     sts : StuckSteps
+    -- (D924) a closure kept in a scratch register: the save puts it there, a load or a store writes no such register
+    move-keeps : MoveKeeps
+    save-sets  : SaveSets
     -- plan 0.159 R4 (D530): the target has every register the flat machine
     -- admits (proved per arch from its `fs-gp FS ≡ gp-k`)
     regs-real : CFC.RegsReal

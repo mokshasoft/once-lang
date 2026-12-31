@@ -34045,22 +34045,28 @@ gate (at 1962fcc11):
 
 Plan 0.159's arms are all DONE. Next: the other archs' roots, the hand-gap sweep, the merge gates. No Spec change.
 
-### D924 — D916 (b)'s form: the flat closure is live from the save to the call, and the correspondence claims its register only while it is live (plan 0.159, the other archs, 2026-12-31)
+### D924 — D916 (b)'s form: the saved closure is in its register from the save to the call, a fact of the run (plan 0.159, the other archs, 2026-12-31)
 
-D916 decided (b), "`clos-eq` under the flat state's flag". The form, with no new field:
+D916 decided (b), the closure register holding the closure from `instr-save-closure-reg` to the call. The form, with no
+change of the flat machine:
 
-- **The call clears it.** `Flat.do-call-at`, on entering a body, sets `fclosure` to the dead value the start state has.
-  Nothing reads the closure register after the call: the body gets its environment as an argument.
-- **The claim.** `FlatCorr.clos-eq` holds for a live closure only (`fclosure fs` a heap pointer, the one shape a call
-  accepts). x86-64 and riscv64 keep their register at every step, so their proofs carry the condition along.
-- **The clobbers.** x86-32 writes `edx` in `l-link`, `l-next`, `c-push-at`, the start's check, and an external
-  call's answer. Those block steps take "the closure is dead" as a premise; the other archs
-  ignore it.
-- **Why it is dead there.** `insC (vcallc …)` emits only `callPass`'s register and stack moves between
-  `instr-save-closure-reg` and `instr-call-closure`. That is a check of the program, decided per pc as `PushCheck`
-  is: at a live closure, what follows is moves and then the call. A run keeps it (a move steps on, the save opens it,
-  the call closes it, every other instruction meets a dead closure).
+- **A role an arch may not keep** (D818's pattern, `hd-on`): `RegRoles.clos-on`. True on x86-64 and riscv64, whose
+  closure register holds the flat `fclosure` at every step (`FlatCorr.clos-eq`, as before). False on x86-32: `role-clos`
+  is unrealised there, so `ebx` is the allocator's alone and `edx` no role's, as the emitted code has it.
+- **The claim at x86-32 is the run's**, carried by the engine's induction beside the zero flag's (`EventEngine.ClosAt`):
+  where a walk of the image (`ClosureMoves.known-at`: the save puts the closure in the register, a load or a store keeps
+  it, past anything else nothing is known) says it is known, `edx` holds the flat `fclosure`. Nothing is claimed where
+  `clos-on`. The state correspondence claims nothing there.
+- **What the target proves** (`EventEngine.Supply`): a load or a store writes no closure register (`move-keeps`) and the
+  save sets it (`save-sets`); x86-32's in `X86-32.ClosureKept` (each is one instruction, none writes `edx`). A jump lands
+  on a label, past which nothing is known, so a step that falls through is the only way in (`ZfArrive.clos-arrive`).
+- **That each call is reached with it known** is decided on the image (`ClosureMoves.closOK?`), as the push tables are.
+  An image it refuses is owed: `ZfArrive.ClosOwed.low-clos-owed`, one postulate, reached only where `clos-on` is false
+  (as `RunLow.PushCertOwed`, D819). TO TIGHTEN: `closOK?` proved of every emitted image (`insC (vcallc …)` puts only
+  `callPass`'s register and stack moves between the save and the call), and reported by the decided check meanwhile.
+- **The limit's record is written where a push region checks its room**: the engine's `lroom-step` and `bumpt-step` ask
+  `hstarted` (the budgets have it), because x86-32's check, its need no word, reads the record on its way to
+  `once_exhausted`.
 
-Against a flag: a flag would have to be cleared by each clobbering instruction of the generic machine, which would then
-know x86-32's scratch register. Against a claim over the program text only (no change of the machine): a jump into the
-middle of a call's moves would have to be excluded for every arch. No Spec change; no codegen change.
+Against a liveness flag, or the call clearing `fclosure`: both change the flat machine, so every simulation over it is
+re-proved, and a flag would make the generic machine know x86-32's scratch register. No Spec change; no codegen change.

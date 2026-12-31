@@ -1027,17 +1027,19 @@ x86-64-supply = record
   { bss = x86-64-block-steps RSigopStep.block-step-r-sigop RSigopStep.block-step-r-sigop-zf ; sts = x86-64-stuck-steps
   ; room-step = λ prog fs s k run cc st ls fl h ft → room-step-x86 prog fs s k cc st ls fl h ft (InS.sp-range (dataCorr cc))
   ; zroom-step = zroom-step-x86
-  ; lroom-step = lroom-step-x86
+  ; lroom-step = λ prog fs s n cc h _ ft → lroom-step-x86 prog fs s n cc h ft
   ; cpush-step = cpush-step-x86
   ; cpush-at-step = λ { prog fs s r k (EE.pa-null om e) cc h ft sl ln →
                           Data.Sum.inj₁ (_ , refl , refl , refl , Data.Unit.tt , cpush-at-null-x86 prog fs s r k cc h ft om e)
                       ; prog fs s r k (EE.pa-word v om nz e) cc h ft sl ln → cpush-at-word-x86 prog fs s r k v cc h ft om nz e sl ln }
-  ; bumpt-step = PushAlloc.bumpt-step-x86
+  ; bumpt-step = λ prog fs s r n cc h _ ft → PushAlloc.bumpt-step-x86 prog fs s r n cc h ft
   ; fits-step = PushAlloc.fits-step-x86
   ; start-step = λ prog fs s b rsv run cc h ft → start-step-x86 prog fs s b rsv cc h ft (InS.sp-range (dataCorr cc))
   ; frame-range = frame-range ; mod-eq = cong (λ n → 2 Data.Nat.Base.^ Once.Spec.Numerics.TargetNum.int-bits n) num-eq
   ; tag-fits = tag-fits ; lit-fits = lit-fits ; float-fits = float-fits
   ; arith-sigop-contract = arith-sigop-contract
+  -- (D924: the closure has a register of its own)
+  ; move-keeps = λ () ; save-sets = λ ()
   ; regs-real = λ { Input1 _ → Data.Unit.tt ; Output _ → Data.Unit.tt
                 ; (Gp i) e → Data.Nat.Properties.<ᵇ⇒< i (Once.Target.GpOrder.size Once.Target.X86-64.PhysReg.gp-order) (subst Data.Bool.T (sym (trans (cong (i Data.Nat.<ᵇ_) (sym gp-eq)) e)) Data.Unit.tt) }
   ; external-sigop-contract = external-sigop-contract

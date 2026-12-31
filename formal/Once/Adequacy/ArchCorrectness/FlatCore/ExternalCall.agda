@@ -319,7 +319,7 @@ carried-corr {hv} prog fs s s′ v stk′ ob hb fb lg {top} cc lk pv off sw′ r
       ; gp-eq       = λ i re ok → trans (pv-role pv (role-gp i) {re} (λ ()) (λ ()) (above-block {FS} (Registers.gp-ok (regs (floc fs))) i ok))
                                         (CFC.FlatCorr.gp-eq corr i re (sclob-le {FS} (Registers.gp-ok (regs (floc fs))) i ok))
       ; out-eq      = val
-      ; clos-eq     = trans (pv-role pv role-clos (λ ()) (λ ()) (λ ())) (CFC.FlatCorr.clos-eq corr)
+      ; clos-eq     = λ on → trans (pv-role pv role-clos {on} (λ ()) (λ ()) (λ ())) (CFC.FlatCorr.clos-eq corr on)
       ; halt-eq     = hl
       ; sp-eq       = trans spk (CFC.FlatCorr.sp-eq corr)
       ; frontier-eq = trans (pv-role pv role-heap (λ ()) (λ ()) (λ ())) (CFC.FlatCorr.frontier-eq corr)

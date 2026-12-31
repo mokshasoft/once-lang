@@ -17,7 +17,9 @@
 --     `RunWF.pcView`);
 --   * so a step onto an instruction that reads the flags (`Reads`), and goes on running, wrote them or
 --     kept them (`zf-arrive`): a label and an entry read none, and a return lands on a check
---     (`RunLow.ret-lands-check`).
+--     (`RunLow.ret-lands-check`): `falls`;
+--   * (D924) the same arrival for a saved closure still in its scratch register (`clos-arrive`), and the guard that a
+--     closure call is reached so (`low-clos`).
 ------------------------------------------------------------------------
 
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
@@ -41,6 +43,8 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit.Base using (tt)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.ZeroFlag
+import Once.CCC.Machine.ClosureMoves
+module CM = Once.CCC.Machine.ClosureMoves
 open import Once.CCC.Machine.FnCall using (FnCall)
 open import Once.CCC.Label using (LabelId; e-fn; e-thunk)
 open import Once.CCC.Machine.Flat
@@ -222,40 +226,47 @@ lands : ∀ prog fs i → RunLow prog fs → fetch prog (fpc fs) ≡ just i → 
 lands prog fs i run ftq = lands-at prog fs i run ftq (roomV i)
 
 ------------------------------------------------------------------------
--- THE ARRIVAL: a running step onto an instruction that reads the flags wrote them, or kept them.
+-- THE ARRIVAL: a running step onto an instruction inside straight code (no label, no entry, no check) came from the one
+-- before it.
 ------------------------------------------------------------------------
+inner? : AbstractInstr → Bool
+inner? (instr-ctrl (c-label _))   = false
+inner? (instr-ctrl (c-entry _ _)) = false
+inner? (instr-room _)             = false
+{-# CATCHALL #-}
+inner? _                          = true
+
 private
   f≢t : false ≡ true → ⊥
   f≢t ()
 
-  lab≢ : ∀ {m g} → Reads (instr-ctrl (c-label m)) g → ⊥
-  lab≢ (rd-keep ())
+  at-is : ∀ prog n {i j : AbstractInstr} → fetch prog n ≡ just i → fetch prog n ≡ just j → inner? j ≡ true → inner? i ≡ true
+  at-is prog n e e′ t = subst (λ y → inner? y ≡ true) (just-inj (trans (sym e′) e)) t
 
-  ent≢ : ∀ {e b g} → Reads (instr-ctrl (c-entry e b)) g → ⊥
-  ent≢ (rd-keep ())
+  falls-by : ∀ prog fs i
+           → halted (floc (flat-exec-instr i prog fs)) ≡ false
+           → ∀ j → fetch prog (fpc (flat-exec-instr i prog fs)) ≡ just j → inner? j ≡ true
+           → (∀ rpc rest → fret fs ≡ rpc ∷ rest → Σ Room (λ k → fetch prog rpc ≡ just (instr-room k)))
+           → Lands prog fs i → fpc (flat-exec-instr i prog fs) ≡ suc (fpc fs)
+  falls-by prog fs i hp j fj t rl (ld-suc a)       = a
+  falls-by prog fs i hp j fj t rl (ld-halt hl)     = ⊥-elim (f≢t (trans (sym hp) hl))
+  falls-by prog fs i hp j fj t rl (ld-label m f)   = ⊥-elim (f≢t (at-is prog _ f fj t))
+  falls-by prog fs i hp j fj t rl (ld-entry e b f) = ⊥-elim (f≢t (at-is prog _ f fj t))
+  falls-by prog fs i hp j fj t rl (ld-ret rest fr) = ⊥-elim (f≢t (at-is prog _ (proj₂ (rl _ rest fr)) fj t))
 
-  room≢ : ∀ {k g} → Reads (instr-room k) g → ⊥
-  room≢ (rd-keep ())
+falls : ∀ prog fs i → RunLow prog fs → fetch prog (fpc fs) ≡ just i
+      → halted (floc (flat-exec-instr i prog fs)) ≡ false
+      → ∀ j → fetch prog (fpc (flat-exec-instr i prog fs)) ≡ just j → inner? j ≡ true
+      → fpc (flat-exec-instr i prog fs) ≡ suc (fpc fs)
+falls prog fs i run ftq hp j fj t = falls-by prog fs i hp j fj t (ret-lands-check prog fs run) (lands prog fs i run ftq)
 
-  at-is : ∀ prog n {i j : AbstractInstr} {g} → fetch prog n ≡ just i → fetch prog n ≡ just j → Reads j g → Reads i g
-  at-is prog n {g = g} e e′ rd = subst (λ y → Reads y g) (just-inj (trans (sym e′) e)) rd
-
-  arrive-suc : ∀ prog fs i g → fetch prog (fpc fs) ≡ just i → fpc (flat-exec-instr i prog fs) ≡ suc (fpc fs)
-             → at nothing prog (fpc (flat-exec-instr i prog fs)) ≡ just g → Known (at nothing prog (fpc fs)) i g
-  arrive-suc prog fs i g ftq a k =
-    known _ i g (trans (sym (at-suc nothing prog (fpc fs) ftq)) (trans (cong (at nothing prog) (sym a)) k))
-
-  arrive-by : ∀ prog fs i → fetch prog (fpc fs) ≡ just i
-            → halted (floc (flat-exec-instr i prog fs)) ≡ false
-            → ∀ j g → fetch prog (fpc (flat-exec-instr i prog fs)) ≡ just j → Reads j g
-            → at nothing prog (fpc (flat-exec-instr i prog fs)) ≡ just g
-            → (∀ rpc rest → fret fs ≡ rpc ∷ rest → Σ Room (λ k → fetch prog rpc ≡ just (instr-room k)))
-            → Lands prog fs i → Known (at nothing prog (fpc fs)) i g
-  arrive-by prog fs i ftq hp j g fj rd k rl (ld-suc a)       = arrive-suc prog fs i g ftq a k
-  arrive-by prog fs i ftq hp j g fj rd k rl (ld-halt hl)     = ⊥-elim (f≢t (trans (sym hp) hl))
-  arrive-by prog fs i ftq hp j g fj rd k rl (ld-label m f)   = ⊥-elim (lab≢ (at-is prog _ f fj rd))
-  arrive-by prog fs i ftq hp j g fj rd k rl (ld-entry e b f) = ⊥-elim (ent≢ (at-is prog _ f fj rd))
-  arrive-by prog fs i ftq hp j g fj rd k rl (ld-ret rest fr) = ⊥-elim (room≢ (at-is prog _ (proj₂ (rl _ rest fr)) fj rd))
+------------------------------------------------------------------------
+-- (decision B) …so one that reads the flags: they were written by the step, or kept.
+------------------------------------------------------------------------
+reads-inner : ∀ {j g} → Reads j g → inner? j ≡ true
+reads-inner (rd-br g z ℓ)          = refl
+reads-inner (rd-keep (zk a d g e)) = refl
+reads-inner (rd-keep (zk-st r p g)) = refl
 
 zf-arrive : ∀ prog fs i → RunLow prog fs → fetch prog (fpc fs) ≡ just i
           → halted (floc (flat-exec-instr i prog fs)) ≡ false
@@ -263,4 +274,45 @@ zf-arrive : ∀ prog fs i → RunLow prog fs → fetch prog (fpc fs) ≡ just i
           → at nothing prog (fpc (flat-exec-instr i prog fs)) ≡ just g
           → Known (at nothing prog (fpc fs)) i g
 zf-arrive prog fs i run ftq hp j g fj rd k =
-  arrive-by prog fs i ftq hp j g fj rd k (ret-lands-check prog fs run) (lands prog fs i run ftq)
+  known _ i g (trans (sym (at-suc nothing prog (fpc fs) ftq))
+                     (trans (cong (at nothing prog) (sym (falls prog fs i run ftq hp j fj (reads-inner rd)))) k))
+
+------------------------------------------------------------------------
+-- (D924) …and one where the saved closure is still in its register: the step saved it, or moved.
+------------------------------------------------------------------------
+known-suc : ∀ z t p {i} → fetch t p ≡ just i → CM.known-at z t (suc p) ≡ CM.past (CM.known-at z t p) i
+known-suc z (j ∷ t) zero    refl = refl
+known-suc z (j ∷ t) (suc p) e    = known-suc (CM.past z j) t p e
+
+clos-arrive : ∀ prog fs i → RunLow prog fs → fetch prog (fpc fs) ≡ just i
+            → halted (floc (flat-exec-instr i prog fs)) ≡ false
+            → ∀ j → fetch prog (fpc (flat-exec-instr i prog fs)) ≡ just j → inner? j ≡ true
+            → CM.known-at false prog (fpc (flat-exec-instr i prog fs)) ≡ true
+            → CM.Saved (CM.known-at false prog (fpc fs)) i
+clos-arrive prog fs i run ftq hp j fj t k =
+  CM.saved _ i (trans (sym (known-suc false prog (fpc fs) ftq))
+                      (trans (cong (CM.known-at false prog) (sym (falls prog fs i run ftq hp j fj t))) k))
+
+-- the guard at a call the machine fetches. Decided on the image (`ClosureMoves.closOK?`); OWED only for one it refuses
+-- (none is emitted: `insC`'s closure call has its arguments' moves alone between the save and the call)
+module ClosOwed where
+  postulate
+    low-clos-owed : ∀ {prog fs} → RunLow prog fs → CM.closOK? prog ≡ false → fetch prog (fpc fs) ≡ just instr-call-closure
+                  → CM.known-at false prog (fpc fs) ≡ true
+
+private
+  ∧₁ : ∀ {a b} → a Data.Bool.Base.∧ b ≡ true → a ≡ true
+  ∧₁ {true} _ = refl
+  ∧₂ : ∀ {a b} → a Data.Bool.Base.∧ b ≡ true → b ≡ true
+  ∧₂ {true} e = e
+
+call-known : ∀ z t p → CM.guardOK z t ≡ true → fetch t p ≡ just instr-call-closure → CM.known-at z t p ≡ true
+call-known z (j ∷ t) zero    g refl = ∧₁ g
+call-known z (j ∷ t) (suc p) g e    = call-known (CM.past z j) t p (∧₂ {CM.callOK z j} g) e
+
+low-clos : ∀ {prog fs} → RunLow prog fs → fetch prog (fpc fs) ≡ just instr-call-closure → CM.known-at false prog (fpc fs) ≡ true
+low-clos {prog} {fs} run ftq = by (CM.closOK? prog) refl
+  where
+    by : ∀ b → CM.closOK? prog ≡ b → CM.known-at false prog (fpc fs) ≡ true
+    by true  e = call-known false prog (fpc fs) e ftq
+    by false e = ClosOwed.low-clos-owed run e ftq

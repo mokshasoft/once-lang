@@ -1115,15 +1115,17 @@ riscv64-supply = record
                           Data.Sum.inj₁ (_ , refl , refl , refl , Data.Unit.tt , PushAlloc.cpush-at-null-riscv64 prog fs s r k cc h ft om e)
                       ; prog fs s r k (EE.pa-word v om nz e) cc h ft sl ln →
                           to-exh prog (PushAlloc.cpush-at-word-riscv64 prog fs s r k v cc h ft om nz e sl ln (InS.sp-range (dataCorr cc))) }
-  ; bumpt-step = λ prog fs s r n cc h ft gk rr w1 w2 w3 w4 w5 fr sf →
+  ; bumpt-step = λ prog fs s r n cc h _ ft gk rr w1 w2 w3 w4 w5 fr sf →
       to-exh prog (PushAlloc.bumpt-step-riscv64 prog fs s r n cc h ft gk rr w1 w2 w3 w4 w5 fr sf)
   ; fits-step = λ prog fs s cc h st ft → to-exh prog (PushAlloc.fits-step-riscv64 prog fs s cc h st ft)
-  ; lroom-step = λ prog fs s n cc h ft → to-exh prog (lroom-step-riscv64 prog fs s n cc h ft (InS.sp-range (dataCorr cc)))
+  ; lroom-step = λ prog fs s n cc h _ ft → to-exh prog (lroom-step-riscv64 prog fs s n cc h ft (InS.sp-range (dataCorr cc)))
   ; start-step = λ prog fs s b rsv run cc h ft _ nf nst loq → to-exh prog (start-step-riscv64 prog fs s b rsv cc h ft
       (InS.sp-range (dataCorr cc)) nf nst loq)
   ; frame-range = frame-range ; mod-eq = cong (λ n → 2 Data.Nat.Base.^ Once.Spec.Numerics.TargetNum.int-bits n) num-eq
   ; tag-fits = tag-fits ; lit-fits = lit-fits ; float-fits = float-fits
   ; arith-sigop-contract = arith-sigop-contract
+  -- (D924: the closure has a register of its own)
+  ; move-keeps = λ () ; save-sets = λ ()
   ; regs-real = λ { Input1 _ → Data.Unit.tt ; Output _ → Data.Unit.tt
                 ; (Gp i) e → Data.Nat.Properties.<ᵇ⇒< i (Once.Target.GpOrder.size Once.Target.RiscV64.PhysReg.gp-order) (subst Data.Bool.T (sym (trans (cong (i Data.Nat.<ᵇ_) (sym gp-eq)) e)) Data.Unit.tt) }
   ; external-sigop-contract = external-sigop-contract

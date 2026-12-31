@@ -148,7 +148,7 @@ sigop-arith-corr₀ {hv} prog fs s s′ si {W} {v} ob cc rm lk ar val hl pc′ =
       ; gp-eq       = λ i re ok → trans (ar-role ar (role-gp i) {re} (λ ()) (above-block {FS} (Registers.gp-ok (regs (floc fs))) i ok))
                                         (CFC.FlatCorr.gp-eq corr i re (sclob-le {FS} (Registers.gp-ok (regs (floc fs))) i ok))
       ; out-eq      = λ _ → trans (ar-out ar) val
-      ; clos-eq     = trans (ar-role ar role-clos (λ ()) (λ ())) (CFC.FlatCorr.clos-eq corr)
+      ; clos-eq     = λ on → trans (ar-role ar role-clos {on} (λ ()) (λ ())) (CFC.FlatCorr.clos-eq corr on)
       ; halt-eq     = trans (ar-halt ar) (trans (CFC.FlatCorr.halt-eq corr) (sym hl))
       ; sp-eq       = trans (ar-role ar role-sp (λ ()) (λ ())) (CFC.FlatCorr.sp-eq corr)
       ; frontier-eq = trans (ar-role ar role-heap (λ ()) (λ ())) (CFC.FlatCorr.frontier-eq corr)

@@ -3475,6 +3475,7 @@ block-step-call : ∀ {hv : HeapView} prog fs s hl ℓ jx → CompiledCorr hv pr
   → halted (floc fs) ≡ false
   → fetch prog (fpc fs) ≡ just instr-call-closure
   → fclosure fs ≡ SV-Ptr (AtDynamic hl)
+  → R.readReg (R.State.regs s) s1 ≡ C.FlatCorrespondence.enc-sv hv (fclosure fs)   -- D924: the closure's register holds it
   → heapMem (floc fs) (sucHL hl) ≡ just (SV-Code ℓ)
   → HDom hv (sucHL hl)
   → C.FlatCorrespondence.InMem (sucHL hl)
@@ -3487,7 +3488,7 @@ block-step-call : ∀ {hv : HeapView} prog fs s hl ℓ jx → CompiledCorr hv pr
   → R.readReg (R.State.regs s) sp < R.W.modulus
   → flink fs ≡ nothing
   → BlockStepAt hv (C.FlatCorrespondence.descend-view hv lo' lo'≤lo front-lo') prog fs s instr-call-closure
-block-step-call {hv} prog fs s hl ℓ jx cc h ft ceq heq live im fteq lo' lo'≤lo front-lo' lo'≤sp
+block-step-call {hv} prog fs s hl ℓ jx cc h ft ceq cl heq live im fteq lo' lo'≤lo front-lo' lo'≤sp
                 fits sp<mod no-link =
   post-jalr , exec-eq , record { dataCorr = dataPost ; pc-off = pco'
                                ; ret-eq = retPost ; code-eq = code-eq cc }
@@ -3498,7 +3499,7 @@ block-step-call {hv} prog fs s hl ℓ jx cc h ft ceq heq live im fteq lo' lo'≤
     -- step 1: THE TARGET. `s1` is the closure pointer, its second cell the code
     -- address, and that address is the body's index (D096/D097).
     s1-val : R.readReg (R.State.regs s) s1 ≡ haddr hv hl
-    s1-val = trans (C.FlatCorrespondence.FlatCorr.clos-eq dc) (cong (C.FlatCorrespondence.enc-sv hv) ceq)
+    s1-val = trans cl (cong (C.FlatCorrespondence.enc-sv hv) ceq)
     cell-addr : R.effectiveAddr (R.State.regs s) s1 slot-size ≡ haddr hv (sucHL hl)
     cell-addr = trans (cong (_+ slot-size) s1-val) (sym (C.FlatCorrespondence.HeapView.haddr-suc hv hl))
     conc-res : R.find-label (compile-trace prog) (thunk ℓ) ≡ just (blk-off prog jx)

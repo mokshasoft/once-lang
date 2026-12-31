@@ -889,6 +889,8 @@ record BlockSteps (zf-ok : State → Reg → Set) : Set₁ where
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just instr-call-closure
       → fclosure fs ≡ SV-Ptr (AtDynamic hl)
+      -- D924: the closure's register holds it here
+      → rreg s (RegRoles.clos-reg roles) ≡ CFC.enc-sv hv (fclosure fs)
       → heapMem (floc fs) (sucHL hl) ≡ just (SV-Code ℓ)
       → HDom hv (sucHL hl)
       → CFC.InMem (sucHL hl)                     -- D818: not the record's head cell

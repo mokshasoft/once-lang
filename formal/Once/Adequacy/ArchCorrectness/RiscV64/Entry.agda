@@ -263,7 +263,7 @@ entry-corr : ∀ (prog : AbstractTrace)
 entry-corr prog = record
   { dataCorr = record
       { gp-eq = λ _ _ () ; in1-eq = λ () ; out-eq = λ ()
-      ; clos-eq = refl
+      ; clos-eq = λ _ → refl
       ; halt-eq = refl
       -- initState's `sp` IS the entry frame's base — TRUE only since the model
       -- fix (plan 0.65 G3): it used to be 0, and no frame is based at 0.
