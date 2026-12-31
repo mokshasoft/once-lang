@@ -93,7 +93,7 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → Σ ℕ λ N → Σ (VRelated k r (vw v es ∥ os) n (stepsS P N σ)) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
                 × logOf (stepsS P N σ) ≡ logOf σ × FrameKeep σ (stepsS P N σ)
   step-eout {F₁} {Es} {es = es} {os} {i} {v} {n} {σ} lc eqs
-    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nn ∷ nv) ∥ₙ no) (ei , ec) kk kg σL fi)
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nn ∷ nv) ∥ₙ no) (ei , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , po) , ((bn , bv) , bo)) ; v-kr = kr ; v-run = ru } =
     length dn , (subst (λ τ → VRelated _ _ (vw v es ∥ os) n τ) (sym EQ) rel′ , θ-subst (sym EQ) rel′) , trans (cong logOf EQ′) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ Rn))))) , keep-by {σ = σ} EQ (fk (cong AllocState.frame-slots AL) (cong savedOf AL) refl refl (cong AllocState.next-heap-ref AL) (λ x _ → cong (λ a → AllocState.freed a x) AL))
     where
@@ -146,7 +146,7 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → Σ ℕ λ N → Σ (VRelated k r (vw v es ∥ os) n (stepsS P N σ)) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
                 × logOf (stepsS P N σ) ≡ logOf σ × FrameKeep σ (stepsS P N σ)
   step-eoutq {F₁} {Es} {es = es} {os} {i} {v} {n} {σ} lc eqs
-    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nn ∷ nv) ∥ₙ no) (ei , ec) kk kg σL fi)
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nn ∷ nv) ∥ₙ no) (ei , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , po) , ((bn , bv) , bo)) ; v-kr = kr ; v-run = ru } =
     length dn , (subst (λ τ → VRelated _ _ (vw v es ∥ os) n τ) (sym EQ) rel′ , θ-subst (sym EQ) rel′) , trans (cong logOf EQ′) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ Rn))))) , keep-by {σ = σ} EQ (fk (cong AllocState.frame-slots AL) (cong savedOf AL) refl refl (cong AllocState.next-heap-ref AL) (λ x _ → cong (λ a → AllocState.freed a x) AL))
     where

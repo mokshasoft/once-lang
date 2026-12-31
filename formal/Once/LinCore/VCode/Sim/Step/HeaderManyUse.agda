@@ -63,6 +63,7 @@ module SW {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open In U using (inCc; inFc)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
+  open Pk U ncty using (plain-uf)
   open At U ncty using (VLow; vlow; module VLow; Next; module Next; nextAt; codeOf)
   open VRelW {FS} U wordOf using (vfn; vv-len)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem)
@@ -79,12 +80,12 @@ module SW {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → (V : VRelated (prim ds′ (llamω b γ) ⨾ k) r (es ∥ x ∷ˢ os) n σ) → InvH (es ∥ (x ∷ˢ os)) r n h → FrameOK σ
             → BuiltT k r (es ∥ mfn (szc X , n) (cω ds′ b γ) x ∷ˢ os) (suc n) σ (VRelated.v-θ V) (szc X , n) h
   step-lamω {ds′ = ds′} {g = g} {X = X} {A₀} {B₀} {b = b} {γ = γ} {k = k} {r} {es} {os} {x} {n} {σ} {h}
-    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) ((kbF , xX , ko) , ec) kk kg σL fi)
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) ((kbF , xX , ko) , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , (be , (bv , bo))) ; v-kr = kr ; v-run = ru } inv fok =
     HdrOut.N O , _ , HdrOut.EQ O , (rel′ , refl) , HdrOut.fh O , HdrOut.lg O , HdrOut.fo O , HdrOut.tr O
     where
       c   = St.fresh σL
-      Nx  = nextAt F L tt
+      Nx  = nextAt F L (tt , plain-uf refl refl L)
       L′  = Next.L′ Nx
       cK  = codeOf F L′
       jb  = lentW (Univ.lct U (Fn Kd.many g A₀ B₀)) kbF (idx ko)
@@ -123,12 +124,12 @@ module SW {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → (V : VRelated (prim ds′ (llamωᶜ b γ) ⨾ k) r (es ∥ x ∷ˢ os) n σ) → InvH (es ∥ (x ∷ˢ os)) r n h → FrameOK σ
             → BuiltT k r (es ∥ mfn (szc X , n) (cωᶜ ds′ b γ) x ∷ˢ os) (suc n) σ (VRelated.v-θ V) (szc X , n) h
   step-lamωᶜ {ds′ = ds′} {g = g} {X = X} {A₀} {B₀} {b = b} {γ = γ} {k = k} {r} {es} {os} {x} {n} {σ} {h}
-    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) ((kbF , xX , ko) , ec) kk kg σL fi)
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) ((kbF , xX , ko) , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , (be , (bv , bo))) ; v-kr = kr ; v-run = ru } inv fok =
     HdrOut.N O , _ , HdrOut.EQ O , (rel′ , refl) , HdrOut.fh O , HdrOut.lg O , HdrOut.fo O , HdrOut.tr O
     where
       c   = St.fresh σL
-      Nx  = nextAt F L tt
+      Nx  = nextAt F L (tt , plain-uf refl refl L)
       L′  = Next.L′ Nx
       cK  = codeOf F L′
       jb  = lentW (Univ.lct U (Fn Kd.many g A₀ B₀)) kbF (idx ko)

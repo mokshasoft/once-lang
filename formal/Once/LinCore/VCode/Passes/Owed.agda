@@ -8,16 +8,16 @@
 -- Between the lowering's program (simulated from the source, `VCode.Apex.MachineWorld`) and the one emitted
 -- (`VCode.Passes.Compiled`) stand the loops taken (`Emit.pickLoops`; the accumulator entries are the lowering's own,
 -- plan 0.159 arm 3); no VCode pass since D806 (plan 0.159 THE CLEANUP: the shapes are decided where the lowering makes them).
---   * `ops-kept`: they add no op — PROVED where no pass acts, every arm key is a rec key or a covered map's
+--   * `ops-kept`: they add no op — PROVED where no loop form is taken, every arm key is a rec key or a covered map's
 --     (`Passes.OpsKept.mapArms?`, `Arm.ListMap.Ops`) and every key is covered
 --     (`Passes.OpsKept.ops-narrow`, over `Image.ProgramOps`: the lowering writes only the universe's ops; a rec key's
 --     functions, `Arm.Recursion.Ops`; a covered key's entry, `Arm.Walk.Ops`),
 --     `ops-kept-owed` for the others;
 --   * `pass-sim`: the lowering's program, run (`VCode.Apex.MachineWorld`, from the source), is the emitted program,
 --     run: the same observables, the control steps within a factor, the residue's trace (`VCode.Passes.Follow.PassSim`).
---     PROVED where no pass acts (`Passes.Compiled.noPass?`: no accumulating entry, no loop form — list-sum): the
---     lowering runs at the emitted sizing (plan 0.159 route 1), so one program and one start (`Follow.pass-eq`); the
---     postulate `pass-sim-owed` covers only the programs a pass touches. `follows` (a covered program follows the
+--     PROVED where no loop form is taken (`Passes.Compiled.noPass?`): the arm blocks' sinking (`Lower.sinkFn`) alone
+--     stands between (`Passes.SinkSim`), the lowering run at each function's emitted size; the postulate
+--     `pass-sim-owed` covers only the programs a loop form is taken in. `follows` (a covered program follows the
 --     source) is proved from it (`Follow.follow`).
 -- Each pass's proof discharges its part; the module goes with the last, before the branch lands on master.
 ------------------------------------------------------------------------
@@ -49,6 +49,12 @@ import Once.LinCore.VCode.Emit.RegisterResidue
 import Once.LinCore.VCode.Image.Ops
 import Once.LinCore.VCode.Layers
 import Once.LinCore.VCode.Passes.Compiled
+import Once.LinCore.VCode.Passes.SinkSim
+import Once.LinCore.VCode.Compile.Lower
+import Once.LinCore.Core.FlatTypes
+import Once.LinCore.Core.Syntax
+import Once.CCC.Machine.SMCore
+import Once.LinCore.VCode.Sim.Owed.Function
 import Once.LinCore.VCode.Trace.LoweredWithTrace
 import Once.LinCore.VCode.Passes.Follow
 import Once.LinCore.VCode.Apex.MachineWorld
@@ -64,15 +70,15 @@ module G {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) where
     c = Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro
   open Once.LinCore.VCode.Passes.Compiled.Compiled c using (mainF; VP; H; free; N)
 
-  -- ★★ the passes add no op, where they act, an arm key other than a rec key or a covered map's is there, or a key with
+  -- ★★ the passes add no op, where a loop form is taken, an arm key other than a rec key or a covered map's is there, or a key with
   -- an entry is not a covered walk (`Passes.Compiled.NoPass`, `Passes.OpsKept.mapArms?`, `Passes.OpsKept.accC?`)
   postulate
     ops-kept-owed : (¬ Once.LinCore.VCode.Passes.Compiled.NoPass FS ds f k ro) ⊎ (Once.LinCore.VCode.Passes.OpsKept.mapArms? FS ds f ≡ nothing)
                   ⊎ (Once.LinCore.VCode.Passes.OpsKept.accC? FS ds f ≡ nothing) → Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics FS) bw {FS} (univ ds f) mainF VP
 
   private
-    -- where no pass acts, every arm key is a rec key or a covered map's and every key is covered, the program is the
-    -- lowering's, whose ops are the universe's (`Passes.OpsKept.ops-narrow`)
+    -- where no loop form is taken, every arm key is a rec key or a covered map's and every key is covered, the program is
+    -- the lowering's, sunk, whose ops are the universe's (`Passes.OpsKept.ops-narrow`)
     byOps : Dec (Once.LinCore.VCode.Passes.Compiled.NoPass FS ds f k ro)
           → (a : Maybe (Once.LinCore.VCode.Passes.OpsKept.MapArms FS ds f)) → a ≡ Once.LinCore.VCode.Passes.OpsKept.mapArms? FS ds f
           → (m : Maybe (Once.LinCore.VCode.Passes.OpsKept.AccC FS ds f)) → m ≡ Once.LinCore.VCode.Passes.OpsKept.accC? FS ds f
@@ -82,7 +88,7 @@ module G {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) where
     byOps (yes _)  nothing   e _         _ = ops-kept-owed (inj₂ (inj₁ (sym e)))
     byOps (yes _)  (just _)  _ nothing   e = ops-kept-owed (inj₂ (inj₂ (sym e)))
 
-  -- ★ the passes add no op: proved for a program no pass touches whose arm keys are rec keys or covered maps' and whose
+  -- ★ the passes add no op: proved for a program with no loop form taken whose arm keys are rec keys or covered maps' and whose
   -- keys are covered (list-sum, tree-general, foldl, list-map), owed for the others
   ops-kept : Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics FS) bw {FS} (univ ds f) mainF VP
   ops-kept = byOps (Once.LinCore.VCode.Passes.Compiled.noPass? FS ds f k ro)
@@ -115,34 +121,48 @@ module G {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) where
       Vw : Decl → V.VLowered {FS} ldConst fr₀ ds f (Once.LinCore.Events.BudgetSound.W.Wι (fs-numerics FS) (fs-ffi FS) bw (FrameSemantics.fs-interp FS)) []
       Vw decl = Once.LinCore.VCode.Trace.LoweredWithTrace.T.VLoweredT.V (MW.vloweredT decl)
 
-    -- ★★ WHAT THE PASSES OWE where a pass acts (`Passes.Compiled.NoPass` fails: an accumulating loop's entry, a loop
-    -- form): the lowering's program, run, is the emitted one, run (`VCode.Passes.Follow`)
+    -- ★★ WHAT THE PASSES OWE where a loop form is taken (`Passes.Compiled.NoPass` fails): the lowering's program, run, is
+    -- the emitted one, run (`VCode.Passes.Follow`)
     postulate
       pass-sim-owed : (decl : Decl) → ¬ Once.LinCore.VCode.Passes.Compiled.NoPass FS ds f k ro
                     → Once.LinCore.VCode.Passes.Follow.PassSim (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst fr₀ L.fr
                                    (V.VLowered.vprog (Vw decl)) VP (V.VLowered.v-start (Vw decl)) L.v₀
 
     private
-      -- (plan 0.159 route 1) where no pass acts, none stands between: one sizing (`Apex.Instance.I.fr-eq`), one program
-      -- (`Passes.Compiled.prog-vp`), one start (`Apex.Instance.I.start-eq` at `Passes.Compiled.compiled-main-eq`)
+      -- a literal's word, loaded (`Apex.OwedMachine.M.lit-ok`, at any state)
+      litW : ∀ {b} → Once.LinCore.Core.FlatTypes.Lit b → Once.CCC.Machine.SMCore.StoredValue FS
+      litW v = Once.LinCore.Machine.Literals.wordOf FS bw (Once.LinCore.Core.Syntax.lit (fs-numerics FS) v)
+
+      litE : ∀ {b} (v : Once.LinCore.Core.FlatTypes.Lit b) m
+           → Once.LinCore.VCode.Syntax.Step.run (fs-numerics FS) {FS} {ℕ} Data.Nat._≟_ ldConst (ldConst v) m
+             ≡ Once.LinCore.VCode.Syntax.Step.withO (fs-numerics FS) {FS} {ℕ} Data.Nat._≟_ ldConst (litW v) m
+      litE {Once.LinCore.Core.FlatTypes.int}   v m = refl
+      litE {Once.LinCore.Core.FlatTypes.float} v m = refl
+
+      -- (plan 0.159 B4) no loop form taken: the sinking alone stands between (`Passes.SinkSim.sink-at`), each function
+      -- sized as its sunk form (`Apex.Instance.I.fr-eq`), the program (`Passes.Compiled.prog-vp`) and the start
+      -- (`Apex.Instance.I.start-eq`, `Passes.Compiled.compiled-main-eq`) the lowering's, sunk
       byPass : (decl : Decl) → Dec (Once.LinCore.VCode.Passes.Compiled.NoPass FS ds f k ro)
              → Once.LinCore.VCode.Passes.Follow.PassSim (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst fr₀ L.fr
                                    (V.VLowered.vprog (Vw decl)) VP (V.VLowered.v-start (Vw decl)) L.v₀
       byPass decl (yes np) =
-        Once.LinCore.VCode.Passes.Follow.pass-eq (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst
+        Once.LinCore.VCode.Passes.SinkSim.sink-at (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst litW litE L.fr
+          {fr₀} {V.VLowered.vprog (Vw decl)}
+          {Once.LinCore.VCode.Sim.Owed.Function.F.Prog (fs-numerics FS) (fs-ffi FS) bw {FS} ds f ldConst fr₀ (Once.LinCore.Machine.Literals.wordOf FS bw)}
+          {VP} {VP} {k} {ro} {H} {L.image}
+          {Once.LinCore.VCode.Compile.Lower.ProgramV.mainV (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl}
+          {mainF} {entry-frame} {entry-regs} {V.VLowered.v-start (Vw decl)}
           (Once.LinCore.VCode.Apex.Instance.I.fr-eq FS bw ds f k ro entry-frame entry-regs [])
-          (trans (MW.vprog-is decl) (trans (Once.LinCore.VCode.Apex.Instance.I.Pv-def FS bw ds f k ro entry-frame entry-regs [])
-                 (Once.LinCore.VCode.Passes.Compiled.prog-vp FS ds f k ro fr₀ (Once.LinCore.Machine.Literals.wordOf FS bw) np)))
-          (trans (cong (subst (Once.LinCore.VCode.Syntax.Machine.VState (fs-numerics FS) {FS} {ℕ} Data.Nat._≟_ ldConst)
-                              (Once.LinCore.VCode.Apex.Instance.I.fr-eq FS bw ds f k ro entry-frame entry-regs []))
+          (trans (MW.vprog-is decl) (Once.LinCore.VCode.Apex.Instance.I.Pv-def FS bw ds f k ro entry-frame entry-regs []))
+          (Once.LinCore.VCode.Passes.Compiled.prog-vp FS ds f k ro fr₀ (Once.LinCore.Machine.Literals.wordOf FS bw) np)
+          (trans (cong (subst (Once.LinCore.VCode.Syntax.Machine.VState (fs-numerics FS) {FS} {ℕ} Data.Nat._≟_ ldConst) (Once.LinCore.VCode.Apex.Instance.I.fr-eq FS bw ds f k ro entry-frame entry-regs []))
                        (MW.v-start-is decl))
-          (Once.LinCore.VCode.Apex.Instance.I.start-eq FS bw ds f k ro entry-frame entry-regs [] VP L.image
-             (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl mainF
-             (Once.LinCore.VCode.Passes.Compiled.compiled-main-eq FS ds f k ro np)))
+                 (Once.LinCore.VCode.Apex.Instance.I.start-eq FS bw ds f k ro entry-frame entry-regs [] VP L.image (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl))
+          (Once.LinCore.VCode.Passes.Compiled.compiled-main-eq FS ds f k ro)
       byPass decl (no ¬np) = pass-sim-owed decl ¬np
 
-    -- ★★ what the passes owe: the lowering's program, run, is the emitted one, run — `Follow.pass-eq` for a program no pass
-    -- touches (list-sum), the postulate for the others
+    -- ★★ what the passes owe: the lowering's program, run, is the emitted one, run — the sinking's simulation for a program
+    -- with no loop form taken, the postulate for the others
     pass-sim : (decl : Decl) → Once.LinCore.VCode.Passes.Follow.PassSim (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst fr₀ L.fr
                                    (V.VLowered.vprog (Vw decl)) VP (V.VLowered.v-start (Vw decl)) L.v₀
     pass-sim decl = byPass decl (Once.LinCore.VCode.Passes.Compiled.noPass? FS ds f k ro)

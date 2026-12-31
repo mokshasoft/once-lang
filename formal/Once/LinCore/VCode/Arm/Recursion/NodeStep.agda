@@ -40,7 +40,7 @@ open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (kidsOf; layerOf)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; lay-null)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (rets)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; vfun; ret; module Machine; module Step)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; vfun; vfun′; ret; module Machine; module Step)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; f-id; f-one; f-b; f-pair; RecInv; rinv; layered; nodeIn; w-bt)
 open import Once.LinCore.VCode.Machine.LoadCell fmt ans bw using (module L)
 open import Once.LinCore.VCode.Arm.Recursion.Expr fmt ans bw using (module EX)
@@ -176,9 +176,9 @@ module NSt {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
 
       -- ★★ the node step at `g′`, its name finding it as the recursion renames it (`Lowering.recNamed`)
       node-step-at : Facts
-                   → findFn Pv (e-fn g) ≡ just (vfun (e-fn g) (VFun.frame g′) (VFun.params g′) (VFun.entry g′) (VFun.blocks g′) (VFun.retw g′))
+                   → findFn Pv (e-fn g) ≡ just (vfun′ (e-fn g) (VFun.frame g′) (VFun.params g′) (VFun.entry g′) (VFun.blocks g′) (VFun.retw g′) (VFun.arms g′))
                    → ∀ ι p → Worded p → C.NRG.KidsIH fG p → ∀ t → C.NRG.GAtS t ι p
       node-step-at Fa fF′ =
         node-step J0 J1 E0 E1 (Facts.Gt Fa) (Facts.eN Fa) (Facts.rn Fa) (Facts.er₁ Fa)
-          (subst (λ h → findFn Pv (e-fn g) ≡ just (vfun (e-fn g) (VFun.frame h) (VFun.params h) (VFun.entry h) (VFun.blocks h) (VFun.retw h)))
+          (subst (λ h → findFn Pv (e-fn g) ≡ just (vfun′ (e-fn g) (VFun.frame h) (VFun.params h) (VFun.entry h) (VFun.blocks h) (VFun.retw h) (VFun.arms h)))
                  (trans (N2.Two.eF T2) (cong (N2.fun J0) JT)) fF′)

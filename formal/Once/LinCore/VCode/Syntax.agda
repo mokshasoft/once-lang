@@ -124,8 +124,10 @@ record VBlock (N : Set) : Set where
 
 -- ★ a function: its entry's name, its frame's reservation in slots (a sigop's buffer, and what an
 -- allocation spills), its parameters (the argument's words), its entry code, its blocks
+-- (plan 0.159 B4) and the labels of its blocks the lowering sinks (`Compile.Lower.sinkFn`: a while's arm blocks; the
+-- machine never reads them)
 record VFun (N : Set) : Set where
-  constructor vfun
+  constructor vfun′
   field
     name   : EntryId
     frame  : ℕ
@@ -133,6 +135,10 @@ record VFun (N : Set) : Set where
     entry  : VCode N
     blocks : List (VBlock N)
     retw   : ℕ              -- the words its entry finds below an aligned stack pointer: a call's return word (1), none for main (0)
+    arms   : List ℕ
+
+-- a function no block of which is sunk
+pattern vfun x fr ps c bs w = vfun′ x fr ps c bs w []
 
 ------------------------------------------------------------------------
 -- 2. ★ A STRAIGHT-LINE STEP, generic in the names: the environment gives the

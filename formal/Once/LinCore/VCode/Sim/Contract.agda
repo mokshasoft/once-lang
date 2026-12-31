@@ -160,7 +160,8 @@ module VR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       -- ★ D679: the last index is a CREDIT: control steps the machine made ahead of the image's loop
       -- entries (a block it ran whole while the image follows its predicted path), spent one per entry
       R         : ∀ {sh U′} → Codeᴵ sh U′ → Ret U′ T₀ → Cfg sh → ℕ → VState → ℕ → Set
-      start-rel : R (mainᴵ ds f) []ʳ start 1 v₀ 0
+      -- (plan 0.159 B3) one round's credit at the start: a while's round pays at its test's `brt`, after it has started
+      start-rel : R (mainᴵ ds f) []ʳ start 1 v₀ 1
       start-log : LocState.ev-log (lo v₀) ≡ []
       -- ★ (D736) the frame covers the code: at the start, and in every function (so at every state)
       start-fit : FitS v₀
@@ -387,14 +388,14 @@ module VR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              , subst (λ z → (isLoop st + z) + k₁ ≤ _) (sym l0) (subst (λ z → z + k₁ ≤ _) (sym (+-identityʳ (isLoop st))) c₁)
              , T₁
 
-    -- ★ from the start: no credit, so every loop entry has its control step
+    -- ★ from the start: one round's credit, so every loop entry has its control step but the last round's
     from-start : ∀ {sh U′ t} {c′ : Codeᴵ sh U′} {r′ : Ret U′ T₀} {m′ n′}
                → (run : StepsI (mainᴵ ds f) []ʳ start 1 t c′ r′ m′ n′) → AgreesAllV [] run
-               → Σ (Lands (evsOf t) c′ r′ m′ n′ v₀) λ La → (loops run ≤ vctrls {FS} ldConst fr P (proj₁ La) v₀) × TrP P (proj₁ La) v₀
+               → Σ (Lands (evsOf t) c′ r′ m′ n′ v₀) λ La → (loops run ≤ suc (vctrls {FS} ldConst fr P (proj₁ La) v₀)) × TrP P (proj₁ La) v₀
     from-start run ag =
       let W = wholeC run start-invI (Program.start-in ds f tt , tt , ((tt , tt) , tt , tt)) ag start-rel start-log start-fit
           La = proj₁ W
-      in La , ≤-trans (m≤m+n (loops run) (proj₁ (proj₂ La))) (≤-trans (proj₁ (proj₂ W)) (≤-reflexive (+-identityʳ _))) , proj₂ (proj₂ W)
+      in La , ≤-trans (m≤m+n (loops run) (proj₁ (proj₂ La))) (≤-trans (proj₁ (proj₂ W)) (≤-reflexive (+-comm _ 1))) , proj₂ (proj₂ W)
 
     private
       fin-case : ∀ {sh U′ t} {c′ : Codeᴵ sh U′} {r′ : Ret U′ T₀} {m′ n′} → (fin : Final c′ r′)

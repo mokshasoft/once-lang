@@ -61,7 +61,7 @@ module RR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   rc-rel : ∀ {F} {σ : VState} {θ j h c′ K ts ws Es S} {en : All (λ _ → Nm) Es} {ns₀ : All (λ _ → Nm) S}
              {es : Slots Es} {os : Stk S} {A} {a : MV A} {wa Y} {y : MV Y} {U′} {k : Codeᴵ (Es ∣ Y ∷ S) U′} {r : Ret U′ T₀} {n}
              (ρ : Root F) (L′ : VLow F k)
-             (R : RcOut σ (codeOf F L′) θ j h c′ K ts ws en ns₀ es os a wa (F , ρ) (VLow.k L′) r)
+             (R : RcOut σ (codeOf F L′) θ j h c′ K ts ws en ns₀ es os a wa (F , ρ) (VLow.m L′) r)
          → VLow.nm L′ ≡ en ∥ₙ (_∷_ {x = Y} (c′ ∷ []) ns₀)
          → VState.blocks σ ≡ St.blks F → VState.frame σ ≡ fr (rootFun ρ)
          → ValN (rdR θ j σ (RcOut.m′ R)) (envR σ c′ ts ws) (c′ ∷ []) y

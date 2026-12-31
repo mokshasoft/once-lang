@@ -127,7 +127,7 @@ module SX {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  → Σ ℕ λ N → Σ (VRelated k r (es ∥ mmu i w ∷ˢ v ∷ˢ os) n (stepsS P N σ)) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
                      × logOf (stepsS P N σ) ≡ logOf σ × FrameKeep σ (stepsS P N σ) × Tr N σ
   step-xchg-cell {F₁} {Es} {S} {k = k} {r} {es} {os} {i} {v} {w} {n} {σ} {h} lc
-    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (np ∷ nl ∷ nr)) (ei , ec) kk kg σL fi)
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (np ∷ nl ∷ nr)) (ei , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , (px , (pa , pr))) , (be , (bp , (bl , br)))) ; v-kr = kr ; v-run = ru } inv inj =
     length dn + length nl , (subst (λ τ → VRelated k r (es ∥ mmu i w ∷ˢ v ∷ˢ os) n τ) (sym EQ) rel′ , θ-subst (sym EQ) rel′)
     , trans (cong logOf EQ) (trans (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R2)))))) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R1))))))

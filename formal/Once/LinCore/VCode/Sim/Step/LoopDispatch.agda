@@ -20,6 +20,7 @@ open import Data.Nat using (ℕ; suc; _+_; _≤_)
 import Data.Nat
 open import Data.Nat.Properties using (n≤1+n)
 open import Data.List.Base using (List; []; _∷_; length; replicate)
+open import Data.Unit using (tt)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Properties using (++-identityʳ; length-replicate)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
@@ -69,6 +70,7 @@ module SD {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
   open At U ncty using (VLow; vlow; module VLow; LoopAt; module LoopAt; loopAt; codeOf)
+  open Md U ncty using (mK; mT₁; mT₂; mArm; isK)
   open Lowering U ncty using (catA; flatN; freshA; freshS; withTop; payload)
   open G U ncty using (freshA-≤)
   open VRelW {FS} U wordOf using (vv-len; vinl; vinr)
@@ -95,12 +97,17 @@ module SD {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  {es : Slots Es} {a : MV A} {os : Stk S} {n σ h k₀}
              → InvI (es ∥ minl {B = B} a ∷ˢ os) r n h → (bb : BaseR (case c₁ c₂) r (es ∥ minl {B = B} a ∷ˢ os) n σ k₀)
              → (LowPt (VRelated.v-pt (BaseR.rel bb)) → ⊥)
+             → (InT (VRelated.v-pt (BaseR.rel bb)) → Land (StepI.i-case₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀)
              → Land (StepI.i-case₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
-  land-disp₁ inv (base record { v-pt = vp-low ρ L } _ _ _ _) d = ⊥-elim (d low)
+  land-disp₁ inv (base record { v-pt = vp-low ρ (vlow _ _ (mK _ _) _ _ _) } _ _ _ _) d _ = ⊥-elim (d (low isK))
+  -- (B3) a while's round's case: its test
+  land-disp₁ inv (base record { v-pt = vp-low ρ (vlow _ _ (mT₁ _ _ _ _ _) _ _ _) } _ _ _ _) d t = t tt
+  land-disp₁ inv (base record { v-pt = vp-low ρ (vlow _ _ (mT₂ _ _ _) _ _ _) } _ _ _ _) d t = t tt
+  land-disp₁ inv (base record { v-pt = vp-low ρ (vlow _ _ (mArm _ _ _ _ _ _ _) (() , _) _ _) } _ _ _ _) d _
   land-disp₁ {A = A} {B} {c₁ = c₁} {c₂} {r} {es} {a} {os} {n} {σ} {k₀ = k₀} inv
-    (base record { v-θ = θ ; v-pt = vp-disp {F} ρ L@(vlow nm ev k kg σL fi) (v ∥ₙ (ab ∷ o))
-                 ; v-here = (hc , hb , hf , (pe , (_ , gab , vinl va _) , po) , sz) ; v-kr = kr ; v-run = ru } (hf₁ , _) inj hfr fok) d =
-    let La = loopAt F L
+    (base record { v-θ = θ ; v-pt = vp-disp {F} ρ L@(vlow nm ev k ok σL fi) pl (v ∥ₙ (ab ∷ o))
+                 ; v-here = (hc , hb , hf , (pe , (_ , gab , vinl va _) , po) , sz) ; v-kr = kr ; v-run = ru } (hf₁ , _) inj hfr fok) d _ =
+    let La = loopAt F L pl
         hh = length (St.blks σL)
         s₂ = proj₂ (reserve (proj₂ (reserve σL)))
         tg = tag-of (VState.env σ) ab gab

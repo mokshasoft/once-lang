@@ -59,6 +59,10 @@ open import Once.LinCore.VCode.Syntax fmt
 import Once.LinCore.VCode.Compile.InPlace
 import Once.LinCore.VCode.Compile.ListBack
 import Once.LinCore.VCode.Compile.Simplify
+import Once.LinCore.VCode.Compile.While
+open Once.LinCore.VCode.Compile.While fmt bw using (FinS; fin-l; fin-r; fin-o; finS; popsOK; roundOK)
+import Once.LinCore.VCode.Compile.Alloc
+import Once.LinCore.VCode.Compile.Sink
 open import Once.LinCore.CoreOpt.Silent fmt using (silent)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (wordsOnly)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
@@ -95,11 +99,16 @@ record Nms (sh : Sh) : Set where
     opdN : All (λ _ → Nm) (Sh.ops sh)
 
 -- the builder's state: the next fresh name, the blocks so far (reserved ones filled later)
+-- (plan 0.159 B4) and the labels of the arm blocks filled (`fillA`)
 record St : Set where
-  constructor st
+  constructor st′
   field
     fresh : ℕ
     blks  : List (VBlock ℕ)
+    arms  : List ℕ
+
+-- a state with no arm block
+pattern st f b = st′ f b []
 
 -- what a lowering continues with: the names at the shape reached, the state, to the code after
 Kont : Sh → Set
@@ -135,6 +144,28 @@ reserveN (suc n) σ = rsv (reserve σ)
 
 fill : ℕ → VBlock ℕ → St → St
 fill l b σ = record σ { blks = setAt (St.blks σ) l b }
+
+-- ★ (plan 0.159 B4) a while's arm block: filled as lowered, its label recorded — the function sinks it (`sinkFn`)
+fillA : ℕ → VBlock ℕ → St → St
+fillA l b σ = record (fill l b σ) { arms = l ∷ St.arms σ }
+
+-- (G3) an arm's pure words each made where it is first read, if that lengthens no live range (`Compile.Sink`): the
+-- next state past the cell's stores, in place
+sinkA : VCode ℕ → VCode ℕ
+sinkA c = Once.LinCore.VCode.Compile.Sink.sinkC fmt (Once.LinCore.VCode.Compile.Sink.constK fmt c) c
+
+sinkBk : VBlock ℕ → VBlock ℕ
+sinkBk b = vblock (VBlock.params b) (sinkA (VBlock.body b))
+
+-- the blocks from label `n` on: each whose label is an arm's, sunk
+sinkAt : ℕ → List ℕ → List (VBlock ℕ) → List (VBlock ℕ)
+sinkAt n ls []       = []
+sinkAt n ls (b ∷ bs) = (if Once.LinCore.VCode.Compile.Alloc.memN fmt n ls then sinkBk b else b) ∷ sinkAt (suc n) ls bs
+
+-- ★ (plan 0.159 B4) a function with its arm blocks sunk: what the lowering emits (`ProgramV.vprogₛ`); the simulation
+-- runs it unsunk (`vprog`), the two related by `Passes.Follow.PassSim`
+sinkFn : VFun ℕ → VFun ℕ
+sinkFn f = record f { blocks = sinkAt 0 (VFun.arms f) (VFun.blocks f) }
 
 ------------------------------------------------------------------------
 -- 2. ★ PLUMBING AS RENAMING: a generator that only rearranges words
@@ -562,6 +593,40 @@ module Lowering (U : Univ)
       bj₁ (L0 , σ₁) = bjL1 L0 (reserve σ₁)
 
   -- a node from its layer's names `ns` (a layer of `w` words, its tag first)
+  -- which side an injection is
+  data InjS : ∀ {Es A B S} {s : Bool} → Insᴵ (Es ∣ (if s then B else A) ∷ S) (Es ∣ (A ⊕t B) ∷ S) → Bool → Set where
+    is-l : ∀ {Γ} {ds : Defs Γ} {Es A B S} → InjS {Es} {A} {B} {S} {false} (prim ds linl) false
+    is-r : ∀ {Γ} {ds : Defs Γ} {Es A B S} → InjS {Es} {A} {B} {S} {true} (prim ds linr) true
+
+  -- a roll (`lIn`), else anything
+  data RollV : ∀ {Γ X Y} → LTm Γ X Y → Set where
+    rv-in : ∀ {Γ F} → RollV {Γ} (lIn {F = F})
+    rv-o  : ∀ {Γ X Y} {t : LTm Γ X Y} → RollV t
+
+  rollV : ∀ {Γ X Y} (t : LTm Γ X Y) → RollV t
+  rollV lIn = rv-in
+  {-# CATCHALL #-}
+  rollV t = rv-o
+
+  -- ★ (plan 0.159, ana Part B, G1) A ROLL OF A KNOWN SIDE: a null-nil layer's node at a side the lowering itself
+  -- just injected, without the branch on its tag: the nil side the null node, the cons side a cell of the payload
+  -- `ns` (when it fills the layer's payload words); a cell layer, or anything but a roll, `gen`
+  rollPick : MuLay → ℕ → Bool → Nm → (Nm → St → VCode ℕ × St) → (St → VCode ℕ × St) → St → VCode ℕ × St
+  rollPick lay-null w false ns kr gen σ = nilP (freshN 1 σ)
+    where
+      nilP : Nm × St → VCode ℕ × St
+      nilP (r , σ′) = pre (vtag (hd r) nullTag ∷ []) (kr r σ′)
+  rollPick lay-null w true ns kr gen σ =
+    if length ns ≡ᵇ (w ∸ 1) then consP (freshN 1 σ) else gen σ
+    where
+      consP : Nm × St → VCode ℕ × St
+      consP (r , σ′) = pre (valloc (hd r) (cellW lay-null w) ∷ stN (hd r) 0 (cellOrd ns)) (kr r σ′)
+  rollPick lay-cell w s ns kr gen σ = gen σ
+
+  rollAt : ∀ {Γ X Y} (t : LTm Γ X Y) → RollV t → Bool → Nm → (Nm → St → VCode ℕ × St) → (St → VCode ℕ × St) → St → VCode ℕ × St
+  rollAt _ (rv-in {F = F}) s ns kr gen σ = rollPick (muLay F) (wsz (LF∙ F (μt F))) s ns kr gen σ
+  rollAt _ rv-o s ns kr gen σ = gen σ
+
   muIn : MuLay → ℕ → Nm → (Nm → St → VCode ℕ × St) → St → VCode ℕ × St
   muIn lay-cell w ns k σ = cellIn (freshN 1 σ)
     where
@@ -746,6 +811,52 @@ module Lowering (U : Univ)
 
   -- ★ a loop round's end: the dispatch on its sum (`inl`: the exit block `x`, `inr`: the head `h`), the
   -- payload's names its arguments (D611: top level, so a proof names it)
+  -- ★ (plan 0.159, ana Part B, G2) a while's test's end: the branch on its sum to the arms' blocks, each over the
+  -- shape with its side's payload on top
+  whileK : ∀ {Es X Y S} → ℕ → ℕ → Kont (Es ∣ (X ⊕t Y) ∷ S)
+  whileK {X = X} {Y = Y} l₁ l₂ nT σ′ =
+    brt (hd (topO nT)) l₁ (flatN (withTop {B = X} nT (payload X (topO nT)))) l₂ (flatN (withTop {B = Y} nT (payload Y (topO nT)))) , σ′
+
+  isPops : ∀ {Es O T} → Codeᴵ (Es ∣ O) T → Bool
+  isPops c = popsOK (Once.LinCore.VCode.Compile.While.popsV fmt bw c)
+
+  -- a round lowered as a while: a test prefix, then a case whose arms each end in an injection (then pops)
+  canWhile : ∀ {sh T} → Codeᴵ sh T → Bool
+  canWhile c = roundOK (Once.LinCore.VCode.Compile.While.roundV fmt bw c)
+
+  -- the arms out of a while's loop: one goes on into its `k` itself; else each to the exit block, `k` there
+  outsC : ∀ {sh T} → Codeᴵ sh T → ℕ
+  outsC c′ = ro (Once.LinCore.VCode.Compile.While.roundV fmt bw c′)
+    where
+      ao : ∀ {sh T} {c″ : Codeᴵ sh T} → Once.LinCore.VCode.Compile.While.ArmV fmt bw c″ → ℕ
+      ao (Once.LinCore.VCode.Compile.While.aout _ _) = 1
+      {-# CATCHALL #-}
+      ao _ = 0
+      ro : ∀ {sh T} {c″ : Codeᴵ sh T} → Once.LinCore.VCode.Compile.While.RoundV fmt bw c″ → ℕ
+      ro (Once.LinCore.VCode.Compile.While.rnd _ c₁ c₂) = ao (Once.LinCore.VCode.Compile.While.armV fmt bw c₁) + ao (Once.LinCore.VCode.Compile.While.armV fmt bw c₂)
+      ro Once.LinCore.VCode.Compile.While.rno = 0
+
+  -- an arm round again over the test's own payload names (the back edge then passes them as they are); an arm out
+  -- of the loop over fresh names (its code's names apart from the loop's: what it keeps across a call is not kept
+  -- so in the loop)
+  armNamesV : ∀ {sh T} {c : Codeᴵ sh T} → Once.LinCore.VCode.Compile.While.ArmV fmt bw c → Nms sh → St → Nms sh × St
+  armNamesV (Once.LinCore.VCode.Compile.While.around _ _) nP σ′ =
+    if Once.LinCore.VCode.Compile.While.uniqN fmt bw (flatN nP) then (nP , σ′) else freshS nP σ′
+  armNamesV (Once.LinCore.VCode.Compile.While.aout _ _)   nP σ′ = freshS nP σ′
+  armNamesV Once.LinCore.VCode.Compile.While.ano          nP σ′ = freshS nP σ′
+
+  armNames : ∀ {sh T} → Codeᴵ sh T → Nms sh → St → Nms sh × St
+  armNames c = armNamesV (Once.LinCore.VCode.Compile.While.armV fmt bw c)
+
+  -- the next state moved to the loop's own names `nC`, then the test `t` there (its branch then passes the arms'
+  -- blocks their own names: no moves on the back edge); moves that are no parallel move (`While.nextOK`: a name moved
+  -- to twice, or one still to be read): the test at the next state's names
+  movesT : ∀ {sh} → Nms sh → (Nms sh → St → VCode ℕ × St) → Nm → Nms sh → St → VCode ℕ × St
+  movesT nC t as nA σ′ =
+    if Once.LinCore.VCode.Compile.While.nextOK fmt bw (St.fresh σ′) (flatN nC) as
+    then pre (Data.List.map (λ p → vmov (proj₁ p) (proj₂ p)) (Once.LinCore.VCode.Compile.While.moved fmt bw (flatN nC) as)) (t nC σ′)
+    else t nA σ′
+
   dispK : ∀ {E Es A B S} → ℕ → ℕ → Kont (E ∷ Es ∣ (B ⊕t A) ∷ S)
   dispK {A = A} {B = B} h x nT σ′ =
     brt (hd (topO nT)) x (flatN (withTop {B = B} nT (payload B (topO nT)))) h (flatN (withTop {B = A} nT (payload A (topO nT)))) , σ′
@@ -763,6 +874,27 @@ module Lowering (U : Univ)
   upV unpair = up-u
   {-# CATCHALL #-}
   upV i      = up-o
+
+  -- ★ (plan 0.159, ana Part B, G1) AN INJECTION THEN A CASE IS THE ARM IT PICKS: the arm lowered in line at the
+  -- injection's own names (its payload is them), no tag written, no branch (compᴵ's CPS puts a case after every
+  -- injection whose sum a case reads next: a loop's round's dispatch, copied into each arm)
+  data InjV : ∀ {sh sh′ T} → Insᴵ sh sh′ → Codeᴵ sh′ T → Set where
+    iv-l : ∀ {Γ} {ds : Defs Γ} {Es A B S T} {c₁ : Codeᴵ (Es ∣ A ∷ S) T} {c₂ : Codeᴵ (Es ∣ B ∷ S) T}
+         → InjV (prim ds (linl {A = A} {B = B})) (case c₁ c₂)
+    iv-r : ∀ {Γ} {ds : Defs Γ} {Es A B S T} {c₁ : Codeᴵ (Es ∣ A ∷ S) T} {c₂ : Codeᴵ (Es ∣ B ∷ S) T}
+         → InjV (prim ds (linr {A = A} {B = B})) (case c₁ c₂)
+    -- an injection then a roll: the node it picks (`rollPick`)
+    iv-in : ∀ {Γ′} {ds′ : Defs Γ′} {Es A B C S T} {s : Bool} {i : Insᴵ (Es ∣ (if s then B else A) ∷ S) (Es ∣ (A ⊕t B) ∷ S)}
+            {t : LTm Γ′ (A ⊕t B) C} {c : Codeᴵ (Es ∣ C ∷ S) T} → InjS i s → InjV i (prim ds′ t ⨾ c)
+    iv-o : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} → InjV i c
+
+  injV : ∀ {sh sh′ T} (i : Insᴵ sh sh′) (c : Codeᴵ sh′ T) → InjV i c
+  injV (prim ds linl) (case c₁ c₂) = iv-l
+  injV (prim ds linr) (case c₁ c₂) = iv-r
+  injV (prim ds linl) (prim ds′ t ⨾ c) = iv-in {s = false} is-l
+  injV (prim ds linr) (prim ds′ t ⨾ c) = iv-in {s = true} is-r
+  {-# CATCHALL #-}
+  injV i c = iv-o
 
   data CaV : ∀ {sh T} → Codeᴵ sh T → Set where
     ca-k : ∀ {σ Es S T} (κ : Key σ) (c : Codeᴵ (BSig.top σ ⊳ Es ∣ BSig.cod σ ∷ S) T) → CaV (call κ ⨾ c)
@@ -824,6 +956,22 @@ module Lowering (U : Univ)
   siteC : ∀ {Es X C B S T σ} → Nms (Es ∣ (X ⊗t B) ∷ S) → Nm → Key σ → ℕ
         → (c : Codeᴵ (Es ∣ C ∷ B ∷ S) T) → CIn c → Kont T → St → VCode ℕ × St → VCode ℕ × St
   lowSV : ∀ {sh sh′ T} → Nms sh → (i : Insᴵ sh sh′) → (c : Codeᴵ sh′ T) → IIn i → CIn c → Kont T → St → UpV i → VCode ℕ × St
+  lowSI : ∀ {sh sh′ T} → Nms sh → (i : Insᴵ sh sh′) → (c : Codeᴵ sh′ T) → IIn i → CIn c → Kont T → St → InjV i c → VCode ℕ × St
+  plainL : ∀ {E Es A B S} → Nms (E ∷ Es ∣ A ∷ S) → (c : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn c
+         → Kont (E ∷ Es ∣ B ∷ S) → St → VCode ℕ × St
+  whileL : ∀ {E Es A B S} → Nms (E ∷ Es ∣ A ∷ S) → (c : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn c
+         → Kont (E ∷ Es ∣ B ∷ S) → St → VCode ℕ × St
+  whileW : ∀ {E Es A B S} → Nms (E ∷ Es ∣ A ∷ S) → (c : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn c
+         → Kont (E ∷ Es ∣ B ∷ S) → St → Bool → VCode ℕ × St
+  lowT₁ : ∀ {E Es A B S sh} → Kont (E ∷ Es ∣ B ∷ S) → (cR : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn cR
+        → Nms (E ∷ Es ∣ A ∷ S) → Nms sh → (c : Codeᴵ sh (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn c → St → VCode ℕ × St
+  lowT₂ : ∀ {sh T} → ℕ → ℕ → Nms sh → (c : Codeᴵ sh T) → CIn c → St → VCode ℕ × St
+  lowArm : ∀ {E Es A B S sh} → ℕ → ℕ → Kont (E ∷ Es ∣ B ∷ S) → (cR : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn cR
+         → Nms (E ∷ Es ∣ A ∷ S) → Nms sh → (c : Codeᴵ sh (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn c → St → VCode ℕ × St
+  lowArmI : ∀ {E Es A B S sh sh′} → ℕ → ℕ → Kont (E ∷ Es ∣ B ∷ S) → (cR : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn cR
+          → Nms (E ∷ Es ∣ A ∷ S) → Nms sh → (i : Insᴵ sh sh′) → (c : Codeᴵ sh′ (E ∷ Es ∣ (B ⊕t A) ∷ S)) → IIn i → CIn c → FinS i → St → VCode ℕ × St
+  lowArmJ : ∀ {E Es A B S sh sh′} → ℕ → ℕ → Kont (E ∷ Es ∣ B ∷ S) → (cR : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)) → CIn cR
+          → Nms (E ∷ Es ∣ A ∷ S) → Nms sh → (i : Insᴵ sh sh′) → (c : Codeᴵ sh′ (E ∷ Es ∣ (B ⊕t A) ∷ S)) → IIn i → CIn c → InjV i c → St → VCode ℕ × St
   siteAV : ∀ {Es A B S T} → Nms (Es ∣ (A ⊗t B) ∷ S) → (c : Codeᴵ (Es ∣ A ∷ B ∷ S) T) → CIn c → Kont T → St → VCode ℕ × St
          → CaV c → VCode ℕ × St
   siteBV : ∀ {Es B S T σ} → Nms (BSig.top σ ⊳ Es ∣ _ ∷ S) → (κ : Key σ) → (σ , κ) ∈ allK U
@@ -884,20 +1032,8 @@ module Lowering (U : Univ)
   lowI nm (reclose {X = X}) ev k σ =
     let r = freshN 5 σ in pre (recloseIs (hd (topE nm)) (wsz X) (topO nm) (proj₁ r)) (k (withTop nm (hd (proj₁ r) ∷ [])) (proj₂ r))
   lowI nm (lcopy {F = F} l) ev k σ = copyL (muLay F) (hd (topE nm)) (wsz (LF∙ F (μt F))) (λ rs → k (withTop nm rs)) σ
-  -- ★ the loop: a head block over the whole shape's fresh names, the round, the dispatch on its
-  -- sum (`inl`: the exit block, over the shape after; `inr`: the head again)
-  lowI nm (loop {E} {Es} {A} {B} {S} c) ev k σ =
-    let r₁ = reserve σ ; h = proj₁ r₁ ; r₂ = reserve (proj₂ r₁) ; x = proj₁ r₂
-        r₃ = freshS nm (proj₂ r₂) ; hn = proj₁ r₃
-        r₄ = lowC hn c ev (dispK {A = A} {B = B} (length (St.blks σ)) (suc (length (St.blks σ)))) (proj₂ r₃)
-        σ₄ = fill h (vblock (flatN hn) (proj₁ r₄)) (proj₂ r₄)
-        r₅ = freshS (afterN hn) σ₄ ; xn = proj₁ r₅
-        r₆ = k xn (proj₂ r₅)
-        σ₆ = fill x (vblock (flatN xn) (proj₁ r₆)) (proj₂ r₆)
-    in jmp h (flatN nm) , σ₆
-    where
-      afterN : Nms (E ∷ Es ∣ A ∷ S) → Nms (E ∷ Es ∣ B ∷ S)
-      afterN n = withTop n (Data.List.replicate (wsz B) 0)
+  -- ★ the loop: a while where its round reads as one (`whileL`), else the plain loop (`plainL`)
+  lowI nm (loop {cnt = cnt} c) ev k σ = if cnt Data.Bool.∧ canWhile c then whileL nm c ev k σ else plainL nm c ev k σ
   -- a trampoline's cell part is never in a block; `stuck` never runs
   {-# CATCHALL #-}
   lowI nm i ev k σ = leave , σ
@@ -927,7 +1063,85 @@ module Lowering (U : Univ)
   lowS nm i c ei ec k σ = lowSV nm i c ei ec k σ (upV i)
 
   lowSV nm _ c e₀ ec k σ up-u = siteA nm c ec k σ (lowI nm unpair e₀ (λ nm′ σ′ → lowC nm′ c ec k σ′) σ)
-  lowSV nm i c ei ec k σ up-o = lowI nm i ei (λ nm′ σ′ → lowC nm′ c ec k σ′) σ
+  lowSV nm i c ei ec k σ up-o = lowSI nm i c ei ec k σ (injV i c)
+
+  lowSI nm _ _ ei (e₁ , e₂) k σ (iv-l {c₁ = c₁}) = lowC nm c₁ e₁ k σ
+  lowSI nm _ _ ei (e₁ , e₂) k σ (iv-r {c₂ = c₂}) = lowC nm c₂ e₂ k σ
+  lowSI nm i _ ei (et , ec) k σ (iv-in {s = s} {t = t} {c = c} _) =
+    rollAt t (rollV t) s (hdA (Nms.opdN nm)) (λ r σ′ → lowC (Nms.envN nm ∥ₙ (r ∷ tlA (Nms.opdN nm))) c ec k σ′)
+      (lowI nm i ei (λ nm′ σ′ → lowC nm′ (prim _ t ⨾ c) (et , ec) k σ′)) σ
+  lowSI nm i c ei ec k σ iv-o = lowI nm i ei (λ nm′ σ′ → lowC nm′ c ec k σ′) σ
+
+  -- ★ the loop: a head block over the whole shape's fresh names, the round, the dispatch on its
+  -- sum (`inl`: the exit block, over the shape after; `inr`: the head again)
+  plainL {E} {Es} {A} {B} {S} nm c ev k σ =
+    let r₁ = reserve σ ; h = proj₁ r₁ ; r₂ = reserve (proj₂ r₁) ; x = proj₁ r₂
+        r₃ = freshS nm (proj₂ r₂) ; hn = proj₁ r₃
+        r₄ = lowC hn c ev (dispK {A = A} {B = B} (length (St.blks σ)) (suc (length (St.blks σ)))) (proj₂ r₃)
+        σ₄ = fill h (vblock (flatN hn) (proj₁ r₄)) (proj₂ r₄)
+        r₅ = freshS (withTop {B = B} hn (Data.List.replicate (wsz B) 0)) σ₄ ; xn = proj₁ r₅
+        r₆ = k xn (proj₂ r₅)
+        σ₆ = fill x (vblock (flatN xn) (proj₁ r₆)) (proj₂ r₆)
+    in jmp h (flatN nm) , σ₆
+
+  -- ★ (plan 0.159, ana Part B, G2) THE WHILE (`canWhile`): the test at the entry's names, the branch to the arms'
+  -- blocks (`lowT₁`); an arm out of the loop its code, then the exit block; an arm round again its code, then the
+  -- test again at the next state's names, the branch to the arms' blocks (`lowT₂`: the loop rotated). Each arm
+  -- without its injection (`lowArmI`). The exit block over the shape after, `k` on it
+  whileL nm c ev k σ = whileW nm c ev k σ (outsC c ≡ᵇ 1)
+
+  -- one arm out: it goes on into `k` itself
+  whileW nm c ev k σ true = lowT₁ k c ev nm nm c ev σ
+  -- else each to the exit block, over the shape after; `k` there
+  whileW {B = B} nm c ev k σ false =
+    let r₃ = reserve σ ; x = proj₁ r₃
+        r₄ = lowT₁ (λ nB σ′ → jmp x (flatN nB) , σ′) c ev nm nm c ev (proj₂ r₃)
+        r₅ = freshS (withTop {B = B} nm (Data.List.replicate (wsz B) 0)) (proj₂ r₄) ; xn = proj₁ r₅
+        r₆ = k xn (proj₂ r₅)
+    in proj₁ r₄ , fill x (vblock (flatN xn) (proj₁ r₆)) (proj₂ r₆)
+
+  lowT₁ x cR evR nC nm (i ⨾ c) (ei , ec) σ = lowI nm i ei (λ nm′ σ′ → lowT₁ x cR evR nC nm′ c ec σ′) σ
+  -- the test's case: its arms' blocks reserved here (as `lowC`'s case), each arm lowered, its block filled
+  lowT₁ {E} {Es} {A} {B} {S} x cR evR nC nm (case {A = X} {B = Y} c₁ c₂) (e₁ , e₂) σ =
+    let q₁ = reserve σ ; l₁ = proj₁ q₁ ; q₂ = reserve (proj₂ q₁) ; l₂ = proj₁ q₂
+        r₁ = armNames c₁ (withTop {B = X} nm (payload X (topO nm))) (proj₂ q₂) ; n₁ = proj₁ r₁
+        b₁ = lowArm l₁ l₂ x cR evR nC n₁ c₁ e₁ (proj₂ r₁)
+        σ₁ = fillA l₁ (vblock (flatN n₁) (proj₁ b₁)) (proj₂ b₁)
+        r₂ = armNames c₂ (withTop {B = Y} nm (payload Y (topO nm))) σ₁ ; n₂ = proj₁ r₂
+        b₂ = lowArm l₁ l₂ x cR evR nC n₂ c₂ e₂ (proj₂ r₂)
+        σ₂ = fillA l₂ (vblock (flatN n₂) (proj₁ b₂)) (proj₂ b₂)
+    in whileK {X = X} {Y = Y} l₁ l₂ nm σ₂
+  {-# CATCHALL #-}
+  lowT₁ x cR evR nC nm c ec σ = leave , σ
+
+  lowT₂ l₁ l₂ nm (i ⨾ c) (ei , ec) σ = lowI nm i ei (λ nm′ σ′ → lowT₂ l₁ l₂ nm′ c ec σ′) σ
+  lowT₂ l₁ l₂ nm (case c₁ c₂) ec σ = whileK l₁ l₂ nm σ
+  {-# CATCHALL #-}
+  lowT₂ l₁ l₂ nm c ec σ = leave , σ
+
+  lowArm l₁ l₂ x cR evR nC n (i ⨾ c) (ei , ec) σ = lowArmI l₁ l₂ x cR evR nC n i c ei ec (finS i) σ
+  {-# CATCHALL #-}
+  lowArm l₁ l₂ x cR evR nC n c ec σ = leave , σ
+
+  -- the injection, then only pops: the payload's names stay where the sum's would be
+  lowArmI {B = B} l₁ l₂ x cR evR nC n i c ei ec fin-l σ =
+    if isPops c
+    then lowC (withTop n (topO n)) c ec (λ nE σ′ → x (withTop {B = B} nE (topO nE)) σ′) σ
+    else lowArmJ l₁ l₂ x cR evR nC n i c ei ec (injV i c) σ
+  lowArmI {E} {Es} {A} {B} {S} l₁ l₂ x cR evR nC n i c ei ec fin-r σ =
+    if isPops c
+    then lowC (withTop n (topO n)) c ec
+           (λ nA σ′ → movesT nC (λ n′ σ″ → lowT₂ l₁ l₂ n′ cR evR σ″) (flatN (withTop {B = A} nA (topO nA))) (withTop {B = A} nA (topO nA)) σ′) σ
+    else lowArmJ l₁ l₂ x cR evR nC n i c ei ec (injV i c) σ
+  lowArmI l₁ l₂ x cR evR nC n i c ei ec fin-o σ = lowI n i ei (λ n′ σ′ → lowArm l₁ l₂ x cR evR nC n′ c ec σ′) σ
+
+  -- an injection inside the arm: a roll of it the node it picks (`rollAt`), as `lowSI`'s
+  lowArmJ l₁ l₂ x cR evR nC n i _ ei (et , ec′) (iv-in {s = s} {t = t} {c = c′} _) σ =
+    rollAt t (rollV t) s (hdA (Nms.opdN n)) (λ r σ′ → lowArm l₁ l₂ x cR evR nC (Nms.envN n ∥ₙ (r ∷ tlA (Nms.opdN n))) c′ ec′ σ′)
+      (lowI n i ei (λ n′ σ′ → lowArm l₁ l₂ x cR evR nC n′ (prim _ t ⨾ c′) (et , ec′) σ′)) σ
+  lowArmJ l₁ l₂ x cR evR nC n i c ei ec iv-l σ = lowI n i ei (λ n′ σ′ → lowArm l₁ l₂ x cR evR nC n′ c ec σ′) σ
+  lowArmJ l₁ l₂ x cR evR nC n i c ei ec iv-r σ = lowI n i ei (λ n′ σ′ → lowArm l₁ l₂ x cR evR nC n′ c ec σ′) σ
+  lowArmJ l₁ l₂ x cR evR nC n i c ei ec iv-o σ = lowI n i ei (λ n′ σ′ → lowArm l₁ l₂ x cR evR nC n′ c ec σ′) σ
 
   siteA nm c ec k σ dflt = siteAV nm c ec k σ dflt (caV c)
 
@@ -972,7 +1186,7 @@ module Lowering (U : Univ)
 
   -- a function from its entry code and the builder's blocks, entered `w` words below an aligned stack pointer…
   mkFunW : ℕ → EntryId → Nm → VCode ℕ × St → VFun ℕ
-  mkFunW w x ps r = vfun x (1 ⊔ (needC (proj₁ r) ⊔ needB (St.blks (proj₂ r)))) ps (proj₁ r) (St.blks (proj₂ r)) w
+  mkFunW w x ps r = vfun′ x (1 ⊔ (needC (proj₁ r) ⊔ needB (St.blks (proj₂ r)))) ps (proj₁ r) (St.blks (proj₂ r)) w (St.arms (proj₂ r))
 
   -- …by a call: its return word
   mkFun : EntryId → Nm → VCode ℕ × St → VFun ℕ
@@ -1309,7 +1523,7 @@ module Lowering (U : Univ)
   -- (plan 0.159 arm 5 B0: the list write's arm, below: `listArm?`, `listOr`; its function rebuilt under block `j`'s name,
   -- as `recWrap` rebuilds, `named`)
   named : ℕ → VFun ℕ → VFun ℕ
-  named j w = vfun (e-fn (nameOf j)) (1 ⊔ (needC (VFun.entry w) ⊔ needB (VFun.blocks w))) (VFun.params w) (VFun.entry w) (VFun.blocks w) 1
+  named j w = vfun′ (e-fn (nameOf j)) (1 ⊔ (needC (VFun.entry w) ⊔ needB (VFun.blocks w))) (VFun.params w) (VFun.entry w) (VFun.blocks w) 1 (VFun.arms w)
 
   listArm? : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} (alg : Tm Γ E (LF∙ F A) A) → Maybe (VFun ℕ)
   listOr : ℕ → Maybe (VFun ℕ) → VFun ℕ → VFun ℕ
@@ -2672,7 +2886,7 @@ module Lowering (U : Univ)
 
   -- (named `a<j>` by construction, as `recNamed`: the lookups pass over it by its name alone)
   accNamed : ℕ → VFun ℕ → VFun ℕ
-  accNamed j g = vfun (e-fn (nameA j)) (VFun.frame g) (VFun.params g) (VFun.entry g) (VFun.blocks g) (VFun.retw g)
+  accNamed j g = vfun′ (e-fn (nameA j)) (VFun.frame g) (VFun.params g) (VFun.entry g) (VFun.blocks g) (VFun.retw g) (VFun.arms g)
 
   accFn j κ = Data.Maybe.map (accNamed j) (accFn₀ κ)
 
@@ -2737,13 +2951,13 @@ module Lowering (U : Univ)
 
   -- the wrapper, in the block's place (rebuilt as `mkFun (e-fn (nameOf j))` builds it: the same function)
   recWrap j (just (w ∷ _)) d =
-    vfun (e-fn (nameOf j)) (1 ⊔ (needC (VFun.entry w) ⊔ needB (VFun.blocks w))) (VFun.params w) (VFun.entry w) (VFun.blocks w) 1
+    vfun′ (e-fn (nameOf j)) (1 ⊔ (needC (VFun.entry w) ⊔ needB (VFun.blocks w))) (VFun.params w) (VFun.entry w) (VFun.blocks w) 1 (VFun.arms w)
   {-# CATCHALL #-}
   recWrap j m d = d
 
   -- …and the functions after it, each named as the recursion names its own (`nameR j`: rebuilt so, the same functions)
   recNamed : ℕ → VFun ℕ → VFun ℕ
-  recNamed j g = vfun (e-fn (nameR j)) (VFun.frame g) (VFun.params g) (VFun.entry g) (VFun.blocks g) (VFun.retw g)
+  recNamed j g = vfun′ (e-fn (nameR j)) (VFun.frame g) (VFun.params g) (VFun.entry g) (VFun.blocks g) (VFun.retw g) (VFun.arms g)
 
   recMore : ℕ → Maybe (List (VFun ℕ)) → List (VFun ℕ)
   recMore j (just (_ ∷ gs)) = Data.List.map (recNamed j) gs
@@ -3153,3 +3367,13 @@ module ProgramV {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ d
 
   vprog : List (VFun ℕ)
   vprog = funsOf (allK U) blocks-all 0
+
+  -- ★ (plan 0.159 B4) what the lowering emits: each function's arm blocks sunk (`sinkFn`)
+  vprogₛ : List (VFun ℕ)
+  vprogₛ = Data.List.map sinkFn vprog
+
+  mainVₛ : VFun ℕ
+  mainVₛ = sinkFn mainV
+
+  vloopsₛ : List (List (VFun ℕ))
+  vloopsₛ = Data.List.map (Data.List.map sinkFn) vloops

@@ -166,7 +166,7 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                → (V : VRelated (reclose ⨾ k) r (es ∥ x′ ∷ˢ os) n σ) → InvH (es ∥ (x′ ∷ˢ os)) r n h → h j ≡ 0 → FrameOK σ
                → Σ (Built k r (es ∥ mfn j lam x′ ∷ˢ os) (suc n) σ (VRelated.v-θ V) j h) λ B → Tr (proj₁ B) σ
   step-recl-fn {X = X} {k = k} {r} {lam} {i} {x} {es} {x′} {os} {n} {σ} {h} j q
-    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((c₀ ∷ en) ∥ₙ (na ∷ ns₀)) (ei , ec) kk kg σL fi)
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((c₀ ∷ en) ∥ₙ (na ∷ ns₀)) (ei , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , ((bc₀ , be) , (bv , bo))) ; v-kr = kr ; v-run = ru } inv hj fok =
     rc-rel ρ L′ R refl hb hf top ((below-up c₀ bc₀ up , belowA-up en be up) , ((up5 c₅ ∷ []) , belowA-up ns₀ bo up)) , RcOut.tr R
     where
@@ -196,7 +196,7 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                → (V : VRelated (reclose ⨾ k) r (es ∥ p′ ∷ˢ os) n σ) → InvH (es ∥ (p′ ∷ˢ os)) r n h → h j ≡ 0 → FrameOK σ
                → Σ (Built k r (es ∥ mnu j p′ ∷ˢ os) (suc n) σ (VRelated.v-θ V) j h) λ B → Tr (proj₁ B) σ
   step-recl-nu {F = Fν} {S = Sν} {k = k} {r} {i} {p} {es} {p′} {os} {n} {σ} {h} j q
-    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((c₀ ∷ en) ∥ₙ (na ∷ ns₀)) (ei , ec) kk kg σL fi)
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((c₀ ∷ en) ∥ₙ (na ∷ ns₀)) (ei , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , ((bc₀ , be) , (bv , bo))) ; v-kr = kr ; v-run = ru } inv hj fok =
     rc-rel ρ L′ R refl hb hf top ((below-up c₀ bc₀ up , belowA-up en be up) , ((up5 c₅ ∷ []) , belowA-up ns₀ bo up)) , RcOut.tr R
     where

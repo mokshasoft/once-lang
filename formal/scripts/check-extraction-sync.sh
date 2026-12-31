@@ -57,15 +57,18 @@ if [ -n "$stale" ]; then
   echo "$stale" | sed 's/^/    /'; status=1
 fi
 
+# (2) looks only in the modules the program reaches: an extracted module nothing imports may be a stale one that still
+# has the old name
 bad=""
+files=$(echo "$reach" | grep '^MAlonzo\.Code\.Once\.' | sed "s|\.|/|g; s|^|$C/src/|; s|$|.hs|")
 for ref in $(find "$C/src/Once" -name '*.hs' -exec grep -ohE "\b(d|C|T)_[A-Za-z0-9'_-]+_[0-9]+" {} + 2>/dev/null | sort -u); do
-  grep -rqF -- "$ref" "$C/src/MAlonzo/Code/Once" 2>/dev/null || bad="$bad $ref"
+  grep -qwF -- "$ref" $files 2>/dev/null || bad="$bad $ref"
 done
 if [ -n "$bad" ]; then
   echo "hand-written code references extracted names that no longer exist:"
   for b in $bad; do
     base="${b%_*}"
-    now=$(grep -rhoE -- "${base}_[0-9]+" "$C/src/MAlonzo/Code/Once" 2>/dev/null | sort -u | tr '\n' ' ')
+    now=$(grep -hoE -- "${base}_[0-9]+" $files 2>/dev/null | sort -u | tr '\n' ' ')
     echo "    $b   ->  ${now:-<gone: renamed or removed>}"
   done
   status=1

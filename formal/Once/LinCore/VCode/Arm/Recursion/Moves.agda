@@ -40,6 +40,8 @@ module Once.LinCore.VCode.Arm.Recursion.Moves (fmt : TargetNum) (ans : FFIAnswer
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VCode; VIns; _⨾_; vmov; module Machine; module Step)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
+open import Once.LinCore.VCode.Compile.While fmt bw using (uniqN; disjN; moved; movOK)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN)
 import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Trace.Residue
 import Once.LinCore.VCode.Sim.Names
@@ -48,24 +50,7 @@ import Once.LinCore.VCode.Sim.Names
 -- 1. The decided condition
 ------------------------------------------------------------------------
 
-memᵇ : ℕ → List ℕ → Bool
-memᵇ n ns = any (n ≡ᵇ_) ns
-
-uniqᵇ : List ℕ → Bool
-uniqᵇ []       = true
-uniqᵇ (n ∷ ns) = not (memᵇ n ns) ∧ uniqᵇ ns
-
-disjᵇ : List ℕ → List ℕ → Bool
-disjᵇ []       ys = true
-disjᵇ (x ∷ xs) ys = not (memᵇ x ys) ∧ disjᵇ xs ys
-
--- the pairs that move
-moved : List ℕ → List ℕ → List (ℕ × ℕ)
-moved ds ss = filterᵇ (λ p → not (proj₁ p ≡ᵇ proj₂ p)) (zip ds ss)
-
--- ★ the moves are a parallel move: the names moved to distinct, none a name moved from
-movOK : List ℕ → List ℕ → Bool
-movOK ds ss = uniqᵇ (map proj₁ (moved ds ss)) ∧ disjᵇ (map proj₁ (moved ds ss)) ss
+-- (the decision, `movOK` over `moved`, `uniqN`, `disjN`, `memN`: `Compile.While`, `Compile.Alloc`, read by the lowering too)
 
 private
   ∧₁ : ∀ a {b} → a ∧ b ≡ true → a ≡ true
@@ -84,7 +69,7 @@ private
   not-t : ∀ b → not b ≡ true → b ≡ false
   not-t false _ = refl
 
-mem-false : ∀ n ns → memᵇ n ns ≡ false → ¬ (n ∈ ns)
+mem-false : ∀ n ns → memN n ns ≡ false → ¬ (n ∈ ns)
 mem-false n (x ∷ xs) q (here refl) = by (n ≡ᵇ n) refl q
   where
     by : ∀ t → (n ≡ᵇ n) ≡ t → t ∨ any (n ≡ᵇ_) xs ≡ false → ⊥
@@ -98,15 +83,15 @@ mem-false n (x ∷ xs) q (there m) = mem-false n xs (or-r (n ≡ᵇ x) q) m
     or-r false q = q
     or-r true  ()
 
-disj-sound : ∀ xs ys → disjᵇ xs ys ≡ true → ∀ {x} → x ∈ xs → ¬ (x ∈ ys)
-disj-sound (x ∷ xs) ys q (here refl) = mem-false x ys (not-t _ (∧₁ (not (memᵇ x ys)) q))
-disj-sound (x ∷ xs) ys q (there m)   = disj-sound xs ys (∧₂ (not (memᵇ x ys)) q) m
+disj-sound : ∀ xs ys → disjN xs ys ≡ true → ∀ {x} → x ∈ xs → ¬ (x ∈ ys)
+disj-sound (x ∷ xs) ys q (here refl) = mem-false x ys (not-t _ (∧₁ (not (memN x ys)) q))
+disj-sound (x ∷ xs) ys q (there m)   = disj-sound xs ys (∧₂ (not (memN x ys)) q) m
 
-uniq-head : ∀ x xs → uniqᵇ (x ∷ xs) ≡ true → ¬ (x ∈ xs)
-uniq-head x xs q = mem-false x xs (not-t _ (∧₁ (not (memᵇ x xs)) q))
+uniq-head : ∀ x xs → uniqN (x ∷ xs) ≡ true → ¬ (x ∈ xs)
+uniq-head x xs q = mem-false x xs (not-t _ (∧₁ (not (memN x xs)) q))
 
-uniq-tail : ∀ x xs → uniqᵇ (x ∷ xs) ≡ true → uniqᵇ xs ≡ true
-uniq-tail x xs q = ∧₂ (not (memᵇ x xs)) q
+uniq-tail : ∀ x xs → uniqN (x ∷ xs) ≡ true → uniqN xs ≡ true
+uniq-tail x xs q = ∧₂ (not (memN x xs)) q
 
 ------------------------------------------------------------------------
 -- 2. ★ The run
@@ -145,7 +130,7 @@ module MV {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
   -- ★ the moved pairs run: each name moved to holds its source's word
   movesRun : ∀ frm bl k st (e : Env) m ps → LocState.halted (Mem.loc m) ≡ false
-           → uniqᵇ (map proj₁ ps) ≡ true → (∀ {d} → d ∈ map proj₁ ps → ∀ {s} → s ∈ map proj₂ ps → d ≢ s)
+           → uniqN (map proj₁ ps) ≡ true → (∀ {d} → d ∈ map proj₁ ps → ∀ {s} → s ∈ map proj₂ ps → d ≢ s)
            → (∀ {s} → s ∈ map proj₂ ps → Σ W λ w → e s ≡ just w)
            → MovOut frm bl k st e m ps
   movesRun frm bl k st e m [] h u dj df = record { e′ = e ; run = refl ; miss = λ _ _ → refl ; hit = λ () ; tr = tr-0 }
@@ -240,10 +225,10 @@ module MV {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     ; tr = MovOut.tr R }
     where
       P = moved ds ss
-      u : uniqᵇ (map proj₁ P) ≡ true
-      u = ∧₁ (uniqᵇ (map proj₁ P)) ok
+      u : uniqN (map proj₁ P) ≡ true
+      u = ∧₁ (uniqN (map proj₁ P)) ok
       dsj : ∀ {d} → d ∈ map proj₁ P → ¬ (d ∈ ss)
-      dsj = disj-sound (map proj₁ P) ss (∧₂ (uniqᵇ (map proj₁ P)) ok)
+      dsj = disj-sound (map proj₁ P) ss (∧₂ (uniqN (map proj₁ P)) ok)
       inP : ∀ {p} → p ∈ P → p ∈ zip ds ss
       inP = filt-sub (λ p → not (proj₁ p ≡ᵇ proj₂ p)) (zip ds ss)
       srcs : ∀ {s} → s ∈ map proj₂ P → s ∈ ss

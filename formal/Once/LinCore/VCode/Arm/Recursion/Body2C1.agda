@@ -44,7 +44,7 @@ open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; Rec
 open import Once.LinCore.VCode.Arm.Recursion.Cells fmt ans bw using (module TC)
 open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (BH; Mts)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms)
-open import Once.LinCore.VCode.Arm.Recursion.Moves fmt ans bw using (movOK)
+open import Once.LinCore.VCode.Compile.While fmt bw using (movOK)
 open import Data.List.Relation.Unary.All using (All)
 open import Relation.Nullary using (¬_)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Answer)

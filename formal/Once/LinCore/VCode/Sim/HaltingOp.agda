@@ -61,6 +61,7 @@ module HO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (P : List (VFun ℕ)) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
+  open Pk U ncty using (plain-uf)
   open At U ncty using (VLow; vlow; module VLow; Next; module Next; nextAt; codeOf)
   open Lowering U ncty using (seqI; opCode)
   open Rel {FS} U wordOf using (W; VW)
@@ -90,12 +91,12 @@ module HO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → (∀ fs → LocState.ev-log (floc fs) ≡ logOf σ → OpHalt s x E fs)
             → (LocState.halted (Mem.loc (VState.vmem (stepsS P 1 σ))) ≡ true) × (ending (Mem.loc (VState.vmem (stepsS P 1 σ))) ≡ ending (Mem.loc (VState.vmem σ))) × (logOf (stepsS P 1 σ) ≡ logOf σ ++ E)
   halt-step {ds′ = ds′} {s = s} {k = k} {r} {es} {os} {x} {E} {n} {σ}
-    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk kg σL fi)
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , (be , (bv , bo))) ; v-kr = kr ; v-run = ru } fit fok C =
     go (cmpOf s) refl
     where
       c   = St.fresh σL
-      Nx  = nextAt F L tt
+      Nx  = nextAt F L (tt , plain-uf refl refl L)
       cK  = codeOf F (Next.L′ Nx)
       e   = VState.env σ
       m   = VState.vmem σ

@@ -121,7 +121,7 @@ module VA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     -- the base relation's own obligations; its step may land ahead
     record BaseSim : Set₁ where
       field
-        start₀     : R₀ (mainᴵ ds f) []ʳ start 1 v₀ 0
+        start₀     : R₀ (mainᴵ ds f) []ʳ start 1 v₀ 1
         start-log₀ : LocState.ev-log (lo v₀) ≡ []
         start-fit₀ : FitS v₀
         prog-fit₀  : All FitF P

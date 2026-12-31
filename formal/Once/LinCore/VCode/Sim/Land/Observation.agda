@@ -96,7 +96,7 @@ module LO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Machine.CellOpen.CO fmt ans bw {FS} U ncty wordOf ldConst fr P using (open-free; Kept; module Kept; off-in)
   open L P using (Land; land)
   open Once.LinCore.VCode.Sim.Land.CellKit.CK fmt ans bw {FS} ds f ldConst fr wordOf P using (OTfn; frm-∘; hd-get; up-fresh; steps-join; rebase; nd-lem)
-  open Once.LinCore.VCode.Trace.CellCall.CT fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-cell; tr-ldN-free; callOK-cell; retF-of; retC-seqI; ≡ᵇ-eq)
+  open Once.LinCore.VCode.Trace.CellCall.CT fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-cellAt; tr-ldN-free; callOK-cell; retF-of; retC-seqI; ≡ᵇ-eq)
 
   -- ★★ step₀'s case: a ν's observation
   land-iobs : ∀ {Δ} {ds′ : Defs Δ} {Es F S S′ U′} {k : Codeᴵ (Es ∣ LF∙ F (Nu F) ∷ S′) U′} {r : Ret U′ T₀} {es : Slots Es} {i}
@@ -105,7 +105,7 @@ module LO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → InvI (es ∥ mnu i p ∷ˢ os) r n h → BaseR (iobs ds′ ⨾ k) r (es ∥ mnu i p ∷ˢ os) n σ k₀
             → Land (StepI.i-iobs {ds = ds′} {k = k} {r = r} {es = es} {i = i} {p = p} {os = os} {n = n}) σ k₀
   land-iobs {Δ} {ds′} {Es} {F} {S} {S′} {U′} {k} {r} {es} {i} {p} {os} {n} {σ@(vstate fb₀ bl₀ cd e (mem s al) sk)} {h} {k₀} oT inv
-    (base record { v-θ = θ ; v-pt = vp-low {Fs} ρ L@(vlow (en ∥ₙ (np ∷ ns₀)) (ei , ec) kk kg σL fi)
+    (base record { v-θ = θ ; v-pt = vp-low {Fs} ρ L@(vlow (en ∥ₙ (np ∷ ns₀)) (ei , ec) kk ok σL fi)
                  ; v-here = (refl , hb , hf , (pe , ((_ , gV , vnu {wp = wp} (mo , refl) cc cf co vp at lb) , pOs))
                                 , (be , (bV , bOs)))
                  ; v-kr = kr ; v-run = ru }
@@ -145,7 +145,7 @@ module LO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       st₁ = susp fb₀ bl₀ e cK rs₀ ∷ sk
       ps = psO ε F S j
       e₀ = set ∅ 0 ptr
-      S1 = cell-call fb₀ bl₀ cK sk e (mem s al) (hd np) 1 np rs₀ ι (tl j) (ptr ∷ []) gT ep hw gV fg ru
+      S1 = trans (cong (λ cd′ → stepS P (vstate fb₀ bl₀ cd′ e (mem s al) sk)) (Next.at Nx)) (cell-call fb₀ bl₀ cK sk e (mem s al) (hd np) 1 np rs₀ ι (tl j) (ptr ∷ []) gT ep hw gV fg ru)
       -- the prologue
       nd : All (λ d → ¬ 0 ≡ d) ps
       nd = nd-lem wP
@@ -172,7 +172,7 @@ module LO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                     (≡ᵇ-eq (length (rsO ε F S j)) (length rs₀) (trans (freshV-len wR (cO ε F S j)) (sym (freshV-len wR c₀)))))
       OKc = callOK-cell e (mem s al) (hd np) 1 np rs₀ ι (tl j) gT wP (ptr ∷ []) ep (s≤s z≤n) (s≤s z≤n)
                         hw (proj₁ (proj₂ lb)) fg gV ar rt
-      TR = tr-cell fb₀ bl₀ cK sk e (mem s al) (hd np) 1 np rs₀ S1′ OKc
+      TR = tr-cellAt fb₀ bl₀ cK sk e (mem s al) (hd np) 1 np rs₀ (Next.at Nx) S1′ OKc
                    (tr-ldN-free 0 hdr ps 0 (hdr + wP) (codeTO ε F S j) _ refl)
       fmT : Frm H (LocState.heapMem (Mem.loc m₂)) al (Mem.alloc m₂) (θ i ∷ [])
       fmT = frm-∘ (frm-call (fr gT) (mem s al) ptr (SV-Code (tl j))) (Kept.k-frm KP)

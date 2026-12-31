@@ -28,6 +28,7 @@ import Once.LinCore.VCode.Image.Ops
 import Once.LinCore.VCode.Image.EveryInstruction
 import Once.LinCore.VCode.Image.ProgramOps
 import Once.LinCore.VCode.Passes.Compiled
+import Once.LinCore.VCode.Passes.SinkFn
 import Once.LinCore.VCode.Shape.NoArm
 import Once.LinCore.VCode.Arm.Recursion.Ops
 import Once.LinCore.Image.Machine
@@ -309,7 +310,8 @@ module _ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
     Once.LinCore.VCode.Arm.Walk.Ops.WO.acc-ops (fs-numerics FS) (fs-ffi FS) bw {FS} V W.ncty W.blocks-in ldConst a p
       (Data.List.Relation.Unary.All.lookup cv p))
 
--- ★★ where no pass acts and every arm key is a rec key, the program is the lowering's, whose ops are the universe's
+-- ★★ where no loop form is taken and every arm key is a rec key, the program is the lowering's, sunk, whose ops are the
+-- universe's
 ops-narrow : ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
                (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One) (k : ℕ) (ro : RegOps)
            → Once.LinCore.VCode.Passes.Compiled.NoPass FS ds f k ro
@@ -319,8 +321,18 @@ ops-narrow : ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
                (Once.LinCore.VCode.Passes.Compiled.Compiled.mainF (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro))
                (Once.LinCore.VCode.Passes.Compiled.Compiled.VP (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro))
 ops-narrow ds f k ro np ra na =
-  Once.LinCore.VCode.Image.ProgramOps.P.ops-at (fs-numerics FS) (fs-ffi FS) bw {FS} ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl (map-ops ds f ra) (acc-ops ds f na)
-    (Once.LinCore.VCode.Passes.Compiled.Compiled.mainF (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro))
-    (Once.LinCore.VCode.Passes.Compiled.Compiled.VP (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro))
-    (Once.LinCore.VCode.Passes.Compiled.compiled-main-eq FS ds f k ro np)
-    (Once.LinCore.VCode.Passes.Compiled.compiled-vp-eq FS ds f k ro np)
+  Relation.Binary.PropositionalEquality.Core.subst₂ (Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics FS) bw {FS} (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
+    (Relation.Binary.PropositionalEquality.Core.sym (Once.LinCore.VCode.Passes.Compiled.compiled-main-eq FS ds f k ro))
+    (Relation.Binary.PropositionalEquality.Core.sym (Once.LinCore.VCode.Passes.Compiled.compiled-vp-eq FS ds f k ro np))
+    (sunk (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
+          (Once.LinCore.VCode.Compile.Lower.ProgramV.vprog (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
+          (Once.LinCore.VCode.Image.ProgramOps.P.ops-at (fs-numerics FS) (fs-ffi FS) bw {FS} ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl (map-ops ds f ra) (acc-ops ds f na)
+             (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
+             (Once.LinCore.VCode.Compile.Lower.ProgramV.vprog (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
+             Relation.Binary.PropositionalEquality.Core.refl Relation.Binary.PropositionalEquality.Core.refl))
+  where
+    -- (B4) a sunk function's instructions are the function's
+    sunk : ∀ mF fs → Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics FS) bw {FS} (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) mF fs
+         → Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics FS) bw {FS} (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f)
+             (Once.LinCore.VCode.Compile.Lower.sinkFn (fs-numerics FS) bw mF) (Data.List.Base.map (Once.LinCore.VCode.Compile.Lower.sinkFn (fs-numerics FS) bw) fs)
+    sunk mF fs (m , a) = Once.LinCore.VCode.Passes.SinkFn.all-sink (fs-numerics FS) bw mF m , Once.LinCore.VCode.Passes.SinkFn.all-sinks (fs-numerics FS) bw fs a

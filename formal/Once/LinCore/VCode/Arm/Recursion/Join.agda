@@ -40,7 +40,7 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun; VCode; VIns; module Machi
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms)
 open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (Mts)
-open import Once.LinCore.VCode.Arm.Recursion.Moves fmt ans bw using (movOK; moved)
+open import Once.LinCore.VCode.Compile.While fmt bw using (movOK; moved)
 import Once.LinCore.VCode.Arm.Recursion.Moves
 import Once.LinCore.VCode.Arm.Recursion.Sunk
 import Once.LinCore.VCode.Arm.Recursion.SunkWords

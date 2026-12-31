@@ -44,6 +44,8 @@ open import Once.LinCore.Image.HoldsImage fmt ans bw using (InvH; InvI; module I
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine)
 open import Once.LinCore.VCode.Sim.TopOperandOwned fmt ans bw using (Inj)
 open import Once.LinCore.VCode.Sim.ShuffleRenaming fmt ans bw using (Plumb)
+open import Once.LinCore.VCode.Compile.While fmt bw using (quietI)
+open import Data.Bool.Base using (true)
 open import Once.LinCore.VCode.Sim.Base.Relation fmt ans bw using (NoAlloc; inj-keep)
 import Data.Nat
 import Once.LinCore.VCode.Sim.Relation
@@ -105,6 +107,30 @@ plumb? (sh-openω _)  = inj₂ λ ()
 plumb? (sh-copen _)  = inj₂ λ ()
 plumb? (sh-copenν _) = inj₂ λ ()
 
+-- ★ (plan 0.159, ana Part B, B3) a quiet shuffle (`While.quietI`: one a while's test may hold) is plumbing
+quiet-plumb : ∀ {sh sh′} {i : Insᴵ sh sh′} {m m′ t} → Shuffle i m m′ t → quietI i ≡ true → Plumb i
+quiet-plumb sh-unpair     _ = tt
+quiet-plumb sh-pair       _ = tt
+quiet-plumb sh-swap       _ = tt
+quiet-plumb sh-unit       _ = tt
+quiet-plumb sh-untag      _ = tt
+quiet-plumb sh-untag₁     _ = tt
+quiet-plumb sh-tag₁       _ = tt
+quiet-plumb sh-elend      _ = tt
+quiet-plumb sh-eunlend    _ = tt
+quiet-plumb sh-elift      _ = tt
+quiet-plumb (sh-efst _)   _ = tt
+quiet-plumb (sh-esnd _)   _ = tt
+quiet-plumb (sh-epair _)  _ = tt
+quiet-plumb (sh-eout _)   ()
+quiet-plumb (sh-eoutq _)  ()
+quiet-plumb (sh-eapp _)   _ = tt
+quiet-plumb sh-epop       _ = tt
+quiet-plumb (sh-eword _)  _ = tt
+quiet-plumb (sh-openω _)  ()
+quiet-plumb (sh-copen _)  ()
+quiet-plumb (sh-copenν _) ()
+
 -- ★ the shuffles that are no plumbing — the reads through the top view's cell — by constructor
 module _ {ℓ : Level} where
   ShMotive : Set (Level.suc ℓ)
@@ -148,9 +174,9 @@ module _ {ℓ : Level} where
 module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
-  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; vp-low)
+  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; vp-low; InT)
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module BaseR; module L)
-  open Once.LinCore.VCode.Sim.Step.Shuffle.SS fmt ans bw {FS} ds f ldConst fr wordOf using (step-shuffle; StraightV)
+  open Once.LinCore.VCode.Sim.Step.Shuffle.SS fmt ans bw {FS} ds f ldConst fr wordOf using (step-shuffle; StraightV; shuffle-InT)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState)
 
   -- the shuffle keeps the placement
@@ -170,7 +196,7 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   -- ★ step₀'s case at a plumbing shuffle: the machine stays
   module LS (Pv : List (VFun ℕ)) where
-    open L Pv using (Land; stayL)
+    open L Pv using (Land; module Land; stayL)
 
     land-shuffle : ∀ {sh sh′ U′} {i : Insᴵ sh sh′} {k : Codeᴵ sh′ U′} {r : Ret U′ T₀} {m m′ n t σ h k₀}
                  → (s : Shuffle i m m′ t) → Plumb i → InvI m r n h → (b : BaseR (i ⨾ k) r m n σ k₀) → StraightV (BaseR.rel b)
@@ -178,3 +204,10 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     land-shuffle {k = k} {r = r} {n = n} s pl inv b sg =
       stayL (StepI.i-shuffle {k = k} {r = r} {n = n} s) (base-shuffle s pl (InvI.i-h inv) b sg)
             (ShFacts.nio (sh-facts s)) (ShFacts.nl (sh-facts s))
+
+    -- ★ (B3) …in a while's test, it lands in the test
+    shuffle-test : ∀ {sh sh′ U′} {i : Insᴵ sh sh′} {k : Codeᴵ sh′ U′} {r : Ret U′ T₀} {m m′ n t σ h k₀}
+                 → (s : Shuffle i m m′ t) → (pl : Plumb i) → (inv : InvI m r n h) → (b : BaseR (i ⨾ k) r m n σ k₀) → (sg : StraightV (BaseR.rel b))
+                 → InT (VRelated.v-pt (BaseR.rel b))
+                 → InT (VRelated.v-pt (BaseR.rel (Land.base′ (land-shuffle {k = k} {r = r} {n = n} s pl inv b sg))))
+    shuffle-test s pl inv (base V hf inj hfr fok) sg t = shuffle-InT s pl V sg t

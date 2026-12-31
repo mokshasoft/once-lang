@@ -20,7 +20,7 @@ open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (tt)
 open import Data.Bool.Base using (true; false)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Once.Arith.SigOp.Compare using (CmpAt)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -52,6 +52,7 @@ import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Machine.FrameCoversCode
 import Once.LinCore.VCode.Machine.OpRun
 import Once.LinCore.VCode.Sim.Step.Op
+import Once.LinCore.VCode.Trace.OpResidue
 import Once.LinCore.VCode.Trace.Residue
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect; EffectShape; Pure; Emits; Halts; Answers)
 open import Once.CCC.Machine.SMCore using (in-memory?; module AbstractExec)
@@ -63,6 +64,7 @@ module HT {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (P : List (VFun ℕ)) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
+  open Pk U ncty using (plain-uf)
   open At U ncty using (VLow; vlow; module VLow; Next; module Next; nextAt; codeOf)
   open Lowering U ncty using (seqI; opCode)
   open Rel {FS} U wordOf using (W; VW)
@@ -72,11 +74,12 @@ module HT {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open FlatState using (floc)
   open Agree {FS} U wordOf using (OpHalt)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (gets-len)
-  open Once.LinCore.VCode.Machine.FrameCoversCode.F fmt bw {FS} ldConst fr using (FitS; module FitS)
+  open Once.LinCore.VCode.Machine.FrameCoversCode.F fmt bw {FS} ldConst fr using (FitS; module FitS; needS; needOpS; needOpS-nw)
   open FitS using (f-code)
   open Once.LinCore.VCode.Machine.OpRun.O fmt ans bw {FS} U wordOf ldConst using (armed; module Armed; vw-flat; fsOf)
   open Once.LinCore.VCode.Sim.Step.Op.SO fmt ans bw {FS} ds f ldConst fr wordOf P using (vv-vw; logOf)
-  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; ResOp; AnsExV; regShape-np; res-at; tr-step; tr-0)
+  open Once.LinCore.VCode.Trace.OpResidue.OR fmt ans bw {FS} U wordOf ldConst fr P using (arg-op; fit-need)
+  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; ResOp; opx; regShape-np; res-at; tr-step; tr-0)
   open AbstractExec {FS} using (exec-sigop-halts; exec-sigop-faults; exec-sigop-halts-of; exec-sigop-faults-of)
 
   private
@@ -124,12 +127,12 @@ module HT {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           → (∀ fs → LocState.ev-log (floc fs) ≡ logOf σ → OpHalt s x E fs)
           → Tr 1 σ
   halt-tr {ds′ = ds′} {s = s} {k = k} {r} {es} {os} {x} {E} {n} {σ}
-    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk kg σL fi)
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , (be , (bv , bo))) ; v-kr = kr ; v-run = ru } fit fok C =
     go (cmpOf s) refl
     where
       c   = St.fresh σL
-      Nx  = nextAt F L tt
+      Nx  = nextAt F L (tt , plain-uf refl refl L)
       cK  = codeOf F (Next.L′ Nx)
       e   = VState.env σ
       m   = VState.vmem σ
@@ -155,6 +158,12 @@ module HT {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           np₀ = np-of (Sig.info (opSig s (cmpOf s))) _ (effect (Sig.info (opSig s (cmpOf s)))) (proj₁ R) (proj₂ (proj₂ R))
           np  : pureS (effect (Sig.info (opSig s mo))) ≡ false
           np  = subst (λ q → pureS (effect (Sig.info (opSig s q))) ≡ false) eq np₀
+          -- (B4) the code's need covers the SigOp's buffer
+          nd : pureW (opSig s mo) ≡ false → needOp (opSig s mo) (length ws) (length rs) ≤ AllocState.frame-slots (Mem.alloc m)
+          nd q = subst₂ (λ a b → needOp (opSig s mo) a (length rs) ≤ b) (sym (gets-len e na (proj₁ (proj₂ pv)))) (sym (proj₁ (proj₂ fok)))
+                   (subst (_≤ VState.frame σ) (needOpS-nw (opSig s mo) (length na) (length rs) q)
+                     (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (needOpS (opSig s mo) (length na) (length rs)) (needS rest))
+                        (subst (λ cd → needS cd ≤ VState.frame σ) cdE (f-code fit))))
           resO : ResOp (opSig s mo) na e m
-          resO {ws′} _ = (λ q → ⊥-elim (t≢f (trans (sym q) (ans-no s mo (proj₁ CA)))))
-                       , (λ q → ⊥-elim (rs-no (opSig s mo) np q))
+          resO = ws , proj₁ (proj₂ pv) , opx (λ q → ⊥-elim (t≢f (trans (sym q) (ans-no s mo (proj₁ CA))))) (λ q → ⊥-elim (rs-no (opSig s mo) np q)) 
+                 (λ q → fit-need (opSig s mo) ws (length rs) (Mem.alloc m) (nd q) (arg-op s mo ws vx))

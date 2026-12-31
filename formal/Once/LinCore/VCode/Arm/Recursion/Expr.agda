@@ -140,7 +140,7 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (LitOK; lit-step; outM; step-run; op-step; cmp-steps; nz-lit)
   open Once.LinCore.VCode.Machine.OpRun.O fmt ans bw {FS} U wordOf ldConst using (op-runW; OpOut; module OpOut; cmp-runW; CmpOut; module CmpOut)
   open Once.LinCore.VCode.Trace.OpResidue.OR fmt ans bw {FS} U wordOf ldConst fr Pv using (op-resW; cmp-resW)
-  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr; tr-0; tr-1; tr-+; steps-+; res-at; tr-step; ResOp; AnsExV; RegInV)
+  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr; tr-0; tr-1; tr-+; steps-+; res-at; tr-step; ResOp; module OpEx)
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (Kept; kept-refl; kept-trans)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-hit; set-miss; sets-miss; gets-cong; gets-len;
     freshV-ge; freshV-end; freshV-below; freshV-len; gets-sets-fresh)
@@ -332,7 +332,7 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
            → OpValN (inMem (SigOpInfo.conB (Sig.info s))) s x (mvF (scod s) y₀) [] fs
         Cn fs _ = subst (λ mo → OpValM s mo x (mvF (scod s) y₀) [] fs) ec (oV {s} {x} eo fs)
         R = op-resW s ws m h vx Cn pw
-        d = proj₂ R pw
+        d = OpEx.x-dec R pw
         vr : ∀ K → vopRun s ws K m ≡ (wAns s ws ∷ [] , m)
         vr K = trans (cong (λ b → if b then wordRun s ws m else opRun s ws K m) pw) (cong (λ b → wAns s ws ∷ [] , (if b then m else faultM m)) d)
         O′ : OpOut s (mvF (scod s) y₀) [] m (wAns s ws ∷ [] , m)
@@ -343,9 +343,7 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                                        in vstate frm bl k (proj₁ q) (proj₂ q) st) g)
                           (cong (λ r → vstate frm bl k (sets e rs (proj₁ r)) (proj₂ r) st) (vr (length rs))))
         resO : Once.LinCore.VCode.Trace.Residue.VR.ResOp fmt {FS} ldConst fr Pv s as e m
-        resO {ws′} g′ = subst (λ z → Once.LinCore.VCode.Trace.Residue.VR.AnsExV fmt {FS} ldConst fr Pv s z m
-                                       × (pureW s ≡ true → Once.LinCore.VCode.Trace.Residue.VR.RegInV fmt {FS} ldConst fr Pv s z))
-                                  (Data.Maybe.Properties.just-injective (trans (sym g) g′)) R
+        resO = ws , g , R
 
     -- ★ two stretches, one after the other
     pairX : ∀ {frm bl k st e₀ m c A B} {va : MV A} {vb : MV B} {isa rsa ca isb rsb cb}
@@ -387,10 +385,10 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         s′ = opSig s (just o)
         C : ∀ fs → LocState.ev-log (FlatState.floc fs) ≡ LocState.ev-log (Mem.loc m) → OpValM s (just o) x (mvF (scod s) y₀) [] fs
         C fs _ = subst (λ mo → OpValM s mo x (mvF (scod s) y₀) [] fs) ec (oV {s} {x} eo fs)
-        R = cmp-resW s o ws m h vx C
-        Q = cmp-runW s o ws m h vx C pw (proj₂ R pw)
+        R = cmp-resW s o ws m h vx C pw
+        Q = cmp-runW s o ws m h vx C pw (OpEx.x-dec R pw)
         vr : vopRun s′ ws 1 m ≡ (wAns s′ ws ∷ [] , m)
-        vr = trans (cong (λ b → if b then wordRun s′ ws m else opRun s′ ws 1 m) pw) (cong (λ b → wAns s′ ws ∷ [] , (if b then m else faultM m)) (proj₂ R pw))
+        vr = trans (cong (λ b → if b then wordRun s′ ws m else opRun s′ ws 1 m) pw) (cong (λ b → wAns s′ ws ∷ [] , (if b then m else faultM m)) (OpEx.x-dec R pw))
         q  = vopRun s′ ws 1 m
         m₁ = proj₂ q
         w₁ = SV-Lit {FS} fits-int (CmpOut.c-k Q)
@@ -406,7 +404,7 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                    (sym (cong proj₂ vr)) (kept-reg m (writeReg (writeReg (LocState.regs (Mem.loc m)) Output w₁) Output wn) h)
         σx = vstate frm bl (vop s′ as (c ∷ []) ⨾ vnz (suc c) c ⨾ k) e m st
         resO : ResOp s′ as e m
-        resO {ws′} g′ = subst (λ z → AnsExV s′ z m × (pureW s′ ≡ true → RegInV s′ z)) (Data.Maybe.Properties.just-injective (trans (sym g) g′)) R
+        resO = ws , g , R
         cd₁ : VState.code (stepS Pv σx) ≡ vnz (suc c) c ⨾ k
         cd₁ = cong VState.code (op-step frm bl (vnz (suc c) c ⨾ k) st s′ as (c ∷ []) e m g h)
         T2 : Tr 2 σx

@@ -81,7 +81,9 @@ module SH {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open In U using (inCc; inFc; inO)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
+  open Pk U ncty using (plain-uf)
   open At U ncty using (VLow; vlow; module VLow; Next; module Next; nextAt; codeOf)
+  open Md U ncty using (Mode)
   open Lowering U ncty using (seqI)
   open Rel {FS} U wordOf using (W; At; cellPtr)
   open VRelW {FS} U wordOf using (Rd; VV; vfn; vv-len; place; LiveB)
@@ -129,7 +131,7 @@ module SH {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- ★ what the header's run leaves: the machine, the held values' words under the grown placement, the cell
   record HdrOut (σ : VState) (cK : VCode ℕ) (θ : Id → ℕ) (j : Id) (h : Id → ℕ) (c K : ℕ) (ps : List (ℕ × LabelId))
                 {Es S} (en : All (λ _ → Nm) Es) (ns₀ : All (λ _ → Nm) S) (es : Slots Es) (os : Stk S)
-                {A} (a : MV A) (wa : List W) (Fρ : Σ St Root) {U′} (κ : Kont U′) (r : Ret U′ T₀) : Set where
+                {A} (a : MV A) (wa : List W) (Fρ : Σ St Root) {U′} (κ : Mode U′) (r : Ret U′ T₀) : Set where
     field
       N    : ℕ
       m′   : Mem
@@ -151,7 +153,7 @@ module SH {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   -- ★★ the core: the header run, the placement grown at the fresh id
   hdr-core : ∀ {σ : VState} {θ : Id → ℕ} {j : Id} {h} (cK : VCode ℕ) c K ps {Es S} (en : All (λ _ → Nm) Es) (ns₀ : All (λ _ → Nm) S)
-               (es : Slots Es) (os : Stk S) {A} (a : MV A) na wa {Fρ U′} {κ : Kont U′} (r : Ret U′ T₀) {n}
+               (es : Slots Es) (os : Stk S) {A} (a : MV A) na wa {Fρ U′} {κ : Mode U′} (r : Ret U′ T₀) {n}
            → VState.code σ ≡ seqI (valloc c K ∷ vst c 0 c ∷ codeSt c 1 ps ++ stN c (suc (length ps)) na) cK
            → EnvN (rdOf θ σ) (VState.env σ) en es → BelowA c en
            → gets (VState.env σ) na ≡ just wa → VV (rdOf θ σ) a wa → Below c na
@@ -259,12 +261,12 @@ module SH {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            → (V : VRelated (prim ds′ (llam b γ) ⨾ k) r (es ∥ x ∷ˢ os) n σ) → InvH (es ∥ (x ∷ˢ os)) r n h → FrameOK σ
            → BuiltT k r (es ∥ mfn (szc X , n) (c1 ds′ b γ) x ∷ˢ os) (suc n) σ (VRelated.v-θ V) (szc X , n) h
   step-lam {X = X} {k = k} {r} {es} {os} {x} {n} {σ} {h}
-    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) ((kb , xX) , ec) kk kg σL fi)
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) ((kb , xX) , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , (be , (bv , bo))) ; v-kr = kr ; v-run = ru } inv fok =
     HdrOut.N O , _ , HdrOut.EQ O , (rel′ , refl) , HdrOut.fh O , HdrOut.lg O , HdrOut.fo O , HdrOut.tr O
     where
       c   = St.fresh σL
-      Nx  = nextAt F L tt
+      Nx  = nextAt F L (tt , plain-uf refl refl L)
       L′  = Next.L′ Nx
       cK  = codeOf F L′
       pz  = hdrPs c (idx kb) (idx (inCc xX)) (idx (inFc xX)) (idx kb)

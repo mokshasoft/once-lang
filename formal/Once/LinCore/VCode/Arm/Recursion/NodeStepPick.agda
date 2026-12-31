@@ -42,7 +42,7 @@ open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (kidsOf; layerOf)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; lay-null)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (pick)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; vfun; ret; module Machine; module Step)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; vfun; vfun′; ret; module Machine; module Step)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; f-id; f-one; f-b; f-pair; RecInv; rinv; layered; nodeIn; w-bt)
 open import Once.LinCore.VCode.Machine.LoadCell fmt ans bw using (module L)
 open import Once.LinCore.VCode.Arm.Recursion.Expr fmt ans bw using (module EX)
@@ -298,11 +298,11 @@ module NSP {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
 
         -- ★★ the node step at `g′`
         node-step-at : FactsP
-                     → findFn Pv (e-fn g) ≡ just (vfun (e-fn g) (VFun.frame g′) (VFun.params g′) (VFun.entry g′) (VFun.blocks g′) (VFun.retw g′))
+                     → findFn Pv (e-fn g) ≡ just (vfun′ (e-fn g) (VFun.frame g′) (VFun.params g′) (VFun.entry g′) (VFun.blocks g′) (VFun.retw g′) (VFun.arms g′))
                      → ∀ ι p → Worded p → (Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code.NRG.KidsIH fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes pick lok (λ {s} {x} {y₀} → oV {s} {x} {y₀})) fG p → ∀ t → (Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code.NRG.GAtS fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes pick lok (λ {s} {x} {y₀} → oV {s} {x} {y₀})) t ι p
         node-step-at Fa fF′ =
           node-step J0 J1 iA rA iB rB fB E0 E1 (FactsP.Gt Fa) (gatesP Fa) (FactsP.rnA Fa) (FactsP.rnB Fa) (FactsP.erA Fa) (FactsP.erB Fa)
-            (subst (λ h → findFn Pv (e-fn g) ≡ just (vfun (e-fn g) (VFun.frame h) (VFun.params h) (VFun.entry h) (VFun.blocks h) (VFun.retw h)))
+            (subst (λ h → findFn Pv (e-fn g) ≡ just (vfun′ (e-fn g) (VFun.frame h) (VFun.params h) (VFun.entry h) (VFun.blocks h) (VFun.retw h) (VFun.arms h)))
                    (trans ((Once.LinCore.VCode.Arm.Recursion.NodeCode.NCG.Two.eF) T2) (cong ((Once.LinCore.VCode.Arm.Recursion.NodeCode.NCG.fun fmt bw U ncty own x wC 1 i l g nils nodes pick) J0) JT)) fF′)
 
     -- (the lowering's node function at the layer's two children, as `N2` reads it)
@@ -318,11 +318,11 @@ module NSP {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     -- typed on the code and its code facts hold (`factsP?`); else nothing (what the caller owes)
     pickStep : ∀ cs → c ≡ cs → nodes ≡ Once.LinCore.VCode.Arm.Recursion.Form.FM.nodesOf fmt bw U ncty pick cs → nils ≡ z ∷ []
              → ∀ {g′} → (Once.LinCore.VCode.Arm.Recursion.NodeCode.NCG.TRF.nodeFun fmt bw U ncty own x wC 1 i l g nils nodes pick) ≡ just g′
-             → Maybe (findFn Pv (e-fn g) ≡ just (vfun (e-fn g) (VFun.frame g′) (VFun.params g′) (VFun.entry g′) (VFun.blocks g′) (VFun.retw g′)) → NodeSteps)
+             → Maybe (findFn Pv (e-fn g) ≡ just (vfun′ (e-fn g) (VFun.frame g′) (VFun.params g′) (VFun.entry g′) (VFun.blocks g′) (VFun.retw g′) (VFun.arms g′)) → NodeSteps)
     pickStep (sv-cond ct na nb) eC eNo eZ {g′} eg2 = byA (proj₂ (layIn G 0) Data.Nat.≟ wC)
       where
         R : Set
-        R = findFn Pv (e-fn g) ≡ just (vfun (e-fn g) (VFun.frame g′) (VFun.params g′) (VFun.entry g′) (VFun.blocks g′) (VFun.retw g′)) → NodeSteps
+        R = findFn Pv (e-fn g) ≡ just (vfun′ (e-fn g) (VFun.frame g′) (VFun.params g′) (VFun.entry g′) (VFun.blocks g′) (VFun.retw g′) (VFun.arms g′)) → NodeSteps
         byA : Relation.Nullary.Dec (proj₂ (layIn G 0) ≡ wC) → Maybe R
         byA (Relation.Nullary.no _) = nothing
         byA (Relation.Nullary.yes aEq) = byI (infer τN na) refl (infer τN nb) refl

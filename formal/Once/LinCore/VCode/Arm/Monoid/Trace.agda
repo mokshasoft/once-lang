@@ -25,7 +25,6 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe using (Maybe; just)
 import Data.Maybe.Properties
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
-open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Unit.Base using (tt)
 open import Data.Empty using (⊥-elim)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
@@ -66,9 +65,9 @@ module T {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-miss; set-hit)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (ldM; ld-step)
   open Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns)
-  open RegAns ldConst using (RegEx; RegX; rAns; module RegEx)
+  open RegAns ldConst using (RegX; regx; rAns)
   open Once.LinCore.VCode.Emit.Stop fmt {FS} using (ldOut; heapOf)
-  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; VResR; ResOp; RegInV; AnsExV; LoadOK; tr-0; tr-step; tr-1; tr-+; tr-straight)
+  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; VResR; ResOp; RegInV; opx; LoadOK; tr-0; tr-step; tr-1; tr-+; tr-straight)
   open Lowering U ncty using (consHead; genRound)
   open L {FS} U ncty wordOf ldConst fr P
   open B {FS} U ncty wordOf ldConst fr P
@@ -100,16 +99,10 @@ module T {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
     f≢t : false ≡ true → Data.Empty.⊥
     f≢t ()
 
-  -- the add: its answer not in memory, its operands decode (the add's `RegEx`)
+  -- the add: its answer not in memory, its operands decode (the add's `RegX`)
   op-res : ∀ s as (e : Env) m {ws} → in-memory? (Sig.sB s) ≡ false → gets e as ≡ just ws → RegX s ws m
-         → ∀ {ws′} → gets e as ≡ just ws′ → AnsExV s ws′ m × (pureW s ≡ true → RegInV s ws′)
-  op-res s as e m {ws} nim g X {ws′} g′ =
-    (λ t → ⊥-elim (f≢t (trans (sym nim) t)))
-    , λ _ → subst (RegInV s) (Data.Maybe.Properties.just-injective (trans (sym g) g′)) (dec X)
-    where
-      dec : RegX s ws m → RegInV s ws
-      dec (inj₁ (_ , d)) = d
-      dec (inj₂ X′)      = RegEx.r-dec X′
+         → ResOp s as e m
+  op-res s as e m {ws} nim g (regx pw d) = ws , g , opx (λ t → ⊥-elim (f≢t (trans (sym nim) t))) (λ _ → d) (λ q → ⊥-elim (f≢t (trans (sym q) pw)))
 
   ----------------------------------------------------------------------
   -- ★ THE CONS BLOCK'S ROUND AND THE LOOP
@@ -137,7 +130,7 @@ module T {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
              → Tr roundN (vstate frm bl consBody e m st)
     round-tr frm bl st e m {i} {h} {a} ia ih gi ea ecl hh hm al =
       tr-then (genSteps g) (vstate frm bl consBody e m st) (vstate frm bl c₁ e₁ m₁ st) (GenMade.runs M) (gen-tr g wE kW s (argsOf hFirst h₁ a₁) (r₁ ∷ []) c₂ frm bl st e m {i} {h} gi ecl hh hm)
-        (tr-at (vstate frm bl c₁ e₁ m₁ st) (vstate frm bl c₂ e₂ m₂ st) (op-step frm bl c₂ st s (argsOf hFirst h₁ a₁) r₁ ws e₁ m₁ gs h₁m X) (λ _ {_} g′ → op-res s (argsOf hFirst h₁ a₁) e₁ m₁ nim gs X g′)
+        (tr-at (vstate frm bl c₁ e₁ m₁ st) (vstate frm bl c₂ e₂ m₂ st) (op-step frm bl c₂ st s (argsOf hFirst h₁ a₁) r₁ ws e₁ m₁ gs h₁m X) (λ _ → op-res s (argsOf hFirst h₁ a₁) e₁ m₁ nim gs X)
           (tr-straight (vmov p₁ cl₁ ∷ vld n₁ cl₁ cellLink ∷ []) brtC (vstate frm bl c₂ e₂ m₂ st) refl (tt , tt , tt)))
       where
         M  = gen-make g wE kW c₁ frm bl st e m {i} {h} gi ecl hh hm

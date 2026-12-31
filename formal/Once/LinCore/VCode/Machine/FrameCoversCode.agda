@@ -24,7 +24,7 @@ open import Data.Maybe.Base using (Maybe; just; nothing; maybe′)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Unit.Base using (⊤; tt)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; sym; cong)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; cong)
 open import Relation.Nullary.Decidable using (does)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.LinCore.Core.FlatTypes using (Base; Lit)
@@ -139,35 +139,47 @@ module F {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       pick true  = fg
       pick false = find-fit gs fa x
 
+  -- an instruction's need: a SigOp's buffer, or its tail's alone (one enumeration)
+  data NeedV : VIns ℕ → Set where
+    n-op : ∀ {s as rs} → NeedV (vop s as rs)
+    n-no : ∀ {i} → (∀ c → needS (i ⨾ c) ≡ needS c) → NeedV i
+
+  needV : ∀ i → NeedV i
+  needV (vop s as rs) = n-op
+  needV (vmov _ _) = n-no (λ _ → refl)
+  needV (vld _ _ _) = n-no (λ _ → refl)
+  needV (vst _ _ _) = n-no (λ _ → refl)
+  needV (vaddr _ _ _) = n-no (λ _ → refl)
+  needV (valloc _ _) = n-no (λ _ → refl)
+  needV (vfree _ _) = n-no (λ _ → refl)
+  needV (vfreec _ _ _) = n-no (λ _ → refl)
+  needV (vlit _ _) = n-no (λ _ → refl)
+  needV (vtag _ _) = n-no (λ _ → refl)
+  needV (vcode _ _) = n-no (λ _ → refl)
+  needV (vpush _) = n-no (λ _ → refl)
+  needV (vpop _) = n-no (λ _ → refl)
+  needV (vpushz _ _) = n-no (λ _ → refl)
+  needV (vtake _ _) = n-no (λ _ → refl)
+  needV (vgive _ _) = n-no (λ _ → refl)
+  needV (vbump _ _) = n-no (λ _ → refl)
+  needV (vbumpt _ _) = n-no (λ _ → refl)
+  needV vfits = n-no (λ _ → refl)
+  needV (vroom _) = n-no (λ _ → refl)
+  needV (vkeep _) = n-no (λ _ → refl)
+  needV (vcallt _ _ _) = n-no (λ _ → refl)
+  needV (vnz _ _) = n-no (λ _ → refl)
+  needV (vz _ _) = n-no (λ _ → refl)
+  needV (vcall _ _ _) = n-no (λ _ → refl)
+  needV (vcallc _ _ _ _) = n-no (λ _ → refl)
+
   private
     -- the code after an instruction needs no more
     need-tail : ∀ i c → needS c ≤ needS (i ⨾ c)
-    need-tail (vmov _ _) c       = Data.Nat.Properties.≤-refl
-    need-tail (vld _ _ _) c      = Data.Nat.Properties.≤-refl
-    need-tail (vst _ _ _) c      = Data.Nat.Properties.≤-refl
-    need-tail (vaddr _ _ _) c    = Data.Nat.Properties.≤-refl
-    need-tail (valloc _ _) c     = Data.Nat.Properties.≤-refl
-    need-tail (vfree _ _) c      = Data.Nat.Properties.≤-refl
-    need-tail (vfreec _ _ _) c   = Data.Nat.Properties.≤-refl
-    need-tail (vlit _ _) c       = Data.Nat.Properties.≤-refl
-    need-tail (vtag _ _) c       = Data.Nat.Properties.≤-refl
-    need-tail (vcode _ _) c      = Data.Nat.Properties.≤-refl
-    need-tail (vop s as rs) c    = Data.Nat.Properties.m≤n⊔m _ (needS c)
-    need-tail (vpush _) c = Data.Nat.Properties.≤-refl
-    need-tail (vpop _) c = Data.Nat.Properties.≤-refl
-    need-tail (vpushz _ _) c = Data.Nat.Properties.≤-refl
-    need-tail (vtake _ _) c = Data.Nat.Properties.≤-refl
-    need-tail (vgive _ _) c = Data.Nat.Properties.≤-refl
-    need-tail (vbump _ _) c = Data.Nat.Properties.≤-refl
-    need-tail (vbumpt _ _) c = Data.Nat.Properties.≤-refl
-    need-tail vfits c = Data.Nat.Properties.≤-refl
-    need-tail (vroom _) c = Data.Nat.Properties.≤-refl
-    need-tail (vkeep _) c = Data.Nat.Properties.≤-refl
-    need-tail (vcallt _ _ _) c = Data.Nat.Properties.≤-refl
-    need-tail (vnz _ _) c        = Data.Nat.Properties.≤-refl
-    need-tail (vz _ _) c         = Data.Nat.Properties.≤-refl
-    need-tail (vcall _ _ _) c    = Data.Nat.Properties.≤-refl
-    need-tail (vcallc _ _ _ _) c = Data.Nat.Properties.≤-refl
+    need-tail i c = go (needV i)
+      where
+        go : ∀ {i} → NeedV i → needS c ≤ needS (i ⨾ c)
+        go (n-op {s} {as} {rs}) = Data.Nat.Properties.m≤n⊔m (needOpS s (length as) (length rs)) (needS c)
+        go (n-no q)             = Data.Nat.Properties.≤-reflexive (sym (q c))
 
     BlkLe : List (VBlock ℕ) → Maybe (VBlock ℕ) → Set
     BlkLe bl nothing  = ⊤

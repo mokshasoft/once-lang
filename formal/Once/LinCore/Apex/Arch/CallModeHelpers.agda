@@ -50,6 +50,7 @@ import Once.Adequacy.ArchCorrectness.OutlineEmitted
 import Once.CCC.Codegen.AllocOutline
 import Once.CCC.Codegen.AllocOutlineSizes
 import Once.CCC.Codegen.AllocExpandClasses
+import Once.CCC.Codegen.AllocClassFacts
 import Once.CCC.Codegen.AllocExpandEmitted
 import Once.CCC.Codegen.AllocExpand
 import Once.SigOp.Info
@@ -75,10 +76,10 @@ module NewImageCH (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.U
   module ByAlloc (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) where
     private
       module XS = Once.Adequacy.ArchCorrectness.ExpandSim o A
-      module PL = Once.CCC.Codegen.AllocExpandClasses.Choice a image
+      module PL = Once.CCC.Codegen.AllocClassFacts.Choice a image
     module CL = Once.CCC.Codegen.AllocExpandClasses
     private
-      module CLF = Once.CCC.Codegen.AllocExpandClasses.Fetch {FS}
+      module CLF = Once.CCC.Codegen.AllocClassFacts.Fetch {FS}
       module CD = Once.CCC.Codegen.AllocExpandEmitted.Code {FS} PL.C PL.small PL.in-range PL.fits
       module EM = Once.CCC.Codegen.AllocExpandEmitted {FS}
 
@@ -102,7 +103,7 @@ module NewImageCH (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.U
     imageᵒ : AbstractTrace
     imageᵒ = Once.CCC.Codegen.AllocExpand.outline ksᶜ image
 
-    module PLC = Once.CCC.Codegen.AllocExpandClasses.Choice a imageᵒ
+    module PLC = Once.CCC.Codegen.AllocClassFacts.Choice a imageᵒ
     module CDC = Once.CCC.Codegen.AllocExpandEmitted.Code {FS} PLC.C PLC.small PLC.in-range PLC.fits
 
     imageᶜ : AbstractTrace

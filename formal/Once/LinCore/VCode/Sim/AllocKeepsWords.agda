@@ -132,7 +132,7 @@ module K {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramW ds f (univ ds f) refl using (U)
   open F {FS} U wordOf
   open Rel {FS} U wordOf using (W)
-  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (KR; kr-main; kr-loop; kr-call; T₀)
+  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (KR; kr-main; kr-loop; kr-while; kr-call; T₀)
   open Once.LinCore.VCode.Sim.Names.V fmt ans bw {FS} U wordOf ldConst using (ValN; EnvN; StkN; CfgN)
   open Once.LinCore.VCode.Sim.FreeKeepsWords.N fmt ans bw {FS} U wordOf ldConst using (AllE; AllS)
   open Once.LinCore.VCode.Sim.FreeKeepsReturnStack.K fmt ans bw {FS} ds f ldConst fr wordOf using (AllR)
@@ -154,7 +154,8 @@ module K {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
     kr-grow : ∀ {F U′ κ} {r : Ret U′ T₀} {st} → AllR (Agree θ θ′) r → KR (θ , H , al) F κ r st → KR (θ′ , H , al′) F κ r st
     kr-grow _ kr-main = kr-main
-    kr-grow o (kr-loop ρ L sz kr) = kr-loop ρ L sz (kr-grow o kr)
+    kr-grow o (kr-loop ρ L pl sz kr) = kr-loop ρ L pl sz (kr-grow o kr)
+    kr-grow o (kr-while ρ L wl sz w kr) = kr-while ρ L wl sz w (kr-grow o kr)
     kr-grow {r = frm k es os r} (ae , as , ar) (kr-call ρ L e₁ e₂ e₃ pe po c rf be bs bl kr) =
       kr-call ρ L e₁ e₂ e₃ (envN-grow _ es ae pe) (stkN-grow _ os as po) c rf be bs bl (kr-grow ar kr)
 

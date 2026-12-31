@@ -79,9 +79,10 @@ module _ {FS : FrameSemantics} where
            → Σ ℕ λ N → Σ FlatState λ fs′ → FlatSteps image N start-fs fs′
                × LocState.halted (floc fs′) ≡ true × LocState.ev-log (floc fs′) ≡ evsOf t × EndLeft image start-fs fin fs′
       -- ★ a run cut anywhere: its events, and for every `suc rate` loop entries a control step at least (the passes over
-      -- VCode join blocks: a loop's round may take no jump where the source's takes some, but never without bound)
+      -- VCode join blocks: a loop's round may take no jump where the source's takes some, but never without bound), less
+      -- one round's (plan 0.159 B3: a while's round pays at its test's `brt`, after the round has started)
       rate : ℕ
       from-startC : ∀ {sh U′ t L′} {c′ : Codeᴵ sh U′} {r′ : Ret U′ (One ∷ [] ∣ One ∷ [])} {m′ n′}
                   → (run : StepsI (mainᴵ ds f) []ʳ start 1 t c′ r′ m′ n′) → WTr W σ₀ t L′
                   → Σ ℕ λ N → Σ FlatState λ fs′ → Σ (FlatSteps image (suc N) start-fs fs′) λ fl
-                    → (LocState.ev-log (floc fs′) ≡ evsOf t) × (loops run ≤ suc rate * chain-ctrls fl)
+                    → (LocState.ev-log (floc fs′) ≡ evsOf t) × (loops run ≤ suc rate * suc (chain-ctrls fl))

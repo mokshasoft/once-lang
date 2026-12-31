@@ -120,9 +120,9 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            → InvI (e′ ∥ b ∷ˢ []ˢ) (frm {t = t} {Es = Es} k es os r) n h → BaseR end (frm {t = t} {Es = Es} k es os r) (e′ ∥ b ∷ˢ []ˢ) n σ k₀
            → Land (StepI.i-ret {k = k} {r = r} {es = es} {os = os} {e′ = e′} {b = b} {n = n}) σ k₀
   land-ret {t} {Es} {B} {S} {U′} {k} {r} {es} {os} {e′} {b} {n} {vstate frm₀ bl₀ cd e m sk} {k₀ = k₀} inv
-    (base record { v-θ = θ ; v-pt = vp-low ρ₁ (vlow (en₁ ∥ₙ (a₁ ∷ [])) ev₁ k₁ kg₁ σ₁ fi₁)
+    (base record { v-θ = θ ; v-pt = vp-low ρ₁ (vlow (en₁ ∥ₙ (a₁ ∷ [])) ev₁ k₁ ok₁ σ₁ fi₁)
                  ; v-here = (refl , hb , hf , (pe₁ , ((ws , gw , vv) , tt)) , _)
-                 ; v-kr = kr-call {fb = fb} {bl = bl} {e = ec} {st = st} ρ L@(vlow (en ∥ₙ (.(proj₁ (freshV (wsz B) c)) ∷ on)) ev kk kg σL fi)
+                 ; v-kr = kr-call {fb = fb} {bl = bl} {e = ec} {st = st} ρ L@(vlow (en ∥ₙ (.(proj₁ (freshV (wsz B) c)) ∷ on)) ev kk ok σL fi)
                                   fb≡ bl≡ (rsm-at refl) pe po c refl be bs blw kr
                  ; v-run = ru }
           _ inj (hfk , hfr) (nx , fsl , so)) =
@@ -167,9 +167,9 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- ★ (plan 0.159 tree T4) a null-tested call's cell side: the return, then the jump to the join, whose block holds
   -- the caller's next point over its top names (`Rsm.rsm-jmp`)
   land-ret {t} {Es} {B} {S} {U′} {k} {r} {es} {os} {e′} {b} {n} {vstate frm₀ bl₀ cd e m sk} {k₀ = k₀} inv
-    (base record { v-θ = θ ; v-pt = vp-low ρ₁ (vlow (en₁ ∥ₙ (a₁ ∷ [])) ev₁ k₁ kg₁ σ₁ fi₁)
+    (base record { v-θ = θ ; v-pt = vp-low ρ₁ (vlow (en₁ ∥ₙ (a₁ ∷ [])) ev₁ k₁ ok₁ σ₁ fi₁)
                  ; v-here = (refl , hb , hf , (pe₁ , ((ws , gw , vv) , tt)) , _)
-                 ; v-kr = kr-call {fb = fb} {bl = bl} {e = ec} {st = st} ρ L@(vlow (en ∥ₙ (.(proj₁ (freshV (wsz B) c′)) ∷ on)) ev kk kg σL fi)
+                 ; v-kr = kr-call {fb = fb} {bl = bl} {e = ec} {st = st} ρ L@(vlow (en ∥ₙ (.(proj₁ (freshV (wsz B) c′)) ∷ on)) ev kk ok σL fi)
                                   fb≡ bl≡ (rsm-jmp J c′ bJ refl be′ bs′) pe po c refl be bs blw kr
                  ; v-run = ru }
           _ inj (hfk , hfr) (nx , fsl , so)) =

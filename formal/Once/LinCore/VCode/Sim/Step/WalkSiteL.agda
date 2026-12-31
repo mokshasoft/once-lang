@@ -83,7 +83,7 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Lowering U ncty using (accFn₀)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
-    using (VRelated; module VRelated; T₀; FrameKeep; fkG; FrameOK; Ctr; vp-low; vp-disp; vp-halt)
+    using (VRelated; module VRelated; T₀; FrameKeep; fkG; FrameOK; Ctr; vp-low; vp-disp; vp-halt; InK)
   open Once.LinCore.VCode.Lowering.PointLowering.At fmt bw U ncty using (module VLow)
   open Rel {FS} U wordOf using (W)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; module Mem; set; gets)
@@ -202,7 +202,7 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   fresh-rel : ∀ {sh U′} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {es os n h σ} (V : VRelated c r (es ∥ os) n σ)
             → InvH (es ∥ os) r n h → Fresh (VRelated.v-θ V) (nxt (VState.vmem σ)) h
   fresh-rel record { v-pt = vp-low ρ L ; v-here = (_ , _ , _ , cfg , _) ; v-kr = kr } inv = fresh-held {nm = VLow.nm L} cfg kr inv
-  fresh-rel record { v-pt = vp-disp ρ L nT ; v-here = (_ , _ , _ , cfg , _) ; v-kr = kr } inv = fresh-held {nm = nT} cfg kr inv
+  fresh-rel record { v-pt = vp-disp ρ L _ nT ; v-here = (_ , _ , _ , cfg , _) ; v-kr = kr } inv = fresh-held {nm = nT} cfg kr inv
   fresh-rel record { v-pt = vp-halt ; v-here = () }
 
   -- ★★ THE CALL'S END, owned or lent: from the walk's end to the site's next point, related at θ′
@@ -327,14 +327,14 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 → WalkFnRunG ds′ wG idsG pa alg orun (nameA (idx p)))
              → is-just (accFn₀ (kfold {at = pa} ds′ G alg)) ≡ true
              → (V : VRelated (compᴵ ds′ (site pa owns alg) c) r (es ∥ mpair v a ∷ˢ os) n σ)
-             → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh → FrameOK σ
+             → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh → FrameOK σ → InK (VRelated.v-pt V)
              → WalkCall V c r es os (WalkOut.w (orun (see es) v a n))
-  walk-callG wG idsG {c = k} {r = r} {es = es} {v = v} {a = a} {os = os} {n = n} {σ = σ} {hh = hh} cellsG idsG-cnt orun fn ej V inv inj fok n″ inv″ =
+  walk-callG wG idsG {c = k} {r = r} {es = es} {v = v} {a = a} {os = os} {n = n} {σ = σ} {hh = hh} cellsG idsG-cnt orun fn ej V inv inj fok kin n″ inv″ =
     case CR of λ where
       (N , m′ , wR , RUN , LE , T) → list-call V AS inv inj (WalkOut.w (orun (see es) v a n)) n″ inv″ N m′ wR RUN LE T
     where
       θ = VRelated.v-θ V
-      AS = at-site sw-mu ej V
+      AS = at-site sw-mu ej V kin
       open AtSite AS renaming (c to cc)
       wsE = proj₁ argE
       SPL = vv-split (proj₂ (proj₂ argV))
@@ -369,9 +369,9 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 → WalkFnRunL ds′ pa alg orun (nameA (idx p)))
              → is-just (accFn₀ (kfold {at = pa} ds′ (LIST b₁) alg)) ≡ true
              → (V : VRelated (compᴵ ds′ (site pa owns alg) c) r (es ∥ mpair v a ∷ˢ os) n σ)
-             → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh → FrameOK σ
+             → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh → FrameOK σ → InK (VRelated.v-pt V)
              → WalkCall V c r es os (WalkOut.w (orun (see es) v a n))
-  walk-callL {b₁ = b₁} orun fn ej V inv inj fok = walk-callG (wL b₁) ids cells-of ids-cnt orun fn ej V inv inj fok
+  walk-callL {b₁ = b₁} orun fn ej V inv inj fok kin = walk-callG (wL b₁) ids cells-of ids-cnt orun fn ej V inv inj fok kin
 
   -- ★★ THE LENT LIST SITE'S CALL (the frame's counter in order: what an allocation takes)
   walk-callBL : ∀ {Γ′} {ds′ : Defs Γ′} {G : LF} {b₂ E Es S U′ g} {pa : SrcPath} {p : lentOn ≡ true}
@@ -384,14 +384,14 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  → WalkFnRunBL ds′ pa p alg orun (nameA (idx q)))
               → is-just (accFn₀ (kbfold {at = pa} ds′ G p alg)) ≡ true
               → (V : VRelated (compᴵ ds′ (site pa (borrows p) alg) c) r (es ∥ mpair v a ∷ˢ os) n σ)
-              → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh → FrameOK σ
+              → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh → FrameOK σ → InK (VRelated.v-pt V)
               → WalkCall V c r es os (WalkOut.w (orun (see es) v a n))
-  walk-callBL {c = k} {r = r} {es = es} {v = mone} {a = a} {os = os} {n = n} {σ = σ} {hh = hh} orun fn ej V inv inj fok n″ inv″ =
+  walk-callBL {c = k} {r = r} {es = es} {v = mone} {a = a} {os = os} {n = n} {σ = σ} {hh = hh} orun fn ej V inv inj fok kin n″ inv″ =
     case CR of λ where
       (N , m′ , wR , RUN , LE , T) → list-call V AS inv inj (WalkOut.w (orun (see es) mone a n)) n″ inv″ N m′ wR RUN LE T
     where
       θ = VRelated.v-θ V
-      AS = at-site sw-mu ej V
+      AS = at-site sw-mu ej V kin
       open AtSite AS renaming (c to cc)
       SPV = vv-split (proj₂ (proj₂ argV))
       AW = one-word (vv-len (proj₂ (proj₂ (proj₂ (proj₂ SPV)))))

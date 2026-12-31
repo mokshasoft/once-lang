@@ -16,7 +16,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _≤_; _+_; _*_)
+open import Data.Nat using (ℕ; zero; suc; _≤_; _+_; _*_; s≤s⁻¹)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Base using (List; []; _∷_; _++_; map)
 open import Data.Maybe using (Maybe; just; nothing)
@@ -37,7 +37,7 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 import Once.IR.Semantics.Trace as TM
 open import Once.IR.Semantics.Out using (end-of-left; _▹_)
-open import Data.Nat.Properties using (+-comm; +-identityʳ; ≤-trans; m≤m+n; m≤n*m; *-cancelˡ-≤)
+open import Data.Nat.Properties using (+-comm; +-identityʳ; ≤-trans; m≤m+n; m≤n*m; *-cancelˡ-≤; n≤1+n)
 open import Data.List.Properties using (++-identityʳ)
 open import Once.Spec.Trace using (End; returned)
 import Once.Spec.Trace
@@ -196,12 +196,13 @@ module Gen {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One) (Lw : Lowered {Mach} ds f
       subst (chain-ctrls fl ≤_) (trans (sym (flat-ctrls-steps fl 0)) (cong (λ z → flat-ctrls z image start-fs) (+-identityʳ N)))
             (m≤m+n (chain-ctrls fl) 0)
 
-  -- (the budget the machine is to run for, at the lowering's rate)
+  -- (the budget the machine is to run for, at the lowering's rate, one round more: plan 0.159 B3, a while's round pays
+  -- at its test's `brt`, after it has started)
   scaled : ℕ → ℕ
-  scaled k = suc rate * k
+  scaled k = suc rate * suc k
 
   flat-top : ∀ k → Σ ℕ λ j → k ≤ j × Σ ℕ (Shows j k)
-  flat-top k = scaled k , m≤n*m k (suc rate) , by (Ran.run (R K)) refl (spends-plain (Ran.run (R K)) (Ran.spends (R K)) (o-uncut K)) (λ {mt} st e → BudgetSound.W.wtr-ios ι (Ran.trace (R K)) mt (sym e) (Ran.world (R K))) eE eO
+  flat-top k = scaled k , ≤-trans (n≤1+n k) (m≤n*m (suc k) (suc rate)) , by (Ran.run (R K)) refl (spends-plain (Ran.run (R K)) (Ran.spends (R K)) (o-uncut K)) (λ {mt} st e → BudgetSound.W.wtr-ios ι (Ran.trace (R K)) mt (sym e) (Ran.world (R K))) eE eO
                     (λ ex → subst (K ≤_) (trans (cong (rounds (Ran.run (R K)) +_) (cut-zero (Ran.run (R K)) (Ran.spends (R K)) (o-uncut K) ex)) (+-identityʳ _))
                                   (spent-rounds (Ran.run (R K)) (Ran.spends (R K))))
     where
@@ -234,7 +235,7 @@ module Gen {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One) (Lw : Lowered {Mach} ds f
         let (mt , sh , U′ , c′ , r′ , m′ , n′ , st , eio , rl) = image-cut run pl
             (N , fs′ , fl , lg , cc)                         = from-startC st (ag st eio)
         in N , trans (cut-events fl) (cong₂ _,_ (trans lg (trans (cong (map ioEvent) eio) ee)) eo) ,
-           λ _ → ≤-trans (*-cancelˡ-≤ (suc rate) (≤-trans (kr tt) (≤-trans rl cc))) (cut-ctrls fl)
+           λ _ → ≤-trans (s≤s⁻¹ (*-cancelˡ-≤ (suc rate) (≤-trans (kr tt) (≤-trans rl cc)))) (cut-ctrls fl)
 
   -- ★★ THE MACHINE NEVER FAULTS (master's `start-sound`): a running state the start reaches has not
   -- (`chain-left`); a halted one is where the world's run at a budget past it ends, unfaulted — were that
@@ -309,7 +310,7 @@ module Gen {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One) (Lw : Lowered {Mach} ds f
         wb {stop Once.LinCore.Events.Semantics.exhausted} run pl ag kr = case image-cut run pl of λ where
           (mt , sh , U′ , c′ , r′ , m′ , n′ , st , eio , rl) →
             case from-startC st (ag st eio) of λ where
-              (N , fs′ , fl , lg , cc) → inj₂ (suc N , fs′ , fl , *-cancelˡ-≤ (suc rate) (≤-trans (kr tt) (≤-trans rl cc)))
+              (N , fs′ , fl , lg , cc) → inj₂ (suc N , fs′ , fl , s≤s⁻¹ (*-cancelˡ-≤ (suc rate) (≤-trans (kr tt) (≤-trans rl cc))))
 
   o-sound : Sound image start-fs
   o-sound {n} {fs′} P = by-halt (LocState.halted (floc fs′)) refl

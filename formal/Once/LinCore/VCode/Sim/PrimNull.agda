@@ -15,7 +15,7 @@
 open import Data.Nat.Base using (ℕ)
 open import Data.List.Base using (List; _∷_)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Empty using (⊥-elim)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.Spec.Numerics using (TargetNum)
@@ -42,7 +42,8 @@ open import Once.LinCore.VCode.Compile.Lower fmt bw using (MuLay; muLay; lay-cel
 open import Once.LinCore.VCode.Lowering.PointLowering fmt bw using (module At)
 open import Once.LinCore.VCode.Sim.PrimDone fmt bw using (PrimDone; cell-in; cell-out; d-inl; d-inr; d-const; d-lam; d-lamω; d-lamωᶜ; d-unf; d-op; d-bsw)
 open import Once.LinCore.Core.BoolSwap fmt using (SwapV; sw; nsw; swapV; isSwap; is-inr; is-inl)
-open import Data.Bool.Base using (T)
+open import Data.Bool.Base using (T; true)
+open import Once.LinCore.VCode.Compile.While fmt bw using (quietP)
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Base.Relation
 import Once.LinCore.VCode.Sim.Base.Prim
@@ -54,6 +55,11 @@ import Once.LinCore.VCode.Sim.Step.NodeOutNullNil
 data NullPrim {Γ} : ∀ {A B} → LTm Γ A B → Set where
   n-in  : ∀ {F₁} → muLay F₁ ≡ lay-null → NullPrim {Γ} (lIn {F = F₁} {One})
   n-out : ∀ {F₁} → muLay F₁ ≡ lay-null → NullPrim {Γ} (lOutμ {F = F₁} {One})
+
+-- (plan 0.159, ana Part B, B3) no null layout's prim is quiet: none in a while's test
+null-quiet : ∀ {Γ A B} {g : LTm Γ A B} → NullPrim g → quietP g ≡ true → ⊥
+null-quiet (n-in _) ()
+null-quiet (n-out _) ()
 
 module PN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -127,7 +133,7 @@ module PN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             (V : VRelated (prim ds′ g ⨾ k) r m n σ)
           → ptRen (VRelated.v-pt V) ≡ code
           → PrimIn ds′ g × Σ Nm λ ns → renP g ns ≡ code
-  pointOf record { v-pt = vp-low ρ (vlow nm (ei , ec) kk kg σL fi) } q = ei , topO nm , q
+  pointOf record { v-pt = vp-low ρ (vlow nm (ei , ec) kk ok σL fi) } q = ei , topO nm , q
 
   -- ★★ o-prim-code: a prim lowered to code, its step not done (`¬ PrimDone`), lands
   land-null : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
@@ -137,6 +143,12 @@ module PN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
   land-null (n-in q) R inv b  = land-in-null q R inv b
   land-null (n-out q) R inv b = land-outμ-null q R inv b
+
+  -- (B3) a quiet prim lowered to code is one VPrimDone lands
+  code-quiet : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀} {m n σ}
+               (V : VRelated (prim ds′ g ⨾ k) r m n σ) → ptRen (VRelated.v-pt V) ≡ code → ¬ PrimDone g → quietP g ≡ true → ⊥
+  code-quiet {g = g} V pc nd =
+    null-quiet (refute g nd (proj₁ (pointOf V pc)) (proj₁ (proj₂ (pointOf V pc))) (proj₂ (proj₂ (pointOf V pc))))
 
   prim-code-null : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
                      {es : Slots Es} {v : MV A} {w : MV B} {os : Stk S} {n n′ t}

@@ -48,6 +48,7 @@ import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Compile.ImageAndFile
 import Once.Adequacy.ArchCorrectness.ExpandSim
 import Once.CCC.Codegen.AllocExpandClasses
+import Once.CCC.Codegen.AllocClassFacts
 import Once.CCC.Codegen.AllocExpandEmitted
 import Once.CCC.Codegen.AllocExpand
 import Once.SigOp.Info
@@ -79,9 +80,9 @@ module NewImageX (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
   module _ (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) where
     private
       module XS = Once.Adequacy.ArchCorrectness.ExpandSim o A
-      module PL = Once.CCC.Codegen.AllocExpandClasses.Choice a image
+      module PL = Once.CCC.Codegen.AllocClassFacts.Choice a image
       module CL = Once.CCC.Codegen.AllocExpandClasses
-      module CLF = Once.CCC.Codegen.AllocExpandClasses.Fetch {FS}
+      module CLF = Once.CCC.Codegen.AllocClassFacts.Fetch {FS}
       module CD = Once.CCC.Codegen.AllocExpandEmitted.Code {FS} PL.C PL.small PL.in-range PL.fits
       module EM = Once.CCC.Codegen.AllocExpandEmitted {FS}
 

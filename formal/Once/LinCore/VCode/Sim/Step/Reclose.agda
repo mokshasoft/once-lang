@@ -46,7 +46,8 @@ open import Once.LinCore.Core.Values fmt bw using (MV; hdr; Id; serial)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VCode; module Machine; module Step)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (Nm; module Lowering; _∥ₙ_; Kont; St)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (Nm; module Lowering; _∥ₙ_; St)
+open import Once.LinCore.VCode.Lowering.PointLowering fmt bw using (module Md)
 open import Once.LinCore.VCode.Sim.Step.NodeIn fmt ans bw using (ext; ext-yes; ext-no; size-miss; size-self)
 import Once.LinCore.VCode.Machine.RecloseRun
 import Once.LinCore.VCode.Machine.CopyCellWords
@@ -68,6 +69,7 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (KR; Root; rdOf; FrameOK; Ctr; SavedOK; T₀)
   open Lowering U ncty using (seqI; recloseIs)
+  open Md U ncty using (Mode)
   open Rel {FS} U wordOf using (W; At; cellPtr)
   open VRelW {FS} U wordOf using (Rd; θR; hpR; alR; VV; place; LiveB)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; sets; set; Mem; module Mem)
@@ -107,7 +109,7 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- ★ what the reclose's run leaves: the machine, the held values' words under the grown placement, the cell
   record RcOut (σ : VState) (cK : VCode ℕ) (θ : Id → ℕ) (j : Id) (h : Id → ℕ) (c′ K : ℕ) (ts : List ℕ) (ws : List W)
                {Es S} (en : All (λ _ → Nm) Es) (ns₀ : All (λ _ → Nm) S) (es : Slots Es) (os : Stk S)
-               {A} (a : MV A) (wa : List W) (Fρ : Σ St Root) {U′} (κ : Kont U′) (r : Ret U′ T₀) : Set where
+               {A} (a : MV A) (wa : List W) (Fρ : Σ St Root) {U′} (κ : Mode U′) (r : Ret U′ T₀) : Set where
     field
       N    : ℕ
       m′   : Mem
@@ -130,7 +132,7 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- ★★ the core: the reclose's run, the placement grown at the fresh id
   rc-core : ∀ {σ : VState} {θ : Id → ℕ} {j : Id} {h} (cK : VCode ℕ) c x c′ t₁ t₂ t₃ t₄ w w₁ w₂ w₃ w₄
               {Es S} (en : All (λ _ → Nm) Es) (ns₀ : All (λ _ → Nm) S)
-              (es : Slots Es) (os : Stk S) {A} (a : MV A) na wa {Fρ U′} {κ : Kont U′} (r : Ret U′ T₀) {n}
+              (es : Slots Es) (os : Stk S) {A} (a : MV A) na wa {Fρ U′} {κ : Mode U′} (r : Ret U′ T₀) {n}
           → VState.code σ ≡ seqI (recloseIs c w na (c′ ∷ N4 t₁ t₂ t₃ t₄)) cK
           → EnvN (rdOf θ σ) (VState.env σ) en es → BelowA c′ en
           → gets (VState.env σ) na ≡ just wa → VV (rdOf θ σ) a wa → Below c′ na
@@ -222,7 +224,7 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   -- ★ the new cell on top, by its kind's word facts (a closure's `vfn`, a ν's `vnu`), over any reading
   rc-top : ∀ {σ cK θ j h c′ K ts ws Es S} {en : All (λ _ → Nm) Es} {ns₀ : All (λ _ → Nm) S} {es : Slots Es} {os : Stk S}
-             {A} {a : MV A} {wa Fρ U′} {κ : Kont U′} {r : Ret U′ T₀} {Y} {y : MV Y}
+             {A} {a : MV A} {wa Fρ U′} {κ : Mode U′} {r : Ret U′ T₀} {Y} {y : MV Y}
          → (R : RcOut σ cK θ j h c′ K ts ws en ns₀ es os a wa Fρ κ r)
          → (∀ {rd : Rd} → VV rd a wa → At (hpR rd) (place (θR rd) j) 0 (cellPtr (place (θR rd) j) ∷ ws Data.List.++ wa)
               → LiveB (alR rd) (θR rd j) K → VV rd y (cellPtr (place (θR rd) j) ∷ []))

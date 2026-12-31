@@ -26,7 +26,6 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
-open import Data.Sum.Base using (inj₁)
 open import Data.Unit.Base using (tt)
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst)
@@ -138,19 +137,19 @@ module Rx {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (argsOf)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; kind; k-reg)
   open Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns)
-  open RegAns ldConst using (RegX)
+  open RegAns ldConst using (RegX; regx)
 
   IntW : StoredValue FS → Set
   IntW = Once.LinCore.VCode.Arm.Monoid.Op.IntW fmt {FS} ldConst
 
   private
-    -- the add, by its two forms, either operand order: a word SigOp, its argument decoding (route 1: at any frame)
+    -- the add, either operand order: a word SigOp, its argument decoding (route 1: at any frame)
     rx-add : ∀ {A B} n (e : SigOpSem A B) bA cB → IsAdd e → ∀ (hf : Bool) x y (m : Mem)
            → RegX (sig (mk-info' n e bA cB)) (argsOf hf (SV-Lit fits-int x) (SV-Lit fits-int y)) m
-    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) ST.b-Int add-01 true  x y m = inj₁ (refl , refl)
-    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) ST.b-Int add-01 false x y m = inj₁ (refl , refl)
-    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) ST.b-Int add-10 true  x y m = inj₁ (refl , refl)
-    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) ST.b-Int add-10 false x y m = inj₁ (refl , refl)
+    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) ST.b-Int add-01 true  x y m = regx refl refl
+    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) ST.b-Int add-01 false x y m = regx refl refl
+    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) ST.b-Int add-10 true  x y m = regx refl refl
+    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) ST.b-Int add-10 false x y m = regx refl refl
 
   -- ★ `MonoidArch.rx`: the arch's add is a word SigOp (D816), so at any frame
   rxW : ∀ e (s : Sig) (hf : Bool) (fsF : ℕ) (h a : StoredValue FS) (m : Mem) → isOp e s ≡ true → IntW h → IntW a

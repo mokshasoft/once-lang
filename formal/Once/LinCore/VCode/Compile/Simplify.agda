@@ -29,7 +29,7 @@ open import Data.Maybe using (Maybe; just; nothing; maybe′)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Once.LinCore.VCode.Syntax fmt
 open import Once.LinCore.VCode.Compile.Alloc fmt using (useI; defI; memN; eqL)
-import Once.LinCore.VCode.Compile.Sink
+import Once.LinCore.VCode.Compile.WordSig
 open import Once.SigOp.Info using (effect)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Data.Nat using (_*_; _⊔_)
@@ -163,7 +163,7 @@ pureT (vlit d v)    = true
 pureT (vtag d t)    = true
 pureT (vnz d s)     = true
 pureT (vz d s)      = true
-pureT (vop s as rs) = Once.LinCore.VCode.Compile.Sink.pureE fmt (effect (Sig.info s))
+pureT (vop s as rs) = Once.LinCore.VCode.Compile.WordSig.pureB fmt (effect (Sig.info s))
 {-# CATCHALL #-}
 pureT i             = false
 

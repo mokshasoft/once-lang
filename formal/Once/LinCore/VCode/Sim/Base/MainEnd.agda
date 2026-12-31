@@ -85,7 +85,7 @@ module EB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               × LocState.ev-log (lo (stepsS Pv N σ)) ≡ LocState.ev-log (lo σ)
               × LocState.halted (lo σ) ≡ false
               × Tr N σ
-  end-out {σ = σ} (base record { v-pt = vp-low ρ (vlow nm ev k kg σL fi) ; v-here = (hc , _) ; v-kr = kr-main ; v-run = ru } _ _ _ _) =
+  end-out {σ = σ} (base record { v-pt = vp-low ρ (vlow nm ev k ok σL fi) ; v-here = (hc , _) ; v-kr = kr-main ; v-run = ru } _ _ _ _) =
     let E = leave-step σ hc ru
     in 1 , cong (λ τ → LocState.halted (lo τ)) E , cong (λ τ → ending (lo τ)) E , cong (λ τ → LocState.ev-log (lo τ)) E , ru
        -- (D744) `leave` owes no residue
@@ -107,8 +107,9 @@ module EB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     no-le : 1 ≤ 0 → ⊥
     no-le ()
 
-  start-base : ∀ (m₀ : Mem) → LocState.halted (Mem.loc m₀) ≡ false
-             → FrameOK (vstart m₀) → BaseR (mainᴵ ds f) []ʳ start 1 (vstart m₀) 0
+  -- (any credit: the base relation does not read it; the framework starts at one round's, plan 0.159 B3)
+  start-base : ∀ {k} (m₀ : Mem) → LocState.halted (Mem.loc m₀) ≡ false
+             → FrameOK (vstart m₀) → BaseR (mainᴵ ds f) []ʳ start 1 (vstart m₀) k
   start-base m₀ h fs₀ =
     base record { v-θ = λ _ → 0 ; v-pt = vp-low r-main mainL
                 ; v-here = refl , refl , refl , ((([] , refl , vone) , tt) , (([] , refl , vone) , tt)) , (([] , tt) , ([] , tt))

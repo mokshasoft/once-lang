@@ -76,40 +76,40 @@ module S (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   shuffle-names : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} {m m′ t} {rd : Rd} {e : Env}
                 → Shuffle i m m′ t → (L : VLow (i ⨾ c)) (sg : StraightL L) → Plumb i
                 → CfgN rd e (VLow.nm L) m → CfgN rd e (VLow.nm (Next.L′ (nextAt L sg))) m′
-  shuffle-names sh-unpair (vlow (v ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl (pe , pa , po) =
+  shuffle-names sh-unpair (vlow (v ∥ₙ (a ∷ o)) (_ , _) k ok σ fi) sg pl (pe , pa , po) =
     pe , valN-fst a pa , valN-snd a pa , po
-  shuffle-names sh-pair (vlow (v ∥ₙ (a ∷ b ∷ o)) (_ , _) k kg σ fi) sg pl (pe , pa , pb , po) =
+  shuffle-names sh-pair (vlow (v ∥ₙ (a ∷ b ∷ o)) (_ , _) k ok σ fi) sg pl (pe , pa , pb , po) =
     pe , valN-pair a b pa pb , po
-  shuffle-names sh-swap (vlow (v ∥ₙ (a ∷ b ∷ o)) (_ , _) k kg σ fi) sg pl (pe , pa , pb , po) =
+  shuffle-names sh-swap (vlow (v ∥ₙ (a ∷ b ∷ o)) (_ , _) k ok σ fi) sg pl (pe , pa , pb , po) =
     pe , pb , pa , po
-  shuffle-names sh-unit (vlow (v ∥ₙ o) (_ , _) k kg σ fi) sg pl (pe , po) =
+  shuffle-names sh-unit (vlow (v ∥ₙ o) (_ , _) k ok σ fi) sg pl (pe , po) =
     pe , ([] , refl , vone) , po
-  shuffle-names sh-untag (vlow (v ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl (pe , pa , po) =
+  shuffle-names sh-untag (vlow (v ∥ₙ (a ∷ o)) (_ , _) k ok σ fi) sg pl (pe , pa , po) =
     pe , valN-untag a pa , po
-  shuffle-names sh-untag₁ (vlow (v ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl (pe , pa , po) =
+  shuffle-names sh-untag₁ (vlow (v ∥ₙ (a ∷ o)) (_ , _) k ok σ fi) sg pl (pe , pa , po) =
     pe , valN-ct⁻ a pa , po
-  shuffle-names sh-tag₁ (vlow (v ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl (pe , pa , po) =
+  shuffle-names sh-tag₁ (vlow (v ∥ₙ (a ∷ o)) (_ , _) k ok σ fi) sg pl (pe , pa , po) =
     pe , valN-ct⁺ a pa , po
-  shuffle-names (sh-elend {es = es}) (vlow ((n ∷ v) ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl (pe , pa , po) =
+  shuffle-names (sh-elend {es = es}) (vlow ((n ∷ v) ∥ₙ (a ∷ o)) (_ , _) k ok σ fi) sg pl (pe , pa , po) =
     (valN-pair n _ (envN-see n v es pe) (valN-fst a pa) , pe) , valN-snd a pa , po
-  shuffle-names (sh-eunlend {E = E}) (vlow ((n ∷ v) ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl ((pn , pv) , pa , po) =
+  shuffle-names (sh-eunlend {E = E}) (vlow ((n ∷ v) ∥ₙ (a ∷ o)) (_ , _) k ok σ fi) sg pl ((pn , pv) , pa , po) =
     pv , valN-pair (drop (wsz E) n) a (valN-snd n pn) pa , po
-  shuffle-names sh-elift (vlow (v ∥ₙ o) (_ , _) k kg σ fi) sg pl (pe , po) =
+  shuffle-names sh-elift (vlow (v ∥ₙ o) (_ , _) k ok σ fi) sg pl (pe , po) =
     (([] , refl , vone) , pe) , po
-  shuffle-names (sh-efst {es = es} eq) (vlow ((n ∷ v) ∥ₙ o) (_ , _) k kg σ fi) sg pl (pe , po) =
+  shuffle-names (sh-efst {es = es} eq) (vlow ((n ∷ v) ∥ₙ o) (_ , _) k ok σ fi) sg pl (pe , po) =
     (valN-fst n (subst (ValN _ _ n) eq (envN-see n v es pe)) , pe) , po
-  shuffle-names (sh-esnd {es = es} eq) (vlow ((n ∷ v) ∥ₙ o) (_ , _) k kg σ fi) sg pl (pe , po) =
+  shuffle-names (sh-esnd {es = es} eq) (vlow ((n ∷ v) ∥ₙ o) (_ , _) k ok σ fi) sg pl (pe , po) =
     (valN-snd n (subst (ValN _ _ n) eq (envN-see n v es pe)) , pe) , po
-  shuffle-names (sh-epair {q = q} {es = es} eq) (vlow ((n ∷ v) ∥ₙ o) (_ , _) k kg σ fi) sg pl (pe , po) =
+  shuffle-names (sh-epair {q = q} {es = es} eq) (vlow ((n ∷ v) ∥ₙ o) (_ , _) k ok σ fi) sg pl (pe , po) =
     (valN-pair n _ (envN-see n v es pe)
        (valN-snd (Data.List.Relation.Unary.All.lookup v q)
          (subst (ValN _ _ (Data.List.Relation.Unary.All.lookup v q)) eq (envN-seeAt v q (tailˢ es) (envN-tail n v es pe))))
      , pe) , po
-  shuffle-names (sh-eapp {es = es} eq) (vlow ((n ∷ v) ∥ₙ o) (_ , _) k kg σ fi) sg pl (pe , po) =
+  shuffle-names (sh-eapp {es = es} eq) (vlow ((n ∷ v) ∥ₙ o) (_ , _) k ok σ fi) sg pl (pe , po) =
     (valN-ct⁻ n (subst (ValN _ _ n) eq (envN-see n v es pe)) , pe) , po
-  shuffle-names sh-epop (vlow ((n ∷ v) ∥ₙ o) (_ , _) k kg σ fi) sg pl ((_ , pe) , po) =
+  shuffle-names sh-epop (vlow ((n ∷ v) ∥ₙ o) (_ , _) k ok σ fi) sg pl ((_ , pe) , po) =
     pe , po
-  shuffle-names (sh-eword {es = es} eq) (vlow ((n ∷ v) ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl (pe , pa , po) =
+  shuffle-names (sh-eword {es = es} eq) (vlow ((n ∷ v) ∥ₙ (a ∷ o)) (_ , _) k ok σ fi) sg pl (pe , pa , po) =
     pe , subst (ValN _ _ n) eq (envN-see n v es pe) , po
   shuffle-names (sh-eout _) L sg ()
   shuffle-names (sh-eoutq _) L sg ()
@@ -127,28 +127,28 @@ module S (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
                 → Shuffle i m m′ t → (L : VLow (i ⨾ c)) (sg : StraightL L) → Plumb i
                 → BelowN (St.fresh (VLow.σ L)) (VLow.nm L)
                 → BelowN (St.fresh (VLow.σ (Next.L′ (nextAt L sg)))) (VLow.nm (Next.L′ (nextAt L sg)))
-  shuffle-below (sh-unpair {A = A}) (vlow (v ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl (be , ba , bo) =
+  shuffle-below (sh-unpair {A = A}) (vlow (v ∥ₙ (a ∷ o)) (_ , _) k ok σ fi) sg pl (be , ba , bo) =
     be , take⁺ (wsz A) ba , drop⁺ (wsz A) ba , bo
-  shuffle-below sh-pair (vlow (v ∥ₙ (a ∷ b ∷ o)) (_ , _) k kg σ fi) sg pl (be , ba , bb , bo) = be , ++⁺ ba bb , bo
-  shuffle-below sh-swap (vlow (v ∥ₙ (a ∷ b ∷ o)) (_ , _) k kg σ fi) sg pl (be , ba , bb , bo) = be , bb , ba , bo
-  shuffle-below sh-unit (vlow (v ∥ₙ o) (_ , _) k kg σ fi) sg pl (be , bo) = be , [] , bo
-  shuffle-below sh-untag (vlow (v ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl b = b
-  shuffle-below sh-untag₁ (vlow (v ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl b = b
-  shuffle-below sh-tag₁ (vlow (v ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl b = b
-  shuffle-below (sh-elend {X = X}) (vlow ((n ∷ v) ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl ((bn , bv) , ba , bo) =
+  shuffle-below sh-pair (vlow (v ∥ₙ (a ∷ b ∷ o)) (_ , _) k ok σ fi) sg pl (be , ba , bb , bo) = be , ++⁺ ba bb , bo
+  shuffle-below sh-swap (vlow (v ∥ₙ (a ∷ b ∷ o)) (_ , _) k ok σ fi) sg pl (be , ba , bb , bo) = be , bb , ba , bo
+  shuffle-below sh-unit (vlow (v ∥ₙ o) (_ , _) k ok σ fi) sg pl (be , bo) = be , [] , bo
+  shuffle-below sh-untag (vlow (v ∥ₙ (a ∷ o)) (_ , _) k ok σ fi) sg pl b = b
+  shuffle-below sh-untag₁ (vlow (v ∥ₙ (a ∷ o)) (_ , _) k ok σ fi) sg pl b = b
+  shuffle-below sh-tag₁ (vlow (v ∥ₙ (a ∷ o)) (_ , _) k ok σ fi) sg pl b = b
+  shuffle-below (sh-elend {X = X}) (vlow ((n ∷ v) ∥ₙ (a ∷ o)) (_ , _) k ok σ fi) sg pl ((bn , bv) , ba , bo) =
     (++⁺ bn (take⁺ (wsz X) ba) , bn , bv) , drop⁺ (wsz X) ba , bo
-  shuffle-below (sh-eunlend {E = E}) (vlow ((n ∷ v) ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl ((bn , bv) , ba , bo) =
+  shuffle-below (sh-eunlend {E = E}) (vlow ((n ∷ v) ∥ₙ (a ∷ o)) (_ , _) k ok σ fi) sg pl ((bn , bv) , ba , bo) =
     bv , ++⁺ (drop⁺ (wsz E) bn) ba , bo
-  shuffle-below sh-elift (vlow (v ∥ₙ o) (_ , _) k kg σ fi) sg pl (be , bo) = ([] , be) , bo
-  shuffle-below (sh-efst {E₁ = E₁} _) (vlow ((n ∷ v) ∥ₙ o) (_ , _) k kg σ fi) sg pl ((bn , bv) , bo) =
+  shuffle-below sh-elift (vlow (v ∥ₙ o) (_ , _) k ok σ fi) sg pl (be , bo) = ([] , be) , bo
+  shuffle-below (sh-efst {E₁ = E₁} _) (vlow ((n ∷ v) ∥ₙ o) (_ , _) k ok σ fi) sg pl ((bn , bv) , bo) =
     (take⁺ (wsz E₁) bn , bn , bv) , bo
-  shuffle-below (sh-esnd {E₁ = E₁} _) (vlow ((n ∷ v) ∥ₙ o) (_ , _) k kg σ fi) sg pl ((bn , bv) , bo) =
+  shuffle-below (sh-esnd {E₁ = E₁} _) (vlow ((n ∷ v) ∥ₙ o) (_ , _) k ok σ fi) sg pl ((bn , bv) , bo) =
     (drop⁺ (wsz E₁) bn , bn , bv) , bo
-  shuffle-below (sh-epair {Y = Y} {q = q} _) (vlow ((n ∷ v) ∥ₙ o) (_ , _) k kg σ fi) sg pl ((bn , bv) , bo) =
+  shuffle-below (sh-epair {Y = Y} {q = q} _) (vlow ((n ∷ v) ∥ₙ o) (_ , _) k ok σ fi) sg pl ((bn , bv) , bo) =
     (++⁺ bn (drop⁺ (wsz Y) (belowA-lookup v q bv)) , bn , bv) , bo
-  shuffle-below (sh-eapp _) (vlow ((n ∷ v) ∥ₙ o) (_ , _) k kg σ fi) sg pl ((bn , bv) , bo) = (bn , bn , bv) , bo
-  shuffle-below sh-epop (vlow ((n ∷ v) ∥ₙ o) (_ , _) k kg σ fi) sg pl ((_ , bv) , bo) = bv , bo
-  shuffle-below (sh-eword _) (vlow ((n ∷ v) ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl ((bn , bv) , ba , bo) = (bn , bv) , bn , bo
+  shuffle-below (sh-eapp _) (vlow ((n ∷ v) ∥ₙ o) (_ , _) k ok σ fi) sg pl ((bn , bv) , bo) = (bn , bn , bv) , bo
+  shuffle-below sh-epop (vlow ((n ∷ v) ∥ₙ o) (_ , _) k ok σ fi) sg pl ((_ , bv) , bo) = bv , bo
+  shuffle-below (sh-eword _) (vlow ((n ∷ v) ∥ₙ (a ∷ o)) (_ , _) k ok σ fi) sg pl ((bn , bv) , ba , bo) = (bn , bv) , bn , bo
   shuffle-below (sh-eout _) L sg ()
   shuffle-below (sh-eoutq _) L sg ()
   shuffle-below (sh-openω _) L sg ()
@@ -158,22 +158,22 @@ module S (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   -- ★ a plumbing shuffle emits nothing
   shuffle-ins : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} {m m′ t}
               → Shuffle i m m′ t → (L : VLow (i ⨾ c)) (sg : StraightL L) → Plumb i → Next.ins (nextAt L sg) ≡ []
-  shuffle-ins sh-unpair      (vlow (v ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl = refl
-  shuffle-ins sh-pair        (vlow (v ∥ₙ (a ∷ b ∷ o)) (_ , _) k kg σ fi) sg pl = refl
-  shuffle-ins sh-swap        (vlow (v ∥ₙ (a ∷ b ∷ o)) (_ , _) k kg σ fi) sg pl = refl
-  shuffle-ins sh-unit        (vlow nm (_ , _) k kg σ fi) sg pl = refl
-  shuffle-ins sh-untag       (vlow nm (_ , _) k kg σ fi) sg pl = refl
-  shuffle-ins sh-untag₁      (vlow nm (_ , _) k kg σ fi) sg pl = refl
-  shuffle-ins sh-tag₁        (vlow nm (_ , _) k kg σ fi) sg pl = refl
-  shuffle-ins sh-elend       (vlow nm (_ , _) k kg σ fi) sg pl = refl
-  shuffle-ins sh-eunlend     (vlow nm (_ , _) k kg σ fi) sg pl = refl
-  shuffle-ins sh-elift       (vlow nm (_ , _) k kg σ fi) sg pl = refl
-  shuffle-ins (sh-efst _)    (vlow nm (_ , _) k kg σ fi) sg pl = refl
-  shuffle-ins (sh-esnd _)    (vlow nm (_ , _) k kg σ fi) sg pl = refl
-  shuffle-ins (sh-epair _)   (vlow nm (_ , _) k kg σ fi) sg pl = refl
-  shuffle-ins (sh-eapp _)    (vlow nm (_ , _) k kg σ fi) sg pl = refl
-  shuffle-ins sh-epop        (vlow nm (_ , _) k kg σ fi) sg pl = refl
-  shuffle-ins (sh-eword _)   (vlow nm (_ , _) k kg σ fi) sg pl = refl
+  shuffle-ins sh-unpair      (vlow (v ∥ₙ (a ∷ o)) (_ , _) k ok σ fi) sg pl = refl
+  shuffle-ins sh-pair        (vlow (v ∥ₙ (a ∷ b ∷ o)) (_ , _) k ok σ fi) sg pl = refl
+  shuffle-ins sh-swap        (vlow (v ∥ₙ (a ∷ b ∷ o)) (_ , _) k ok σ fi) sg pl = refl
+  shuffle-ins sh-unit        (vlow nm (_ , _) k ok σ fi) sg pl = refl
+  shuffle-ins sh-untag       (vlow nm (_ , _) k ok σ fi) sg pl = refl
+  shuffle-ins sh-untag₁      (vlow nm (_ , _) k ok σ fi) sg pl = refl
+  shuffle-ins sh-tag₁        (vlow nm (_ , _) k ok σ fi) sg pl = refl
+  shuffle-ins sh-elend       (vlow nm (_ , _) k ok σ fi) sg pl = refl
+  shuffle-ins sh-eunlend     (vlow nm (_ , _) k ok σ fi) sg pl = refl
+  shuffle-ins sh-elift       (vlow nm (_ , _) k ok σ fi) sg pl = refl
+  shuffle-ins (sh-efst _)    (vlow nm (_ , _) k ok σ fi) sg pl = refl
+  shuffle-ins (sh-esnd _)    (vlow nm (_ , _) k ok σ fi) sg pl = refl
+  shuffle-ins (sh-epair _)   (vlow nm (_ , _) k ok σ fi) sg pl = refl
+  shuffle-ins (sh-eapp _)    (vlow nm (_ , _) k ok σ fi) sg pl = refl
+  shuffle-ins sh-epop        (vlow nm (_ , _) k ok σ fi) sg pl = refl
+  shuffle-ins (sh-eword _)   (vlow nm (_ , _) k ok σ fi) sg pl = refl
   shuffle-ins (sh-eout _)    L sg ()
   shuffle-ins (sh-eoutq _)   L sg ()
   shuffle-ins (sh-openω _)   L sg ()

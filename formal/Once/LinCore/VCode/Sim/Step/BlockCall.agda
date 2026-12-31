@@ -74,7 +74,8 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (P : List (VFun ℕ)) where
   open ProgramW ds f (univ ds f) refl using (U; ncty; blocks-in)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
-  open At U ncty using (VLow; vlow; module VLow; codeOf; callJNext; callNNext; module Next)
+  open At U ncty using (VLow; vlow; module VLow; codeOf; callJNext; callNNext; module Next; plainAt; plainCode; plainFin; plainOk)
+  open Md U ncty using (lowM)
   open Lowering U ncty using (callJ; callN; lowC; nullK; tlA)
   open Rel {FS} U wordOf using (W)
   open VRelW {FS} U wordOf using (vv-len; VV)
@@ -132,7 +133,7 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          → StkN (θ , LocState.heapMem s , al) e (tlA (Nms.opdN (VLow.nm L′))) os
          → ∀ c₀ → rs ≡ proj₁ (freshV (wsz B) c₀) → BelowA c₀ (Nms.envN (VLow.nm L′)) → BelowA c₀ (tlA (Nms.opdN (VLow.nm L′)))
          → BelowN (St.fresh (VLow.σ L′)) (VLow.nm L′)
-         → KR (θ , LocState.heapMem s , al) (F , ρ) (VLow.k L′) r sk
+         → KR (θ , LocState.heapMem s , al) (F , ρ) (VLow.m L′) r sk
          → Entered (blockᴵ κ) (frm k es os r) (vw (see es) []ᵉ ∥ a ∷ˢ []ˢ) n
                    (vstate fb₀ bl₀ (vcall (nameOf (idx p)) (nE ++ nV) rs ⨾ cs) e (mem s al) sk) θ
   enterJ {E} {Es} {A} {B} {S} {U′} {κ} {k} {r} {es} {a} {os} {n} {F} {wsV} θ ρ p fF fb₀ bl₀ e s al sk hf hb ru nx fsl so
@@ -200,7 +201,7 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          → StkN (θ , LocState.heapMem s , al) e (tlA (Nms.opdN (VLow.nm L′))) os
          → ∀ c₀ → rs ≡ proj₁ (freshV (wsz B) c₀) → BelowA c₀ (Nms.envN (VLow.nm L′)) → BelowA c₀ (tlA (Nms.opdN (VLow.nm L′)))
          → BelowN (St.fresh (VLow.σ L′)) (VLow.nm L′)
-         → KR (θ , LocState.heapMem s , al) (F , ρ) (VLow.k L′) r sk
+         → KR (θ , LocState.heapMem s , al) (F , ρ) (VLow.m L′) r sk
          → Entered (blockᴵ κ) (frm k es os r) ([]ᵉ ∥ a ∷ˢ []ˢ) n
                    (vstate fb₀ bl₀ (vcall (nameOf (idx p)) nV rs ⨾ cs) e (mem s al) sk) θ
   enterN {Es} {A} {B} {S} {U′} {κ} {k} {r} {es} {a} {os} {n} {F} {wsV} θ ρ p fF fb₀ bl₀ e s al sk hf hb ru nx fsl so
@@ -261,7 +262,7 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              → InvI (es ∥ a ∷ˢ os) r n h → BaseR (call κ ⨾ k) r (es ∥ a ∷ˢ os) n σ k₀
              → Land (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
   land-callB {bsig (just E) A B} {Es} {S} {U′} {κ} {k} {r} {es} {a} {os} {n} {vstate fb₀ bl₀ cd e (mem s al) sk} {k₀ = k₀} nf nk fF inv
-    (base record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nE ∷ nEs) ∥ₙ (nV ∷ nOs)) (p , ec) kk kg σL fi)
+    (base record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nE ∷ nEs) ∥ₙ (nV ∷ nOs)) (p , ec) kk ok σL fi)
                  ; v-here = (hc , hb , hf , (pe , ((wsV , gV , vvV) , pOs)) , ((bE , bEs) , (bV , bOs)))
                  ; v-kr = kr ; v-run = ru }
           (ntr , hfk) inj hfr (nx , fsl , so)) =
@@ -269,16 +270,17 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          refl (trans (cong (λ τ → LocState.ev-log (Mem.loc (VState.vmem τ))) Eq) (sym (++-identityʳ _)))
          (m≤n+m k₀ _) (tr-1 (λ _ → subst (λ c → VRes (vstate fb₀ bl₀ c e (mem s al) sk)) (sym hc′) tt))
     where
+      pp = plainAt F L refl refl refl
       nm = (nE ∷ nEs) ∥ₙ (nV ∷ nOs)
-      K = λ nm′ σ′ → lowC nm′ k ec kk σ′
+      K = λ nm′ σ′ → lowM nm′ k ec kk σ′
       -- (G1) not a flat copy, not tested: the call's code, by the key's equations (over variables, D700)
-      Nx = callJNext F nm κ (idx p) ec kg σL nothing nk (subst (λ q → Fin σL (proj₂ (callJ nm κ (idx p) K σL q)) F) nf fi)
+      Nx = callJNext F nm κ (idx p) ec kk (plainOk F L pp) σL nothing nk (subst (λ q → Fin σL (proj₂ (callJ nm κ (idx p) K σL q)) F) nf (plainFin F L pp))
       L′ = Next.L′ Nx
       cK = codeOf F L′
       c₀ = St.fresh σL
       rs = proj₁ (freshV (wsz B) c₀)
       hc′ : cd ≡ vcall (nameOf (idx p)) (nE ++ nV) rs ⨾ cK
-      hc′ = trans hc (trans (cong (λ q → proj₁ (callJ nm κ (idx p) K σL q)) nf) (Next.at Nx))
+      hc′ = trans hc (trans (plainCode F L pp) (trans (cong (λ q → proj₁ (callJ nm κ (idx p) K σL q)) nf) (Next.at Nx)))
       up = up-fresh (wsz B) c₀
       EN = enterJ θ ρ p (fF p) fb₀ bl₀ e s al sk hf hb ru nx fsl so nE nEs nV pe gV vvV L′ rs cK (rsm-at refl) pe pOs
                   c₀ refl (bE , bEs) bOs
@@ -288,7 +290,7 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       Eq : stepS P (vstate fb₀ bl₀ cd e (mem s al) sk) ≡ Entered.σ′ EN
       Eq = trans (cong (λ c → stepS P (vstate fb₀ bl₀ c e (mem s al) sk)) hc′) (Entered.eq EN)
   land-callB {bsig nothing A B} {Es} {S} {U′} {κ} {k} {r} {es} {a} {os} {n} {vstate fb₀ bl₀ cd e (mem s al) sk} {k₀ = k₀} nf nk fF inv
-    (base record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (nV ∷ nOs)) (p , ec) kk kg σL fi)
+    (base record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (nV ∷ nOs)) (p , ec) kk ok σL fi)
                  ; v-here = (hc , hb , hf , (pe , ((wsV , gV , vvV) , pOs)) , (be , (bV , bOs)))
                  ; v-kr = kr ; v-run = ru }
           (ntr , hfk) inj hfr (nx , fsl , so)) =
@@ -296,16 +298,17 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          refl (trans (cong (λ τ → LocState.ev-log (Mem.loc (VState.vmem τ))) Eq) (sym (++-identityʳ _)))
          (m≤n+m k₀ _) (tr-1 (λ _ → subst (λ c → VRes (vstate fb₀ bl₀ c e (mem s al) sk)) (sym hc′) tt))
     where
+      pp = plainAt F L refl refl refl
       nm = en ∥ₙ (nV ∷ nOs)
-      K = λ nm′ σ′ → lowC nm′ k ec kk σ′
+      K = λ nm′ σ′ → lowM nm′ k ec kk σ′
       -- (G1) not a flat free, not tested: the call's code, by the key's equations (over variables, D700)
-      Nx = callNNext F nm κ (idx p) ec kg σL nothing nk (subst (λ q → Fin σL (proj₂ (callN nm κ (idx p) K σL q)) F) nf fi)
+      Nx = callNNext F nm κ (idx p) ec kk (plainOk F L pp) σL nothing nk (subst (λ q → Fin σL (proj₂ (callN nm κ (idx p) K σL q)) F) nf (plainFin F L pp))
       L′ = Next.L′ Nx
       cK = codeOf F L′
       c₀ = St.fresh σL
       rs = proj₁ (freshV (wsz B) c₀)
       hc′ : cd ≡ vcall (nameOf (idx p)) nV rs ⨾ cK
-      hc′ = trans hc (trans (cong (λ q → proj₁ (callN nm κ (idx p) K σL q)) nf) (Next.at Nx))
+      hc′ = trans hc (trans (plainCode F L pp) (trans (cong (λ q → proj₁ (callN nm κ (idx p) K σL q)) nf) (Next.at Nx)))
       up = up-fresh (wsz B) c₀
       EN = enterN θ ρ p (fF p) fb₀ bl₀ e s al sk hf hb ru nx fsl so nV gV vvV L′ rs cK (rsm-at refl) pe pOs
                   c₀ refl be bOs

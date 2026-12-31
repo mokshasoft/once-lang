@@ -10,8 +10,6 @@
 --   * `free-run`, `copy-run`: the run, at any block index whose call checks (`CallAt`);
 --   * `free-ret`, `copy-ret`: the returns (a free no word, a copy the fresh cell's pointer), the callee fact a
 --     cell call's trace takes (`Trace.CellCall.callOK-cell`).
---
--- The shape (`Shape.Trampolines`) is `Tp.fun-ok` at the same run.
 ------------------------------------------------------------------------
 
 open import Data.Nat using (ℕ; zero; suc; _+_)

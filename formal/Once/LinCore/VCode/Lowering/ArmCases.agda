@@ -34,7 +34,7 @@ open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.Image.Machine fmt bw using (Key; blockᴵ; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty; module Univ; module In)
 open import Once.LinCore.Lower fmt bw using (nameOf)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; vfun′)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; needC; needB; cellW; muLay; verdictOf; treeOf; listOf; listGate; walkGate)
 open import Once.LinCore.CoreOpt.Recognise.ListWrite fmt using (listWrite?)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (treeFold?)
@@ -49,7 +49,7 @@ module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
 
   -- a property of every function block `j`'s schemas make (`mkFun (e-fn (nameOf j))`, unfolded)
   Named : ℕ → (VFun ℕ → Set) → Set
-  Named j P = ∀ ps c bs → P (vfun (e-fn (nameOf j)) (1 ⊔ (needC c ⊔ needB bs)) ps c bs 1)
+  Named j P = ∀ ps c bs as → P (vfun′ (e-fn (nameOf j)) (1 ⊔ (needC c ⊔ needB bs)) ps c bs 1 as)
 
   -- each store arm: its schema where the expressions lowered to one word, else the fallback `d`
   oneWord-p : ∀ {P : VFun ℕ → Set} m {k d} → (∀ is r fr → P (k is r fr)) → P d → P (oneWord m k d)
@@ -59,9 +59,9 @@ module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
   oneWord-p (just (is , r ∷ _ ∷ _ , fr))  n h = h
 
   backStep-p : ∀ {P} j wE ps aft k c v d ni na fr → Named j P → P d → P (backStep j wE ps aft k c v d ni na fr)
-  backStep-p {P} j wE ps aft k c nothing  d ni na fr nm h = oneWord-p {P} (svCE c (WalkBack.env wE) fr) (λ _ _ _ → nm _ _ _) h
+  backStep-p {P} j wE ps aft k c nothing  d ni na fr nm h = oneWord-p {P} (svCE c (WalkBack.env wE) fr) (λ _ _ _ → nm _ _ _ _) h
   backStep-p {P} j wE ps aft k c (just v) d ni na fr nm h =
-    oneWord-p {P} (svCE c (WalkBack.env wE) fr) (λ _ _ fr′ → oneWord-p {P} (svCE v (WalkBack.env wE) fr′) (λ _ _ _ → nm _ _ _) h) h
+    oneWord-p {P} (svCE c (WalkBack.env wE) fr) (λ _ _ fr′ → oneWord-p {P} (svCE v (WalkBack.env wE) fr′) (λ _ _ _ → nm _ _ _ _) h) h
 
   backCode-p : ∀ {P} j wE ps aft m d → Named j P → P d → P (backCode j wE ps aft m d)
   backCode-p {P} j wE ps aft (walk-back k n c v) d nm h =
@@ -69,13 +69,13 @@ module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
 
   -- (arm 2 B) the tree recursion's wrapper is named as block `j`'s function
   recWrap-p : ∀ {P} j m d → Named j P → P d → P (recWrap j m d)
-  recWrap-p j (just (w ∷ gs)) d n h = n _ _ _
+  recWrap-p j (just (w ∷ gs)) d n h = n _ _ _ _
   recWrap-p j (just [])       d n h = h
   recWrap-p j nothing         d n h = h
 
   -- (plan 0.159 arm 5 B0) the list write's arm: the loop rebuilt under the block's name
   listOr-p : ∀ {P} j b m d → Named j P → P d → P (listOr j (if b then Data.Maybe.Base.map (named j) m else nothing) d)
-  listOr-p j true  (just w) d n h = n _ _ _
+  listOr-p j true  (just w) d n h = n _ _ _ _
   listOr-p j true  nothing  d n h = h
   listOr-p j false m        d n h = h
 
@@ -102,8 +102,8 @@ module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
   -- code holds of it
   armOr-p : ∀ {P} j {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) e v
           → Named j P → P (lowBlock j (kfold {at = pa} ds′ F alg) e) → P (armOr ds′ j F {pa = pa} alg e v)
-  armOr-p {P} j ds′ F alg e (just (forward-monoid (mfold c g s hf))) n h = n _ _ _
-  armOr-p {P} j ds′ F alg e (just (forward-monoid (mcase c z)))      n h = n _ _ _
+  armOr-p {P} j ds′ F alg e (just (forward-monoid (mfold c g s hf))) n h = n _ _ _ _
+  armOr-p {P} j ds′ F alg e (just (forward-monoid (mcase c z)))      n h = n _ _ _ _
   armOr-p {P} j ds′ F alg e (just (general _))                       n h = recWrap-p {P} j _ _ n (walkArm-p {P} j ds′ F alg n (listArm-p {P} j ds′ F alg n h))
   armOr-p {P} j ds′ F {E} {pa = pa} alg e (just (store-map m)) n h =
     backCode-p {P} j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) (ownedAfter (cellW (muLay F) (wsz (LF∙ F (μt F)))) m) m (lowBlock j (kfold {at = pa} ds′ F alg) e) n h
@@ -116,8 +116,8 @@ module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
 
   lentArmOr-p : ∀ {P} j {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} p alg e v
               → Named j P → P (lowBlock j (kbfold {at = pa} ds′ F {E} {A} p alg) e) → P (lentArmOr ds′ j F {E} {A} {pa = pa} p alg e v)
-  lentArmOr-p j ds′ F p alg e (just (forward-monoid (mfold c g s hf))) n h = n _ _ _
-  lentArmOr-p j ds′ F p alg e (just (forward-monoid (mcase c z)))      n h = n _ _ _
+  lentArmOr-p j ds′ F p alg e (just (forward-monoid (mfold c g s hf))) n h = n _ _ _ _
+  lentArmOr-p j ds′ F p alg e (just (forward-monoid (mcase c z)))      n h = n _ _ _ _
   lentArmOr-p {P} j ds′ F p alg e (just (general _))                   n h = recWrap-p {P} j _ _ n (lentWalkArm-p {P} j ds′ F alg n (lentListArm-p {P} j ds′ F alg n h))
   lentArmOr-p {P} j ds′ F {E} {pa = pa} p alg e (just (store-map m))   n h =
     lentBackOr-p {P} j (wsz E) m (lowBlock j (kbfold {at = pa} ds′ F p alg) e) n h
@@ -125,7 +125,7 @@ module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
 
   -- a tree's free
   treeFreeOr-p : ∀ {P} j F m d → Named j P → P d → P (treeFreeOr j F m d)
-  treeFreeOr-p j F (just (p , qs)) d n h = n _ _ _
+  treeFreeOr-p j F (just (p , qs)) d n h = n _ _ _ _
   treeFreeOr-p j F nothing         d n h = h
 
   -- (drop D1) a tree's copy, the lent map's at the identity under the block's name
@@ -137,7 +137,7 @@ module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
   listFreeOr-p {P} j F d n h = go (listOf F)
     where
       go : ∀ b → P (if b then listFree j F else d)
-      go true  = n _ _ _
+      go true  = n _ _ _ _
       go false = h
 
   -- the types whose copy may be a loop's

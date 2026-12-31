@@ -28,7 +28,7 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 open import Data.Maybe.Base using (just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Bool.Base using (false)
+open import Data.Bool.Base using (true; false)
 open import Relation.Nullary.Negation.Core using (¬_)
 import Data.Empty
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
@@ -69,9 +69,9 @@ module SN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open In U using (CIn)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
-  open At U ncty using (VLow; vlow; module VLow; codeOf; JoinAt; module JoinAt; outNull; outK; outZ; outNZ; muOut-null; bjJ)
+  open At U ncty using (VLow; vlow; module VLow; codeOf; JoinAt; module JoinAt; outNull; outK; outZ; outNZ; muOut-null; bjJ; plainAt; plainCode; plainFin; plainOk)
+  open Md U ncty using (Mode; OkM)
   open Lowering U ncty using (seqI; muOut)
-  open G U ncty using (KG)
   open Rel {FS} U wordOf using (W; At; cellPtr)
   open VRelW {FS} U wordOf using (VV; vone; vinl; vinr; vv-len; place; vmuC; vnil; vcons)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; set; sets; Mem; module Mem)
@@ -98,7 +98,7 @@ module SN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   out-nil : ∀ {G Es S U′} {c : Codeᴵ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ∷ μt (Kone ⊕f G) ∷ Es ∣ S) U′} {r : Ret U′ T₀}
               {es : Slots (μt (Kone ⊕f G) ∷ Es)} {os : Stk S} {n} {σ : VState} {θ} {F} (ρ : Root F)
-              (nn : Nm) (nv : All (λ _ → Nm) Es) (no : All (λ _ → Nm) S) (ec : CIn c) {kk : Kont U′} (kg : KG kk) (σL : St)
+              (nn : Nm) (nv : All (λ _ → Nm) Es) (no : All (λ _ → Nm) S) (ec : CIn c) (kk : Mode U′) (ok : OkM kk c) (σL : St)
           → let w = wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) ; nm = (nn ∷ nv) ∥ₙ no in
             Fin σL (proj₂ (muOut lay-null w false (hd nn) (outK F nm c ec kk) σL)) F
           → VState.code σ ≡ proj₁ (muOut lay-null w false (hd nn) (outK F nm c ec kk) σL)
@@ -109,7 +109,7 @@ module SN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           → VState.env σ (hd nn) ≡ just (SV-Tag 0)
           → Σ ℕ λ N → Σ (VRelated c r (vw (minl mone) es ∥ os) n (stepsS P N σ)) (λ V → VRelated.v-θ V ≡ θ)
               × logOf (stepsS P N σ) ≡ logOf σ × FrameKeep σ (stepsS P N σ)
-  out-nil {G} {Es} {S} {c = c} {r} {es} {os} {n} {σ} {θ} {F} ρ nn nv no ec {kk} kg σL fi hc hb hf pe po bn bv bo kr ru gn =
+  out-nil {G} {Es} {S} {c = c} {r} {es} {os} {n} {σ} {θ} {F} ρ nn nv no ec kk ok σL fi hc hb hf pe po bn bv bo kr ru gn =
     N , (subst (VRelated c r (vw (minl mone) es ∥ os) n) (sym EQ) W₃ , θ-subst (sym EQ) W₃)
       , trans (cong logOf EQ) LG
       , keep-by {σ = σ} EQ (fk (cong AllocState.frame-slots AL) (cong savedOf AL) refl refl (cong AllocState.next-heap-ref AL) (λ x _ → cong (λ a → AllocState.freed a x) AL))
@@ -119,7 +119,7 @@ module SN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       nm = (nn ∷ nv) ∥ₙ no
       p  = hd nn
       cL = St.fresh σL
-      JA = outNull F nm ec kg σL false refl fi
+      JA = outNull F nm ec kk σL false refl fi
       J  = bjJ F σL
       σz = JoinAt.σz JA
       σJ = JoinAt.σJ JA
@@ -150,7 +150,7 @@ module SN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       σ₂ = vstate (VState.frame σ) (VState.blocks σ) (jmp J rz) e₂ m₂ (VState.stack σ)
       -- 3: the join
       L′ : VLow F c
-      L′ = vlow ((js ∷ nn ∷ nv) ∥ₙ no) ec kk kg σJ (JoinAt.finJ JA)
+      L′ = vlow ((js ∷ nn ∷ nv) ∥ₙ no) ec kk ok σJ (JoinAt.finJ JA)
       e₃ = sets e₂ js zws
       σ₃ = vstate (VState.frame σ) (VState.blocks σ) (codeOf F L′) e₃ m₂ (VState.stack σ)
       E₃ : stepS P σ₂ ≡ σ₃
@@ -216,7 +216,7 @@ module SN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   out-cons : ∀ {G Es S U′} {c : Codeᴵ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ∷ μt (Kone ⊕f G) ∷ Es ∣ S) U′} {r : Ret U′ T₀}
                {es : Slots (μt (Kone ⊕f G) ∷ Es)} {os : Stk S} {n} {σ : VState} {θ} {F} (ρ : Root F)
-               (nn : Nm) (nv : All (λ _ → Nm) Es) (no : All (λ _ → Nm) S) (ec : CIn c) {kk : Kont U′} (kg : KG kk) (σL : St)
+               (nn : Nm) (nv : All (λ _ → Nm) Es) (no : All (λ _ → Nm) S) (ec : CIn c) (kk : Mode U′) (ok : OkM kk c) (σL : St)
                {i} {pl : MV (LF∙ G (μt (Kone ⊕f G)))} {wp}
            → let w = wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) ; nm = (nn ∷ nv) ∥ₙ no in
              Fin σL (proj₂ (muOut lay-null w false (hd nn) (outK F nm c ec kk) σL)) F
@@ -229,7 +229,7 @@ module SN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            → VV (rdOf θ σ) pl wp → At (heapOf σ) (place θ i) 0 (ordW wp)
            → Σ ℕ λ N → Σ (VRelated c r (vw (minr pl) es ∥ os) n (stepsS P N σ)) (λ V → VRelated.v-θ V ≡ θ)
                × logOf (stepsS P N σ) ≡ logOf σ × FrameKeep σ (stepsS P N σ)
-  out-cons {G} {Es} {S} {c = c} {r} {es} {os} {n} {σ} {θ} {F} ρ nn nv no ec {kk} kg σL {i} {pl} {wp}
+  out-cons {G} {Es} {S} {c = c} {r} {es} {os} {n} {σ} {θ} {F} ρ nn nv no ec kk ok σL {i} {pl} {wp}
            fi hc hb hf pe po bn bv bo kr ru gn pb vvp atc =
     N , (subst (VRelated c r (vw (minr pl) es ∥ os) n) (sym EQ) W₃ , θ-subst (sym EQ) W₃)
       , trans (cong logOf EQ) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ LR)))))
@@ -240,7 +240,7 @@ module SN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       nm = (nn ∷ nv) ∥ₙ no
       p  = hd nn
       cL = St.fresh σL
-      JA = outNull F nm ec kg σL false refl fi
+      JA = outNull F nm ec kk σL false refl fi
       J  = bjJ F σL
       σn = JoinAt.σn JA
       σJ = JoinAt.σJ JA
@@ -296,7 +296,7 @@ module SN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                      (set-hit e cn (SV-Tag consTag)))
               (gets-sets-ord e₁ w′ (suc cn) wp (vv-len vvp))
       L′ : VLow F c
-      L′ = vlow ((js ∷ nn ∷ nv) ∥ₙ no) ec kk kg σJ (JoinAt.finJ JA)
+      L′ = vlow ((js ∷ nn ∷ nv) ∥ₙ no) ec kk ok σJ (JoinAt.finJ JA)
       e₄ = sets e₂ js lw
       σ₄ = vstate (VState.frame σ) (VState.blocks σ) (codeOf F L′) e₄ m₃ (VState.stack σ)
       E₄ : stepS P σ₃ ≡ σ₄
@@ -353,7 +353,7 @@ module SN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   out-any : ∀ {F₁ Es S U′} {c : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U′} {r : Ret U′ T₀}
               {es : Slots (μt F₁ ∷ Es)} {os : Stk S} {n} {σ : VState} {θ} {F} (ρ : Root F)
-              (nn : Nm) (nv : All (λ _ → Nm) Es) (no : All (λ _ → Nm) S) (ec : CIn c) {kk : Kont U′} (kg : KG kk) (σL : St)
+              (nn : Nm) (nv : All (λ _ → Nm) Es) (no : All (λ _ → Nm) S) (ec : CIn c) (kk : Mode U′) (ok : OkM kk c) (σL : St)
               {i v ws}
           → muLay F₁ ≡ lay-null
           → let w = wsz (LF∙ F₁ (μt F₁)) ; nm = (nn ∷ nv) ∥ₙ no in
@@ -366,11 +366,11 @@ module SN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           → gets (VState.env σ) nn ≡ just ws → VV (rdOf θ σ) (mmu {F = F₁} i v) ws
           → Σ ℕ λ N → Σ (VRelated c r (vw v es ∥ os) n (stepsS P N σ)) (λ V → VRelated.v-θ V ≡ θ)
               × logOf (stepsS P N σ) ≡ logOf σ × FrameKeep σ (stepsS P N σ)
-  out-any ρ nn nv no ec kg σL ln fi hc hb hf pe po bn bv bo kr ru g (vmuC lc _ _ _) = Data.Empty.⊥-elim (lay-ne (trans (sym lc) ln))
-  out-any ρ nn nv no ec kg σL ln fi hc hb hf pe po bn bv bo kr ru g (vnil _) =
-    out-nil ρ nn nv no ec kg σL fi hc hb hf pe po bn bv bo kr ru (proj₁ (one-name nn g bn))
-  out-any ρ nn nv no ec kg σL ln fi hc hb hf pe po bn bv bo kr ru g (vcons vvp atc _) =
-    out-cons ρ nn nv no ec kg σL fi hc hb hf pe po bn bv bo kr ru (proj₁ (one-name nn g bn)) (proj₂ (one-name nn g bn)) vvp atc
+  out-any ρ nn nv no ec kk ok σL ln fi hc hb hf pe po bn bv bo kr ru g (vmuC lc _ _ _) = Data.Empty.⊥-elim (lay-ne (trans (sym lc) ln))
+  out-any ρ nn nv no ec kk ok σL ln fi hc hb hf pe po bn bv bo kr ru g (vnil _) =
+    out-nil ρ nn nv no ec kk ok σL fi hc hb hf pe po bn bv bo kr ru (proj₁ (one-name nn g bn))
+  out-any ρ nn nv no ec kk ok σL ln fi hc hb hf pe po bn bv bo kr ru g (vcons vvp atc _) =
+    out-cons ρ nn nv no ec kk ok σL fi hc hb hf pe po bn bv bo kr ru (proj₁ (one-name nn g bn)) (proj₂ (one-name nn g bn)) vvp atc
 
   ----------------------------------------------------------------------
   -- 4. ★ the steps (`eout`, `eoutq`: one lowering)
@@ -382,10 +382,11 @@ module SN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  → Σ ℕ λ N → Σ (VRelated k r (vw v es ∥ os) n (stepsS P N σ)) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
                      × logOf (stepsS P N σ) ≡ logOf σ × FrameKeep σ (stepsS P N σ)
   step-eout-null {es = es} {σ = σ} ln eqs
-    record { v-θ = θ ; v-pt = vp-low {F} ρ (vlow ((nn ∷ nv) ∥ₙ no) (ei , ec) kk kg σL fi)
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nn ∷ nv) ∥ₙ no) (ei , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , po) , ((bn , bv) , bo)) ; v-kr = kr ; v-run = ru } =
     let (ws , g , vv) = subst (ValN (rdOf θ σ) (VState.env σ) nn) eqs (envN-see nn nv es pe)
-    in out-any ρ nn nv no ec kg σL ln fi hc hb hf pe po bn bv bo kr ru g vv
+        pp = plainAt F L refl refl refl
+    in out-any ρ nn nv no ec kk (plainOk F L pp) σL ln (plainFin F L pp) (trans hc (plainCode F L pp)) hb hf pe po bn bv bo kr ru g vv
 
   step-eoutq-null : ∀ {F₁ Es S U′} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U′} {r : Ret U′ T₀}
                       {es : Slots (μt F₁ ∷ Es)} {os : Stk S} {i v n σ}
@@ -393,7 +394,8 @@ module SN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                   → Σ ℕ λ N → Σ (VRelated k r (vw v es ∥ os) n (stepsS P N σ)) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
                       × logOf (stepsS P N σ) ≡ logOf σ × FrameKeep σ (stepsS P N σ)
   step-eoutq-null {es = es} {σ = σ} ln eqs
-    record { v-θ = θ ; v-pt = vp-low {F} ρ (vlow ((nn ∷ nv) ∥ₙ no) (ei , ec) kk kg σL fi)
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nn ∷ nv) ∥ₙ no) (ei , ec) kk ok σL fi)
            ; v-here = (hc , hb , hf , (pe , po) , ((bn , bv) , bo)) ; v-kr = kr ; v-run = ru } =
     let (ws , g , vv) = subst (ValN (rdOf θ σ) (VState.env σ) nn) eqs (envN-see nn nv es pe)
-    in out-any ρ nn nv no ec kg σL ln fi hc hb hf pe po bn bv bo kr ru g vv
+        pp = plainAt F L refl refl refl
+    in out-any ρ nn nv no ec kk (plainOk F L pp) σL ln (plainFin F L pp) (trans hc (plainCode F L pp)) hb hf pe po bn bv bo kr ru g vv
