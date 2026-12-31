@@ -356,6 +356,17 @@ pb-link bs bs′ ls r h (just loc) wf = go (readLoc ls loc) (pb-read-loc bs ls w
                        (pb-store-at-resolved bs bs′ ls free-link (heap-gate (sv-as-loc (readReg (regs ls) r))) v ok wf)
     go nothing  _  = pb-fault bs ls wf
 
+-- (the hand-gap sweep S3) `l-next` stores a heap word too (the block's link), at the record's word
+pb-next : ∀ (bs : ℕ → ℕ) (ls : LocState FS) r (g : Maybe (ValueLocation FS)) → PBInv bs ls → PBInv bs (nextRec r g ls)
+pb-next bs ls r g wf = guard-keeps (PBInv bs) (reg-rd ls r) ls _ (pb-fault bs ls wf) (at (heap-gate (sv-as-loc (readReg (regs ls) r))))
+  where
+    val : ∀ mv → PtrB? bs mv → PBInv bs (nextVal g mv ls)
+    val (just v) ok = pb-store-resolved bs ls g v ok wf
+    val nothing  _  = pb-fault bs ls wf
+    at : ∀ ml → PBInv bs (nextAt g ml ls)
+    at (just loc) = val (readLoc ls (offsetLoc loc free-link)) (pb-read-loc bs ls wf (offsetLoc loc free-link))
+    at nothing    = pb-fault bs ls wf
+
 -- D385: an address at an offset is a cell of its block, or a fault
 pb-addr-in-block : ∀ (bs : ℕ → ℕ) (ls : LocState FS) (dst : AbstractReg) (ok : Bool) (loc : ValueLocation FS)
                  → ok ≡ in-block? bs loc → PBInv bs ls
@@ -597,6 +608,7 @@ pb-abstract (instr-list (l-bumpt r n)) ls alloc ff am wfS wf = pb-fresh-block r 
 pb-abstract (instr-list l-fits)        ls alloc ff am wfS wf = wf
 pb-abstract (instr-list (l-room n))    ls alloc ff am wfS wf = wf
 pb-abstract (instr-list (l-link r h))  ls alloc ff am wfS wf = pb-link (block-size alloc) (live-size alloc) ls r h (rec-gate alloc h) wf
+pb-abstract (instr-list (l-next r h))  ls alloc ff am wfS wf = pb-next (block-size alloc) ls r (rec-gate alloc h) wf
 pb-abstract (instr-reg-op op)        ls alloc ff am wfS wf =
   pb-reg-op _ ls op wf
 pb-abstract (instr-ctrl c)           ls alloc ff am wfS wf = wf
@@ -803,6 +815,7 @@ bs-keep (instr-list (l-give r n)) ls alloc v sb p = p
 bs-keep (instr-list l-fits)       ls alloc v sb p = p
 bs-keep (instr-list (l-room n))   ls alloc v sb p = p
 bs-keep (instr-list (l-link r h)) ls alloc v sb p = p
+bs-keep (instr-list (l-next r h)) ls alloc v sb p = p
 bs-keep (instr-list (l-bump r n)) ls alloc v sb p = ptrb-ext n (next-heap-ref alloc) (block-size alloc) v sb p
 bs-keep (instr-list (l-bumpt r n)) ls alloc v sb p = ptrb-ext n (next-heap-ref alloc) (block-size alloc) v sb p
 bs-keep (instr-room n)            ls alloc v sb p = p

@@ -74,6 +74,7 @@ size-view (instr-list (l-bumpt _ k))         = szv-l k refl
 size-view (instr-list l-fits)                = szv-none refl
 size-view (instr-list (l-room _))            = szv-none refl
 size-view (instr-list (l-link _ _))          = szv-none refl
+size-view (instr-list (l-next _ _))          = szv-none refl
 size-view (instr-ctrl (c-push _)) = szv-none refl
 size-view (instr-ctrl (c-pop _)) = szv-none refl
 size-view (instr-ctrl (c-push-at _ _)) = szv-none refl

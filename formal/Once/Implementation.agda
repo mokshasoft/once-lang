@@ -157,6 +157,7 @@ module Run (FS : FrameSemantics) (prog : AbstractTrace) where
   AllocInstr (instr-list l-fits)        = ⊥
   AllocInstr (instr-list (l-room _))    = ⊥
   AllocInstr (instr-list (l-link _ _))  = ⊥
+  AllocInstr (instr-list (l-next _ _))  = ⊥
 
   -- Step k allocates block r: it executes an allocating instruction, and the counter at k names it
   Allocates : FlatState → ℕ → ℕ → Set

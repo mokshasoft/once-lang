@@ -262,29 +262,17 @@ module _ (prog : AbstractTrace) where
                                            ; fpc = suc (fpc x) })
   run-alloc x d n rd h f = one h f (cong (λ b → FlatMachine.straight-at {FS} b (instr-alloc-heap d n) x) rd)
 
-  -- Input1 := the record's word k (which holds a value)
-  run-load-rec-in : ∀ x k n v → AllocState.next-heap-ref (falloc x) ≡ suc n → LocState.halted (floc x) ≡ false
-                  → fetch prog (fpc x) ≡ just (instr-load (s-word (p-rec k)) Input1) → LocState.heapMem (floc x) (rec-loc k) ≡ just v
-                  → FlatSteps prog 1 x (record x { floc = record (floc x) { regs = writeReg (LocState.regs (floc x)) Input1 v }
-                                                 ; fpc = suc (fpc x) })
-  run-load-rec-in x k n v nx h f e =
-    one h f (trans (cong (λ m → record x { floc = ExecFinal.rec-load {FS} Input1 k (ExecFinal.rec-at {FS} m k) (floc x)
+  -- d, a register of the arch, := the record's word k (which holds a value)
+  run-load-rec-r : ∀ x d k n v → AllocState.next-heap-ref (falloc x) ≡ suc n → regIn FS d ≡ true → LocState.halted (floc x) ≡ false
+                 → fetch prog (fpc x) ≡ just (instr-load (s-word (p-rec k)) d) → LocState.heapMem (floc x) (rec-loc k) ≡ just v
+                 → FlatSteps prog 1 x (record x { floc = record (floc x) { regs = writeReg (LocState.regs (floc x)) d v }
+                                                ; fpc = suc (fpc x) })
+  run-load-rec-r x d k n v nx rd h f e =
+    one h f (trans (cong (λ g → record x { floc = AbstractExec.reg-guard {FS} g (floc x) (AbstractExec.load-src {FS} (s-word (p-rec k)) d (floc x) (falloc x))
+                                         ; fpc = suc (fpc x) }) rd)
+            (trans (cong (λ m → record x { floc = ExecFinal.rec-load {FS} d k (ExecFinal.rec-at {FS} m k) (floc x)
                                          ; fpc = suc (fpc x) }) nx)
-                   (cong (λ mv → record x { floc = ExecFinal.rec-load-value {FS} Input1 mv (LocState.rdead (floc x) k) (floc x) ; fpc = suc (fpc x) }) e))
-
-  -- d := Input1, a written word, into a register of the arch
-  mov-ok : ∀ (s : LocState FS) d → Registers.in1-ok (LocState.regs s) ≡ true → regIn FS d ≡ true
-         → AbstractExec.load-ok? {FS} (s-reg Input1) d s ≡ true
-  mov-ok s Input1 ok rd = cong (λ b → b Data.Bool.Base.∧ true) ok
-  mov-ok s Output ok rd = refl
-  mov-ok s (Gp i) ok rd = cong₂ Data.Bool.Base._∧_ ok rd
-
-  run-mov-to : ∀ x d → Registers.in1-ok (LocState.regs (floc x)) ≡ true → regIn FS d ≡ true
-             → LocState.halted (floc x) ≡ false → fetch prog (fpc x) ≡ just (instr-load (s-reg Input1) d)
-             → FlatSteps prog 1 x (record x { floc = record (floc x) { regs = mv-reg (LocState.regs (floc x)) Input1 d }
-                                            ; fpc = suc (fpc x) })
-  run-mov-to x d ok rd h f =
-    one h f (cong (λ l → record x { floc = l ; fpc = suc (fpc x) }) (AbstractExec.load-pass {FS} (s-reg Input1) d (floc x) (falloc x) (mov-ok (floc x) d ok rd)))
+                   (cong (λ mv → record x { floc = ExecFinal.rec-load-value {FS} d mv (LocState.rdead (floc x) k) (floc x) ; fpc = suc (fpc x) }) e)))
 
   -- the ghost: the scratch registers other than d dropped
   run-dead : ∀ x d → LocState.halted (floc x) ≡ false → fetch prog (fpc x) ≡ just (instr-reg-op (r-dead d))
@@ -292,18 +280,25 @@ module _ (prog : AbstractTrace) where
                                           ; fpc = suc (fpc x) })
   run-dead x d h f = one h f refl
 
-  -- Output := a block's first word (Input1 the block, its word a value)
-  run-load-at0 : ∀ x b w → readReg (LocState.regs (floc x)) Input1 ≡ blk b
-               → LocState.heapMem (floc x) (heap-loc (mkHeapRef b) 0) ≡ just w
-               → Registers.in1-ok (LocState.regs (floc x)) ≡ true
-               → LocState.halted (floc x) ≡ false → fetch prog (fpc x) ≡ just (load-at 0)
-               → FlatSteps prog 1 x (record x { floc = record (floc x) { regs = writeReg (LocState.regs (floc x)) Output w } ; fpc = suc (fpc x) })
-  run-load-at0 x b w i e io h f =
-    one h f (trans (cong (λ g → record x { floc = AbstractExec.reg-guard {FS} g (floc x) (AbstractExec.load-src {FS} (s-word (p-at Input1 0)) Output (floc x) (falloc x))
-                                         ; fpc = suc (fpc x) }) (cong (λ z → z Data.Bool.Base.∧ true) io))
-            (trans (cong (λ v → record x { floc = ExecFinal.exec-load-at-resolved {FS} 0 Output (ExecFinal.frame-gate {FS} (falloc x) 0 (sv-as-loc v)) (floc x)
-                                         ; fpc = suc (fpc x) }) i)
-                   (cong (λ mv → record x { floc = ExecFinal.exec-load-with-value {FS} Output mv (floc x) ; fpc = suc (fpc x) }) e)))
+  -- (the hand-gap sweep S3) `l-next r h`: the first word of `r`'s block (its word a value) into the record's word `h`
+  run-next : ∀ x r h n b w → AllocState.next-heap-ref (falloc x) ≡ suc n → LocState.halted (floc x) ≡ false
+           → fetch prog (fpc x) ≡ just (instr-list (l-next r h))
+           → regRd (floc x) r ≡ true → readReg (LocState.regs (floc x)) r ≡ blk b
+           → LocState.heapMem (floc x) (heap-loc (mkHeapRef b) 0) ≡ just w
+           → FlatSteps prog 1 x (record x { floc = writeLocToHeap (floc x) (rec-loc h) w ; fpc = suc (fpc x) })
+  run-next x r h n b w nx h₀ f rd ir e =
+    one h₀ f (trans (cong (λ g → FlatMachine.straight-at {FS} g (instr-list (l-next r h)) x) (∧-r (regIn FS r) _ rd))
+             (trans (cong (λ m → record x { floc = AbstractExec.nextRec {FS} r (ExecFinal.rec-at {FS} m h) (floc x) ; fpc = suc (fpc x) }) nx)
+             (trans (cong (λ g → record x { floc = AbstractExec.reg-guard {FS} g (floc x) (at (readReg (LocState.regs (floc x)) r)) ; fpc = suc (fpc x) }) rd)
+             (trans (cong (λ v → record x { floc = at v ; fpc = suc (fpc x) }) ir)
+             (trans (cong (λ mv → record x { floc = AbstractExec.nextVal {FS} G mv (floc x) ; fpc = suc (fpc x) }) e)
+                    (cong (λ l → record x { floc = l ; fpc = suc (fpc x) }) (dyn-write (floc x) (rec-loc h) w)))))))
+    where
+      G = just (AtDynamic (rec-loc h))
+      at : StoredValue FS → LocState FS
+      at v = AbstractExec.nextAt {FS} G (ExecFinal.heap-gate {FS} (sv-as-loc v)) (floc x)
+      ∧-r : ∀ a b → (a Data.Bool.Base.∧ b) ≡ true → b ≡ true
+      ∧-r true b e = e
 
   -- Output := a tag
   run-tag : ∀ x n → LocState.halted (floc x) ≡ false → fetch prog (fpc x) ≡ just (instr-load-tag-lit n)

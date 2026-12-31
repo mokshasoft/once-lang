@@ -324,6 +324,7 @@ headView (instr-list (l-bumpt r n)) = hv-plain (top-nl (room-fits? n) n _ refl) 
 headView (instr-list l-fits) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-list (l-room n)) = hv-plain (top-nl0 (room-fits? n) n) (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-list (l-link r h)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-list (l-next r h)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 
 ------------------------------------------------------------------------
 -- …and the whole block-offset and scan-preservation development comes back.

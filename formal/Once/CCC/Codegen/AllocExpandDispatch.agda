@@ -103,7 +103,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
            → (wf : WF.StoreWF (AllocState.next-heap-ref (falloc fs)) (floc fs)) → (cw : WF.sv-below (AllocState.next-heap-ref (falloc fs)) (fclosure fs))
            → (rd : regIn FS d ≡ true) → ∀ l → lists R (cls C k) ≡ l → Step (allocI t d k) fs gs
   alloc-by R t d k f h wf cw rd (b ∷ bs) e =
-    7 , AL.PopStep.G R t d k f h rd wf cw b bs e , AL.PopStep.PP.run R t d k f h rd wf cw b bs e , alloc-ctrl t d k
+    5 , AL.PopStep.G R t d k f h rd wf cw b bs e , AL.PopStep.PP.run R t d k f h rd wf cw b bs e , alloc-ctrl t d k
       , subst (λ x → Rel C P Sz x (AL.PopStep.G R t d k f h rd wf cw b bs e)) (sym (AL.Setup.step-is R t d k f h rd)) (AL.PopStep.R′ R t d k f h rd wf cw b bs e)
   alloc-by R t d k f h wf cw rd [] e =
     4 , AL.BumpStep.G R t d k f h rd wf cw e , AL.BumpStep.BB.run R t d k f h rd wf cw e , alloc-ctrl t d k
@@ -169,6 +169,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
   dispatch R (instr-list (l-bumpt d k)) f em ns nr h nf wf cw = alloc-step R true d k f h nf wf cw
   dispatch R (instr-list l-fits) f em ns nr h nf wf cw = kept R _ f refl h (S.step-fits C P Sz R f)
   dispatch R (instr-list (l-link r w)) f em ns nr h nf wf cw = ⊥-elim (proj₂ (proj₂ nr) _ refl)
+  dispatch R (instr-list (l-next r w)) f em ns nr h nf wf cw = ⊥-elim (proj₂ (proj₂ nr) _ refl)
   -- the instructions an image holds none of
   dispatch R (instr-room _) f () ns nr h nf wf cw
   dispatch R (instr-ctrl (c-start b rsv)) f em ns nr h nf wf cw = ⊥-elim (ns b rsv refl)

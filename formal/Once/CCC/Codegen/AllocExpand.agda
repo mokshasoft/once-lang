@@ -34,7 +34,7 @@ module Once.CCC.Codegen.AllocExpand where
 open import Data.List using (List; []; _∷_; _++_; map; length)
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_)
 open import Once.CCC.Machine.SMCore
-  using (AbstractInstr; AbstractTrace; instr-ctrl; instr-alloc-heap; instr-reg-op; r-dead; instr-free-heap; instr-free-chain; instr-list; ListOp; l-take; l-give; l-bump; l-bumpt; l-fits; l-room; l-link; instr-store; free-link; instr-load-tag-lit
+  using (AbstractInstr; AbstractTrace; instr-ctrl; instr-alloc-heap; instr-reg-op; r-dead; instr-free-heap; instr-free-chain; instr-list; ListOp; l-take; l-give; l-bump; l-bumpt; l-fits; l-room; l-link; l-next; instr-store; free-link; instr-load-tag-lit
         ; load-rec; store-rec; load-at; store-at; mov-to-input; mov-to-output; AbstractReg; Output; s-reg
         ; c-label; c-jmp; c-branch-reg; cd-tag; c-start; c-call-fn; c-entry; c-ret; instr-load; s-word; p-rec; Input1)
 open import Once.CCC.Label using (LabelId; mkLabelId; module LabelId; e-fn)
@@ -108,19 +108,18 @@ bumpI = allocI
 
 module _ (C : Classes) where
 
-  -- alloc of size `k` at `site`, the block into `d` (the pop's last move, the bump's own write — the
-  -- hand's `BUMP2 dst`). The scratch registers other than `d` are left dropped, the primitive's contract
+  -- alloc of size `k` at `site`, the block into `d` (the pop's head, the bump's own write — the hand's `ALLOC2 dst`,
+  -- `movq %r14, dst; testq; jz; movq 8(dst), %r14; jmp`). The scratch registers other than `d` are left dropped, the primitive's contract
   -- (`SMCore.dropScratch`): the bump path by the primitive itself, the pop path by the ghost `r-dead d`
-  -- after its move (no machine code), so no save and restore through the record's scratch words
+  -- (no machine code), so no save and restore through the record's scratch words
   -- (its bump given: the frontier's next block checked against the limit (`instr-alloc-heap`, the room checks before
   -- it), or, in a function with words pushed, against the stack pointer itself (`l-bumpt`, D833 option a: the hand's
   -- `ALLOC3`; the limit checked where the function is left, `l-fits`))
   alloc-with : AbstractInstr → ℕ → AbstractReg → ℕ → AbstractTrace
   alloc-with bump site d k =
-      instr-load (s-word (p-rec h)) Input1                   -- Input1 := the head
-    ∷ instr-ctrl (c-branch-reg (cd-tag Input1) true (lb-bump site)) -- null: the list is empty
-    ∷ load-at 0 ∷ store-rec h                                -- head := the block's link
-    ∷ instr-load (s-reg Input1) d                            -- d := the block
+      instr-load (s-word (p-rec h)) d                        -- d := the head
+    ∷ instr-ctrl (c-branch-reg (cd-tag d) true (lb-bump site)) -- null: the list is empty
+    ∷ instr-list (l-next d h)                                -- head := the block's link
     ∷ instr-reg-op (r-dead d)                                -- the scratch words not to be read
     ∷ instr-ctrl (c-jmp (lb-done site))
     ∷ instr-ctrl (c-label (lb-bump site))
@@ -179,6 +178,7 @@ module _ (C : Classes) where
   list-code l-fits        = instr-list l-fits ∷ []
   list-code (l-room n)    = instr-list (l-room n) ∷ []
   list-code (l-link r h)  = instr-list (l-link r h) ∷ []
+  list-code (l-next r h)  = instr-list (l-next r h) ∷ []
 
   -- one instruction at its site (its index in the program)
   expand-at : ℕ → AbstractInstr → AbstractTrace
@@ -193,6 +193,7 @@ module _ (C : Classes) where
   expand-at site (instr-list l-fits)       = list-code l-fits
   expand-at site (instr-list (l-room n))   = list-code (l-room n)
   expand-at site (instr-list (l-link r h)) = list-code (l-link r h)
+  expand-at site (instr-list (l-next r h)) = list-code (l-next r h)
   expand-at site (instr-ctrl (c-start b rsv)) = instr-ctrl (c-start b rsv) ∷ setup
   {-# CATCHALL #-}
   expand-at site i                        = i ∷ []

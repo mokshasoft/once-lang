@@ -705,6 +705,7 @@ module FlatMachine {FS : FrameSemantics} where
   free-ok (instr-list l-fits) loc al = true
   free-ok (instr-list (l-room n)) loc al = true
   free-ok (instr-list (l-link r h)) loc al = reg-ok (regs loc) r
+  free-ok (instr-list (l-next r h)) loc al = reg-ok (regs loc) r
   free-ok (instr-list (l-give r n)) loc al = reg-ok (regs loc) r
   {-# CATCHALL #-}
   free-ok _ _ _ = true

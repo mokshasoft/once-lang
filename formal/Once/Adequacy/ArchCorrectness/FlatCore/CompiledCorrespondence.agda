@@ -147,7 +147,7 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 -- application is by alias), so the two `RunAt`s are one type.
 private
   module CFC = FC FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-    using (chain-corr; FlatCorr; HeapView; RetAddrs; RowAt; mhd; mtl; call-mhd; descend-view; Floor; Fresh; extend-view; frames-of; sep; slots; RegsReal; InMem; StackWindows; amap; readMem; slot-to-disp; sim-dead; sim-set; same-role; reg-eq; reg-rd-valid; enc-sv; module FlatCorr; module HeapView)
+    using (chain-corr; FlatCorr; HeapView; RetAddrs; RowAt; mhd; mtl; call-mhd; descend-view; Floor; Fresh; extend-view; frames-of; sep; slots; RegsReal; RegsOff; InMem; StackWindows; amap; readMem; slot-to-disp; sim-dead; sim-set; same-role; reg-eq; reg-rd-valid; enc-sv; module FlatCorr; module HeapView)
   module CRC = RC o FS slot-size word-eq
   module CRL = RL o FS slot-size word-eq
     using (RunLow)
@@ -759,6 +759,15 @@ record BlockSteps (zf-ok : State → Reg → Set) : Set₁ where
       → LocState.faulted (floc (FlatMachine.straight-go {FS} (instr-list (l-link r w)) fs)) ≡ false
       → CFC.RegsReal
       → BlockStep hv prog fs s (instr-list (l-link r w))
+    -- (plan 0.159, the hand-gap sweep S3) a list's head moved on: the popped block's link into the record's word `w`
+    bs-next :
+      ∀ {hv : HeapView} prog fs s r w → CompiledCorr hv prog fs s
+      → halted (floc fs) ≡ false
+      → fetch prog (fpc fs) ≡ just (instr-list (l-next r w))
+      → FlatMachine.gate-ok {FS} (instr-list (l-next r w)) (floc fs) (falloc fs) ≡ true
+      → LocState.faulted (floc (FlatMachine.straight-go {FS} (instr-list (l-next r w)) fs)) ≡ false
+      → RecW w → CFC.RegsOff fs → CFC.RegsReal
+      → BlockStep hv prog fs s (instr-list (l-next r w))
     -- (plan 0.159) the scratch registers other than `d` dropped: a ghost, no code (`dead-compiled`)
     bs-r-dead :
       ∀ {hv : HeapView} prog fs s d → CompiledCorr hv prog fs s

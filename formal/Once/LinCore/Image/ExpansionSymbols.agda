@@ -85,7 +85,7 @@ module X {FS : FrameSemantics} (C : Classes) where
             where
               not-alloc : ∀ r k → x ≡ instr-alloc-heap r k → ⊥
               not-alloc r k refl = len (cong Data.List.length eq)
-                where len : 10 ≡ 1 → ⊥
+                where len : 8 ≡ 1 → ⊥
                       len ()
               not-free : ∀ k → x ≡ instr-free-heap k → ⊥
               not-free k refl = len (cong Data.List.length eq)
@@ -175,6 +175,7 @@ module X {FS : FrameSemantics} (C : Classes) where
     list-q l-fits        = no (λ _ ()) ∷ []
     list-q (l-room n)    = no (λ _ ()) ∷ []
     list-q (l-link r h)  = no (λ _ ()) ∷ []
+    list-q (l-next r h)  = no (λ _ ()) ∷ []
 
     free-q : ∀ {Q} k → All (LabQ Q) (free-code C k)
     free-q k = no (λ _ ()) ∷ no (λ _ ()) ∷ no (λ _ ()) ∷ no (λ _ ()) ∷ no (λ _ ()) ∷ no (λ _ ()) ∷ []
@@ -188,7 +189,7 @@ module X {FS : FrameSemantics} (C : Classes) where
 
     alloc-q : ∀ b site r k → All (LabQ (λ m → SiteL m site)) (alloc-codeB C b site r k)
     alloc-q b site r k =
-      no (λ _ ()) ∷ no (λ _ ()) ∷ no (λ _ ()) ∷ no (λ _ ()) ∷ no (λ _ ()) ∷ no (λ _ ()) ∷ no (λ _ ()) ∷ (λ { .(lb-bump site) refl → 0 , z≤n , refl })
+      no (λ _ ()) ∷ no (λ _ ()) ∷ no (λ _ ()) ∷ no (λ _ ()) ∷ no (λ _ ()) ∷ (λ { .(lb-bump site) refl → 0 , z≤n , refl })
       ∷ bump-q b r (bsz C k) ∷ (λ { .(lb-done site) refl → 1 , s≤s z≤n , refl }) ∷ []
 
     no-lab-setup : ∀ {m} → instr-ctrl (c-label m) ∈ setup C → ⊥
@@ -305,6 +306,7 @@ module X {FS : FrameSemantics} (C : Classes) where
     list-ne l-fits        = refl ∷ []
     list-ne (l-room n)    = refl ∷ []
     list-ne (l-link r h)  = refl ∷ []
+    list-ne (l-next r h)  = refl ∷ []
 
   -- ★ its entries are the image's
   ents-exp : ∀ s P → Ents (expand-from C s P) ≡ Ents P
@@ -314,11 +316,11 @@ module X {FS : FrameSemantics} (C : Classes) where
       IH = ents-exp (suc s) P
       by : ExpView C s x → Ents (expand-at C s x) ++ Ents (expand-from C (suc s) P) ≡ Ents (x ∷ P)
       by (ev-alloc r k) = trans (cong (_++ Ents (expand-from C (suc s) P))
-                                (ents-none (alloc-code C s r k) (refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ []))) IH
+                                (ents-none (alloc-code C s r k) (refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ []))) IH
       by (ev-free k)  = trans (cong (_++ Ents (expand-from C (suc s) P)) (ents-none (free-code C k) (refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ []))) IH
       by (ev-chain k f l) = trans (cong (_++ Ents (expand-from C (suc s) P)) (ents-none (chain-code C k f l) (refl ∷ refl ∷ []))) IH
       by (ev-allocT r k) = trans (cong (_++ Ents (expand-from C (suc s) P))
-                                (ents-none (alloc-codeB C true s r k) (refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ []))) IH
+                                (ents-none (alloc-codeB C true s r k) (refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ []))) IH
       by (ev-list o eq) = trans (cong (λ z → Ents z ++ Ents (expand-from C (suc s) P)) eq)
                             (trans (cong (_++ Ents (expand-from C (suc s) P)) (ents-none (list-code C o) (list-ne o))) IH)
       by (ev-start b rsv) = trans (cong (_++ Ents (expand-from C (suc s) P)) (ents-none (instr-ctrl (c-start b rsv) ∷ setup C) (refl ∷ setup-ne))) IH

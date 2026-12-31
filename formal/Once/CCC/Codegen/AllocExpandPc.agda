@@ -114,6 +114,7 @@ module _ (C : Classes) where
   exp-view s (instr-list l-fits)        = ev-list _ refl
   exp-view s (instr-list (l-room n))    = ev-list _ refl
   exp-view s (instr-list (l-link r h))  = ev-list _ refl
+  exp-view s (instr-list (l-next r h))  = ev-list _ refl
   exp-view s (instr-ctrl (c-push _)) = ev-same refl
   exp-view s (instr-ctrl (c-pop _)) = ev-same refl
   exp-view s (instr-ctrl (c-push-at _ _)) = ev-same refl
@@ -189,7 +190,7 @@ module _ (C : Classes) where
 
   alloc-nolB : ∀ b site d k L → ImgL L → AllNoL L (alloc-codeB C b site d k)
   alloc-nolB b site d k L pe =
-      plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl
+      plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl
     ∷ᴺ lbl 0 ∷ᴺ plain (bump-lab b d (bsz C k)) ∷ᴺ lbl 1 ∷ᴺ []ᴺ
     where
       lbl : ∀ n → NoL L (instr-ctrl (c-label (alloc-label site n)))
@@ -212,6 +213,7 @@ module _ (C : Classes) where
   list-nol l-fits L = plain refl ∷ᴺ []ᴺ
   list-nol (l-room n) L = plain refl ∷ᴺ []ᴺ
   list-nol (l-link r h) L = plain refl ∷ᴺ []ᴺ
+  list-nol (l-next r h) L = plain refl ∷ᴺ []ᴺ
 
   start-nol : ∀ L → AllNoL L (setup C)
   start-nol L = plain refl ∷ᴺ plain refl ∷ᴺ nol-++ (heads-nol (count C)) (plain refl ∷ᴺ []ᴺ)
@@ -316,7 +318,7 @@ module _ (C : Classes) where
 
   alloc-noeB : ∀ b site d k → AllNoE (alloc-codeB C b site d k)
   alloc-noeB b site d k =
-      noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl
+      noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl
     ∷ᴱ noe refl ∷ᴱ noe (bump-ent b d (bsz C k)) ∷ᴱ noe refl ∷ᴱ []ᴱ
 
   alloc-noe : ∀ site d k → AllNoE (alloc-code C site d k)
@@ -336,6 +338,7 @@ module _ (C : Classes) where
   list-noe l-fits = noe refl ∷ᴱ []ᴱ
   list-noe (l-room n) = noe refl ∷ᴱ []ᴱ
   list-noe (l-link r h) = noe refl ∷ᴱ []ᴱ
+  list-noe (l-next r h) = noe refl ∷ᴱ []ᴱ
 
   start-noe : AllNoE (setup C)
   start-noe = noe refl ∷ᴱ noe refl ∷ᴱ noe-++ (heads-noe (count C)) (noe refl ∷ᴱ []ᴱ)
@@ -410,22 +413,22 @@ module _ (C : Classes) where
   alloc-tail : ℕ → AbstractReg → ℕ → AbstractTrace
   alloc-tail s d k = alloc-tailB false s d k
 
-  scan-bumpB : ∀ b s d k i → fl-go (alloc-codeB C b s d k) (lb-bump s) i ≡ just (7 + i)
-  scan-bumpB b s d k i = cong (λ c → fl-label-match c (alloc-tailB b s d k) (lb-bump s) (7 + i)) (lb-true (lb-bump s))
+  scan-bumpB : ∀ b s d k i → fl-go (alloc-codeB C b s d k) (lb-bump s) i ≡ just (5 + i)
+  scan-bumpB b s d k i = cong (λ c → fl-label-match c (alloc-tailB b s d k) (lb-bump s) (5 + i)) (lb-true (lb-bump s))
 
-  scan-bump : ∀ s d k i → fl-go (alloc-code C s d k) (lb-bump s) i ≡ just (7 + i)
+  scan-bump : ∀ s d k i → fl-go (alloc-code C s d k) (lb-bump s) i ≡ just (5 + i)
   scan-bump s d k i = scan-bumpB false s d k i
 
-  scan-doneB : ∀ b s d k i → fl-go (alloc-codeB C b s d k) (lb-done s) i ≡ just (9 + i)
+  scan-doneB : ∀ b s d k i → fl-go (alloc-codeB C b s d k) (lb-done s) i ≡ just (7 + i)
   scan-doneB b s d k i =
-    trans (cong (λ c → fl-label-match c (alloc-tailB b s d k) (lb-done s) (7 + i)) (idx-ne s))
-          (trans (scan-past b) (cong (λ c → fl-label-match c [] (lb-done s) (9 + i)) (lb-true (lb-done s))))
+    trans (cong (λ c → fl-label-match c (alloc-tailB b s d k) (lb-done s) (5 + i)) (idx-ne s))
+          (trans (scan-past b) (cong (λ c → fl-label-match c [] (lb-done s) (7 + i)) (lb-true (lb-done s))))
     where
-      scan-past : ∀ b′ → fl-go (alloc-tailB b′ s d k) (lb-done s) (8 + i) ≡ fl-go (instr-ctrl (c-label (lb-done s)) ∷ []) (lb-done s) (9 + i)
+      scan-past : ∀ b′ → fl-go (alloc-tailB b′ s d k) (lb-done s) (6 + i) ≡ fl-go (instr-ctrl (c-label (lb-done s)) ∷ []) (lb-done s) (7 + i)
       scan-past false = refl
       scan-past true  = refl
 
-  scan-done : ∀ s d k i → fl-go (alloc-code C s d k) (lb-done s) i ≡ just (9 + i)
+  scan-done : ∀ s d k i → fl-go (alloc-code C s d k) (lb-done s) i ≡ just (7 + i)
   scan-done s d k i = scan-doneB false s d k i
 
   open FlatMachine {FS} using (label-of?-sound)
@@ -458,7 +461,7 @@ module _ (C : Classes) where
 
   alloc-nol′B : ∀ b site d k (L : LabelId) s′ → SiteL L s′ → ¬ site ≡ s′ → AllNoL L (alloc-codeB C b site d k)
   alloc-nol′B b site d k L s′ pe ne =
-      plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl
+      plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl
     ∷ᴺ lbl 0 z≤n ∷ᴺ plain (bump-lab b d (bsz C k)) ∷ᴺ lbl 1 (s≤s z≤n) ∷ᴺ []ᴺ
     where
       lbl : ∀ n → n ≤ 1 → NoL L (instr-ctrl (c-label (alloc-label site n)))

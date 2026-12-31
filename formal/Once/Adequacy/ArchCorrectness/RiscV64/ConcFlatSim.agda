@@ -506,7 +506,7 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.FlatComposition FS Instr
 ------------------------------------------------------------------------
 import Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation
 module FlatSimulation = Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation o FS word-eq fmt-eq using
-  (block-step-lea-slot; w-lit; cmp-lit-step; block-step-link; block-step-r-bit; block-step-call-top; block-step-keep; block-step-pop; room-step-riscv64; zroom-step-riscv64; lroom-step-riscv64; start-step-riscv64; w-zf
+  (block-step-lea-slot; w-lit; cmp-lit-step; block-step-link; block-step-next; block-step-r-bit; block-step-call-top; block-step-keep; block-step-pop; room-step-riscv64; zroom-step-riscv64; lroom-step-riscv64; start-step-riscv64; w-zf
   ; block-step-load-reg
   ; block-step-c-label; block-step-free-heap; block-step-free-chain; block-step-c-branch-reg; block-step-r-dead; block-step-out-z; br-step; w-cmp; ff
   ; block-step-save-closure-reg; block-step-load-tag
@@ -856,6 +856,7 @@ riscv64-block-steps = record
   ; bs-r-bit                    = block-step-r-bit
   ; bs-load-reg-zf              = move-zf-none
   ; bs-link                     = block-step-link
+  ; bs-next                     = block-step-next
   ; bs-call-top                 = block-step-call-top
   -- (plan 0.159 C3) riscv64's push and pop are `addi`s: the keep owes the stack pointer's range, the pop the frame
   -- base it returns to (a frame base, a word: `frame-range`)

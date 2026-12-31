@@ -646,6 +646,10 @@ data ListOp : Set where
   -- the record's word `h` (the head). A chain free's expansion (`AllocExpand.chain-code`), compiled by the arch in
   -- one move where the head is in a register (x86-64 `%r14`): the hand's `SPLICE2`, its first half
   l-link  : AbstractReg → ℕ → ListOp
+  -- (plan 0.159, the hand-gap sweep S3) its converse, a pop's step: the record's word `h` (the head) := the word
+  -- `free-link` of the block at the register, in one move where the head is in a register (x86-64: the hand's
+  -- `movq 8(dst), %r14`)
+  l-next  : AbstractReg → ℕ → ListOp
 
 -- ★ D635: what an arch's register SigOps admit (`Backend.reg-ops`): the SigOps it computes inline on
 -- register words (D628), and whether an operand may be a word in memory
@@ -3028,6 +3032,19 @@ module AbstractExec {FS : FrameSemantics} where
   linkRec r h (just loc) s bs = linkVal r (readLoc s loc) s bs
   linkRec r h nothing    s bs = record s { halted = true ; faulted = true }
 
+  -- (plan 0.159, the hand-gap sweep S3) `l-next r h`: the word `free-link` of `r`'s heap block into the record's word
+  -- at `g`; `r` not readable or no heap pointer, or a link holding no word, faults
+  nextVal : Maybe (ValueLocation FS) → Maybe (StoredValue FS) → LocState FS → LocState FS
+  nextVal g (just v) s = exec-store-via-resolved g v s
+  nextVal g nothing  s = record s { halted = true ; faulted = true }
+
+  nextAt : Maybe (ValueLocation FS) → Maybe (ValueLocation FS) → LocState FS → LocState FS
+  nextAt g (just loc) s = nextVal g (readLoc s (offsetLoc loc free-link)) s
+  nextAt g nothing    s = record s { halted = true ; faulted = true }
+
+  nextRec : AbstractReg → Maybe (ValueLocation FS) → LocState FS → LocState FS
+  nextRec r g s = reg-guard (reg-rd s r) s (nextAt g (heap-gate (sv-as-loc (readReg (regs s) r))) s)
+
   -- | Execute one abstract instruction, and a trace. (Plan 0.13.1 made
   -- them mutually recursive for the nested case-on-tag/loop; plan 0.135
   -- retired both, so `exec-abstract` no longer calls `exec-trace`.)
@@ -3060,6 +3077,7 @@ module AbstractExec {FS : FrameSemantics} where
   exec-abstract (instr-list l-fits) s alloc = s , alloc
   exec-abstract (instr-list (l-room n)) s alloc = s , alloc
   exec-abstract (instr-list (l-link r h)) s alloc = linkRec r h (rec-gate alloc h) s (live-size alloc) , alloc
+  exec-abstract (instr-list (l-next r h)) s alloc = nextRec r (rec-gate alloc h) s , alloc
   exec-abstract (instr-list (l-bumpt r n)) s alloc = exec-abstract (instr-list (l-bump r n)) s alloc
   exec-abstract (instr-list (l-bump r n)) s alloc =
     record s { regs = writeReg (dropScratch r (regs s)) r (SV-Ptr (AtDynamic (proj₁ (AI.alloc-impl n (next-heap-ref alloc))))) } ,

@@ -173,6 +173,12 @@ linkCode (reg q) d = mov d (reg q) ∷ []
 {-# CATCHALL #-}
 linkCode s       d = mov (reg r11) s ∷ mov d (reg r11) ∷ []
 
+-- a word of memory at `s` to `d`, a register or memory (then through `%r11`)
+nextCode : Operand → Operand → Program
+nextCode s (reg q) = mov (reg q) s ∷ []
+{-# CATCHALL #-}
+nextCode s d       = mov (reg r11) s ∷ mov d (reg r11) ∷ []
+
 -- a place's memory operand. Plan 0.2.4.5 D1 (frameless): a slot is
 -- %rsp-relative, private to its function's frame; a flat value's word k is at
 -- 8k from its pointer (plan 0.123 B.4); the allocator record's word k at the
@@ -265,6 +271,8 @@ compile-abstract (instr-free-chain n _ _) = []
 -- D813 (PROTOTYPE): a block linked to a list: one move where the head is in `%r14` (the hand's `SPLICE2`, its
 -- first half), else through the scratch `%r11`
 compile-abstract (instr-list (l-link r h))  = linkCode (place-of (p-rec h)) (place-of (p-at r free-link))
+-- (the hand-gap sweep S3) a list's head moved on: one load where the head is in `%r14` (the hand's `movq 8(dst), %r14`)
+compile-abstract (instr-list (l-next r h))  = nextCode (place-of (p-at r free-link)) (place-of (p-rec h))
 -- (plan 0.159 C3: the others are expanded before this, `AllocExpand`)
 compile-abstract (instr-list (l-bumpt r n)) = top-room n ++ mov (reg (reg-for r)) (reg r15) ∷ add (reg r15) (imm (slots n)) ∷ []
 compile-abstract (instr-list l-fits)        = fits-code

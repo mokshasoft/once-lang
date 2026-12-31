@@ -26,7 +26,7 @@ open import Once.CCC.Machine.SMCore
         ; instr-ctrl; instr-load; instr-store; instr-reg-op; instr-room; instr-list; instr-call-closure; instr-sigop
         ; instr-save-closure-reg; instr-alloc-heap; instr-free-heap; instr-free-chain
         ; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code
-        ; l-take; l-give; l-bump; l-bumpt; l-fits; l-room; l-link
+        ; l-take; l-give; l-bump; l-bumpt; l-fits; l-room; l-link; l-next
         ; c-entry; c-start; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-ret; c-call-fn; c-leave
         ; c-push; c-pop; c-push-at; c-keep; c-call-top)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -441,6 +441,7 @@ module At (prog : AbstractTrace) where
   proS pc (instr-list (l-bumpt _ _))           ()
   proS pc (instr-list l-fits)                  ()
   proS pc (instr-list (l-link _ _))            ()
+  proS pc (instr-list (l-next _ _))            ()
   proS pc (instr-load _ _)                     ()
   proS pc (instr-store _ _)                    ()
   proS pc instr-call-closure                   ()
@@ -487,6 +488,7 @@ module At (prog : AbstractTrace) where
   inS pc (instr-list (l-bump d k))       h = plain pc (instr-list (l-bump d k)) h
   inS pc (instr-list (l-room n))         h = plain pc (instr-list (l-room n)) h
   inS pc (instr-list (l-link r w))       h = plain pc (instr-list (l-link r w)) h
+  inS pc (instr-list (l-next r w))       h = plain pc (instr-list (l-next r w)) h
   inS pc (instr-load s r)                h = plain pc (instr-load s r) h
   inS pc (instr-store r p)               h = plain pc (instr-store r p) h
   inS pc instr-call-closure              h = plain pc instr-call-closure h
@@ -523,6 +525,7 @@ module At (prog : AbstractTrace) where
   owedXS pc (instr-list (l-bump _ _))     _ = tt
   owedXS pc (instr-list (l-room _))       _ = tt
   owedXS pc (instr-list (l-link _ _))     _ = tt
+  owedXS pc (instr-list (l-next _ _))     _ = tt
   owedXS pc (instr-list l-fits)           _ = tt
   owedXS pc (instr-load _ _)              _ = tt
   owedXS pc (instr-store _ _)             _ = tt
@@ -646,6 +649,7 @@ private
   tagL l-fits        = "l-fits"
   tagL (l-room n)    = "l-room/" Data.String.++ showN n
   tagL (l-link _ _)  = "l-link"
+  tagL (l-next _ _)  = "l-next"
 
   tagI : AbstractInstr → String
   tagI (instr-load s _)          = "load/" Data.String.++ tagS s
