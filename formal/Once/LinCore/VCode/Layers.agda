@@ -29,7 +29,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _*_; _≤_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _*_; _≤_; s≤s)
 open import Data.Nat.Properties using (≤-trans; *-monoʳ-≤)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List.Base using (List; []; _∷_)
@@ -117,11 +117,12 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
            → (run : StepsI (mainᴵ ds f) []ʳ start 1 t c′ r′ m′ n′) → WTr W σ₀ t L′ → (fin : Final c′ r′)
            → Σ ℕ λ N → LocState.halted (locOf (stepsS vprog N v-start)) ≡ true
                × LocState.ev-log (locOf (stepsS vprog N v-start)) ≡ evsOf t × VEndLeft vprog v-start fin N
-      -- ★ a run cut anywhere: its events, and for every `suc rate` loop entries a control step at least
+      -- ★ a run cut anywhere: its events, and for every `suc rate` loop entries a control step at least, less one round's
+      -- (plan 0.159 B3: a while's round pays at its test's `brt`, after the round has started)
       rate : ℕ
       from-startC : ∀ {sh U′ t L′} {c′ : Codeᴵ sh U′} {r′ : Ret U′ (One ∷ [] ∣ One ∷ [])} {m′ n′}
                   → (run : StepsI (mainᴵ ds f) []ʳ start 1 t c′ r′ m′ n′) → WTr W σ₀ t L′
-                  → Σ ℕ λ N → (LocState.ev-log (locOf (stepsS vprog N v-start)) ≡ evsOf t) × (loops run ≤ suc rate * vctrls vprog N v-start)
+                  → Σ ℕ λ N → (LocState.ev-log (locOf (stepsS vprog N v-start)) ≡ evsOf t) × (loops run ≤ suc rate * suc (vctrls vprog N v-start))
 
   ----------------------------------------------------------------------
   -- ★ EmitSim: the flat run of the image follows the VCode run
@@ -184,4 +185,4 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       ; from-startC = λ run w →
           let (N , lg , lp) = VLowered.from-startC V run w
               (M , fs′ , ch , o , c) = match N
-          in M , fs′ , ch , trans (log-of o) lg , ≤-trans lp (*-monoʳ-≤ (suc (VLowered.rate V)) c) }
+          in M , fs′ , ch , trans (log-of o) lg , ≤-trans lp (*-monoʳ-≤ (suc (VLowered.rate V)) (s≤s c)) }

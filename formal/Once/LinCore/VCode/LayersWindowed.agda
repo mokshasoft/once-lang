@@ -21,7 +21,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; _∸_; _<?_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; _∸_; _<?_; s≤s)
 open import Data.Nat.Properties using (≤-trans; ≤-refl; <⇒≤; ≮⇒≥; m+[n∸m]≡n; +-identityʳ; n≤1+n; *-monoʳ-≤)
 open import Data.Bool.Base using (Bool; true; false)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₂)
@@ -164,4 +164,4 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       ; from-startC = λ run w →
           let (N , lgq , lp) = VLowered.from-startC V run w
               (M , fs′ , ch , lq , c) = cut N (VLoweredT.from-tr VT run w) lgq
-          in M , fs′ , ch , lq , ≤-trans lp (*-monoʳ-≤ (suc (VLowered.rate V)) c) }
+          in M , fs′ , ch , lq , ≤-trans lp (*-monoʳ-≤ (suc (VLowered.rate V)) (s≤s c)) }

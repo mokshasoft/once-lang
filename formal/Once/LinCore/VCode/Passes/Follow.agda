@@ -16,8 +16,8 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; suc; _+_; _*_; _≤_)
-open import Data.Nat.Properties using (≤-trans; *-monoʳ-≤; *-assoc)
+open import Data.Nat using (ℕ; suc; _+_; _*_; _≤_; s≤s)
+open import Data.Nat.Properties using (≤-trans; *-monoʳ-≤; *-assoc; +-monoʳ-≤; n≤1+n)
 open import Data.Bool using (Bool; true)
 open import Data.List.Base using (List)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
@@ -42,6 +42,10 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine)
 import Once.LinCore.VCode.Layers
 import Once.LinCore.VCode.Trace.Residue
 import Once.LinCore.VCode.Trace.LoweredWithTrace
+
+-- (plan 0.159 B3) a pass's control steps, a round more on each side
+ctrl-suc : ∀ K {a b} → a ≤ suc K * b → suc a ≤ suc K * suc b
+ctrl-suc K {a} {b} c = s≤s (≤-trans c (+-monoʳ-≤ b (*-monoʳ-≤ K (n≤1+n b))))
 
 module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) where
   private
@@ -149,8 +153,8 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
           let E = Y.VLowered.from-startC V run w ; N = proj₁ E ; r = Y.VLowered.rate V
           in S.at N , trans (log-eq N) (proj₁ (proj₂ E))
                     , ≤-trans (proj₂ (proj₂ E))
-                        (subst (λ x → suc r * Y.vctrls P N v₀ ≤ x) (sym (*-assoc (suc r) (suc S.K) (Y′.vctrls P′ (S.at N) v₀′)))
-                               (*-monoʳ-≤ (suc r) (S.ctrl N)))
+                        (subst (λ x → suc r * suc (Y.vctrls P N v₀) ≤ x) (sym (*-assoc (suc r) (suc S.K) (suc (Y′.vctrls P′ (S.at N) v₀′))))
+                               (*-monoʳ-≤ (suc r) (ctrl-suc S.K (S.ctrl N))))
       }
 
     follow : T′.VLoweredT ds f W σ₀

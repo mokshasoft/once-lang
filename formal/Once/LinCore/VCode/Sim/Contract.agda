@@ -24,7 +24,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_)
-open import Data.Nat.Properties using (+-assoc; +-identityʳ; +-comm; +-monoʳ-≤; +-monoˡ-≤; ≤-trans; ≤-refl; ≤-reflexive; m≤m+n; *-identityˡ)
+open import Data.Nat.Properties using (+-assoc; +-identityʳ; +-comm; +-monoʳ-≤; +-monoˡ-≤; ≤-trans; ≤-refl; ≤-reflexive; m≤m+n; *-identityˡ; n≤1+n)
 open import Data.Bool.Base using (true; false)
 open import Data.List.Base using (List; []; _∷_; _++_; map)
 open import Data.List.Properties using (++-identityʳ; ++-assoc)
@@ -433,7 +433,7 @@ module VR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ; from-startC = λ {t = t} run w →
           let F = from-start run (agrees-allV run w)
           in proj₁ (proj₁ F) , trans (proj₂ (proj₂ (proj₂ (proj₁ F)))) (cong (_++ evsOf t) start-log)
-             , ≤-trans (proj₁ (proj₂ F)) (≤-reflexive (sym (*-identityˡ _))) }
+             , ≤-trans (proj₁ (proj₂ F)) (≤-trans (n≤1+n _) (≤-reflexive (sym (*-identityˡ _)))) }
 
     -- ★★ (D744) the traces of the runs `vlowered` gives: a whole run's, a cut run's
     ends-tr : ∀ {sh U′ t L′} {c′ : Codeᴵ sh U′} {r′ : Ret U′ T₀} {m′ n′}
