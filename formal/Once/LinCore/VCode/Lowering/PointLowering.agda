@@ -613,6 +613,100 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   whileAt {b = b} L wl = whileAtO L wl (outsC b Data.Nat.≡ᵇ 1) refl
 
   ----------------------------------------------------------------------
+  -- ★ (plan 0.159, ana Part B, B3) the entry test's case (`lowT₁`'s): each arm a block of its own, reserved here, its
+  -- parameters its names (`armNames`: the payload's, or fresh), its code the arm lowered in the arm's mode
+  ----------------------------------------------------------------------
+
+  -- the arm's mode of the entry test's
+  armM : ∀ {T} → Mode T → ℕ → ℕ → Mode T
+  armM (mT₁ x xg cR evR nC) l₁ l₂ = mArm l₁ l₂ x xg cR evR nC
+  {-# CATCHALL #-}
+  armM m _ _ = m
+
+  data IsT₁ : ∀ {T} → Mode T → Set where
+    isT₁ : ∀ {E Es A B S} {x : Kont (E ∷ Es ∣ B ∷ S)} {xg : KG x} {cR : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)}
+             {evR : CIn cR} {nC : Nms (E ∷ Es ∣ A ∷ S)} → IsT₁ (mT₁ x xg cR evR nC)
+
+  record TestCaseAt {Es X Y S T} {c₁ : Codeᴵ (Es ∣ X ∷ S) T} {c₂ : Codeᴵ (Es ∣ Y ∷ S) T} (L : VLow (case c₁ c₂)) : Set where
+    field
+      L₁   : VLow c₁
+      L₂   : VLow c₂
+      l₁   : ℕ
+      l₂   : ℕ
+      at   : codeOf L ≡ brt (hd (topO (VLow.nm L))) l₁ (flatN (withTop {B = X} (VLow.nm L) (payload X (topO (VLow.nm L)))))
+                                                      l₂ (flatN (withTop {B = Y} (VLow.nm L) (payload Y (topO (VLow.nm L)))))
+      blk₁ : bAt (St.blks F) l₁ ≡ just (vblock (flatN (VLow.nm L₁)) (codeOf L₁))
+      blk₂ : bAt (St.blks F) l₂ ≡ just (vblock (flatN (VLow.nm L₂)) (codeOf L₂))
+      -- the arms' names, made at states past the case's
+      t₁ t₂ : St
+      ns₁  : (VLow.nm L₁ , VLow.σ L₁) ≡ armNames c₁ (withTop {B = X} (VLow.nm L) (payload X (topO (VLow.nm L)))) t₁
+      ns₂  : (VLow.nm L₂ , VLow.σ L₂) ≡ armNames c₂ (withTop {B = Y} (VLow.nm L) (payload Y (topO (VLow.nm L)))) t₂
+      fr₁  : St.fresh (VLow.σ L) ≤ St.fresh t₁
+      fr₂  : St.fresh (VLow.σ L) ≤ St.fresh t₂
+      md₁  : VLow.m L₁ ≡ armM (VLow.m L) l₁ l₂
+      md₂  : VLow.m L₂ ≡ armM (VLow.m L) l₁ l₂
+
+  private
+    finA : ∀ {σ l bl r} → Fin σ (fillA l bl r) F → Fin σ (fill l bl r) F
+    finA (fin f) = fin f
+
+    growsA : ∀ {l bl a r} → Grows (fillA l bl a) r → Grows (fill l bl a) r
+    growsA (grows e q f) = grows e q f
+
+  testCaseAt : ∀ {Es X Y S T} {c₁ : Codeᴵ (Es ∣ X ∷ S) T} {c₂ : Codeᴵ (Es ∣ Y ∷ S) T} (L : VLow (case c₁ c₂)) → IsT₁ (VLow.m L)
+             → TestCaseAt L
+  testCaseAt {X = X} {Y} {c₁ = c₁} {c₂} (vlow nm (e₁ , e₂) (mT₁ x xg cR evR nC) ok σ fi) isT₁ =
+    let s₁ = proj₂ (reserve σ) ; s₀ = proj₂ (reserve s₁)
+        l₁ = length (St.blks σ) ; l₂ = length (St.blks s₁)
+        p₁ = withTop {B = X} nm (payload X (topO nm)) ; p₂ = withTop {B = Y} nm (payload Y (topO nm))
+        r₁ = armNames c₁ p₁ s₀ ; n₁ = proj₁ r₁
+        b₁ = lowArm l₁ l₂ x cR evR nC n₁ c₁ e₁ (proj₂ r₁)
+        bl₁ = vblock (flatN n₁) (proj₁ b₁)
+        σ₁ = fillA l₁ bl₁ (proj₂ b₁)
+        r₂ = armNames c₂ p₂ σ₁ ; n₂ = proj₁ r₂
+        b₂ = lowArm l₁ l₂ x cR evR nC n₂ c₂ e₂ (proj₂ r₂)
+        bl₂ = vblock (flatN n₂) (proj₁ b₂)
+        a₁ : Grows s₀ (proj₂ r₁)
+        a₁ = armNames-g c₁ p₁ s₀
+        g₁ : Grows s₀ (proj₂ b₁)
+        g₁ = grows-trans a₁ (lowArm-g l₁ l₂ xg cR evR nC n₁ c₁ e₁ (proj₂ r₁))
+        a₂ : Grows σ₁ (proj₂ r₂)
+        a₂ = armNames-g c₂ p₂ σ₁
+        h₂ : Grows σ₁ (proj₂ b₂)
+        h₂ = grows-trans a₂ (lowArm-g l₁ l₂ xg cR evR nC n₂ c₂ e₂ (proj₂ r₂))
+        g₀ : Grows σ s₀
+        g₀ = grows-trans (grows-reserve {σ}) (grows-reserve {s₁})
+        G₁ : Grows σ σ₁
+        G₁ = grows-fillA {s = σ} bl₁ (grows-refl {σ}) (grows-trans g₀ g₁)
+        σ<s₁ = res-< σ ; s₁<s₂ = res-< s₁ ; σ<s₂ = <-trans σ<s₁ s₁<s₂
+        s₂≤a₁ : length (St.blks s₀) ≤ length (St.blks (proj₂ b₁))
+        s₂≤a₁ = grows-len g₁
+        s₂≤σ₁ = subst (length (St.blks s₀) ≤_) (sym (len-fill l₁ bl₁ (proj₂ b₁))) s₂≤a₁
+        rn₁ : length (St.blks s₀) ≤ length (St.blks (proj₂ r₁))
+        rn₁ = grows-len a₁
+        rn₂ : length (St.blks s₀) ≤ length (St.blks (proj₂ r₂))
+        rn₂ = ≤-trans s₂≤σ₁ (grows-len a₂)
+        fiF : Fin σ (fill l₂ bl₂ (proj₂ b₂)) F
+        fiF = finA fi
+        -- the first arm: below it the second fill, the second arm's growth, the first fill
+        f₃ = fin-fillˡ {σ′ = proj₂ r₁} l₁ bl₁
+               (finA (fin-grow {σ′ = proj₂ r₁}
+                        (fin-fillˡ {σ′ = proj₂ r₁} l₂ bl₂ fiF (≤-trans (<⇒≤ σ<s₂) rn₁) (<-≤-trans s₁<s₂ rn₁)) h₂ ≤-refl))
+               ≤-refl (<-≤-trans σ<s₂ rn₁)
+        -- the second arm: below it the second fill
+        f₄ = fin-fillˡ {σ′ = proj₂ r₂} l₂ bl₂ fiF (≤-trans (<⇒≤ σ<s₂) rn₂) (<-≤-trans s₁<s₂ rn₂)
+        σ≢s₁ : l₁ ≡ l₂ → Data.Empty.⊥
+        σ≢s₁ e = Data.Nat.Properties.<-irrefl e σ<s₁
+    in record
+      { L₁ = vlow n₁ e₁ (mArm l₁ l₂ x xg cR evR nC) (∧-l (armOK (armV c₁)) ok) (proj₂ r₁) f₃
+      ; L₂ = vlow n₂ e₂ (mArm l₁ l₂ x xg cR evR nC) (∧-r (armOK (armV c₁)) ok) (proj₂ r₂) f₄
+      ; l₁ = l₁ ; l₂ = l₂ ; at = refl
+      ; blk₁ = fill-final₂ l₂ bl₂ l₁ bl₁ fiF ≤-refl σ≢s₁ (<-≤-trans σ<s₂ s₂≤a₁) (growsA h₂)
+      ; blk₂ = fill-final l₂ bl₂ {a = proj₂ b₂} fiF (<⇒≤ σ<s₁) (<-≤-trans (<-≤-trans s₁<s₂ s₂≤σ₁) (grows-len h₂)) grows-refl
+      ; t₁ = s₀ ; t₂ = σ₁ ; ns₁ = refl ; ns₂ = refl
+      ; fr₁ = Grows.fr g₀ ; fr₂ = Grows.fr G₁ ; md₁ = refl ; md₂ = refl }
+
+  ----------------------------------------------------------------------
   -- ★ a straight instruction: some code (none for plumbing), then the next point's
   ----------------------------------------------------------------------
 
