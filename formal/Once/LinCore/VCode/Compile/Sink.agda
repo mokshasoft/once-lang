@@ -50,6 +50,13 @@ kindI (vaddr d p k)  = k-pure
 {-# CATCHALL #-}
 kindI i              = k-no
 
+-- a load: nothing is placed after one, and the instruction after one stays (B4: a load before a SigOp owes its read,
+-- `Trace.Residue.ResL`, so the sunk code has a load before a SigOp only where the code it sinks has)
+loadI : VIns ℕ → Bool
+loadI (vld d p k) = true
+{-# CATCHALL #-}
+loadI i           = false
+
 -- an instruction only a constant passes: a call (`passK`)
 callI : VIns ℕ → Bool
 callI (vcall f as rs)    = true
@@ -73,7 +80,7 @@ constI i           = []
 -- plan 0.159 B4: the image pushes a literal where the source names it, e.g. the build's `n - 1` above the cell it
 -- writes — sunk, it is the `sub`'s immediate again. Nothing else passes a call.)
 passK : Kind → VIns ℕ → VIns ℕ → Bool
-passK k-pure i j = not (anyIn (defI i) (useI j)) ∧ not (anyIn (defI j) (useI i)) ∧ not (anyIn (defI j) (defI i)) ∧ not (callI j ∧ Data.List.null (constI i))
+passK k-pure i j = not (anyIn (defI i) (useI j)) ∧ not (anyIn (defI j) (useI i)) ∧ not (anyIn (defI j) (defI i)) ∧ not (callI j ∧ Data.List.null (constI i)) ∧ not (loadI j)
 passK k-no   i j = false
 
 -- the names a code reads
@@ -127,11 +134,17 @@ placeIf ks true  i j c = j ⨾ place ks i c
 placeIf ks false i j c = i ⨾ j ⨾ c
 
 sinkC : List ℕ → VCode ℕ → VCode ℕ
-sinkC ks (i ⨾ c)               = place ks i (sinkC ks c)
+sinkT : List ℕ → VCode ℕ → VCode ℕ
+sinkC ks (i ⨾ c)               = if loadI i then i ⨾ sinkT ks c else place ks i (sinkC ks c)
 sinkC ks (jmp l as)            = jmp l as
 sinkC ks (brt t l₀ a₀ l₁ a₁)   = brt t l₀ a₀ l₁ a₁
 sinkC ks (ret xs)              = ret xs
 sinkC ks leave                 = leave
+
+-- after a load: its next instruction kept, the rest sunk
+sinkT ks (i ⨾ c) = i ⨾ (if loadI i then sinkT ks c else sinkC ks c)
+{-# CATCHALL #-}
+sinkT ks c       = sinkC ks c
 
 sinkB : List ℕ → VBlock ℕ → VBlock ℕ
 sinkB ks b = vblock (VBlock.params b) (sinkC ks (VBlock.body b))

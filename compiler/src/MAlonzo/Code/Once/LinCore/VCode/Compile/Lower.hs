@@ -796,9 +796,9 @@ du_sinkA_2392 ::
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VCode_188
 du_sinkA_2392 v0 v1
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Sink.d_sinkC_580 (coe v0)
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Sink.d_sinkC_590 (coe v0)
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Sink.du_constK_490
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Sink.du_constK_500
          (coe v1))
       (coe v1)
 -- Once.LinCore.VCode.Compile.Lower.sinkBk
