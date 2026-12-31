@@ -25,6 +25,9 @@ open import Data.List using (List; []; _∷_)
 open import Data.Product using (_×_; _,_)
 open import Data.Bool using (Bool; true; false; _∧_; not)
 import Once.LinCore.VCode.Compile.Alloc
+open import Once.LinCore.VCode.Compile.WordSig fmt using (pureB)
+open import Once.SigOp.Info using (effect)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (wordsOnly)
 open import Data.Unit using (⊤; tt)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_)
@@ -161,9 +164,64 @@ armOK (aout _ _)   = true
 armOK (around _ _) = true
 armOK ano          = false
 
--- a round lowered as a while: a test prefix, then a case whose arms each end in an injection (then pops)
+-- (plan 0.159, ana Part B, B3 CREDIT DECIDED) a QUIET instruction: a shuffle lowered to names only, a copy or free
+-- of words, or a prim that is structure (unit, association, symmetry, distribution), a constant, an injection, the
+-- braiding of a sum or a pure SigOp. It enters no code of its own (a word's copy or free is emitted as nothing) and
+-- shows the world nothing, so no other round starts inside a test made of them, before its `brt`
+quietP : ∀ {Γ A B} → LTm Γ A B → Bool
+quietP ρl          = true
+quietP ρl⁻         = true
+quietP lul         = true
+quietP lul⁻        = true
+quietP lassoc      = true
+quietP lassoc⁻     = true
+quietP lswap       = true
+quietP ldist       = true
+quietP (lconst _)  = true
+quietP linl        = true
+quietP linr        = true
+quietP (lcase _ _) = true
+quietP (lop s)     = pureB (effect (Sig.info s))
+{-# CATCHALL #-}
+quietP _           = false
+
+-- a copy or a free of a value of words (`Lower.FlatK`): the lowering emits nothing for it, the image runs its block
+-- whole (`VCode.Sim.Land.FlatCall`)
+quietK : ∀ {σ} → Key σ → Bool
+quietK (kcopy A) = wordsOnly A
+quietK (kfree A) = wordsOnly A
+{-# CATCHALL #-}
+quietK _         = false
+
+quietI : ∀ {sh sh′} → Insᴵ sh sh′ → Bool
+quietI unpair       = true
+quietI pair         = true
+quietI swap         = true
+quietI unit         = true
+quietI untag        = true
+quietI untag₁       = true
+quietI tag₁         = true
+quietI elend        = true
+quietI eunlend      = true
+quietI elift        = true
+quietI efst         = true
+quietI esnd         = true
+quietI (epair _ _)  = true
+quietI eapp         = true
+quietI epop         = true
+quietI eword        = true
+quietI (prim _ g)   = quietP g
+quietI (call κ)     = quietK κ
+{-# CATCHALL #-}
+quietI _            = false
+
+quietPre : ∀ {sh sh′} → Pre sh sh′ → Bool
+quietPre []      = true
+quietPre (i ∷ p) = quietI i ∧ quietPre p
+
+-- a round lowered as a while: a quiet test prefix, then a case whose arms each end in an injection (then pops)
 roundOK : ∀ {sh T} {c : Codeᴵ sh T} → RoundV c → Bool
-roundOK (rnd _ c₁ c₂) = armOK (armV c₁) ∧ armOK (armV c₂)
+roundOK (rnd p c₁ c₂) = quietPre p ∧ armOK (armV c₁) ∧ armOK (armV c₂)
 roundOK rno           = false
 
 module Cov (U : Univ) where

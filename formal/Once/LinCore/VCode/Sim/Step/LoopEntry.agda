@@ -69,7 +69,7 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (P : List (VFun ℕ)) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
-  open At U ncty using (VLow; vlow; module VLow; LoopAt; module LoopAt; loopAt; codeOf)
+  open At U ncty using (VLow; vlow; module VLow; LoopAt; module LoopAt; loopAt; codeOf; wm-t₁)
   open Md U ncty using (mK; mT₁; mT₂; mArm; isK)
   open Lowering U ncty using (catA; flatN; freshA; freshS; withTop; payload; canWhile)
   open G U ncty using (freshA-≤)
@@ -293,6 +293,8 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 (λ inv′ → inj-keep (StepI.i-reti {k = k} {r = r} {m = m} {n = n}) (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)
                 hfr fok)
           refl refl
+  -- (B3) a while's round never ends at its own end: its arms' ends are its `Land`s (`end` is no test's code)
+  land-reti inv (base record { v-pt = vp-low ρ₁ (vlow nm ev _ () σL fi) ; v-kr = kr-while ρ L wl sz wm-t₁ kr } _ _ _ _)
 
   ----------------------------------------------------------------------
   -- 6. ★ step₀'s case at the loop's DISPATCH, `inr` (D720): the head again (the image's case,

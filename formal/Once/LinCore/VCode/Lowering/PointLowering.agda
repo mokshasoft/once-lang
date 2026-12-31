@@ -50,7 +50,7 @@ open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw
 open import Once.LinCore.Lower fmt bw using (idx; nameOf; nameA)
 open import Once.LinCore.VCode.Compile.While fmt bw
   using (FinS; fin-l; fin-r; fin-o; finS; armV; armF; armOK; ArmV; aout; around; ano; consA; outP; roundP;
-         RoundV; rnd; rno; consR; roundV; roundOK; PopsV; pv; pvn; popsV; popsOK)
+         RoundV; rnd; rno; consR; roundV; roundOK; quietI; quietPre; PopsV; pv; pvn; popsV; popsOK)
 
 -- a reservation's index is past every earlier block
 res-< : ∀ a → length (St.blks a) < length (St.blks (proj₂ (reserve a)))
@@ -168,6 +168,9 @@ module Md (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   ∧-r true e = e
   ∧-r false ()
 
+  ∧-in : ∀ {a b} → a ≡ true → b ≡ true → a ∧ b ≡ true
+  ∧-in refl e = e
+
   -- a test decided
   if-false : ∀ {X : Set} b {x y : X} → b ≡ false → (if b then x else y) ≡ y
   if-false b refl = refl
@@ -255,9 +258,11 @@ module Md (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   plain-eq (mT₂ l₁ l₂) nm i c ei ec σ p                 = refl
   plain-eq (mArm l₁ l₂ x xg cR evR nC) nm i c ei ec σ p = armEq l₁ l₂ x cR evR nC nm i c ei ec σ (finS i) p
 
-  roundOK-cons : ∀ {sh sh′ T} (i : Insᴵ sh sh′) {c : Codeᴵ sh′ T} (v : RoundV c) → roundOK (consR i v) ≡ roundOK v
-  roundOK-cons i (rnd p c₁ c₂) = refl
-  roundOK-cons i rno           = refl
+  -- (B3) a quiet prefix's tail is quiet
+  roundOK-cons : ∀ {sh sh′ T} (i : Insᴵ sh sh′) {c : Codeᴵ sh′ T} (v : RoundV c) → roundOK (consR i v) ≡ true → roundOK v ≡ true
+  roundOK-cons i (rnd p c₁ c₂) o =
+    ∧-in (∧-r (quietI i) (∧-l (quietI i ∧ quietPre p) o)) (∧-r (quietI i ∧ quietPre p) o)
+  roundOK-cons i rno           ()
 
   armOK-cons : ∀ {sh sh′ T} (i : Insᴵ sh sh′) {c : Codeᴵ sh′ T} (a : ArmV c) → armOK (consA i a) ≡ armOK a
   armOK-cons i (aout q pp)   = refl
@@ -283,8 +288,8 @@ module Md (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   plain-ok : ∀ {sh sh′ T} (m : Mode T) (i : Insᴵ sh sh′) (c : Codeᴵ sh′ T) (ec : CIn c)
            → plainB m i c ec ≡ true → okM m (i ⨾ c) ≡ true → okM m c ≡ true
   plain-ok (mK _ _) i c ec p o             = refl
-  plain-ok (mT₁ _ _ _ _ _) i c ec p o      = trans (sym (roundOK-cons i (roundV c))) o
-  plain-ok (mT₂ _ _) i c ec p o            = trans (sym (roundOK-cons i (roundV c))) o
+  plain-ok (mT₁ _ _ _ _ _) i c ec p o      = roundOK-cons i (roundV c) o
+  plain-ok (mT₂ _ _) i c ec p o            = roundOK-cons i (roundV c) o
   plain-ok (mArm _ _ _ _ _ _ _) i c ec p o = armTail i c (finS i) p o
 
   kPlain-o : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} {ec : CIn c} (v : UpV i) → v ≡ up-o → unfused (injV i c) ≡ true
@@ -551,9 +556,6 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
               (L : VLow (loop {cnt = cnt} b ⨾ k′)) : Mode (E ∷ Es ∣ (B ⊕t A) ∷ S) → Set where
     wm-t₁ : WhileM L (mT₁ (exitK L) (exitK-g L) b (bodyEv L) (VLow.nm L))
 
-  ∧-true-r : ∀ a {b} → (a ∧ b) ≡ true → b ≡ true
-  ∧-true-r true e = e
-
   -- ★ the entry: the loop's code is its test's (no step), at the loop's names, in the mode `wm-t₁`
   record WhileAt {E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
                  (L : VLow (loop {cnt = cnt} b ⨾ k′)) : Set where
@@ -576,7 +578,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
                    (trans (if-true (cnt ∧ canWhile b) {x = whileL nm b eb kk σ} {y = plainL nm b eb kk σ} wl)
                           (cong (whileW nm b eb kk σ) eo))
         fi = subst (λ q → Fin σ (proj₂ q) F) eq fi₀
-    in record { Lt = vlow nm eb (mT₁ kk (λ nm′ σ′ → lowM-g nm′ k′ ek m σ′) b eb nm) (∧-true-r cnt wl) σ fi
+    in record { Lt = vlow nm eb (mT₁ kk (λ nm′ σ′ → lowM-g nm′ k′ ek m σ′) b eb nm) (∧-r cnt wl) σ fi
               ; at = cong proj₁ eq ; nmt = refl ; frt = refl
               ; mt = subst (λ o → WhileM L (mT₁ (exitW k′ ek m (length (St.blks σ)) o) (exitW-g k′ ek m (length (St.blks σ)) o) b eb nm))
                            eo wm-t₁ }
@@ -601,7 +603,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
         g₆ = grows-trans (grows-same (freshS-blks (withTop {B = B} nm (Data.List.replicate (wsz B) 0)) (proj₂ r₄))
                                      (freshS-≤ (withTop {B = B} nm (Data.List.replicate (wsz B) 0)) (proj₂ r₄)))
                          (lowM-g xn k′ ek m (proj₂ r₅))
-    in record { Lt = vlow nm eb (mT₁ jx (λ nB σ′ → grows-refl) b eb nm) (∧-true-r cnt wl) s₁ (fin-grow {σ′ = s₁} f₁ g₆ ≤-refl)
+    in record { Lt = vlow nm eb (mT₁ jx (λ nB σ′ → grows-refl) b eb nm) (∧-r cnt wl) s₁ (fin-grow {σ′ = s₁} f₁ g₆ ≤-refl)
               ; at = cong proj₁ eq ; nmt = refl ; frt = refl
               ; mt = subst (λ o → WhileM L (mT₁ (exitW k′ ek m (length (St.blks σ)) o) (exitW-g k′ ek m (length (St.blks σ)) o) b eb nm))
                            eo wm-t₁ }
