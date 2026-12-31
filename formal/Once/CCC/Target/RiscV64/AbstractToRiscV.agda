@@ -69,7 +69,7 @@ open import Once.Type using (fits-int; fits-float)
 -- Import AbstractInstr from SMCore
 open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-list; l-bumpt; l-fits; l-room; l-link; free-link; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-bit; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; cd-mem; c-ret; c-entry; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at; c-keep; c-call-top)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-list; l-bumpt; l-fits; l-room; l-link; l-next; free-link; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-bit; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; cd-mem; c-ret; c-entry; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at; c-keep; c-call-top)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -403,6 +403,9 @@ compile-abstract (instr-free-chain n _ _) = []
 -- D813 (PROTOTYPE): a block linked to a list, the head read into the scratch `t2`
 compile-abstract (instr-list (l-link r h)) =
   place-setup (p-rec h) ++ ld t2 (place-base (p-rec h)) (place-off (p-rec h)) ∷ sd t2 (reg-for r) (slot-to-disp free-link) ∷ []
+-- (the hand-gap sweep S3) a list's head moved on, the link read into the scratch `t2`
+compile-abstract (instr-list (l-next r h)) =
+  place-setup (p-rec h) ++ ld t2 (reg-for r) (slot-to-disp free-link) ∷ sd t2 (place-base (p-rec h)) (place-off (p-rec h)) ∷ []
 -- (plan 0.159 C3: the others are expanded before this, `AllocExpand`)
 compile-abstract (instr-list (l-bumpt r n)) = top-code n ++ mv (reg-for r) s2 ∷ addi s2 s2 (+ (slots n)) ∷ []
 compile-abstract (instr-list l-fits)        = fits-code

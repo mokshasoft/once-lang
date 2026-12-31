@@ -148,7 +148,7 @@ import Data.Fin
 open import Once.LinCore.Bridge.Expr.Translate fmt
   using (weakR; splitR; vatR; navR; bindR; eraseR; eraseL⁺; navC; lvNav; pthS; pvar; pcOf; pathRd; pathPU; pu; agree; mpath?;
          apω; dist; cast; appS; bind0; atEmpty; Lfst; Lsnd; Lmorph;
-         Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; Rd; rd-path; rd-int; rd-float; rd-num; rd-pair; rd-coe; rd-app; rd-fold; rd-call; rd-foldA; rd-foldN; rd-closed; FDA; fda; CN; cn-unit; cn-closed; cn-coe; cn-app; foldAt; faRt; Lcn; fdc; fdc-coe; fc; fa-path; fa-coe; FDC; foldOf; PairRd; pr-fst; pr-snd; pairRd?; coeRd; rdw?; rdx?; pth?; Rp; Rt; lentS; scrutL; pairL; scrutA; appL; appR; cp?; CP; cp;
+         Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; Rd; rd-path; rd-int; rd-float; rd-num; rd-pair; rd-coe; rd-app; rd-fold; rd-call; rd-foldA; rd-foldN; rd-closed; FDA; fda; CN; cn-unit; cn-closed; cn-coe; cn-app; foldAt; faRt; Lcn; fdc; fdc-coe; fc; fa-path; fa-coe; FDC; foldOf; PairRd; pr-fst; pr-snd; pairRd?; coeRd; rdo?; rdx?; pth?; Rp; Rt; lentS; scrutL; pairL; scrutA; appL; appR; cp?; CP; cp;
          IsPj; pj-id; pj-fst; pj-snd; PjL; pjl; Arm; arm-map; arm-comp; arm?; splitP; ArmD; armOf)
 open import Once.LinCore.Bridge.Expr.PathUse
   using (LU; whole; onlyL; onlyR; bothLR; _⊑ₗ_; ⊑w; ⊑L; ⊑LB; ⊑R; ⊑RB; ⊑B; PUse; []; _∷_; _+ᵖ_; ⊑none; ⊑just; _⊑ᵖ_;
@@ -555,7 +555,7 @@ module Ops (Σι : ISig) where
     ok-Lq {Γ = Γ} (S.case' s l r′) (rs′ , rl , rr) =
       ((ok-Lq l rl , (ok-rt (bindR {d = false} {Γ = Γ} (pu l)) , (ok-rt (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ˡ (tlP (pu l)) (tlP (pu r′)))) , tt))) ,
        (ok-Lq r′ rr , (ok-rt (bindR {d = false} {Γ = Γ} (pu r′)) , (ok-rt (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ʳ (tlP (pu l)) (tlP (pu r′)))) , tt)))) ,
-      (_ , ok-scrutL {Γ = Γ} {Φ = tlP (pu l) +ᵖ tlP (pu r′)} s (rdw? s) rs′)
+      (_ , ok-scrutL {Γ = Γ} {Φ = tlP (pu l) +ᵖ tlP (pu r′)} s (rdo? (pu s) (tlP (pu l) +ᵖ tlP (pu r′)) s) rs′)
     ok-Lq S.unit r = tt
     ok-Lq (S.absurd v) r = tt , ok-Lq v r
     ok-Lq {Γ = Γ} (S.let' {q = G.Zero} e1 e2) (r1 , r2) =
@@ -593,7 +593,7 @@ module Ops (Σι : ISig) where
     ok-appL {Γ = Γ} f x nothing rf rx = ok-appD {Γ = Γ} f x (cd? f) rf rx
     ok-appL {Γ = Γ} (S.copair' f g) x (just (cp _ _)) (rf , rg) rx =
       ((_ , ((ok-Lq f rf , ok-rt (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ˡ (pu f) (pu g)))) , tt)) , (_ , ((ok-Lq g rg , ok-rt (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ʳ (pu f) (pu g)))) , tt))) ,
-      (_ , ok-scrutA {Γ = Γ} {Φ = pu f +ᵖ pu g} x (rdw? x) rx)
+      (_ , ok-scrutA {Γ = Γ} {Φ = pu f +ᵖ pu g} x (rdo? (pu f +ᵖ pu g) (pu x) x) rx)
     -- ★ D522: a definition called directly: its label's call, no op
     ok-appC {Γ = Γ} {A = A} {B} f x (just (cl-def name)) rf rx =
       ok-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)) , (_ , ((_ , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x))))

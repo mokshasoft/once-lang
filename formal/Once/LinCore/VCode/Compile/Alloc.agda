@@ -548,6 +548,26 @@ litsC c                            = []
 litsF : VFun ℕ → List ℕ
 litsF f = litsC (VFun.entry f) ++ concatMap (λ b → litsC (VBlock.body b)) (VFun.blocks f)
 
+-- ★ (plan 0.159, the hand-gap sweep S4) THE WORDS ONLY COPIED ON, outside every loop, coloured after the names they are
+-- copied into (`vmov d s`: `s`): a join's name takes the register it asks for first (a call's answer, the function's
+-- own), and the nil path's word or the word popped for it takes that register too, so the join moves nothing. (Coloured
+-- first, such a word took the answer's register and the join's name another: tree-height's `popq %rcx; movq %rcx, %r9`.)
+copiedC : VCode ℕ → List ℕ
+copiedC (vmov d s ⨾ c) = s ∷ copiedC c
+{-# CATCHALL #-}
+copiedC (i ⨾ c)        = copiedC c
+{-# CATCHALL #-}
+copiedC c              = []
+
+inLoops : VFun ℕ → List ℕ
+inLoops f = concatMap (λ r → Round.roundB (paramsOf (VFun.blocks f)) (proj₁ r) (proj₂ r) 0 (VFun.blocks f)) (loopsB 0 (VFun.blocks f))
+
+outside : List ℕ → List ℕ → List ℕ
+outside us = filterᵇ (λ n → not (memN n us))
+
+copiedF : VFun ℕ → List ℕ
+copiedF f = outside (inLoops f) (copiedC (VFun.entry f) ++ concatMap (λ b → copiedC (VBlock.body b)) (VFun.blocks f))
+
 lastOf : List ℕ → List ℕ → List ℕ
 lastOf ls ns = filterᵇ (λ n → not (memN n ls)) ns ++ filterᵇ (λ n → memN n ls) ns
 
@@ -560,4 +580,4 @@ allocF k Q f = allocG (backF (defsIn (VFun.blocks f)) (succsOf (VFun.blocks f)) 
     allocC cs = (λ n → maybe′ (λ c → c) 0 (colOf cs n)) , foldr (λ p m → suc (proj₂ p) ⊔ m) 0 cs
 
     allocG : List ℕ × List ℕ → Graph → (ℕ → ℕ) × ℕ
-    allocG bk g = allocC (colourAll k g (wishF f) (proj₁ bk ++ proj₂ bk) (proj₂ bk) (lastOf (litsF f) (backFirst bk (loopOrder f (Graph.names g)))) [])
+    allocG bk g = allocC (colourAll k g (wishF f) (proj₁ bk ++ proj₂ bk) (proj₂ bk) (lastOf (litsF f) (lastOf (copiedF f) (backFirst bk (loopOrder f (Graph.names g))))) [])

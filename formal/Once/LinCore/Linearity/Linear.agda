@@ -45,7 +45,7 @@ open import Once.LinCore.Core.Syntax fmt using (LTy; Fn; many; One; Nu)
 open import Once.LinCore.Linearity.CopyFree fmt using (coCopies)
 open import Once.LinCore.Bridge.IR.Translate fmt using (grade)
 open import Once.LinCore.Bridge.Expr.Translate fmt
-  using (ty; flat?; rdl?; rdw?; pairRd?; rdx?; pth?; cp?; CP; cp; arm?; Arm; arm-map; arm-comp; PjL; pjl; IsPj; pj-id; pj-fst; pj-snd; pu; ovl?)
+  using (ty; flat?; rdl?; rdo?; pairRd?; rdx?; pth?; cp?; CP; cp; arm?; Arm; arm-map; arm-comp; PjL; pjl; IsPj; pj-id; pj-fst; pj-snd; pu; ovl?)
 open import Once.LinCore.Bridge.Expr.PathUse using (PUse; []; _∷_; rt; tlP; _+ᵖ_)
 
 ------------------------------------------------------------------------
@@ -125,7 +125,7 @@ module _ (lc : LTy → Bool) where
   appSite : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B))
             (x : Expr Γ Ψ₂ A) → Maybe (CP f) → List Site
   appSite f x (just _) =
-    if isJust (rdw? x) then [] else splitSiteP "a case combinator and its argument" (pu f) (pu x)
+    if isJust (rdo? (pu f) (pu x) x) then [] else splitSiteP "a case combinator and its argument" (pu f) (pu x)
   appSite f x nothing =
     if (isJust (pth? f) ∧ isJust (rdx? (pu f) (pu x) x)) ∨ isJust (rdx? (pu x) (pu f) f) then []
     else splitSiteP "the function and the argument of an application" (pu f) (pu x)
@@ -181,7 +181,7 @@ module _ (lc : LTy → Bool) where
   sites (inr' b) = sites b
   sites (case' s l r) =
     sites s ++ sites l ++ sites r
-    ++ (if isJust (rdw? s) then [] else splitSiteP "a case's scrutinee and its arms" (pu s) (tlP (pu l) +ᵖ tlP (pu r)))
+    ++ (if isJust (rdo? (pu s) (tlP (pu l) +ᵖ tlP (pu r)) s) then [] else splitSiteP "a case's scrutinee and its arms" (pu s) (tlP (pu l) +ᵖ tlP (pu r)))
   sites unit = []
   sites (absurd v) = sites v
   sites (let' {q = G.Zero} e1 e2) = sites e2

@@ -400,6 +400,7 @@ module FaultPres {FS : FrameSemantics} where
   abs-fault (instr-reg-op op) s alloc _ = refl
   abs-fault (instr-ctrl c) s alloc _ = refl
   abs-fault (instr-list (l-link r h)) s alloc hp = link-flt {s} {proj₁ (exec-abstract (instr-list (l-link r h)) s alloc)} (Once.CCC.Machine.ListOpKeeps.LinkOr.link-or {FS} LocState.halted (λ _ → refl) flt (λ _ _ _ → refl) r h s alloc) hp
+  abs-fault (instr-list (l-next r h)) s alloc hp = link-flt {s} {proj₁ (exec-abstract (instr-list (l-next r h)) s alloc)} (Once.CCC.Machine.ListOpKeeps.LinkOr.next-or {FS} LocState.halted (λ _ → refl) flt (λ _ _ _ → refl) r h s alloc) hp
   abs-fault (instr-list (l-take d n))  s alloc _ = refl
   abs-fault (instr-list (l-give r n))  s alloc _ = refl
   abs-fault (instr-list (l-bump r n))  s alloc _ = refl

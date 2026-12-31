@@ -682,7 +682,7 @@ du_keyCov_476 v0 v1 v2 v3 v4 v5
                                 -> coe
                                      MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                                      (coe
-                                        MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listOn_2790
+                                        MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listOn_2742
                                         (coe v0) (coe v4)
                                         (coe
                                            MAlonzo.Code.Once.LinCore.Image.Machine.C_kfold_1092 v7
@@ -706,7 +706,7 @@ du_keyCov_476 v0 v1 v2 v3 v4 v5
                                        -> coe
                                             MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                                             (coe
-                                               MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listOn_2790
+                                               MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_listOn_2742
                                                (coe v0)
                                                (coe
                                                   MAlonzo.Code.Once.LinCore.Image.Machine.C_bsig_1042

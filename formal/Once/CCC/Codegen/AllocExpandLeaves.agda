@@ -100,6 +100,7 @@ module _ (C : Classes) where
     list-pos l-fits = s≤s z≤n
     list-pos (l-room _) = s≤s z≤n
     list-pos (l-link _ _) = s≤s z≤n
+    list-pos (l-next _ _) = s≤s z≤n
 
     pos : ∀ s x → 0 < length (expand-at C s x)
     pos s x = go (exp-view C s x)
@@ -154,16 +155,17 @@ module _ (C : Classes) where
     list-own s l-fits = (λ _ ()) ∷ []
     list-own s (l-room _) = (λ _ ()) ∷ []
     list-own s (l-link _ _) = (λ _ ()) ∷ []
+    list-own s (l-next _ _) = (λ _ ()) ∷ []
 
     own-view : ∀ s i → (expand-at C s i ≡ i ∷ []) ⊎ All (Own s) (expand-at C s i)
     own-view s i = go (exp-view C s i)
       where
         go : ∀ {i} → ExpView C s i → (expand-at C s i ≡ i ∷ []) ⊎ All (Own s) (expand-at C s i)
-        go (ev-alloc d k) = inj₂ ( (λ _ ()) ∷ (λ _ → bump s) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ → done s)
+        go (ev-alloc d k) = inj₂ ( (λ _ ()) ∷ (λ _ → bump s) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ → done s)
                                  ∷ (λ _ → bump s) ∷ (λ _ ()) ∷ (λ _ → done s) ∷ [])
         go (ev-free k)  = inj₂ ((λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ [])
         go (ev-chain k _ _) = inj₂ ((λ _ ()) ∷ (λ _ ()) ∷ [])
-        go (ev-allocT d k) = inj₂ ( (λ _ ()) ∷ (λ _ → bump s) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ → done s)
+        go (ev-allocT d k) = inj₂ ( (λ _ ()) ∷ (λ _ → bump s) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ → done s)
                                   ∷ (λ _ → bump s) ∷ (λ _ ()) ∷ (λ _ → done s) ∷ [])
         go (ev-list o e) = inj₂ (subst (All (Own s)) (sym e) (list-own s o))
         go (ev-start b r) = inj₂ ((λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ ++⁺ (heads-own s (count C)) ((λ _ ()) ∷ []))
@@ -214,7 +216,7 @@ module _ (C : Classes) where
           go (inj₂ g)              = inj₂ g
 
       no-call : ∀ {j} → Gen ⊤ j → CallI j → ⊥
-      no-call (g-ctrl _ (gc-br _))  ()
+      no-call (g-ctrl _ (gc-br _ _)) ()
       no-call (g-ctrl _ (gc-jmp _)) ()
       no-call (g-ctrl _ (gc-lbl _)) ()
 

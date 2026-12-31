@@ -131,7 +131,7 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
          (coe
             du_yn_14
             (coe
-               MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.du_noPass'63'_316
+               MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.du_noPass'63'_280
                (coe v0) (coe v1) (coe v2) (coe v3)))
          (coe
             MAlonzo.Code.Data.String.Base.d__'43''43'__20
@@ -476,7 +476,7 @@ d_line_60 ::
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
   Bool ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_516 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_94 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
 d_line_60 v0 v1 v2 v3 v4 v5 v6 v7 v8
@@ -512,7 +512,7 @@ d_linesET_78 v0 v1 v2 v3 v4 v5
          (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
          (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
          (coe
-            MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'slab_518)
+            MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'slab_96)
          (coe ("slab" :: Data.Text.Text)))
       (coe
          MAlonzo.Code.Data.String.Base.d__'43''43'__20
@@ -520,7 +520,7 @@ d_linesET_78 v0 v1 v2 v3 v4 v5
             (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
             (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
             (coe
-               MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'pool_520)
+               MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'pool_98)
             (coe ("pool" :: Data.Text.Text)))
          (coe
             MAlonzo.Code.Data.String.Base.d__'43''43'__20
@@ -528,13 +528,13 @@ d_linesET_78 v0 v1 v2 v3 v4 v5
                (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
                (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
                (coe
-                  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'slab_518)
+                  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'slab_96)
                (coe ("slab.ia" :: Data.Text.Text)))
             (d_line_60
                (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
                (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
                (coe
-                  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'pool_520)
+                  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'pool_98)
                (coe ("pool.ia" :: Data.Text.Text)))))
 -- Once.LinCore.VCode.Passes.Decided.decidedText
 d_decidedText_90 ::
@@ -563,7 +563,7 @@ d_pushIm_102 ::
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_516 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_94 ->
   Bool -> [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758]
 d_pushIm_102 v0 v1 v2 v3 v4 v5 v6 v7 v8
   = coe
@@ -613,7 +613,7 @@ d_pushLn_124 ::
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_516 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_94 ->
   Bool ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
@@ -657,7 +657,7 @@ d_pushText_144 v0 v1 v2 v3 v4 v5 v6
       (d_pushLn_124
          (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5) (coe v6)
          (coe
-            MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'slab_518)
+            MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'slab_96)
          (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
          (coe ("slab" :: Data.Text.Text)))
       (coe
@@ -665,7 +665,7 @@ d_pushText_144 v0 v1 v2 v3 v4 v5 v6
          (d_pushLn_124
             (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5) (coe v6)
             (coe
-               MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'pool_520)
+               MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'pool_98)
             (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
             (coe ("pool" :: Data.Text.Text)))
          (coe
@@ -673,13 +673,13 @@ d_pushText_144 v0 v1 v2 v3 v4 v5 v6
             (d_pushLn_124
                (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5) (coe v6)
                (coe
-                  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'slab_518)
+                  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'slab_96)
                (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
                (coe ("slab.ia" :: Data.Text.Text)))
             (d_pushLn_124
                (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5) (coe v6)
                (coe
-                  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'pool_520)
+                  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'pool_98)
                (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
                (coe ("pool.ia" :: Data.Text.Text)))))
 -- Once.LinCore.VCode.Passes.Decided.flag
@@ -921,7 +921,7 @@ d_vopP_232 ~v0 ~v1 ~v2 ~v3 ~v4 = du_vopP_232
 du_vopP_232 ::
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26 -> Bool
 du_vopP_232
-  = coe MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_vopP_1832
+  = coe MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_vopP_1826
 -- Once.LinCore.VCode.Passes.Decided._.pOK
 d_pOK_234 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
@@ -936,7 +936,7 @@ du_pOK_234 ::
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26 -> Bool
 du_pOK_234
-  = coe MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_pushOK_1836
+  = coe MAlonzo.Code.Once.LinCore.VCode.Emit.Vop.du_pushOK_1830
 -- Once.LinCore.VCode.Passes.Decided._.fw
 d_fw_236 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->

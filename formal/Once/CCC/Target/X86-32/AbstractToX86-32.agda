@@ -59,7 +59,7 @@ module IntW = OnceWord.Width 32
 -- Import AbstractInstr from SMCore
 open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-list; l-bumpt; l-fits; l-room; l-link; free-link; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-bit; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; cd-mem; c-ret; c-entry; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at; c-keep; c-call-top)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-list; l-bumpt; l-fits; l-room; l-link; l-next; free-link; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-bit; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; cd-mem; c-ret; c-entry; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at; c-keep; c-call-top)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -340,6 +340,7 @@ compile-abstract (instr-list l-fits)        = fits-code
 compile-abstract (instr-list (l-room n))    = top-code n
 -- D813 (PROTOTYPE): a block linked to a list, the head read into the scratch `edx`
 compile-abstract (instr-list (l-link r h))  = mov (reg edx) (place-of (p-rec h)) ∷ mov (place-of (p-at r free-link)) (reg edx) ∷ []
+compile-abstract (instr-list (l-next r h))  = mov (reg edx) (place-of (p-at r free-link)) ∷ mov (place-of (p-rec h)) (reg edx) ∷ []
 {-# CATCHALL #-}
 compile-abstract (instr-list o) = []
 -- instr-room k (plan 0.123 A.4): the next k words fit iff the room between the

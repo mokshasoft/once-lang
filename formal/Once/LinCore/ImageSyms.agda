@@ -712,6 +712,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
       refs-ok (instr-list l-fits) r jin m = inj₁ (there (here refl)) ∷ inj₂ (there (here refl)) ∷ []
       refs-ok (instr-list (l-room _)) r jin m = inj₁ (there (here refl)) ∷ inj₂ (there (here refl)) ∷ []
       refs-ok (instr-list (l-link _ _)) r jin m = inj₁ (there (here refl)) ∷ []
+      refs-ok (instr-list (l-next _ _)) r jin m = inj₁ (there (here refl)) ∷ []
       refs-ok (instr-ctrl (c-start _ _)) r jin m = inj₂ (there (here refl)) ∷ inj₁ (there (here refl)) ∷ []
       refs-ok (instr-ctrl c-leave) r jin m = inj₂ (here refl) ∷ []
       refs-ok (instr-free-heap _) r jin m = []
@@ -877,10 +878,10 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
         alloc-refs : ∀ b n r k → fetch image n ≡ just (Once.CCC.Codegen.AllocExpand.allocI b r k) → All AllR (Once.CCC.Codegen.AllocExpand.alloc-codeB C b (n + 0) r k)
         alloc-refs b n r k f =
-            (rec-G ∷ []) ∷ (bump ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ (done ∷ []) ∷ [] ∷ bump-refs b r _ ∷ [] ∷ []
+            (rec-G ∷ []) ∷ (bump ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ (done ∷ []) ∷ [] ∷ bump-refs b r _ ∷ [] ∷ []
           where
-            bump = lab-Gˣ (XX.alloc-in 0 image n b r k f (there (there (there (there (there (there (there (here refl)))))))))
-            done = lab-Gˣ (XX.alloc-in 0 image n b r k f (there (there (there (there (there (there (there (there (there (here refl)))))))))))
+            bump = lab-Gˣ (XX.alloc-in 0 image n b r k f (there (there (there (there (there (here refl)))))))
+            done = lab-Gˣ (XX.alloc-in 0 image n b r k f (there (there (there (there (there (there (there (here refl)))))))))
 
         free-refs : ∀ k → All AllR (Once.CCC.Codegen.AllocExpand.free-code C k)
         free-refs k = (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
@@ -896,6 +897,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         list-refs Once.CCC.Machine.SMCore.l-fits        = (rec-G ∷ inj₂ (there (here refl)) ∷ []) ∷ []
         list-refs (Once.CCC.Machine.SMCore.l-room n)    = (rec-G ∷ inj₂ (there (here refl)) ∷ []) ∷ []
         list-refs (Once.CCC.Machine.SMCore.l-link r h)  = (rec-G ∷ []) ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-next r h)  = (rec-G ∷ []) ∷ []
 
         heads-refs : ∀ c → All AllR (Once.CCC.Codegen.AllocExpand.heads C c)
         heads-refs zero    = []
@@ -1094,10 +1096,10 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
         alloc-refs : ∀ b n r k → fetch imageᵒ n ≡ just (Once.CCC.Codegen.AllocExpand.allocI b r k) → All AllR (Once.CCC.Codegen.AllocExpand.alloc-codeB C b (n + 0) r k)
         alloc-refs b n r k f =
-            (rec-G ∷ []) ∷ (bump ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ (done ∷ []) ∷ [] ∷ bump-refs b r _ ∷ [] ∷ []
+            (rec-G ∷ []) ∷ (bump ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ (done ∷ []) ∷ [] ∷ bump-refs b r _ ∷ [] ∷ []
           where
-            bump = lab-Gᶜ (XX.alloc-in 0 imageᵒ n b r k f (there (there (there (there (there (there (there (here refl)))))))))
-            done = lab-Gᶜ (XX.alloc-in 0 imageᵒ n b r k f (there (there (there (there (there (there (there (there (there (here refl)))))))))))
+            bump = lab-Gᶜ (XX.alloc-in 0 imageᵒ n b r k f (there (there (there (there (there (here refl)))))))
+            done = lab-Gᶜ (XX.alloc-in 0 imageᵒ n b r k f (there (there (there (there (there (there (there (here refl)))))))))
 
         free-refs : ∀ k → All AllR (Once.CCC.Codegen.AllocExpand.free-code C k)
         free-refs k = (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
@@ -1113,6 +1115,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         list-refs Once.CCC.Machine.SMCore.l-fits        = (rec-G ∷ inj₂ (there (here refl)) ∷ []) ∷ []
         list-refs (Once.CCC.Machine.SMCore.l-room n)    = (rec-G ∷ inj₂ (there (here refl)) ∷ []) ∷ []
         list-refs (Once.CCC.Machine.SMCore.l-link r h)  = (rec-G ∷ []) ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-next r h)  = (rec-G ∷ []) ∷ []
 
         heads-refs : ∀ c → All AllR (Once.CCC.Codegen.AllocExpand.heads C c)
         heads-refs zero    = []

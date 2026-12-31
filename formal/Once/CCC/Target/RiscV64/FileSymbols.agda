@@ -271,6 +271,7 @@ defs-step (instr-list (l-bumpt d n)) r = top-defs (room-fits? n) n _ r
 defs-step (instr-list l-fits) r = refl
 defs-step (instr-list (l-room n)) r = top-defs0 (room-fits? n) n r
 defs-step (instr-list (l-link _ _)) r = refl
+defs-step (instr-list (l-next _ _)) r = refl
 
 ≡⇒⊆ : ∀ {xs ys : Data.List.Base.List Data.String.Base.String} → xs ≡ ys → xs ⊆ ys
 ≡⇒⊆ refl m = m
@@ -339,6 +340,7 @@ refs-step (instr-list (l-bumpt d n)) r _ = top-refs (room-fits? n) n _ r
 refs-step (instr-list l-fits) r _ = λ m → m
 refs-step (instr-list (l-room n)) r _ = top-refs0 (room-fits? n) n r
 refs-step (instr-list (l-link _ _)) r _ = λ m → m
+refs-step (instr-list (l-next _ _)) r _ = λ m → m
 
 defs-lower : ∀ (t : AbstractTrace) → label-defs (compile-trace t) ≡ adefs t
 defs-lower []       = refl

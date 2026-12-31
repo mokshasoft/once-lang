@@ -685,6 +685,17 @@ wf-link : ∀ {n ls} (r : AbstractReg) h (mloc : Maybe (ValueLocation FS)) (bs :
 wf-link r h (just loc) bs wf _ = wf-link-val r (readLoc _ loc) bs wf (readLoc-below loc wf)
 wf-link r h nothing    bs wf _ = wf-fault wf
 
+-- (the hand-gap sweep S3) `l-next` stores the block's link, a heap word, at the record's word
+wf-next : ∀ {n ls} (r : AbstractReg) (g : Maybe (ValueLocation FS)) → StoreWF n ls → mloc-below n g → StoreWF n (nextRec r g ls)
+wf-next {n} {ls} r g wf bl = guard-keeps (StoreWF n) (reg-rd ls r) ls _ (wf-fault wf) (at (heap-gate (sv-as-loc (readReg (regs ls) r))))
+  where
+    val : ∀ mv → svm-below n mv → StoreWF n (nextVal g mv ls)
+    val (just v) bv = wf-store-resolved g v wf bl bv
+    val nothing  _  = wf-fault wf
+    at : ∀ ml → StoreWF n (nextAt g ml ls)
+    at (just loc) = val (readLoc ls (offsetLoc loc free-link)) (readLoc-below (offsetLoc loc free-link) wf)
+    at nothing    = wf-fault wf
+
 ------------------------------------------------------------------------
 -- ★ D628/D635: a register SigOp's answer is below the frontier. Its operands' words are (a register's,
 -- or a word in memory: a cell of a well-formed store), so their decoding's `Int` leaves are words, so
@@ -853,6 +864,7 @@ mutual
   wf-abstract (instr-list l-fits) ls alloc wf = wf , ≤-refl
   wf-abstract (instr-list (l-room n)) ls alloc wf = wf , ≤-refl
   wf-abstract (instr-list (l-link r h)) ls alloc wf = wf-link r h (rec-gate alloc h) (live-size alloc) wf (rec-below (next-heap-ref alloc) h) , ≤-refl
+  wf-abstract (instr-list (l-next r h)) ls alloc wf = wf-next r (rec-gate alloc h) wf (rec-below (next-heap-ref alloc) h) , ≤-refl
   wf-abstract (instr-reg-op (r-bit d)) ls alloc wf =
     wf-write-reg d (sv-nz (readReg (regs ls) d)) wf (sv-nz-below (next-heap-ref alloc) (readReg (regs ls) d)) , ≤-refl
   wf-abstract (instr-reg-op out-nz) ls alloc wf =

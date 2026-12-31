@@ -322,7 +322,7 @@ d_T'8320'_684 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 ~v7 ~v8 ~v9
 du_T'8320'_684 ::
   MAlonzo.Code.Once.LinCore.Image.Configurations.T_Sh_956
 du_T'8320'_684
-  = coe MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.du_T'8320'_6014
+  = coe MAlonzo.Code.Once.LinCore.VCode.Sim.Relation.du_T'8320'_6136
 -- Once.LinCore.VCode.Sim.TopOperandOwned.O._.Off
 d_Off_688 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -1507,7 +1507,7 @@ du_off'45'top_1042 v0 v1 v2 v3 v4 v5 v6 v7
                                 MAlonzo.Code.Once.LinCore.Image.Holds.du_own_66 (coe v0) (coe v2)
                                 (coe v8))))))))
          (coe
-            MAlonzo.Code.Once.LinCore.VCode.Sim.FreeKeepsReturnStack.du_allR'45'map_794
+            MAlonzo.Code.Once.LinCore.VCode.Sim.FreeKeepsReturnStack.du_allR'45'map_798
             (\ v8 v9 v10 v11 v12 v13 -> coe du_off'45'of_824 (coe v6) (coe v7))
             (coe v4)
             (coe

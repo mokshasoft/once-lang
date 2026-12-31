@@ -194,6 +194,11 @@ defs-step (instr-list (l-link q h)) r = go (h Data.Nat.≡ᵇ Once.CCC.Target.X8
                                 (Once.CCC.Target.X86-64.AbstractToX86.place-of (p-at q free-link)) ++ r) ≡ label-defs r
         go true  = refl
         go false = refl
+defs-step (instr-list (l-next q h)) r = go (h Data.Nat.≡ᵇ Once.CCC.Target.X86-64.AbstractToX86.head-reg-word)
+  where go : ∀ b → label-defs (Once.CCC.Target.X86-64.AbstractToX86.nextCode (Once.CCC.Target.X86-64.AbstractToX86.place-of (p-at q free-link))
+                                (Once.CCC.Target.X86-64.AbstractToX86.recOf b h) ++ r) ≡ label-defs r
+        go true  = refl
+        go false = refl
 defs-step (instr-ctrl (c-push _)) r = refl
 defs-step (instr-ctrl (c-pop _)) r = refl
 defs-step (instr-ctrl (c-push-at _ _)) r = refl
@@ -255,6 +260,13 @@ link-refs q h r = go (h Data.Nat.≡ᵇ Once.CCC.Target.X86-64.AbstractToX86.hea
         go true  m = there m
         go false m = m
 
+next-refs : ∀ q h r → refs (compile-abstract (instr-list (l-next q h)) ++ r) ⊆ instr-refs (instr-list (l-next q h)) ++ refs r
+next-refs q h r = go (h Data.Nat.≡ᵇ Once.CCC.Target.X86-64.AbstractToX86.head-reg-word)
+  where go : ∀ b → refs (Once.CCC.Target.X86-64.AbstractToX86.nextCode (Once.CCC.Target.X86-64.AbstractToX86.place-of (p-at q free-link))
+                          (Once.CCC.Target.X86-64.AbstractToX86.recOf b h) ++ r) ⊆ alloc-record-symbol ∷ refs r
+        go true  m = there m
+        go false m = m
+
 refs-step : ∀ (i : AbstractInstr) (r : Program)
           → refs (compile-abstract i ++ r) ⊆ instr-refs i ++ refs r
 refs-step (instr-load (s-reg _) _) r = λ m → m
@@ -284,6 +296,7 @@ refs-step (instr-list (l-bumpt _ _)) r = λ m → there m
 refs-step (instr-list (l-fits)) r = λ m → m
 refs-step (instr-list (l-room _)) r = λ m → there m
 refs-step (instr-list (l-link q h)) r = link-refs q h r
+refs-step (instr-list (l-next q h)) r = next-refs q h r
 refs-step (instr-ctrl (c-push _)) r = λ m → m
 refs-step (instr-ctrl (c-pop _)) r = λ m → m
 refs-step (instr-ctrl (c-push-at _ _)) r = λ m → m

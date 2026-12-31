@@ -26,7 +26,7 @@ module Once.CCC.Codegen.PushZones {FS : FrameSemantics} where
 
 open import Once.CCC.Machine.SMCore
   using (AbstractInstr; AbstractTrace; instr-ctrl; instr-load; instr-store; instr-reg-op; instr-room; instr-list
-        ; s-reg; s-word; s-addr-at; s-tag; s-const; p-at; p-rec; l-link; l-room; l-bumpt; l-fits
+        ; s-reg; s-word; s-addr-at; s-tag; s-const; p-at; p-rec; l-link; l-next; l-room; l-bumpt; l-fits
         ; c-entry; c-start; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-ret; c-pop; c-keep; c-call-top; c-push; c-push-at)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Data.Bool using (Bool; true; false; _∨_)
@@ -65,6 +65,7 @@ inPlain (instr-store _ (p-rec _))         = true
 inPlain (instr-load (s-word (p-rec _)) _) = true
 inPlain (instr-reg-op _)                  = true
 inPlain (instr-list (l-link _ _))         = true
+inPlain (instr-list (l-next _ _))         = true
 inPlain (instr-ctrl (c-label _))          = true
 {-# CATCHALL #-}
 inPlain _                                 = false

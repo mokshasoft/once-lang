@@ -187,6 +187,7 @@ emittable-image (instr-ctrl (c-call-top _)) e = e
 CoveredI : AbstractInstr → Set
 -- (D813: a chain's splice, the head into its last block's link, is any program's that frees a chain)
 CoveredI (instr-list (l-link _ w))    = RecW w
+CoveredI (instr-list (l-next _ w))    = RecW w
 CoveredI (instr-list (l-take _ _))    = ⊥
 CoveredI (instr-list (l-give _ _))    = ⊥
 CoveredI (instr-list (l-bump _ _))    = ⊥

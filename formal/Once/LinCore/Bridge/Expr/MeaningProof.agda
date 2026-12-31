@@ -68,7 +68,7 @@ open import Once.IR.Semantics.Iterative using (T∞; return∞; _>>=∞_; fmap�
 open import Once.LinCore.Core.Meaning fmt ans
 open Sem using (Lᶜ; cataC; travC)
 open import Once.LinCore.Bridge.Expr.Translate fmt using (ty; Co⁺; apω; Rs; Lq; opL; numL; sigL; cast; clo; callM; k-callM; refL; mapT; layerEq; dist; coeL; coeR; pu; agree; split⁺; bindP; bind0; atEmpty; Lfst; Lsnd; Lmorph; mpath?; agree-or)
-open import Once.LinCore.Bridge.Expr.Translate fmt using (Pth; Rd; rd-path; rd-int; rd-float; rd-num; rd-pair; rd-coe; rd-app; rd-call; rd-fold; rd-foldA; rd-foldN; rd-closed; FDA; fda; CN; cn-unit; cn-closed; cn-coe; cn-app; foldOf; faRt; Lcn; fdc; fdc-coe; fc; fa-path; fa-coe; foldRd; PairRd; pr-fst; pr-snd; pairRd?; coeRd; k-Rt; rdw?; rdx?; pth?; Rt; scrutL; pairL; pthS)
+open import Once.LinCore.Bridge.Expr.Translate fmt using (Pth; Rd; rd-path; rd-int; rd-float; rd-num; rd-pair; rd-coe; rd-app; rd-call; rd-fold; rd-foldA; rd-foldN; rd-closed; FDA; fda; CN; cn-unit; cn-closed; cn-coe; cn-app; foldOf; faRt; Lcn; fdc; fdc-coe; fc; fa-path; fa-coe; foldRd; PairRd; pr-fst; pr-snd; pairRd?; coeRd; k-Rt; rdo?; rdx?; pth?; Rt; scrutL; pairL; pthS)
 open import Once.LinCore.Bridge.Expr.Translate fmt using (Im; CP; cp; cp?; CL; cl-def; cl-poly; cl-coe; cl-coeC; cl?; appC; fnCast; CD; cd-β; cd?; appD; BL; bl-lam; bl?; appβ; lamB; k-lamB; orBody; atEmpty⊗; readClo; readB; appL; appR; appF; appS; scrutA; lamOr; rdl?)
 open import Once.LinCore.Bridge.Expr.Translate fmt using (IsPj; pj-id; pj-fst; pj-snd; pjl; Arm; arm-map; arm-comp; arm?; ArmD; armOf; forkB)
 open import Once.Context using (⊑ᵘ-⊔ˡ; ⊑ᵘ-⊔ʳ; ⊑ᵘ-refl)
@@ -827,7 +827,7 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   rel-appB {Γ = Γ} {Ψf} {Ψg} {Ψx} {A} {B} {C} f g x i j rf rg rrf rrg rx rrx =
     rel-≈ʳG (rel-∘GG (rel-lcaseG (rel-∘G (rel-apω {π = G.pure}) (rel-sideWU (⊑ᵖ-+ˡ (pu f) (pu g)) (agree f) aFG pl rf))
                                  (rel-∘G (rel-apω {π = G.pure}) (rel-sideWU (⊑ᵖ-+ʳ (pu f) (pu g)) (agree g) aFG pr rg)))
-                     (rel-∘GG rel-distG (rel-scrutA {Γ = Γ} {Φ = pu f +ᵖ pu g} x (rdw? x) aFG rx rrx)))
+                     (rel-∘GG rel-distG (rel-scrutA {Γ = Γ} {Φ = pu f +ᵖ pu g} x (rdo? (pu f +ᵖ pu g) (pu x) x) aFG rx rrx)))
             eq
     where
       aFG = PU.agree-+ (agree f) (agree g)
@@ -1109,7 +1109,7 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   ok-case {Γ = Γ} {Ψs} {Ψₗ} {Ψᵣ} {qℓ} {qr} {A} {B} s l r rs′ rrs rl rr =
     rel-∘GG (rel-lcaseG (rel-∘GG rl (rel-∘GG (bindArm-U (pu l) (agree l)) (weakArm-U (⊑ᵖ-+ˡ Tl Tr) (PU.agree-tl (agree l)) aΦ (⊑ᵘ-⊔ˡ Ψₗ Ψᵣ))))
                         (rel-∘GG rr (rel-∘GG (bindArm-U (pu r) (agree r)) (weakArm-U (⊑ᵖ-+ʳ Tl Tr) (PU.agree-tl (agree r)) aΦ (⊑ᵘ-⊔ʳ Ψₗ Ψᵣ)))))
-            (rel-∘GG rel-distG (rel-scrutCase {Γ = Γ} {Φ = Tl +ᵖ Tr} s (rdw? s) aΦ rs′ rrs))
+            (rel-∘GG rel-distG (rel-scrutCase {Γ = Γ} {Φ = Tl +ᵖ Tr} s (rdo? (pu s) (Tl +ᵖ Tr) s) aΦ rs′ rrs))
     where
       Tl = tlP (pu l)
       Tr = tlP (pu r)

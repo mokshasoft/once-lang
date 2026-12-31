@@ -89,6 +89,7 @@ module Sound (H : CanonicalName → ℕ) (k cs : ℕ) (sclob : FrameSemantics.fs
   instr-ok h (instr-list l-fits)                e = tt , tt
   instr-ok h (instr-list (l-room _))            e = tt , tt
   instr-ok h (instr-list (l-link _ _))          e = tt , tt
+  instr-ok h (instr-list (l-next _ _))          e = tt , tt
 
   -- a bound of `k` or more says nothing
   bl-ok : ∀ h i → ((k ≤ᵇ h) ∨ instrᵇ cs h i) ≡ true → Bl h i

@@ -219,6 +219,7 @@ exec-above (instr-list (l-bumpt r n)) s al b = above-fresh (regs s) r _ b
 exec-above (instr-list l-fits)        s al b = above-refl _ (regs s)
 exec-above (instr-list (l-room n))    s al b = above-refl _ (regs s)
 exec-above (instr-list (l-link r h))  s al b = by-eq (Once.CCC.Machine.ListOpKeeps.Link.link-keeps {FS} regs (λ _ _ _ → refl) (λ _ → refl) r h s al)
+exec-above (instr-list (l-next r h))  s al b = by-eq (Once.CCC.Machine.ListOpKeeps.Link.next-keeps {FS} regs (λ _ _ _ → refl) (λ _ → refl) r h s al)
 
 -- … a flat straight step, on its fault as well
 step-above : ∀ {h} i fs → Below h i → Above h (regs (floc fs)) (regs (floc (flat-step-straight i fs)))

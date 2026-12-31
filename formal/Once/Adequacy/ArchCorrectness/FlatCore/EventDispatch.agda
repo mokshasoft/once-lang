@@ -76,7 +76,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.EventDispatch
 open import Once.Adequacy.ArchCorrectness.FlatCore.EventEngine
   o FS slot-size word-eq Reg roles modulus E M T
 open CompiledCorrespondence using (CompiledCorr; BlockStep; store-guard; slot-heap-disj; condM; opndM; CondW; CondF)
-open CompiledCorrespondence.BlockSteps using (bs-c-thunk; bs-c-ret; bs-call; bs-call-fn; bs-call-top; bs-keep; bs-pop; bs-c-jmp; bs-c-branch-tag-zero; bs-c-branch-tag-nz; bs-c-branch-reg; bs-out-nz; bs-out-z; bs-link; bs-r-dead; bs-r-bit; bs-load-slot; bs-load-at; bs-addr-at; bs-store-at; bs-load-reg; bs-store-slot; bs-alloc-heap; bs-load-const; bs-load-const-float; bs-lea-slot; bs-load-code-addr; bs-save-closure-reg; bs-load-tag; bs-c-label; bs-load-at-stack; bs-store-at-stack; bs-free-heap; bs-free-chain; bs-r-sigop; bs-r-sigop-zf; bs-load-reg-zf; bs-store-zf; bs-load-rec; bs-load-rec-dead; bs-store-rec)
+open CompiledCorrespondence.BlockSteps using (bs-c-thunk; bs-c-ret; bs-call; bs-call-fn; bs-call-top; bs-keep; bs-pop; bs-c-jmp; bs-c-branch-tag-zero; bs-c-branch-tag-nz; bs-c-branch-reg; bs-out-nz; bs-out-z; bs-link; bs-next; bs-r-dead; bs-r-bit; bs-load-slot; bs-load-at; bs-addr-at; bs-store-at; bs-load-reg; bs-store-slot; bs-alloc-heap; bs-load-const; bs-load-const-float; bs-lea-slot; bs-load-code-addr; bs-save-closure-reg; bs-load-tag; bs-c-label; bs-load-at-stack; bs-store-at-stack; bs-free-heap; bs-free-chain; bs-r-sigop; bs-r-sigop-zf; bs-load-reg-zf; bs-store-zf; bs-load-rec; bs-load-rec-dead; bs-store-rec)
 open CompiledCorrespondence.CompiledCorr using (dataCorr)
 open FlatComposition using (blk-len; blk-off; find-thunk-corr)
 open FlatInv using (inv-run; inv-ev; inv-env; inv-wf; inv-closure; inv-clb; inv-started; inv-left)
@@ -1537,6 +1537,7 @@ module Dispatch (sup : Supply) where
     sh-bit   : ∀ d → SharedI (instr-reg-op (r-bit d))
     sh-sigop : ∀ {A B} (si : SigOpInfo A B) as d → SharedI (instr-reg-op (r-sigop si as d))
     sh-link  : ∀ r w → SharedI (instr-list (l-link r w))
+    sh-next  : ∀ r w → SharedI (instr-list (l-next r w))
     sh-label : ∀ m → SharedI (instr-ctrl (c-label m))
     sh-jmp   : ∀ m → SharedI (instr-ctrl (c-jmp m))
     sh-btag  : ∀ m → SharedI (instr-ctrl (c-branch-tag-zero m))
@@ -1636,6 +1637,23 @@ module Dispatch (sup : Supply) where
           hpost : halted (floc (flat-exec-instr (instr-list (l-link r w)) prog fs)) ≡ false
           hpost = subst (λ t → halted (floc t) ≡ false) (sym (FlatMachine.straight-pass {FS} (instr-list (l-link r w)) fs gk))
                     (trans (kept {proj₁ (AbstractExec.exec-abstract {FS} (instr-list (l-link r w)) (floc fs) (falloc fs))} (Once.CCC.Machine.ListOpKeeps.LinkOr.link-or {FS} LocState.faulted (λ _ → refl) halted (λ _ _ _ → refl) r w (floc fs) (falloc fs)) nf) h)
+  shared-step O {hv} n IH ev env prog fs s _ (sh-next r w) cc bg wf h ftq fl =
+    ccc-step-bs n IH ev env prog fs s (instr-list (l-next r w)) (bs-next bss prog fs s r w cc h ftq gk nf (covered-at prog fs (instr-list (l-next r w)) (inv-run wf) ftq) (CFC.regs-off (dataCorr cc) (run-ptr-bounds prog fs (inv-run wf))) regs-real)
+      (λ _ → InvOps.o-str O _ bg ftq refl refl refl refl (λ _ _ _ → proj₂) refl) wf ftq h refl tt tt hpost
+    where ok = step-ok prog fs (instr-list (l-next r w)) (inv-run wf) h ftq
+          gk = FlatMachine.straight-ok (instr-list (l-next r w)) fs ok
+          nf : LocState.faulted (floc (FlatMachine.straight-go {FS} (instr-list (l-next r w)) fs)) ≡ false
+          nf = subst (λ t → LocState.faulted (floc t) ≡ false) (FlatMachine.straight-pass {FS} (instr-list (l-next r w)) fs gk) ok
+          t≢f : true ≡ false → ⊥
+          t≢f ()
+          -- (it faults, or keeps the halt flag: `ListOpKeeps.LinkOr` at `faulted`)
+          kept : ∀ {x : LocState FS} → (LocState.faulted x ≡ true) ⊎ (halted x ≡ halted (floc fs)) → LocState.faulted x ≡ false
+               → halted x ≡ halted (floc fs)
+          kept (inj₁ t) f = ⊥-elim (t≢f (trans (sym t) f))
+          kept (inj₂ e) f = e
+          hpost : halted (floc (flat-exec-instr (instr-list (l-next r w)) prog fs)) ≡ false
+          hpost = subst (λ t → halted (floc t) ≡ false) (sym (FlatMachine.straight-pass {FS} (instr-list (l-next r w)) fs gk))
+                    (trans (kept {proj₁ (AbstractExec.exec-abstract {FS} (instr-list (l-next r w)) (floc fs) (falloc fs))} (Once.CCC.Machine.ListOpKeeps.LinkOr.next-or {FS} LocState.faulted (λ _ → refl) halted (λ _ _ _ → refl) r w (floc fs) (falloc fs)) nf) h)
   shared-step O {hv} n IH ev env prog fs s _ (sh-dead d) cc bg wf h ftq fl =
     ccc-step-bs n IH ev env prog fs s (instr-reg-op (r-dead d)) (bs-r-dead bss prog fs s d cc h ftq)
       (λ _ → InvOps.o-str O _ bg ftq refl refl refl refl (λ _ _ _ → proj₂) refl) wf ftq h refl tt tt
@@ -1869,6 +1887,7 @@ module Dispatch (sup : Supply) where
     region-fetch n ev env prog fs s (instr-reg-op (r-bit d)) cc pb wf h ftq fl = shared-step region-ops n (region-agree n) ev env prog fs s _ (sh-bit d) cc pb wf h ftq fl
     region-fetch n ev env prog fs s (instr-reg-op (r-sigop si as d)) cc pb wf h ftq fl = shared-step region-ops n (region-agree n) ev env prog fs s _ (sh-sigop si as d) cc pb wf h ftq fl
     region-fetch n ev env prog fs s (instr-list (l-link r w)) cc pb wf h ftq fl = shared-step region-ops n (region-agree n) ev env prog fs s _ (sh-link r w) cc pb wf h ftq fl
+    region-fetch n ev env prog fs s (instr-list (l-next r w)) cc pb wf h ftq fl = shared-step region-ops n (region-agree n) ev env prog fs s _ (sh-next r w) cc pb wf h ftq fl
     region-fetch n ev env prog fs s (instr-ctrl (c-label m)) cc pb wf h ftq fl = shared-step region-ops n (region-agree n) ev env prog fs s _ (sh-label m) cc pb wf h ftq fl
     region-fetch n ev env prog fs s (instr-ctrl (c-jmp m)) cc pb wf h ftq fl = shared-step region-ops n (region-agree n) ev env prog fs s _ (sh-jmp m) cc pb wf h ftq fl
     region-fetch n ev env prog fs s (instr-ctrl (c-branch-tag-zero m)) cc pb wf h ftq fl = shared-step region-ops n (region-agree n) ev env prog fs s _ (sh-btag m) cc pb wf h ftq fl
@@ -2156,6 +2175,7 @@ module Dispatch (sup : Supply) where
     events-running-fetch {hv} n ev env prog fs s (instr-reg-op (r-bit d)) cc bg wf h ftq fl = shared-step budget-ops n (events-agree n) ev env prog fs s _ (sh-bit d) cc bg wf h ftq fl
     -- D813: the chain's link, past its gate, the arch's step
     events-running-fetch {hv} n ev env prog fs s (instr-list (l-link r w)) cc bg wf h ftq fl = shared-step budget-ops n (events-agree n) ev env prog fs s _ (sh-link r w) cc bg wf h ftq fl
+    events-running-fetch {hv} n ev env prog fs s (instr-list (l-next r w)) cc bg wf h ftq fl = shared-step budget-ops n (events-agree n) ev env prog fs s _ (sh-next r w) cc bg wf h ftq fl
     -- (plan 0.159 P1) what the arch layer does not cover: no covered program holds one (`RunLow.covered-at`)
     events-running-fetch {hv} n ev env prog fs s (instr-list (l-take d k)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-list (l-take d k)) (inv-run wf) ftq)
     events-running-fetch {hv} n ev env prog fs s (instr-list (l-give d k)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-list (l-give d k)) (inv-run wf) ftq)

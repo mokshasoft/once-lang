@@ -79,24 +79,47 @@ after-alloc (Gp j) v rg = record { a-read = gp-upd-same j v (Registers.gp rg) ; 
                                  ; a-gp = λ i ne → gp-upd-other j i v (Registers.gp rg) (gp≢ ne)
                                  ; a-gpok = λ i ne → gp-upd-other j i true (Registers.gp-ok rg) (gp≢ ne) }
 
--- the pop path: Input1 := the block, Output := its link, d := Input1, the ghost drop
-after-pop : ∀ {FS : FrameSemantics} d (x y : StoredValue FS) rg
-          → After d x rg (dropScratch d (mv-reg (writeReg (writeReg rg Input1 x) Output y) Input1 d))
-after-pop Input1 x y rg = record { a-read = refl ; a-ok = refl ; a-in1 = λ ne → ⊥-elim (ne refl) ; a-out = λ _ → refl
-                                 ; a-gp = λ i _ → refl ; a-gpok = λ i _ → refl }
-after-pop Output x y rg = record { a-read = refl ; a-ok = refl ; a-in1 = λ _ → refl ; a-out = λ ne → ⊥-elim (ne refl)
-                                 ; a-gp = λ i _ → refl ; a-gpok = λ i _ → refl }
-after-pop (Gp j) x y rg = record { a-read = gp-upd-same j x (Registers.gp rg) ; a-ok = gp-upd-same j true (Registers.gp-ok rg)
-                                 ; a-in1 = λ _ → refl ; a-out = λ _ → refl
-                                 ; a-gp = λ i ne → gp-upd-other j i x (Registers.gp rg) (gp≢ ne)
-                                 ; a-gpok = λ i ne → gp-upd-other j i true (Registers.gp-ok rg) (gp≢ ne) }
+-- the pop path: d := the block, the ghost drop
+after-pop : ∀ {FS : FrameSemantics} d (x : StoredValue FS) rg → After d x rg (dropScratch d (writeReg rg d x))
+after-pop Input1 x rg = record { a-read = refl ; a-ok = refl ; a-in1 = λ ne → ⊥-elim (ne refl) ; a-out = λ _ → refl
+                               ; a-gp = λ i _ → refl ; a-gpok = λ i _ → refl }
+after-pop Output x rg = record { a-read = refl ; a-ok = refl ; a-in1 = λ _ → refl ; a-out = λ ne → ⊥-elim (ne refl)
+                               ; a-gp = λ i _ → refl ; a-gpok = λ i _ → refl }
+after-pop (Gp j) x rg = record { a-read = gp-upd-same j x (Registers.gp rg) ; a-ok = gp-upd-same j true (Registers.gp-ok rg)
+                               ; a-in1 = λ _ → refl ; a-out = λ _ → refl
+                               ; a-gp = λ i ne → gp-upd-other j i x (Registers.gp rg) (gp≢ ne)
+                               ; a-gpok = λ i ne → gp-upd-other j i true (Registers.gp-ok rg) (gp≢ ne) }
 
--- the bump path: Input1 := the sentinel, then the primitive
-after-bump : ∀ {FS : FrameSemantics} d (x v : StoredValue FS) rg → After d v rg (writeReg (dropScratch d (writeReg rg Input1 x)) d v)
+-- a register written: its word, its bit
+wr-read : ∀ {FS : FrameSemantics} d (x : StoredValue FS) rg → readReg (writeReg rg d x) d ≡ x
+wr-read Input1 x rg = refl
+wr-read Output x rg = refl
+wr-read (Gp j) x rg = gp-upd-same j x (Registers.gp rg)
+
+wr-ok : ∀ {FS : FrameSemantics} d (x : StoredValue FS) rg → reg-ok (writeReg rg d x) d ≡ true
+wr-ok Input1 x rg = refl
+wr-ok Output x rg = refl
+wr-ok (Gp j) x rg = gp-upd-same j true (Registers.gp-ok rg)
+
+-- …and the general registers off it, as they were
+private
+  wr-gp : ∀ {FS : FrameSemantics} d (x : StoredValue FS) rg i → ¬ Gp i ≡ d → readReg (writeReg rg d x) (Gp i) ≡ readReg rg (Gp i)
+  wr-gp Input1 x rg i ne = refl
+  wr-gp Output x rg i ne = refl
+  wr-gp (Gp j) x rg i ne = gp-upd-other j i x (Registers.gp rg) (gp≢ ne)
+
+  wr-gpok : ∀ {FS : FrameSemantics} d (x : StoredValue FS) rg i → ¬ Gp i ≡ d → reg-ok (writeReg rg d x) (Gp i) ≡ reg-ok rg (Gp i)
+  wr-gpok Input1 x rg i ne = refl
+  wr-gpok Output x rg i ne = refl
+  wr-gpok (Gp j) x rg i ne = gp-upd-other j i true (Registers.gp-ok rg) (gp≢ ne)
+
+-- the bump path: d := the empty list's head, then the primitive
+after-bump : ∀ {FS : FrameSemantics} d (x v : StoredValue FS) rg → After d v rg (writeReg (dropScratch d (writeReg rg d x)) d v)
 after-bump d x v rg =
-  record { a-read = After.a-read (after-alloc d v (writeReg rg Input1 x)) ; a-ok = After.a-ok (after-alloc d v (writeReg rg Input1 x))
-         ; a-in1 = After.a-in1 (after-alloc d v (writeReg rg Input1 x)) ; a-out = After.a-out (after-alloc d v (writeReg rg Input1 x))
-         ; a-gp = After.a-gp (after-alloc d v (writeReg rg Input1 x)) ; a-gpok = After.a-gpok (after-alloc d v (writeReg rg Input1 x)) }
+  record { a-read = After.a-read A ; a-ok = After.a-ok A ; a-in1 = After.a-in1 A ; a-out = After.a-out A
+         ; a-gp = λ i ne → trans (After.a-gp A i ne) (wr-gp d x rg i ne)
+         ; a-gpok = λ i ne → trans (After.a-gpok A i ne) (wr-gpok d x rg i ne) }
+  where A = after-alloc d v (writeReg rg d x)
 
 private
   f≢t : ¬ false ≡ true

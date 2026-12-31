@@ -14,7 +14,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; _+_; _⊔_)
-open import Data.Bool using (true; false; if_then_else_)
+open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using ([]; _∷_; _++_; upTo)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe.Base using (just; nothing)
@@ -45,7 +45,7 @@ open import Once.SourcePath using (SrcPath)
 
 module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
   open In U using (CIn)
-  open Lowering U ncty using (lowBlock; listFreeOr; listFree; armOr; recWrap; listOr; listArm?; lentListArm?; walkArm?; lentWalkArm?; treeFoldLoop; named; listLoop; svCE; module WalkBack; backStep; oneWord; backCode; restored; ownedAfter; lentArmOr; lentBackOr; treeFreeOr; treeCopyOr; treeCopy?; blockFun)
+  open Lowering U ncty using (lowBlock; listFreeOr; listFree; armOr; recWrap; listOr; listArm?; lentListArm?; walkArm?; lentWalkArm?; treeFoldLoop; named; listLoop; svCE; module WalkBack; backStep; sameSV; oneWord; backCode; restored; ownedAfter; lentArmOr; lentBackOr; treeFreeOr; treeCopyOr; treeCopy?; blockFun)
 
   -- a property of every function block `j`'s schemas make (`mkFun (e-fn (nameOf j))`, unfolded)
   Named : ℕ → (VFun ℕ → Set) → Set
@@ -60,8 +60,13 @@ module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
 
   backStep-p : ∀ {P} j wE ps aft k c v d ni na fr → Named j P → P d → P (backStep j wE ps aft k c v d ni na fr)
   backStep-p {P} j wE ps aft k c nothing  d ni na fr nm h = oneWord-p {P} (svCE c (WalkBack.env wE) fr) (λ _ _ _ → nm _ _ _ _) h
-  backStep-p {P} j wE ps aft k c (just v) d ni na fr nm h =
-    oneWord-p {P} (svCE c (WalkBack.env wE) fr) (λ _ _ fr′ → oneWord-p {P} (svCE v (WalkBack.env wE) fr′) (λ _ _ _ → nm _ _ _ _) h) h
+  backStep-p {P} j wE ps aft k c (just v) d ni na fr nm h = one (sameSV c v)
+      (oneWord-p {P} (svCE c (WalkBack.env wE) fr) (λ _ _ _ → nm _ _ _ _) h)
+      (oneWord-p {P} (svCE c (WalkBack.env wE) fr) (λ _ _ fr′ → oneWord-p {P} (svCE v (WalkBack.env wE) fr′) (λ _ _ _ → nm _ _ _ _) h) h)
+    where
+      one : ∀ b {x y} → P x → P y → P (if b then x else y)
+      one true  px py = px
+      one false px py = py
 
   backCode-p : ∀ {P} j wE ps aft m d → Named j P → P d → P (backCode j wE ps aft m d)
   backCode-p {P} j wE ps aft (walk-back k n c v) d nm h =

@@ -3558,6 +3558,38 @@ sim-store-at-stack {hv} r r′ k f j fs s s' corr rg i-eq g sm-base =
       ; stack-eq = windows-store-in (floc fs) (lo hv) (frames-of (falloc fs)) f (k + j) v win sm-base (stack-eq corr)
       ; lim-eq = mkeep-lim corr sm-base (window-above-base f (k + j) corr win) ; rdead-def = mkeep-dead corr sm-base }
 
+-- a word `v` in the record's word `k`, the memory written there: the correspondence after (a register's store,
+-- `sim-store-rec`; a list's head moved on, `sim-next`)
+rec-put-corr : {hv : HeapView} (k : ℕ) (v : StoredValue FS) (fs : FlatState) (s s' : State) → FlatCorr hv fs s
+  → RecW k → InMem (rec-cell k) → SetsMem s s' (haddr hv (rec-cell k)) (enc-sv hv v)
+  → FlatCorr hv (record fs { floc = writeLocToHeap (floc fs) (rec-cell k) v ; fpc = suc (fpc fs) }) s'
+rec-put-corr {hv} k v fs s s' corr lt imk sm = record
+  { gp-eq = mkeep-gp corr sm ; in1-eq = mkeep-in1 corr sm ; out-eq = mkeep-out corr sm
+  ; clos-eq = mkeep-clos corr sm ; halt-eq = mkeep-halt corr sm ; sp-eq = mkeep-sp corr sm ; frontier-eq = mkeep-heap-reg corr sm ; dom-fresh = dom-fresh corr
+  ; dom-written = store-dom-written hv (rec-cell k) v (floc fs) live (dom-written corr)
+  ; dom-sized = dom-sized corr
+  ; heap-eq = store-heap-eq hv (rec-cell k) v s s' (floc fs) sm live (dom-written corr) (heap-eq corr)
+  ; head-eq = λ on e → mkeep-head corr sm on (trans (sym (write-miss-hl (heapMem (floc fs)) (rec-cell k) v hd-cell (imk on))) e)
+  ; lo-le = mkeep-lo-le corr sm
+  ; stack-eq = windows-heap-store (rec-cell k) (enc-sv hv v) live corr sm
+  ; lim-eq = mkeep-lim corr sm (dom-above hv live) ; rdead-def = mkeep-dead corr sm }
+  where live = rec-dom hv k lt
+
+-- …the head's, where the arch keeps it in a register: the role's register written (D818)
+rec-put-corr-hd : {hv : HeapView} (v : StoredValue FS) (fs : FlatState) (s s' : State) → FlatCorr hv fs s → T hd-on
+  → RecW hd-word → SetsRole s s' role-hd (enc-sv hv v)
+  → FlatCorr hv (record fs { floc = writeLocToHeap (floc fs) hd-cell v ; fpc = suc (fpc fs) }) s'
+rec-put-corr-hd {hv} v fs s s' corr on lt st = record
+  { gp-eq = keep-gp corr st (λ i ()) ; in1-eq = keep-in1 corr st (λ ()) ; out-eq = keep-out corr st (λ ())
+  ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ())
+  ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr
+  ; dom-written = store-dom-written hv hd-cell v (floc fs) (rec-dom hv hd-word lt) (dom-written corr)
+  ; dom-sized = dom-sized corr
+  ; heap-eq = λ hl im e → keep-heap corr st hl im (trans (sym (write-miss-hl (heapMem (floc fs)) hd-cell v hl (λ q → im on (sym q)))) e)
+  ; head-eq = λ _ e → trans (at-role st) (cong (enc-sv hv) (just-inj (trans (sym (write-hit-hl (heapMem (floc fs)) hd-cell v)) e)))
+  ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st
+  ; rdead-def = keep-dead corr st }
+
 -- D470/D472: a store into a word of the allocator record
 sim-store-rec : {hv : HeapView} (r : AbstractReg) (k : ℕ) (fs : FlatState) (s s' : State) → FlatCorr hv fs s
   → store-ok? r (p-rec k) (floc fs) ≡ true
@@ -3572,7 +3604,6 @@ sim-store-rec {hv} r k fs s s' corr rg ok lt imk guard sm =
   subst (λ z → FlatCorr hv z s') (sym reduces) corr-clean
   where
     v = readReg (regs (floc fs)) r
-    live = rec-dom hv k lt
     cleanFlat : FlatState
     cleanFlat = record fs { floc = writeLocToHeap (floc fs) (rec-cell k) v ; fpc = suc (fpc fs) }
     floc-eq : ExecFinal.rec-store {FS} k (rec-gate (falloc fs) k) (reg-ok (regs (floc fs)) r) v (floc fs) ≡ writeLocToHeap (floc fs) (rec-cell k) v
@@ -3581,16 +3612,7 @@ sim-store-rec {hv} r k fs s s' corr rg ok lt imk guard sm =
     reduces : flat-exec-instr (instr-store r (p-rec k)) [] fs ≡ cleanFlat
     reduces = trans (store-go r (p-rec k) fs rg) (cong (λ fl → record fs { floc = fl ; fpc = suc (fpc fs) }) floc-eq)
     corr-clean : FlatCorr hv cleanFlat s'
-    corr-clean = record
-      { gp-eq = mkeep-gp corr sm ; in1-eq = mkeep-in1 corr sm ; out-eq = mkeep-out corr sm
-      ; clos-eq = mkeep-clos corr sm ; halt-eq = mkeep-halt corr sm ; sp-eq = mkeep-sp corr sm ; frontier-eq = mkeep-heap-reg corr sm ; dom-fresh = dom-fresh corr
-      ; dom-written = store-dom-written hv (rec-cell k) v (floc fs) live (dom-written corr)
-      ; dom-sized = dom-sized corr
-      ; heap-eq = store-heap-eq hv (rec-cell k) v s s' (floc fs) sm live (dom-written corr) (heap-eq corr)
-      ; head-eq = λ on e → mkeep-head corr sm on (trans (sym (write-miss-hl (heapMem (floc fs)) (rec-cell k) v hd-cell (imk on))) e)
-      ; lo-le = mkeep-lo-le corr sm
-      ; stack-eq = windows-heap-store (rec-cell k) (enc-sv hv v) live corr sm
-      ; lim-eq = mkeep-lim corr sm (dom-above hv live) ; rdead-def = mkeep-dead corr sm }
+    corr-clean = rec-put-corr k v fs s s' corr lt imk sm
 
 -- D769: …a register not written: the arch stores its word, whatever it is, and
 -- the abstract record word holds none, stored dead (`rdead`, `RecDef`)
@@ -3649,7 +3671,6 @@ sim-store-rec-hd {hv} r fs s s' corr on rg ok lt guard st =
   subst (λ z → FlatCorr hv z s') (sym reduces) corr-clean
   where
     v = readReg (regs (floc fs)) r
-    live = rec-dom hv hd-word lt
     cleanFlat : FlatState
     cleanFlat = record fs { floc = writeLocToHeap (floc fs) hd-cell v ; fpc = suc (fpc fs) }
     floc-eq : ExecFinal.rec-store {FS} hd-word (rec-gate (falloc fs) hd-word) (reg-ok (regs (floc fs)) r) v (floc fs) ≡ writeLocToHeap (floc fs) hd-cell v
@@ -3658,16 +3679,7 @@ sim-store-rec-hd {hv} r fs s s' corr on rg ok lt guard st =
     reduces : flat-exec-instr (instr-store r (p-rec hd-word)) [] fs ≡ cleanFlat
     reduces = trans (store-go r (p-rec hd-word) fs rg) (cong (λ fl → record fs { floc = fl ; fpc = suc (fpc fs) }) floc-eq)
     corr-clean : FlatCorr hv cleanFlat s'
-    corr-clean = record
-      { gp-eq = keep-gp corr st (λ i ()) ; in1-eq = keep-in1 corr st (λ ()) ; out-eq = keep-out corr st (λ ())
-      ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ())
-      ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr
-      ; dom-written = store-dom-written hv hd-cell v (floc fs) live (dom-written corr)
-      ; dom-sized = dom-sized corr
-      ; heap-eq = λ hl im e → keep-heap corr st hl im (trans (sym (write-miss-hl (heapMem (floc fs)) hd-cell v hl (λ q → im on (sym q)))) e)
-      ; head-eq = λ _ e → trans (at-role st) (cong (enc-sv hv) (just-inj (trans (sym (write-hit-hl (heapMem (floc fs)) hd-cell v)) e)))
-      ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st
-      ; rdead-def = keep-dead corr st }
+    corr-clean = rec-put-corr-hd v fs s s' corr on lt st
 
 sim-store-rec-hd-dead : {hv : HeapView} (r : AbstractReg) (fs : FlatState) (s s' : State) {w : Word} → FlatCorr hv fs s → T hd-on
   → store-ok? r (p-rec hd-word) (floc fs) ≡ true
@@ -3698,6 +3710,75 @@ sim-store-rec-hd-dead {hv} r fs s s' {w} corr on rg nok st =
       ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st
       ; rdead-def = λ k′ im e → keep-dead corr st k′ im
                       (trans (sym (gp-upd-other k k′ true (rdead (floc fs)) (λ q → im on (cong (heap-loc (mkHeapRef 0)) q)))) e) }
+
+------------------------------------------------------------------------
+-- ★ (plan 0.159, the hand-gap sweep S3) A LIST'S HEAD MOVED ON, `l-next r w`: the link word of the block `r` points at
+-- into the record's word `w`. A step that does not fault (`NextOK`) read a written link through a readable register
+-- holding a heap pointer.
+------------------------------------------------------------------------
+data NextOK (fs : FlatState) (r : AbstractReg) : Set where
+  next-ok : ∀ hl v → reg-rd (floc fs) r ≡ true → readReg (regs (floc fs)) r ≡ SV-Ptr (AtDynamic hl)
+          → heapMem (floc fs) (offsetHL hl 0) ≡ just v → NextOK fs r
+
+next-view : ∀ {hv : HeapView} {fs : FlatState} {s : State} → FlatCorr hv fs s → ∀ r w
+          → LocState.faulted (floc (straight-go (instr-list (l-next r w)) fs)) ≡ false → NextOK fs r
+next-view {hv} {fs} corr r w nf =
+  g1 (reg-rd (floc fs) r) refl (subst (λ m → LocState.faulted (AbstractExec.nextRec {FS} r m (floc fs)) ≡ false) (rec-gate-open hv corr w) nf)
+  where
+    G = just (AtDynamic (rec-cell w))
+    g3 : ∀ hl → reg-rd (floc fs) r ≡ true → readReg (regs (floc fs)) r ≡ SV-Ptr (AtDynamic hl) → ∀ mv → heapMem (floc fs) (offsetHL hl 0) ≡ mv
+       → LocState.faulted (AbstractExec.nextVal {FS} G mv (floc fs)) ≡ false → NextOK fs r
+    g3 hl er ex (just v) e _  = next-ok hl v er ex e
+    g3 hl er ex nothing  e ()
+    g2 : reg-rd (floc fs) r ≡ true → ∀ x → readReg (regs (floc fs)) r ≡ x
+       → LocState.faulted (AbstractExec.nextAt {FS} G (heap-gate (sv-as-loc x)) (floc fs)) ≡ false → NextOK fs r
+    g2 er (SV-Ptr (AtDynamic hl)) ex nf′ = g3 hl er ex (heapMem (floc fs) (offsetHL hl 0)) refl nf′
+    g2 er (SV-Ptr (AtStack _ _))  ex ()
+    g2 er (SV-Tag _)              ex ()
+    g2 er (SV-Lit _ _)            ex ()
+    g2 er (SV-Code _)             ex ()
+    g1 : ∀ b → reg-rd (floc fs) r ≡ b
+       → LocState.faulted (AbstractExec.reg-guard {FS} b (floc fs) (AbstractExec.nextAt {FS} G (heap-gate (sv-as-loc (readReg (regs (floc fs)) r))) (floc fs))) ≡ false
+       → NextOK fs r
+    g1 true  er nf′ = g2 er (readReg (regs (floc fs)) r) refl nf′
+    g1 false er ()
+
+-- the step: the link's word in the record's word
+next-is : ∀ {hv : HeapView} {fs : FlatState} {s : State} → FlatCorr hv fs s → ∀ r w hl v
+  → gate-ok (instr-list (l-next r w)) (floc fs) (falloc fs) ≡ true
+  → reg-rd (floc fs) r ≡ true → readReg (regs (floc fs)) r ≡ SV-Ptr (AtDynamic hl) → heapMem (floc fs) (offsetHL hl 0) ≡ just v
+  → flat-exec-instr (instr-list (l-next r w)) [] fs ≡ record fs { floc = writeLocToHeap (floc fs) (rec-cell w) v ; fpc = suc (fpc fs) }
+next-is {hv} {fs} corr r w hl v g er ex e =
+  trans (straight-pass (instr-list (l-next r w)) fs g) (cong (λ fl → record fs { floc = fl ; fpc = suc (fpc fs) }) floc-eq)
+  where
+    G = just (AtDynamic (rec-cell w))
+    wl : ∀ (x : StoredValue FS) → writeLoc (floc fs) (AtDynamic (rec-cell w)) x ≡ writeLocToHeap (floc fs) (rec-cell w) x
+    wl (SV-Ptr (AtStack _ _))  = refl
+    wl (SV-Ptr (AtDynamic _))  = refl
+    wl (SV-Tag _)              = refl
+    wl (SV-Lit _ _)            = refl
+    wl (SV-Code _)             = refl
+    floc-eq : AbstractExec.nextRec {FS} r (rec-gate (falloc fs) w) (floc fs) ≡ writeLocToHeap (floc fs) (rec-cell w) v
+    floc-eq = trans (cong (λ m → AbstractExec.nextRec {FS} r m (floc fs)) (rec-gate-open hv corr w))
+             (trans (cong (λ b → AbstractExec.reg-guard {FS} b (floc fs) (AbstractExec.nextAt {FS} G (heap-gate (sv-as-loc (readReg (regs (floc fs)) r))) (floc fs))) er)
+             (trans (cong (λ x → AbstractExec.nextAt {FS} G (heap-gate (sv-as-loc x)) (floc fs)) ex)
+             (trans (cong (λ mv → AbstractExec.nextVal {FS} G mv (floc fs)) e) (wl v))))
+
+sim-next : {hv : HeapView} (r : AbstractReg) (w : ℕ) (hl : HeapLocation) (v : StoredValue FS) (fs : FlatState) (s s' : State)
+  → FlatCorr hv fs s → gate-ok (instr-list (l-next r w)) (floc fs) (falloc fs) ≡ true
+  → reg-rd (floc fs) r ≡ true → readReg (regs (floc fs)) r ≡ SV-Ptr (AtDynamic hl) → heapMem (floc fs) (offsetHL hl 0) ≡ just v
+  → RecW w → InMem (rec-cell w) → SetsMem s s' (haddr hv (rec-cell w)) (enc-sv hv v)
+  → FlatCorr hv (flat-exec-instr (instr-list (l-next r w)) [] fs) s'
+sim-next {hv} r w hl v fs s s' corr g er ex e lt imk sm =
+  subst (λ z → FlatCorr hv z s') (sym (next-is corr r w hl v g er ex e)) (rec-put-corr w v fs s s' corr lt imk sm)
+
+sim-next-hd : {hv : HeapView} (r : AbstractReg) (hl : HeapLocation) (v : StoredValue FS) (fs : FlatState) (s s' : State)
+  → FlatCorr hv fs s → T hd-on → gate-ok (instr-list (l-next r hd-word)) (floc fs) (falloc fs) ≡ true
+  → reg-rd (floc fs) r ≡ true → readReg (regs (floc fs)) r ≡ SV-Ptr (AtDynamic hl) → heapMem (floc fs) (offsetHL hl 0) ≡ just v
+  → RecW hd-word → SetsRole s s' role-hd (enc-sv hv v)
+  → FlatCorr hv (flat-exec-instr (instr-list (l-next r hd-word)) [] fs) s'
+sim-next-hd {hv} r hl v fs s s' corr on g er ex e lt st =
+  subst (λ z → FlatCorr hv z s') (sym (next-is corr r hd-word hl v g er ex e)) (rec-put-corr-hd v fs s s' corr on lt st)
 
 ------------------------------------------------------------------------
 -- ★ D642: THE CHAIN FREE KEEPS THE CORRESPONDENCE. A chain free that did not

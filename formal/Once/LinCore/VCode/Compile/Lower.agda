@@ -80,6 +80,8 @@ import Data.Bool
 open import Once.SigOp.Info using (module SigOpInfo)
 open import Once.LinCore.Core.FlatTypes using (int)
 open import Data.Integer using (ℤ; +_)
+import Data.Integer
+import Relation.Nullary.Decidable
 open import Once.CCC.Label using (EntryId; e-fn; e-thunk)
 open import Once.CCC.Machine.SMCore using (free-link)
 
@@ -1358,10 +1360,34 @@ module Lowering (U : Univ)
                               -- place; returned beside the answer (a scan), or the lender's still (C10: between, only
                               -- this loop runs: no call, no allocation, no external SigOp)
 
-  -- (a cell's head words, loaded into `hs`)
-  loadsH : ℕ → ℕ → List ℕ → List (VIns ℕ)
-  loadsH c i []       = []
-  loadsH c i (h ∷ hs) = vld h c (consHead + i) ∷ loadsH c (suc i) hs
+  -- ★ (the hand-gap sweep S1) each head word loaded where the step first reads it, so an op that reads it once reads the
+  -- cell itself (`Emit.seqC`'s `fuse?`; hand/list-general.s's `addq (%rsi), %rcx`): past an op, a literal and another
+  -- load, none of which writes a cell; never past a store (a scan's new head). Two heads read by one op stay in order:
+  -- the last loaded is its source operand, the one the machine reads from memory
+  loadAt : VIns ℕ → ℕ → List (VIns ℕ) → List (VIns ℕ)
+  loadAt l h []       = l ∷ []
+  loadAt l h (i ∷ is) = if passes i is then i ∷ loadAt l h is else l ∷ i ∷ is
+    where
+      passes : VIns ℕ → List (VIns ℕ) → Bool
+      passes (vop s as rs) is        = Data.Bool.not (any (h ≡ᵇ_) as)
+      passes (vlit d v)    is        = Data.Bool.true
+      passes (vld d c k)   (i′ ∷ is) = passes i′ is
+      {-# CATCHALL #-}
+      passes i             is        = Data.Bool.false
+
+  loadsAt : ℕ → ℕ → List ℕ → List (VIns ℕ) → List (VIns ℕ)
+  loadsAt c i []       is = is
+  loadsAt c i (h ∷ hs) is = loadAt (vld h c (consHead + i)) h (loadsAt c (suc i) hs is)
+
+  -- ★ (the hand-gap sweep S2) two expressions of one value: the same words, integer constants, sums and products. A
+  -- scan whose new head is its answer computes it once (hand/list-scan.s)
+  sameSV : SV → SV → Bool
+  sameSV (sv-var i)            (sv-var k)            = i ≡ᵇ k
+  sameSV (sv-lit {int} m)      (sv-lit {int} n)      = Relation.Nullary.Decidable.⌊ m Data.Integer.≟ n ⌋
+  sameSV (sv-pair a b)         (sv-pair c d)         = sameSV a c Data.Bool.∧ sameSV b d
+  sameSV (sv-op s a)           (sv-op t b)           = ((isAdd s Data.Bool.∧ isAdd t) Data.Bool.∨ (isMul s Data.Bool.∧ isMul t)) Data.Bool.∧ sameSV a b
+  {-# CATCHALL #-}
+  sameSV a                     b                     = Data.Bool.false
 
   -- (names are variables, D: a loop block reassigns its own parameters and jumps back with them, so its back edge
   -- moves nothing and its test branches straight back)
@@ -1428,10 +1454,13 @@ module Lowering (U : Univ)
   -- (a new head first, written at once, then the answer: nothing is live across the second's SigOp, so no slot)
   backStep : ℕ → ℕ → Nm → After → ℕ → SV → Maybe SV → VFun ℕ → List (VIns ℕ) → ℕ → ℕ → VFun ℕ
   backStep j wE ps aft k c nothing  d ni na fr =
-    oneWord (svCE c (WalkBack.env wE) fr) (λ ci cr → backFun j wE ps aft ni na (loadsH (WalkBack.c₃ wE) 0 (WalkBack.heads wE k) ++ ci) cr) d
+    oneWord (svCE c (WalkBack.env wE) fr) (λ ci cr → backFun j wE ps aft ni na (loadsAt (WalkBack.c₃ wE) 0 (WalkBack.heads wE k) ci) cr) d
   backStep j wE ps aft k c (just h) d ni na fr =
-    oneWord (svCE c (WalkBack.env wE) fr) (λ ci cr fr′ → oneWord (svCE h (WalkBack.env wE) fr′)
-      (λ hi hr → backFun j wE ps aft ni na (loadsH (WalkBack.c₃ wE) 0 (WalkBack.heads wE k) ++ hi ++ vst (WalkBack.c₃ wE) consHead hr ∷ ci) cr) d) d
+    if sameSV c h
+    then oneWord (svCE c (WalkBack.env wE) fr)
+      (λ ci cr → backFun j wE ps aft ni na (loadsAt (WalkBack.c₃ wE) 0 (WalkBack.heads wE k) (ci ++ vst (WalkBack.c₃ wE) consHead cr ∷ [])) cr) d
+    else oneWord (svCE c (WalkBack.env wE) fr) (λ ci cr fr′ → oneWord (svCE h (WalkBack.env wE) fr′)
+      (λ hi hr → backFun j wE ps aft ni na (loadsAt (WalkBack.c₃ wE) 0 (WalkBack.heads wE k) (hi ++ vst (WalkBack.c₃ wE) consHead hr ∷ ci)) cr) d) d
 
   backCode : ℕ → ℕ → Nm → After → StoreMap → VFun ℕ → VFun ℕ
   backCode j wE ps aft (walk-back k n c h) d = oneWord (svCE n (WalkBack.env wE) (WalkBack.fresh wE k)) (backStep j wE ps aft k c h d) d

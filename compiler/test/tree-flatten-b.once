@@ -5,8 +5,7 @@
 -- function type applied at once to the empty list; each tree cell freed), and the list sum's (proved) to see it. The
 -- tree is grown one node a round, each node's right child a leaf, and handed out of the ana whole (in the ana's
 -- `stop` it would be lent: its state is captured by both `next` and `stop`); flattened, then summed:
--- 1 + 2 + … + 12 = 78. (An operation on the sum, `% 256` or `+ 0`, makes the flatten lent today: noted in plan 0.159,
--- FLATTEN B.)
+-- 1 + 2 + … + 12 = 78. (An operation on the sum: `tree-flatten-mod`.)
 -- Expected: exit 78
 
 import I.Linux.Syscalls as S

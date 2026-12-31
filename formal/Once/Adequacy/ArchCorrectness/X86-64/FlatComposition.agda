@@ -242,6 +242,10 @@ list-no-label (l-link r h)  = ln (h Data.Nat.≡ᵇ Once.CCC.Target.X86-64.Abstr
         ln : ∀ b → has-label (Once.CCC.Target.X86-64.AbstractToX86.linkCode (Once.CCC.Target.X86-64.AbstractToX86.recOf b h) (Once.CCC.Target.X86-64.AbstractToX86.place-of (p-at r free-link))) ≡ false
         ln true  = refl
         ln false = refl
+list-no-label (l-next r h)  = ln (h Data.Nat.≡ᵇ Once.CCC.Target.X86-64.AbstractToX86.head-reg-word)
+  where ln : ∀ b → has-label (Once.CCC.Target.X86-64.AbstractToX86.nextCode (Once.CCC.Target.X86-64.AbstractToX86.place-of (p-at r free-link)) (Once.CCC.Target.X86-64.AbstractToX86.recOf b h)) ≡ false
+        ln true  = refl
+        ln false = refl
 
 -- (D812: an integer literal is one instruction, `clr` at the word 0, else `mov`: no label either way)
 const-no-label : ∀ n d → has-label (compile-abstract (instr-load (s-const fits-int n) d)) ≡ false
