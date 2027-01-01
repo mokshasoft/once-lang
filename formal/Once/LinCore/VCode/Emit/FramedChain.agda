@@ -14,8 +14,8 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat.Base using (ℕ; suc; _+_)
-open import Data.Nat.Properties using (m+n≡0⇒m≡0; m+n≡0⇒n≡0)
+open import Data.Nat.Base using (ℕ; suc; _+_; _≤_)
+open import Data.Nat.Properties using (m+n≡0⇒m≡0; m+n≡0⇒n≡0; n≤0⇒n≡0)
 open import Data.Bool.Base using (Bool; false; true)
 open import Data.List.Base using ([]; _∷_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -44,7 +44,7 @@ open import Once.LinCore.VCode.Emit.FramedCode fmt {FS} ldConst k ro H FR
 open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Keeps)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (module Straight; pc-step)
 open import Once.LinCore.VCode.Emit.Frames {FS} using (step-saved)
-open import Once.LinCore.VCode.Emit.Steady {FS} using (shift-of; shifts)
+open import Once.LinCore.VCode.Emit.Steady {FS} using (shift-of; shifts; shift-≤)
 open import Once.LinCore.VCode.Compile.Emit fmt using (module EmitAt)
 open EmitAt ldConst k ro H using (viaF; rF)
 open FlatStepsAPI {FS} using (FlatSteps; []; _∷_)
@@ -110,6 +110,7 @@ private
       got  : fetch R (fpc fs) ≡ just it
       run  : flat-exec-instr it R (onto A fs) ≡ onto A (flat-exec-instr i P fs)
       ctrl : ctrl-of it ≡ ctrl-of i
+      still : shift-of it ≡ 0
       next : At (flat-exec-instr i P fs)
       kept : Same fs (flat-exec-instr i P fs)
 
@@ -119,6 +120,7 @@ private
     lnk (Via.it V) (trans f (cong just (head-eq (trans (sym v) (Via.is V)))))
         (trans (Straight.s-exec (Via.plain V) R (onto A fs)) (trans (Via.run V) (cong (onto A) (sym ex))))
         (trans (Straight.s-ctrl (Via.plain V)) (sym (Straight.s-ctrl (one-straight o))))
+        (n≤0⇒n≡0 (subst (shift-of (Via.it V) ≤_) (Straight.s-ctrl (Via.plain V)) (shift-≤ (Via.it V))))
         (subst At (sym ex) (at-st (trans ks (At.slots S)) (based-step o (At.base S)) ab (subst In (sym (pc-step i fs h)) n)))
         (subst (Same fs) (sym ex) (same (own-eq {falloc (flat-step-straight i fs)} {falloc fs} (Keeps.k-cur (one-keeps o) fs) ks (step-saved i fs)) (step-below o fs)))
     where
@@ -173,10 +175,10 @@ private
 
   carry1 : ∀ {fs i} → Fit (fpc fs) i → shift-of i ≡ 0 → At fs → halted (floc (flat-exec-instr i P fs)) ≡ false → Link fs i
   carry1 {fs} (f-one {i} o v f n)    z S h = straight o v f n S (subst (λ x → halted (floc x) ≡ false) (Straight.s-exec (one-straight o) P fs) h)
-  carry1 {fs} (f-label f n)          z S h = lnk _ f refl refl (to (suc (fpc fs)) n S) (same refl (λ _ _ _ _ → refl))
-  carry1 {fs} (f-jmp {l} f e t)      z S h = let J = jump {fs} {l} e t S h in lnk _ f (proj₁ J) refl (proj₁ (proj₂ J)) (proj₂ (proj₂ J))
+  carry1 {fs} (f-label f n)          z S h = lnk _ f refl refl refl (to (suc (fpc fs)) n S) (same refl (λ _ _ _ _ → refl))
+  carry1 {fs} (f-jmp {l} f e t)      z S h = let J = jump {fs} {l} e t S h in lnk _ f (proj₁ J) refl refl (proj₁ (proj₂ J)) (proj₂ (proj₂ J))
   carry1 {fs} (f-br {c} {y} {l} f e t n) z S h =
-    let J = branch {fs} {c} {y} {l} e t n S _ refl h in lnk _ f (proj₁ J) refl (proj₁ (proj₂ J)) (proj₂ (proj₂ J))
+    let J = branch {fs} {c} {y} {l} e t n S _ refl h in lnk _ f (proj₁ J) refl refl (proj₁ (proj₂ J)) (proj₂ (proj₂ J))
   carry1 (f-move o)                  z S h = ⊥-elim (one≢0 (trans (sym o) z))
     where one≢0 : 1 ≡ 0 → ⊥
           one≢0 ()
@@ -186,14 +188,19 @@ private
   starts []            h = h
   starts ((r , _) ∷ _) h = r
 
+private
+  shifts-subst-start : ∀ {prog n a b c} (eq : a ≡ b) (ch : FlatSteps prog n a c) → shifts (subst (λ s → FlatSteps prog n s c) eq ch) ≡ shifts ch
+  shifts-subst-start refl ch = refl
+
 -- ★★ THE CHAIN
 carry : Twin → ∀ {n fs fs′} (ch : FlatSteps P n fs fs′) → shifts ch ≡ 0 → halted (floc fs′) ≡ false → At fs
-      → Σ (FlatSteps R n (onto A fs) (onto A fs′)) λ ch′ → chain-ctrls ch′ ≡ chain-ctrls ch × At fs′ × Same fs fs′
-carry tw []                                       z h S = [] , refl , S , same refl (λ _ _ _ _ → refl)
+      → Σ (FlatSteps R n (onto A fs) (onto A fs′)) λ ch′ → chain-ctrls ch′ ≡ chain-ctrls ch × shifts ch′ ≡ 0 × At fs′ × Same fs fs′
+carry tw []                                       z h S = [] , refl , refl , S , same refl (λ _ _ _ _ → refl)
 carry tw (_∷_ {fs = fs} {k = n} {fs' = fs′} {i = i} (r , f) rest) z h S =
   let L = carry1 (tw (fpc fs) (At.here S) f) (m+n≡0⇒m≡0 (shift-of i) z) S (starts rest h)
-      (ch , c , S′ , o) = carry tw rest (m+n≡0⇒n≡0 (shift-of i) z) h (Link.next L)
+      (ch , c , z′ , S′ , o) = carry tw rest (m+n≡0⇒n≡0 (shift-of i) z) h (Link.next L)
       ch₁ = subst (λ s → FlatSteps R n s (onto A fs′)) (sym (Link.run L)) ch
   in (r , Link.got L) ∷ ch₁
    , cong₂ _+_ (Link.ctrl L) (trans (chain-ctrls-subst-start (sym (Link.run L)) ch) c)
+   , cong₂ _+_ (Link.still L) (trans (shifts-subst-start (sym (Link.run L)) ch) z′)
    , S′ , same-trans (Link.kept L) o
