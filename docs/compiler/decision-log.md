@@ -33998,6 +33998,9 @@ Plan 0.159's lent list-map is DONE. Next: the other tree walks (`hand/tree-*.s`)
 
 ### D921 — Plan 0.159, the other tree walks DONE: the gate (2026-12-29)
 
+(CORRECTED by D923, 2027-01-01: drop and prune, owned and lent, were NOT closed here. Their `decided-check` said
+`mapArms no`, so `Passes.Owed.ops-kept-owed` was on their roots' path. Closed in D923.)
+
 Every walk of `bench/cata/hand/tree-*.s` closed end to end, each landed on 0.146-linear-core-4 per piece: tree-sum
 (2026-12-24), the owned and the lent tree map (2026-12-25/26), height (679810840, 2026-12-27; the pick and the
 comparisons in a node), mirror (owned and lent), drop (the copy, 0c4d1dce0; the owned list's free, 77a514d28), prune
@@ -34020,6 +34023,9 @@ Plan 0.159's other tree walks are DONE. Next: ana, finished (its hand loop, `han
 `Compile.AnaLoop`; then its proof). No Spec change.
 
 ### D922 — Plan 0.159, ana DONE: the gate (2026-12-31)
+
+(CORRECTED by D923: `decided-check` was not `yes` on the root's path for three of the 16 B programs, `tree-drop-b`,
+`tree-prune-b` and `tree-prune-lent-b`: `mapArms no`.)
 
 The unfold's loop is `bench/cata/hand/build.s`'s, closed end to end on x86-64, landed on 0.146-linear-core-4. A round that
 reads as one is a while (`Compile.While`): its state in registers, the test rotated to the bottom, an injection then a case
@@ -34044,3 +34050,32 @@ gate (at 1962fcc11):
 - Open for the master merge: the emitted-code changes above and D920's and D921's lists.
 
 Plan 0.159's arms are all DONE. Next: the other archs' roots, the hand-gap sweep, the merge gates. No Spec change.
+
+### D923 — Plan 0.159, the hand-gap sweep DONE: the gate; prune and drop closed (2027-01-01)
+
+The gaps to `bench/cata/hand/*.s` the closed arms had left (the user, 2026-12-29, option 4), S1 to S5 as the plan's sweep
+section reads them, landed as 5395d41f0. The gate (the compiler of 2c2be8ca5):
+
+- **Root** `VCodeCorrect/X86-64` exit 0 over the sweep, and again over the closing below. No new postulate.
+- **Freeze** `--build`: 11,232 rows (48 new, `tree-flatten-mod`), no NOBUILD, no compiler exit status changed against D922.
+  3,024 of 3,728 rows differ on each arch; instructions over the common rows x86-64 1,654,240 to 1,608,654, x86-32
+  2,095,540 to 2,054,796, riscv64 2,103,312 to 2,069,520; text 21,935,608 to 21,572,382 bytes. Longer: `copy-tree-ternary`
+  alone (at most +87 of 1,632, x86-32). Not approved; the freeze files untouched.
+- **Exit tests** 294/294 on x86-64, x86-32 and riscv64; **seL4** on all three.
+
+**Found by the gate: prune and drop were not closed** (D921, D922 said so). `Passes.Owed.ops-kept` (the passes add no op) is
+proved where every arm key has a case in `Passes.OpsKept.MapArm`, else owed; four kinds of key had none. Each now has:
+a tree's free (`Arm.TreeWalk.FreeOps`), a tree's copy (`Arm.TreeWrite.OpsCopy`, read off the lowering, so for every tree),
+a prune, owned and lent (`Arm.TreeWrite.OpsPrune`, over the map's pieces). No emitted change.
+
+**Why it was missed, and the rule.** `decided-check` exited 1 on any `no`, also on decisions another takes the place of, so
+it always did, and its report was read by eye. It now judges the decisions on the root's path, names each refusal and the
+arm keys refused, and exits 0 only for a root with no postulate on its path. AN ARM'S B IS THAT EXIT 0. It is 0 for the 16 B
+programs, the list-sum rows, `ana-capture` and `nu-ana-build`/`-deep`/`-force`, x86-64, every allocator setting, plain and
+`--inline`.
+
+- Still owed on x86-64, on no arm's B program: a walk back's run (`Shape.OwedArmLands.arm-lands-owed` at a `store-key`).
+- Open for the master merge: the emitted-code changes of D920 to D923.
+
+Next: the other archs' roots, each with its B programs at `decided-check` exit 0; the dead-code pass; `Certified` and the
+merge gates. No Spec change.

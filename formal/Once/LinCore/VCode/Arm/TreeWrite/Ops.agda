@@ -66,18 +66,18 @@ module TWO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   OI : VIns ℕ → Set
   OI = OpIn U
 
-  private
-    ∧-l : ∀ a {b} → a ∧ b ≡ true → a ≡ true
-    ∧-l true  e = refl
-    ∧-l false ()
+  -- (the pieces the copy's and the prune's proofs share: `OpsB`, `OpsPrune`)
+  ∧-l : ∀ a {b} → a ∧ b ≡ true → a ≡ true
+  ∧-l true  e = refl
+  ∧-l false ()
 
-    okv-of : ∀ {B} (m : Maybe (ℕ × SV)) {z} → RunOK m B → map proj₂ m ≡ just z → OkV z B
-    okv-of nothing        o ()
-    okv-of (just (_ , y)) o refl = o
+  okv-of : ∀ {B} (m : Maybe (ℕ × SV)) {z} → RunOK m B → map proj₂ m ≡ just z → OkV z B
+  okv-of nothing        o ()
+  okv-of (just (_ , y)) o refl = o
 
-    allC-seqI : (is : List (VIns ℕ)) (k : VCode ℕ) → All OI is → AllC OI k → AllC OI (seqI is k)
-    allC-seqI []       k ps ok = ok
-    allC-seqI (i ∷ is) k (p ∷ ps) ok = p , allC-seqI is k ps ok
+  allC-seqI : (is : List (VIns ℕ)) (k : VCode ℕ) → All OI is → AllC OI k → AllC OI (seqI is k)
+  allC-seqI []       k ps ok = ok
+  allC-seqI (i ∷ is) k (p ∷ ps) ok = p , allC-seqI is k ps ok
 
   -- ★ a flat layer's fields, read off a value of the layer: each of the universe's ops where the value is
   fields-ok : ∀ {G X y fs} → Flat G → OkV y (LF∙ G X) → fieldsOf G y ≡ just fs → All OpsV fs
@@ -142,11 +142,12 @@ module TWO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
         at (just (is , [] , fr₁))        _ ()
         at (just (is , v ∷ w ∷ vs , fr₁)) _ ()
 
-    inPlace-ok : ∀ fr {is c′} → inPlace [] fr ≡ just (is , c′) → All OI is
-    inPlace-ok fr q = bm (goW changed fr) refl q
+    -- (`rd`: the words read already, a prune's test's)
+    inPlace-ok : ∀ rd fr {is c′} → inPlace rd fr ≡ just (is , c′) → All OI is
+    inPlace-ok rd fr q = bm (goW changed fr) refl q
       where
-        bm : ∀ r → goW changed fr ≡ r → ∀ {is c′} → map (λ q → loads (missing [] (reads changed)) ++ loads moved ++ proj₁ q , proj₂ q) r ≡ just (is , c′) → All OI is
-        bm (just (c₁ , f₁)) e refl = ++⁺ (lds (missing [] (reads changed))) (++⁺ (lds moved) (goW-ok changed fr changed-ok e))
+        bm : ∀ r → goW changed fr ≡ r → ∀ {is c′} → map (λ q → loads (missing rd (reads changed)) ++ loads moved ++ proj₁ q , proj₂ q) r ≡ just (is , c′) → All OI is
+        bm (just (c₁ , f₁)) e refl = ++⁺ (lds (missing rd (reads changed))) (++⁺ (lds moved) (goW-ok changed fr changed-ok e))
         bm nothing          e ()
 
     -- the walk's blocks: no op
@@ -180,7 +181,7 @@ module TWO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   map-arm {ds′ = ds′} {E} {G} {pa} {alg} w C a j ev =
       subst (AllF OI) (sym (block-map j {ds′ = ds′} {E} {G} {pa} {alg} ev C w))
             (Code.fun-ok (wsz E) (wCT G) (CovN.p C) (CovN.qs C) (CovN.fs C) FO j (upTo (wsz E) ++ wsz E ∷ []) (CovN.is C) (CovN.fr C)
-               (Code.inPlace-ok (wsz E) (wCT G) (CovN.p C) (CovN.qs C) (CovN.fs C) FO _ (CovN.isE C)))
+               (Code.inPlace-ok (wsz E) (wCT G) (CovN.p C) (CovN.qs C) (CovN.fs C) FO [] _ (CovN.isE C)))
     , subst (λ m → All (AllF OI) (recMore j m)) (sym (recFns-off j (kfold {at = pa} ds′ (Kone ⊕f G) alg) off)) []
     where
       OC : OkV (CovN.c C) (μt (Kone ⊕f G))

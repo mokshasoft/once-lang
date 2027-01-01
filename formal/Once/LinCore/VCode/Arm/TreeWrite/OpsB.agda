@@ -54,30 +54,17 @@ module TWOB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
   open Lowering U ncty using (blockFun; recMore; recFns; recFns-off; seqI; svCE; envF; readsF; module TreeWrite; module TreeNames)
   open Once.LinCore.VCode.Arm.Recursion.Ops.RO fmt bw {FS} U ncty using (OpsV; OkM; svCE-ok)
   open Once.LinCore.VCode.Arm.Monoid.AddInUniverse.S fmt bw U kin using (OkV; RunOK; nf-ops; envOf-ok; ok-in; ok-inr; ok-var; ok-unit; ok-pair)
-  open TWO {FS} U ncty kin using (OI; fields-ok; lay-ok; module Code)
+  open TWO {FS} U ncty kin using (OI; ∧-l; okv-of; allC-seqI; fields-ok; module Code)
   open CNB U ncty using (CovNB; module CovNB; block-mapB)
   open In U using (AIn)
   open Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (AllC; AllF)
 
-  private
-    ∧-l : ∀ a {b} → a ∧ b ≡ true → a ≡ true
-    ∧-l true  e = refl
-    ∧-l false ()
-
-    okv-of : ∀ {B} (m : Maybe (ℕ × SV)) {z} → RunOK m B → map proj₂ m ≡ just z → OkV z B
-    okv-of nothing        o ()
-    okv-of (just (_ , y)) o refl = o
-
-    -- (a lent layer's fields, read as variables at its shape)
-    lay-okS : ∀ {G X} → Flat G → ∀ n → OkV (proj₁ (layIn G n)) (LF∙ (shapeF G) X)
-    lay-okS f-id n = ok-var
-    lay-okS f-one n = ok-unit
-    lay-okS f-b n = ok-var
-    lay-okS (f-pair {A} fa fb) n = ok-pair (lay-okS fa n) (lay-okS fb (proj₂ (layIn A n)))
-
-    allC-seqI : (is : List (VIns ℕ)) (k : VCode ℕ) → All OI is → AllC OI k → AllC OI (seqI is k)
-    allC-seqI []       k ps ok = ok
-    allC-seqI (i ∷ is) k (p ∷ ps) ok = p , allC-seqI is k ps ok
+  -- (a lent layer's fields, read as variables at its shape)
+  lay-okS : ∀ {G X} → Flat G → ∀ n → OkV (proj₁ (layIn G n)) (LF∙ (shapeF G) X)
+  lay-okS f-id n = ok-var
+  lay-okS f-one n = ok-unit
+  lay-okS f-b n = ok-var
+  lay-okS (f-pair {A} fa fb) n = ok-pair (lay-okS fa n) (lay-okS fb (proj₂ (layIn A n)))
 
   -- ★★ the copy's code at a layer: its writes into the copy, and its blocks, the universe's ops where the fields' are
   module CodeB (x wC p : ℕ) (qs : List ℕ) (fs : List SV) (FO : All OpsV fs) where
@@ -87,7 +74,9 @@ module TWOB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
     -- (a waiting child's load into the copy)
     ldW : ℕ → VCode ℕ → VCode ℕ
     ldW q k = vld t x (off (src q)) ⨾ vst m (off q) t ⨾ k
-    module W = CopyD 1
+    -- (the walk with `hs` blocks before a node's work: 1, the copy's cell; 2 under a prune's test)
+    module Wh (hs : ℕ) = CopyD hs
+    module W = Wh 1
 
     words-ok : All (λ w → OpsV (proj₂ w)) words
     words-ok = Code.words-ok x wC p qs fs FO (filterᵇ (λ i → not (kid i)) (upTo (length fs)))
@@ -118,17 +107,17 @@ module TWOB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
     push-ok c zero    k ok = _ , ok
     push-ok c (suc o) k ok = _ , _ , ok
 
-    waits-ok : ∀ n rs → AllC OI (W.Apart.waits t ldW (pushAddr m) n rs)
-    waits-ok n []       = _
-    waits-ok n (r ∷ rs) = _
+    waits-ok : ∀ hs n rs → AllC OI (Wh.Apart.waits hs t ldW (pushAddr m) n rs)
+    waits-ok hs n []       = _
+    waits-ok hs n (r ∷ rs) = _
 
-    wblocks-ok : ∀ n rs → All (λ b → AllC OI (VBlock.body b)) (Data.List.map (vblock []) (W.Apart.blocks t ldW (pushAddr m) n rs))
-    wblocks-ok n []       = []
-    wblocks-ok n (r ∷ rs) = push-ok m (off r) _ _ ∷ waits-ok (2 + n) rs ∷ wblocks-ok (2 + n) rs
+    wblocks-ok : ∀ hs n rs → All (λ b → AllC OI (VBlock.body b)) (Data.List.map (vblock []) (Wh.Apart.blocks hs t ldW (pushAddr m) n rs))
+    wblocks-ok hs n []       = []
+    wblocks-ok hs n (r ∷ rs) = push-ok m (off r) _ _ ∷ waits-ok hs (2 + n) rs ∷ wblocks-ok hs (2 + n) rs
 
     fun-ok : ∀ j ps is fr → All OI is → AllF OI (copyFun j ps (is , fr))
     fun-ok j ps is fr io =
-      _ , ++⁺ (++⁺ (_ ∷ _ ∷ allC-seqI is W.nextC io (waits-ok W.waitL qs) ∷ wblocks-ok W.waitL qs) (_ ∷ _ ∷ _ ∷ [])) (_ ∷ [])
+      _ , ++⁺ (++⁺ (_ ∷ _ ∷ allC-seqI is W.nextC io (waits-ok 1 W.waitL qs) ∷ wblocks-ok 1 W.waitL qs) (_ ∷ _ ∷ _ ∷ [])) (_ ∷ [])
 
   -- ★★ a covered lent tree map's block function, and what follows it, hold only the universe's ops
   map-armB : ∀ {Γ′} {ds′ : Defs Γ′} {E G} {pa : SrcPath} {p : lentOn ≡ true}
