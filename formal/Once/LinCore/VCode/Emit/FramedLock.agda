@@ -83,7 +83,8 @@ module _ {I : Set} (FRs : I → ℕ) (Pl : ℕ → Set) (En Hd Bd : I → ℕ �
       head    : ∀ {f pc i} → Hd f pc → fetch C pc ≡ just i
               → (fetch R pc ≡ just i) × ((Head i × Hd f (suc pc)) ⊎ ((i ≡ setR) × Bd f (suc pc)))
       body    : ∀ f A → Once.LinCore.VCode.Emit.FramedChain.Twin fmt {FS} ldConst k ro H (FRs f) A C R (Bd f)
-      reg     : regIn FS rF ≡ true
+      -- (asked where a framed function is)
+      reg     : I → regIn FS rF ≡ true
 
   -- ★ what a chain keeps
   data Locked (fs : FlatState) : Set where
@@ -143,12 +144,12 @@ module _ {I : Set} (FRs : I → ℕ) (Pl : ℕ → Set) (En Hd Bd : I → ℕ �
           by : ∀ c → halted (floc (straight-at c setR fs)) ≡ false → FC.At f (straight-at c setR fs) (straight-at c setR fs)
           by false h = ⊥-elim (t≢f h)
           by true  h = subst (λ x → FC.At f x x) (sym ex) (Once.LinCore.VCode.Emit.FramedChain.at-st sl
-            (based (writeReg-same (regs (floc fs)) rF _) (cong₂ _∧_ (Map.reg M) (gp-ok (regs (floc fs)) (k ∸ 1) (SV-Ptr (AtStack (AllocState.current-frame (falloc fs)) 0))))
+            (based (writeReg-same (regs (floc fs)) rF _) (cong₂ _∧_ (Map.reg M f) (gp-ok (regs (floc fs)) (k ∸ 1) (SV-Ptr (AtStack (AllocState.current-frame (falloc fs)) 0))))
                    (λ j lt → own-in (falloc fs) j lt))
             (λ _ _ w → w) b)
             where
               ex : straight-at true setR fs ≡ record fs { floc = record (floc fs) { regs = writeReg (regs (floc fs)) rF (SV-Ptr (AtStack (AllocState.current-frame (falloc fs)) 0)) } ; fpc = suc (fpc fs) }
-              ex = cong (λ g → record fs { floc = AbstractExec.reg-guard {FS} g (floc fs) (AbstractExec.load-src {FS} (s-addr-slot 0) rF (floc fs) (falloc fs)) ; fpc = suc (fpc fs) }) (Map.reg M)
+              ex = cong (λ g → record fs { floc = AbstractExec.reg-guard {FS} g (floc fs) (AbstractExec.load-src {FS} (s-addr-slot 0) rF (floc fs) (falloc fs)) ; fpc = suc (fpc fs) }) (Map.reg M f)
 
       -- … in it still, the return addresses as they were; or returned
       InOut : I → FlatState → FlatState → Set

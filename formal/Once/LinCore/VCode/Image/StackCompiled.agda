@@ -8,7 +8,7 @@
 --
 --   * `G`: at a variable program `ds`/`f` (D700), the image `Compile.ImageAndFile.imageV` is the emission of the program
 --     `Passes.Compiled.compiled` gives (D806: no VCode pass); where that program is push-covered (`PushCovered`,
---     decided) its image is `progC` of its functions (`imageP≡`) and has segments (`VCode.Image.StackSegments.F.At.seg`)
+--     decided) its image is `progR` of its functions (`Compiled.imageR`) and has segments (`VCode.Image.StackSegments.F.At.seg`)
 --     from its functions' names apart and their targets checked (`Check.Program.P.ProgOK`); elsewhere they are owed
 --     (`uncovered-seg`, D915).
 --   * `At`: at a `--vcode` setting, the image `Driver.settingImage` names (the optimised core of the
@@ -47,10 +47,11 @@ import Once.LinCore.CoreOpt.Pipeline
 import Once.LinCore.Inline.Defs
 import Once.LinCore.Compile.ImageAndFile
 import Once.LinCore.VCode.Image.EveryInstruction
-open import Once.LinCore.VCode.Passes.Compiled FS using (Compiled; module Compiled; compiled; PushCovered; pushCovered?; imageP≡)
+open import Once.LinCore.VCode.Passes.Compiled FS using (Compiled; module Compiled; compiled; PushCovered; pushCovered?)
 import Once.LinCore.VCode.Check.Program
 open import Relation.Nullary using (Dec; yes; no; ¬_)
 import Once.LinCore.VCode.Image.StackSegments
+import Once.LinCore.VCode.Image.ProgramVia
 
 open FlatMachine {FS} using (FlatState; exec-flat)
 open FlatState using (floc; falloc; fpc; fret)
@@ -58,7 +59,7 @@ open AllocState using (frame-slots; saved-frames)
 
 ------------------------------------------------------------------------
 -- ★ OWED (D915): the segments of a program the proofs do not cover yet (`Passes.Compiled.PushCovered` decided no: a
--- function reaching its frame through a frame register, `progR`), as `Top.Uncovered` owes its flat theorem
+-- function out of both the simulation's covers, `Check.Program.P.cvP`), as `Top.Uncovered` owes its flat theorem
 ------------------------------------------------------------------------
 
 postulate
@@ -79,13 +80,20 @@ module G {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
   module SS = Once.LinCore.VCode.Image.StackSegments.F (fs-numerics FS) (fs-ffi FS) bw {FS}
                 ldConst (Once.LinCore.VCode.Image.EveryInstruction.ld-loader (fs-numerics FS) {FS}) k ro (Compiled.H C) (Compiled.free C)
 
-  -- ★ a push-covered program's image (`imageP≡`: `progC` of its functions) has segments: its functions' names apart and
+  module PV = Once.LinCore.VCode.Image.ProgramVia.Image (fs-numerics FS) (fs-ffi FS) bw {FS}
+                ldConst (Once.LinCore.VCode.Image.EveryInstruction.ld-loader (fs-numerics FS) {FS}) k ro (Compiled.H C) (Compiled.free C)
+
+  -- ★ a push-covered program's image (`imageR`: `progR` of its functions) has segments: its functions' names apart and
   -- their targets checked, `ProgOK`'s
   segOK : PushCovered C → Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) (Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics FS) ro k ds f))
   segOK ok =
-    subst (λ im → Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) im)) (imageP≡ C ok)
+    subst (λ im → Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) im)) (Compiled.imageR C)
       (SS.At.seg (Compiled.mainF C) (Compiled.VP C) (Once.LinCore.VCode.Check.Program.P.ProgOK.apart ok) (Once.LinCore.VCode.Check.Program.P.FunIs.targets (Once.LinCore.VCode.Check.Program.P.ProgOK.main-is ok))
-         (Data.List.Relation.Unary.All.map Once.LinCore.VCode.Check.Program.P.FunIs.targets (Once.LinCore.VCode.Check.Program.P.ProgOK.funs-are ok)))
+         tgs
+         (PV.via (Compiled.mainF C) (Compiled.VP C) (Once.LinCore.VCode.Check.Program.P.ProgOK.apart ok) (Once.LinCore.VCode.Check.Program.P.FunIs.targets (Once.LinCore.VCode.Check.Program.P.ProgOK.main-is ok)) tgs
+            (Data.List.Relation.Unary.All.map (Once.LinCore.VCode.Check.Program.P.checkedF (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro (Compiled.H C) (Compiled.free C) (Compiled.N C) (Compiled.mainF C) (Compiled.VP C)) (Once.LinCore.VCode.Check.Program.P.ProgOK.funs-are ok))))
+    where
+      tgs = Data.List.Relation.Unary.All.map Once.LinCore.VCode.Check.Program.P.FunIs.targets (Once.LinCore.VCode.Check.Program.P.ProgOK.funs-are ok)
 
   -- ★ the room-checked image of `imageV` has segments: proved where the program is push-covered, owed elsewhere
   -- (`uncovered-seg`, as the flat theorem's `Top.Uncovered`)

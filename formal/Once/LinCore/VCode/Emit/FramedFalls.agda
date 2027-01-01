@@ -40,7 +40,7 @@ open import Once.LinCore.VCode.Emit.FramedMem fmt {FS} ldConst using (ontoV)
 open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (Frames)
 open import Once.LinCore.VCode.Emit.FramedGood fmt {FS} ldConst fr VP k ro H C owner using (Along; GoodS; steps-onto)
 open import Once.LinCore.VCode.Emit.FramedBody fmt ans bw {FS} ldConst fr VP k ro H C owner using (vctrls-onto)
-open import Once.LinCore.VCode.Emit.FramedFault fmt {FS} ldConst fr VP k ro H C owner using (running; flt-steps; is-fault; at-mem)
+open import Once.LinCore.VCode.Emit.FramedFault fmt {FS} ldConst fr VP k ro H C owner using (running; flt-steps; module Flt; module Fltσ)
 open Assemble ldConst fr VP k ro H C using (LitC)
 open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (module Mem)
 open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; module VState; stepsS)
@@ -80,7 +80,7 @@ falls lc A K {σ} L g r h qt = by (first K σ r h)
       { K     = K₁
       ; stops = trans (cong hlt (on (suc K₁) (s≤s le))) h₁
       ; fault = trans (cong (λ τ → LocState.faulted (Mem.loc (VState.vmem τ))) (on (suc K₁) (s≤s le)))
-                      (is-fault (at-mem (flt-steps lc (suc K₁) (along-≤ (s≤s le) L) (running {σ} r))) h₁)
+                      (Flt.is-fault (Fltσ.at-mem (flt-steps lc (suc K₁) (along-≤ (s≤s le) L) (running {σ} r))) h₁)
       ; quiet = λ j l → let q = shows j l in
                 trans (proj₁ q) (sym (cong O (on j (≤-trans l (≤-trans le (n≤1+n K))))))
                 , trans (vctrls-onto lc A j (along-≤ (≤-trans l (≤-trans le (n≤1+n K))) L) g) (proj₂ q) }

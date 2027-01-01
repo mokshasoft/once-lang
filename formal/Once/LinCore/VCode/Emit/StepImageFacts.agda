@@ -360,9 +360,6 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     Plain : VFun ℕ → Set
     Plain f = Own f × (Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H f ≡ false)
 
-    plain-found : All (λ f → Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H f ≡ false) VP → ∀ q {F} → findFn VP q ≡ just F → Plain F
-    plain-found nr q e = own-found q e , found-all VP q nr e
-
     bareOf : ∀ {f} → Plain f → ∀ {σ} → PlacedIn f (VState.blocks σ) (VState.code σ) → VState.frame σ ≡ fr f → Bare σ
     bareOf {f} ((h , ok , cf , vf) , nr) {σ} (_ , p) q = record
       { frame0 = λ {i} e _ v → trans q (bare0 (subst (Pos f) e p) v)

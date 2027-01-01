@@ -31,7 +31,7 @@ open import Once.LinCore.VCode.Emit.FramedMap fmt {FS} ldConst k ro H using (Pie
 import Once.LinCore.VCode.Emit.FramedTwin
 import Once.LinCore.VCode.Emit.FramedCode
 open EmitAt ldConst k ro H using (viaF; rF)
-open import Once.LinCore.VCode.Image.ThroughRegister {FS} rF using (Sw; same; ld; st; Via; []; _∷_; via-refl; via-++)
+open import Once.LinCore.VCode.Image.ThroughRegister {FS} rF using (Sw; same; sw-ld; sw-st; Via; []; _∷_; via-refl; via-++)
 open FlatMachine {FS} using (fetch)
 
 private
@@ -43,8 +43,8 @@ private
   Thru i = Via (i ∷ []) (viaF i)
 
   thru-one : ∀ n {i} → FC.One n i → Thru i
-  thru-one n (FC.o-get j r _ _)   = ld j r ∷ []
-  thru-one n (FC.o-put r j _)     = st r j ∷ []
+  thru-one n (FC.o-get j r _ _)   = sw-ld j r ∷ []
+  thru-one n (FC.o-put r j _)     = sw-st r j ∷ []
   thru-one n (FC.o-reg _ _ _)     = same ∷ []
   thru-one n (FC.o-tag _ _ _)     = same ∷ []
   thru-one n (FC.o-const _ _ _ _) = same ∷ []

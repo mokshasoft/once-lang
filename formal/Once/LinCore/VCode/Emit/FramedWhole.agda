@@ -68,7 +68,7 @@ open import Once.LinCore.VCode.Emit.FramedMem fmt {FS} ldConst
 open import Once.LinCore.VCode.Emit.FramedGood fmt {FS} ldConst fr VP k ro H C owner using (step-onto)
 open import Once.LinCore.VCode.Emit.FramedBody fmt ans bw {FS} ldConst fr VP k ro H C owner
   using (FBody; b-ins; b-push; b-pushz; b-pop; b-jmp; b-brt; b-ret; FFun; body-at; still-code; along)
-open import Once.LinCore.VCode.Emit.FramedFault fmt {FS} ldConst fr VP k ro H C owner using (Fltσ; is-fault; at-mem; running; flt-pop; flt-ret; pop-stops; ret-stops)
+open import Once.LinCore.VCode.Emit.FramedFault fmt {FS} ldConst fr VP k ro H C owner using (Fltσ; module Flt; module Fltσ; running; flt-pop; flt-ret; pop-stops; ret-stops)
 open import Once.LinCore.VCode.Emit.FramedFalls fmt ans bw {FS} ldConst fr VP k ro H C owner using (falls)
 open import Once.LinCore.VCode.Emit.FramedResidue fmt ans bw {FS} ldConst fr VP k ro H C owner using (res-peel)
 import Once.LinCore.VCode.Emit.FramedChain
@@ -222,7 +222,7 @@ module _ {Plain : VFun ℕ → Set} (T : Parts Plain) where
 
     -- a VCode step into a fault
     faults : ∀ {σ} → hlt (stepS VP σ) ≡ true → Fltσ (stepS VP σ) → Falls {FS} ldConst fr VP σ
-    faults h f = record { K = 0 ; stops = h ; fault = is-fault (at-mem f) h ; quiet = λ { zero _ → refl , refl ; (suc _) () } }
+    faults h f = record { K = 0 ; stops = h ; fault = Flt.is-fault (Fltσ.at-mem f) h ; quiet = λ { zero _ → refl , refl ; (suc _) () } }
 
     --------------------------------------------------------------------
     -- a plain function runs

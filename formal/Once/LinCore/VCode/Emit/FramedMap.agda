@@ -134,7 +134,7 @@ mates []       []       = []
 mates (p ∷ ps) (o ∷ os) = mates-++ (piece-mates p o) (mates ps os)
 
 -- ★★ THE MAP
-module _ (reg : regIn FS rF ≡ true) (ps : List Piece) (oks : All (Ok (code ps)) ps) where
+module _ (ps : List Piece) (reg : ∀ pre {n w hd t post} → ps ≡ pre ++ fr n w hd t ∷ post → regIn FS rF ≡ true) (oks : All (Ok (code ps)) ps) where
   private
     C = code ps
     R = emit ps
@@ -288,7 +288,7 @@ module _ (reg : regIn FS rF ≡ true) (ps : List Piece) (oks : All (Ok (code ps)
                            (proj₁ (FT.body-ok (Framed.words f) (Framed.t f) (proj₁ (proj₂ (Of.okF f)))))
                            (proj₂ (FT.body-ok (Framed.words f) (Framed.t f) (proj₁ (proj₂ (Of.okF f)))))
                            (proj₂ (proj₂ (Of.okF f)))
-    ; reg     = reg }
+    ; reg     = λ { (framed (spot pre _ e)) → reg pre e } }
     where
       plain : ∀ {pc i} → Pl pc → fetch C pc ≡ just i → fetch R pc ≡ just i
       plain (inj₁ (t , s , j , l , refl)) e = let (x , g) = get t j l in at-R s j _ (trans g (cong just (same-at (base s) t j (at-C s) g e)))

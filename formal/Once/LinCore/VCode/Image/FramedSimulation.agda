@@ -21,12 +21,13 @@ module Once.LinCore.VCode.Image.FramedSimulation (fmt : TargetNum) (ans : FFIAns
 
 import Data.Nat
 open import Data.Nat.Base using (_≤_; _<_; s≤s; z≤n)
-open import Data.Nat.Properties using (≤-trans; <-irrefl)
+open import Data.Nat.Properties using (≤-trans; <-irrefl; <⇒<ᵇ)
 open import Data.Bool.Base using (Bool; true; false; not; _∧_; if_then_else_)
 open import Data.Maybe.Base using (just)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
+import Data.Bool.Base
 import Data.List.Relation.Unary.All
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
@@ -91,25 +92,11 @@ module Simulation (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldCo
     t≢f : true ≡ false → ⊥
     t≢f ()
 
-  module _ (lc : As.LitC) (reg : regIn FS rF ≡ true) (nu : NamesU (mainF ∷ VP)) (tm : targetsF mainF ≡ true)
+  module _ (lc : As.LitC) (nu : NamesU (mainF ∷ VP)) (tm : targetsF mainF ≡ true)
            (ts : All (λ f → targetsF f ≡ true) VP) (cs : All Checked VP)
            (pv : All (λ f → validF f ≡ true × callsF VP f ≡ true × CovF f) VP)
            (hp : Once.LinCore.VCode.Compile.High.Search.heldP fmt ldConst k ro H mainF VP C ≡ true) where
     private
-      module P  = Pls.At mainF VP reg nu tm ts cs
-      module SI = Once.LinCore.VCode.Emit.StepImageFacts.Steps.ImageFacts fmt ans bw {FS} ldConst frOf VP k ro H free C I
-                    kg lc mainF (code≡ mainF VP) nu (λ _ → refl) pv hp
-      module SR = Once.LinCore.VCode.Emit.StepResidue.Steps.ImageFacts fmt ans bw {FS} ldConst frOf VP k ro H free C I
-                    kg lc mainF (code≡ mainF VP) nu (λ _ → refl) pv hp
-      module FM = Once.LinCore.VCode.Emit.FramedMap fmt {FS} ldConst k ro H
-
-    open SI using (Plain) public
-    module W = Once.LinCore.VCode.Emit.FramedWhole fmt ans bw {FS} ldConst frOf VP k ro H C R (VFun.name mainF) P.FN P.Pl P.En P.Hd P.Bd P.M
-
-    private
-      module FB = Once.LinCore.VCode.Emit.FramedBody fmt ans bw {FS} ldConst frOf VP k ro H C (VFun.name mainF)
-      module FD = Once.LinCore.VCode.Emit.FramedDecided fmt ans bw {FS} ldConst frOf VP k ro H C (VFun.name mainF)
-
       -- a function with a frame register is covered as one
       framedF : ∀ {f} → CovF f → regFramed f ≡ true → FramedF f
       framedF {f} (_ , b , _) q = by (Once.LinCore.VCode.Emit.NoPush.Covered.regFramed-cov fmt {FS} ldConst k ro H free f b)
@@ -118,7 +105,33 @@ module Simulation (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldCo
           by (inj₁ n) = ⊥-elim (t≢f (trans (sym q) n))
           by (inj₂ F) = F
 
-      -- … its frame has words
+      -- … so the register is the target's
+      reg : All (λ f → regFramed f ≡ true → regIn FS rF ≡ true) VP
+      reg = Data.List.Relation.Unary.All.map (λ {f} (_ , _ , c) q → below k (proj₂ (proj₂ (framedF {f} c q))) kg) pv
+        where
+          t-true : ∀ {b} → Data.Bool.Base.T b → b ≡ true
+          t-true {true} _ = refl
+          below : ∀ n {m} → 1 < n → n ≤ m → (n Data.Nat.∸ 1 Data.Nat.<ᵇ m) ≡ true
+          below (ℕ.suc n) _ l = t-true (<⇒<ᵇ l)
+
+      module P  = Pls.At mainF VP reg nu tm ts cs
+      module SI = Once.LinCore.VCode.Emit.StepImageFacts.Steps.ImageFacts fmt ans bw {FS} ldConst frOf VP k ro H free C I
+                    kg lc mainF (code≡ mainF VP) nu (λ _ → refl) pv hp
+      module SR = Once.LinCore.VCode.Emit.StepResidue.Steps.ImageFacts fmt ans bw {FS} ldConst frOf VP k ro H free C I
+                    kg lc mainF (code≡ mainF VP) nu (λ _ → refl) pv hp
+      module FM = Once.LinCore.VCode.Emit.FramedMap fmt {FS} ldConst k ro H
+
+    -- a function of the program with no frame register
+    Plain : VFun ℕ → Set
+    Plain = SI.Plain
+
+    module W = Once.LinCore.VCode.Emit.FramedWhole fmt ans bw {FS} ldConst frOf VP k ro H C R (VFun.name mainF) P.FN P.Pl P.En P.Hd P.Bd P.M
+
+    private
+      module FB = Once.LinCore.VCode.Emit.FramedBody fmt ans bw {FS} ldConst frOf VP k ro H C (VFun.name mainF)
+      module FD = Once.LinCore.VCode.Emit.FramedDecided fmt ans bw {FS} ldConst frOf VP k ro H C (VFun.name mainF)
+
+      -- a function with a frame register: its frame has words
       wide : ∀ f → regFramed f ≡ true → frOf f ≡ 0 → ⊥
       wide f q = words-in (bare f) (not-bare _ (bareAt f) (free (VFun.name f)) q)
         where
@@ -145,9 +158,9 @@ module Simulation (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldCo
       ; finds  = λ {q} e g → plain-or q e (P.finds e g)
       ; bodies = P.of-framed (Data.List.Relation.Unary.All.map (λ {f} (_ , _ , c) q → FD.fun-of nf f (proj₁ (proj₂ (framedF {f} c q)))) pv)
       ; big    = P.of-framed (Data.List.Relation.Unary.All.map (λ {f} _ q → wide f q) pv)
-      ; bd-go  = FM.bd-go reg P.ps P.os
-      ; bd-hd  = FM.bd-hd reg P.ps P.os
-      ; bd-bd  = FM.bd-bd reg P.ps P.os
+      ; bd-go  = FM.bd-go P.ps P.rg P.os
+      ; bd-hd  = FM.bd-hd P.ps P.rg P.os
+      ; bd-bd  = FM.bd-bd P.ps P.rg P.os
       ; obsC   = Once.LinCore.VCode.Emit.Step.Steps.obsRel fmt ans bw {FS} ldConst frOf VP k ro H free C I
       ; stepP  = λ {F} {σ} p at L r w → SR.stepR (inj₁ L) (λ _ → SI.bareOf p {σ} (RF.RunsAt.at at) (RF.RunsAt.frm at)) r w
       ; stepF  = λ b s L r w → SR.stepR (inj₁ L) (λ _ → no-words b s) r w

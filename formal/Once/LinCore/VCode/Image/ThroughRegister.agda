@@ -34,10 +34,10 @@ open FlatMachine {FS} using (fetch; label-of?; entry-of?)
 -- ★ an instruction that reaches the frame, and as it is through the register; any other is itself
 data Sw : AbstractInstr → AbstractInstr → Set where
   same : ∀ {i} → Sw i i
-  ld   : ∀ s r → Sw (instr-load (s-word (p-slot s)) r) (instr-load (s-word (p-at rF s)) r)
-  st   : ∀ r s → Sw (instr-store r (p-slot s)) (instr-store r (p-at rF s))
-  ad₀  : ∀ r → Sw (instr-load (s-addr-slot 0) r) (instr-load (s-reg rF) r)
-  ad   : ∀ s r → Sw (instr-load (s-addr-slot (suc s)) r) (instr-load (s-addr-at rF (suc s)) r)
+  sw-ld   : ∀ s r → Sw (instr-load (s-word (p-slot s)) r) (instr-load (s-word (p-at rF s)) r)
+  sw-st   : ∀ r s → Sw (instr-store r (p-slot s)) (instr-store r (p-at rF s))
+  sw-ad₀  : ∀ r → Sw (instr-load (s-addr-slot 0) r) (instr-load (s-reg rF) r)
+  sw-ad   : ∀ s r → Sw (instr-load (s-addr-slot (suc s)) r) (instr-load (s-addr-at rF (suc s)) r)
 
 data Via : AbstractTrace → AbstractTrace → Set where
   []  : Via [] []
@@ -92,46 +92,46 @@ mates (s ∷ v) = (lab s , ent s) ∷ mates v
   where
     lab : ∀ {i i′} → Sw i i′ → label-of? i′ ≡ label-of? i
     lab same     = refl
-    lab (ld _ _) = refl
-    lab (st _ _) = refl
-    lab (ad₀ _)  = refl
-    lab (ad _ _) = refl
+    lab (sw-ld _ _) = refl
+    lab (sw-st _ _) = refl
+    lab (sw-ad₀ _)  = refl
+    lab (sw-ad _ _) = refl
     ent : ∀ {i i′} → Sw i i′ → entry-of? i′ ≡ entry-of? i
     ent same     = refl
-    ent (ld _ _) = refl
-    ent (st _ _) = refl
-    ent (ad₀ _)  = refl
-    ent (ad _ _) = refl
+    ent (sw-ld _ _) = refl
+    ent (sw-st _ _) = refl
+    ent (sw-ad₀ _)  = refl
+    ent (sw-ad _ _) = refl
 
 onces : ∀ {i i′} → Sw i i′ → once-label-of i′ ≡ once-label-of i
 onces same     = refl
-onces (ld _ _) = refl
-onces (st _ _) = refl
-onces (ad₀ _)  = refl
-onces (ad _ _) = refl
+onces (sw-ld _ _) = refl
+onces (sw-st _ _) = refl
+onces (sw-ad₀ _)  = refl
+onces (sw-ad _ _) = refl
+
+call-back : ∀ {i i′ f} → Sw i i′ → FnCall i′ f → FnCall i f
+call-back same c = c
 
 private
   -- a load or a store: no call, no word moved, a step past it the next
   falls : ∀ {i i′} → Sw i i′ → Falls i′ → Falls i
   falls same     f = f
-  falls (ld _ _) f = (λ _ ()) , (λ _ ()) , λ ()
-  falls (st _ _) f = (λ _ ()) , (λ _ ()) , λ ()
-  falls (ad₀ _)  f = (λ _ ()) , (λ _ ()) , λ ()
-  falls (ad _ _) f = (λ _ ()) , (λ _ ()) , λ ()
-
-  call : ∀ {i i′ f} → Sw i i′ → FnCall i′ f → FnCall i f
-  call same c = c
+  falls (sw-ld _ _) f = (λ _ ()) , (λ _ ()) , λ ()
+  falls (sw-st _ _) f = (λ _ ()) , (λ _ ()) , λ ()
+  falls (sw-ad₀ _)  f = (λ _ ()) , (λ _ ()) , λ ()
+  falls (sw-ad _ _) f = (λ _ ()) , (λ _ ()) , λ ()
 
   wordsᵛ : ∀ {i i′} → Sw i i′ → Words i′ → Words i
   wordsᵛ same     w            = w
-  wordsᵛ (ld _ _) (wd-push ())
-  wordsᵛ (ld _ _) (wd-pop _ ())
-  wordsᵛ (st _ _) (wd-push ())
-  wordsᵛ (st _ _) (wd-pop _ ())
-  wordsᵛ (ad₀ _)  (wd-push ())
-  wordsᵛ (ad₀ _)  (wd-pop _ ())
-  wordsᵛ (ad _ _) (wd-push ())
-  wordsᵛ (ad _ _) (wd-pop _ ())
+  wordsᵛ (sw-ld _ _) (wd-push ())
+  wordsᵛ (sw-ld _ _) (wd-pop _ ())
+  wordsᵛ (sw-st _ _) (wd-push ())
+  wordsᵛ (sw-st _ _) (wd-pop _ ())
+  wordsᵛ (sw-ad₀ _)  (wd-push ())
+  wordsᵛ (sw-ad₀ _)  (wd-pop _ ())
+  wordsᵛ (sw-ad _ _) (wd-push ())
+  wordsᵛ (sw-ad _ _) (wd-pop _ ())
 
 -- ★★ THE LEAF POINTS
 leaves : ∀ {A C R} → Via C R → Leaves A C → Leaves A R
@@ -140,7 +140,7 @@ leaves {C = C} {R} v L = record
   ; lf-entry = λ k m b e → lf-entry k m b (back-own v k (ctrl-own _) e)
   ; lf-start = λ k b r e → lf-start k b r (back-own v k (ctrl-own _) e)
   ; lf-clos  = λ k e → lf-clos k (back-own v k clos-own e)
-  ; lf-fn    = λ k i f j e c l g → let (x , s , h) = back v k e in lf-fn k x f j h (call s c) l (trans (sym (entry-eq m _)) g)
+  ; lf-fn    = λ k i f j e c l g → let (x , s , h) = back v k e in lf-fn k x f j h (call-back s c) l (trans (sym (entry-eq m _)) g)
   ; lf-sigop = λ k si x e → lf-sigop k si x (back-own v k (sig-own si) e)
   ; lf-words = λ k i e w → let (x , s , h) = back v k e in lf-words k x h (wordsᵛ s w)
   ; lf-fall  = λ k i e f → let (x , s , h) = back v k e in lf-fall k x h (falls s f)

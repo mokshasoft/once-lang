@@ -18,11 +18,11 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)
 module Once.LinCore.VCode.Passes.Compiled (FS : FrameSemantics) where
 
 open import Data.Bool.Base using (Bool)
-open import Data.List.Base using (List; []; _∷_; length; map)
-open import Data.Nat.Base using (ℕ; suc; _+_)
+open import Data.List.Base using (List; length; map)
+open import Data.Nat.Base using (ℕ; _+_)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst; trans; cong)
-open import Relation.Nullary using (Dec; yes; no)
+open import Relation.Nullary using (Dec)
 open import Once.CCC.Label using (EntryId)
 open import Once.CCC.Machine.SMCore using (AbstractTrace; RegOps; StoredValue)
 open import Once.Spec.Name using (CanonicalName)
@@ -82,26 +82,6 @@ module _ {k : ℕ} {ro : RegOps} {im : AbstractTrace} (c : Compiled k ro im) whe
   -- a covered program is push-covered (the image's facts are proved once, at the push mode: `Image.OfProgram`)
   widen : Covered → PushCovered
   widen = Once.LinCore.VCode.Check.Program.P.widen (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro H free N mainF VP
-
-  -- ★ D809: a covered program's image is the program the proofs are of: none of its functions has a frame register
-  -- (`VCode.Emit.NoPush.Covered.progR≡`; plan 0.159 arm 2: nor one in the push mode, `regFramed-cvP`)
-  -- (opaque: its users read the equation, never its proof — unfolded, checking `Apex.FlatImage` exhausted the heap)
-  opaque
-    image≡ : Covered → Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.progC (fs-numerics FS) ldConst k ro H free mainF VP ≡ im
-    image≡ ok = trans (sym (Once.LinCore.VCode.Emit.NoPush.Covered.progR≡ (fs-numerics FS) {FS} ldConst k ro H free mainF VP
-                             (Data.List.Relation.Unary.All.map
-                               (λ {g} i → Once.LinCore.VCode.Emit.NoPush.Covered.regFramed-no (fs-numerics FS) {FS} ldConst k ro H g
-                                        (Once.LinCore.VCode.Check.Program.P.FunIs.covered i))
-                               (Once.LinCore.VCode.Check.Program.P.ProgOK.funs-are ok))))
-                      imageR
-
-    imageP≡ : PushCovered → Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.progC (fs-numerics FS) ldConst k ro H free mainF VP ≡ im
-    imageP≡ ok = trans (sym (Once.LinCore.VCode.Emit.NoPush.Covered.progR≡ (fs-numerics FS) {FS} ldConst k ro H free mainF VP
-                              (Data.List.Relation.Unary.All.map
-                                (λ {g} i → Once.LinCore.VCode.Emit.NoPush.Covered.regFramed-cvP (fs-numerics FS) {FS} ldConst k ro H free g
-                                         (Once.LinCore.VCode.Check.Program.P.FunIs.covered i))
-                                (Once.LinCore.VCode.Check.Program.P.ProgOK.funs-are ok))))
-                       imageR
 
 -- ★ what the bounds' search gives has one
 searched : ∀ k ro free N mainF VP → Compiled k ro (Once.LinCore.VCode.Compile.High.Search.progH (fs-numerics FS) ldConst k ro free mainF VP)

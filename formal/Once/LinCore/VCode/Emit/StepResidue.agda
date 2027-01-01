@@ -17,27 +17,27 @@
 --   * vcallc: the code word and its block through the memory relation (the
 --     heap public, the allocator equal), the callee by `calleeOfE`;
 --   * vcall: nothing (`hypCall`).
--- `stepSimG`: the windowed step simulation (`VCode.Emit.StepSimulationWindowed.StepSimG`) over the
--- relation, its step `stepLive` with the residue converted.
+-- `stepR`: a related pair's step, `stepLive` with the residue converted; the windowed simulation over it is
+-- `VCode.Image.FramedSimulation.stepSim`.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
 
 import Once.Spec.Name
-open import Data.Nat using (ℕ; zero; suc; _≤_)
+open import Data.Nat using (ℕ; _≤_)
 import Data.Nat
-open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∨_)
+open import Data.Bool.Base using (Bool; true; false; _∨_)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
-open import Data.Maybe.Base using (just; nothing; maybe′)
+open import Data.Maybe.Base using (just; maybe′)
 open import Data.List.Relation.Unary.All using (All)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Core.FlatTypes using (Base; Lit; int; float)
-open import Data.Integer using (+_; -[1+_])
+open import Once.LinCore.Core.FlatTypes using (Base; Lit; int)
+open import Data.Integer using (+_)
 open import Once.SigOp.Info using (module SigOpInfo)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
@@ -63,8 +63,8 @@ import Once.LinCore.VCode.Trace.Residue
 module Once.LinCore.VCode.Emit.StepResidue (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; module Step; module Machine; _⨾_; jmp; brt; ret; leave; vld; vlit; vop; vcallc)
-open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (one; Seg; module Seg; related)
-open import Once.LinCore.VCode.Emit.StepSimulationWindowed fmt ans bw using (Fz; StepSimG)
+open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (one)
+open import Once.LinCore.VCode.Emit.StepSimulationWindowed fmt ans bw using (Fz)
 open import Once.LinCore.VCode.Emit.Assemble fmt using (module Assemble)
 open import Once.LinCore.VCode.Emit.AssembleWords fmt using (module AssembleOp)
 open import Once.LinCore.VCode.Emit.CmpSeg fmt using (module CmpSegJ)
@@ -118,7 +118,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
                                      × Once.LinCore.VCode.Emit.Vop.PushCover.CovF fmt {FS} ldConst k ro H free f) VP)
                     (hp : Once.LinCore.VCode.Compile.High.Search.heldP fmt ldConst k ro H mainF VP image ≡ true) where
     open Once.LinCore.VCode.Emit.StepImageFacts.Steps.ImageFacts fmt ans bw {FS} ldConst fr VP k ro H free image I kg lc mainF img nu frq pv hp
-      using (Left; HypR; hypOf; calleeOfE; Plain; plain-found; bareOf)
+      using (Left; HypR; hypOf; calleeOfE; Plain; bareOf)
 
     private
       vm : ∀ {σ fs} (L : Live σ fs) → running σ
@@ -244,22 +244,3 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     stepR : ∀ {σ fs} → Rel σ fs → (Live σ fs → Bare σ) → VResR σ → (Fz {FS} ldConst fr σ → VResR (stepS VP σ)) → ArmSeg σ fs
     stepR (inj₁ L) b r w = stepLive lc L (hypOf L (obG L (b L) r w))
     stepR (inj₂ S) b r w = one {FS} ldConst fr (stepStop S)
-
-    -- ★★ the windowed step simulation over the program: no residue assumed
-    stepSimG : ∀ {v₀ fs₀ fs₁}
-             → ending (FlatState.floc fs₀) ≡ (false , false) → LocState.ev-log (FlatState.floc fs₀) ≡ []
-             → FlatSteps image 1 fs₀ fs₁ → Rel v₀ fs₁ → RF.RunsAt Plain mainF v₀ → Plain mainF
-             → All (λ f → Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H f ≡ false) VP
-             → StepSimG {FS} ldConst fr VP v₀ image fs₀
-    stepSimG {fs₁ = fs₁} se sl fst ini at₀ own₀ nr = record
-      { R = λ σ fs → Rel σ fs × Run σ ; start-ending = se ; start-log = sl ; fs₁ = fs₁ ; first = fst ; init = ini , mainF , own₀ , at₀
-      ; obs = λ r → obsRel (proj₁ r)
-      ; step = λ {σ} r v w → let g = stepR (proj₁ r) (λ _ → bareRun (proj₂ r)) v w in inj₁ (related {FS} ldConst fr g (Seg.rel g , runs (suc (Seg.K g)) (proj₂ r))) }
-      where
-        Run : VState → Set
-        Run = RF.Runs Plain Plain (plain-found nr) (λ o → o)
-        bareRun : ∀ {σ} → Run σ → Bare σ
-        bareRun {σ} (F , o , R) = bareOf o {σ} (RF.RunsAt.at R) (RF.RunsAt.frm R)
-        runs : ∀ n {σ} → Run σ → Run (stepsS VP n σ)
-        runs zero    r = r
-        runs (suc n) {σ} r = runs n (RF.step Plain Plain (plain-found nr) (λ o → o) (λ o → o) {σ} r)

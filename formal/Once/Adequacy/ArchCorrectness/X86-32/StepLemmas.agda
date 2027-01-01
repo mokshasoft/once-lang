@@ -126,7 +126,7 @@ step-label {prog} ft = fetch-exec {prog} ft
 step-nop : ∀ {prog s}
          → fetch prog (pc s) ≡ just nop
          → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
-step-nop ft rewrite ft = refl
+step-nop {prog} ft = fetch-exec {prog} ft
 
 -- mov reg ← reg
 step-mov-rr : ∀ {prog s r r'}
@@ -134,7 +134,7 @@ step-mov-rr : ∀ {prog s r r'}
             → step-not-halted prog s
               ≡ just (record s { regs = writeReg (regs s) r (readReg (regs s) r')
                                ; pc = pc s + 1 })
-step-mov-rr ft rewrite ft = refl
+step-mov-rr {prog} ft = fetch-exec {prog} ft
 
 -- mov reg ← imm. THE LITERAL SEAM (plan 0.70 phase D): the machine NORMS an
 -- immediate, because an instruction's immediate field is a machine word — 32
@@ -144,12 +144,16 @@ step-mov-ri : ∀ {prog s r n}
             → fetch prog (pc s) ≡ just (mov (reg r) (imm n))
             → step-not-halted prog s
               ≡ just (record s { regs = writeReg (regs s) r (W.norm n) ; pc = pc s + 1 })
-step-mov-ri ft rewrite ft = refl
+step-mov-ri {prog} ft = fetch-exec {prog} ft
 
 -- mov ← an operand read (step-mov-rm's `rewrite`, at any operands)
 exec-mov : ∀ {prog s dst src v} → readOperand s src ≡ just v
          → execInstr prog s (mov dst src) ≡ just (record (writeOperand s dst v) { pc = pc s + 1 })
 exec-mov rd rewrite rd = refl
+
+-- …and of a word not there: no step
+exec-mov-none : ∀ {prog s dst src} → readOperand s src ≡ nothing → execInstr prog s (mov dst src) ≡ nothing
+exec-mov-none rd rewrite rd = refl
 
 -- mov reg ← [mem]: needs the read value.
 step-mov-rm : ∀ {prog s r m v}

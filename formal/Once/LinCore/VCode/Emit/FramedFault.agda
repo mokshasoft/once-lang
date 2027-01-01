@@ -52,12 +52,12 @@ open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module 
 record Flt (m : Mem) : Set where
   constructor flt
   field is-fault : LocState.halted (Mem.loc m) ≡ true → LocState.faulted (Mem.loc m) ≡ true
-open Flt public
+open Flt
 
 record Fltσ (σ : VState) : Set where
   constructor fltσ
   field at-mem : Flt (VState.vmem σ)
-open Fltσ public
+open Fltσ
 
 -- a state that runs
 running : ∀ {σ} → LocState.halted (Mem.loc (VState.vmem σ)) ≡ false → Fltσ σ

@@ -107,30 +107,11 @@ module Places (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst)
     some : ∀ {n t} → FT.bodyB n t ≡ true → 0 < length t
     some {t = _ ∷ _} _ = s≤s z≤n
 
-  module At (mainF : VFun ℕ) (VP : List (VFun ℕ)) (reg : regIn FS rF ≡ true) (nu : NamesU (mainF ∷ VP)) (tm : targetsF mainF ≡ true)
+  module At (mainF : VFun ℕ) (VP : List (VFun ℕ)) (reg : All (λ f → regFramed f ≡ true → regIn FS rF ≡ true) VP) (nu : NamesU (mainF ∷ VP)) (tm : targetsF mainF ≡ true)
            (ts : All (λ f → targetsF f ≡ true) VP) (cs : All Checked VP) where
 
     ps : List FM.Piece
     ps = pieces mainF VP
-
-    os : All (FM.Ok (FM.code ps)) ps
-    os = oks mainF VP nu tm ts cs
-
-    C R : AbstractTrace
-    C = FM.code ps
-    R = FM.emit ps
-
-    -- the framed functions, by where they stand
-    I : Set
-    I = FM.Framed reg ps os
-
-    Pl : ℕ → Set
-    Pl = FM.Pl reg ps os
-
-    En Hd Bd : I → ℕ → Set
-    En = FM.En reg ps os
-    Hd = FM.Hd reg ps os
-    Bd = FM.Bd reg ps os
 
     private
       in-map : ∀ fs pre {post n w hd t} → map gP fs ≡ pre ++ FM.fr n w hd t ∷ post → Σ (VFun ℕ) λ F → (F ∈ fs) × (regFramed F ≡ true) × (VFun.name F ≡ n) × (w ≡ frOf F)
@@ -143,9 +124,36 @@ module Places (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst)
           by false q ()
       in-map (f ∷ fs) (_ ∷ pre) e = let (F , m , q) = in-map fs pre (proj₂ (∷-injective e)) in F , there m , q
 
+      at-eq : ∀ pre {n w hd t post} → ps ≡ pre ++ FM.fr n w hd t ∷ post → Σ (VFun ℕ) λ F → (F ∈ VP) × (regFramed F ≡ true) × (VFun.name F ≡ n) × (w ≡ frOf F)
+      at-eq []        ()
+      at-eq (_ ∷ pre) e = in-map VP pre (proj₂ (∷-injective e))
+
+    -- a framed function's register is the target's
+    rg : ∀ pre {n w hd t post} → ps ≡ pre ++ FM.fr n w hd t ∷ post → regIn FS rF ≡ true
+    rg pre e = let (F , m , q , _) = at-eq pre e in lookup reg m q
+
+    os : All (FM.Ok (FM.code ps)) ps
+    os = oks mainF VP nu tm ts cs
+
+    C R : AbstractTrace
+    C = FM.code ps
+    R = FM.emit ps
+
+    -- the framed functions, by where they stand
+    I : Set
+    I = FM.Framed ps rg os
+
+    Pl : ℕ → Set
+    Pl = FM.Pl ps rg os
+
+    En Hd Bd : I → ℕ → Set
+    En = FM.En ps rg os
+    Hd = FM.Hd ps rg os
+    Bd = FM.Bd ps rg os
+
+    private
       at-piece : (f : I) → Σ (VFun ℕ) λ F → (F ∈ VP) × (regFramed F ≡ true) × (VFun.name F ≡ FM.Framed.name f) × (FM.Framed.words f ≡ frOf F)
-      at-piece (FM.framed (FM.spot []        post ()))
-      at-piece (FM.framed (FM.spot (_ ∷ pre) post e)) = in-map VP pre (proj₂ (∷-injective e))
+      at-piece (FM.framed (FM.spot pre _ e)) = at-eq pre e
 
     -- ★ the function a framed piece is
     FN : I → VFun ℕ
@@ -159,10 +167,10 @@ module Places (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst)
       { labels = L.Map.labels m ; entries = L.Map.entries m ; plain = L.Map.plain m ; on = L.Map.on m ; lands = L.Map.lands m ; calls = L.Map.calls m ; head = λ {f} → L.Map.head m {f}
       ; entry  = λ {f} {pc} {i} a b → let ((e , q) , r) = L.Map.entry m {f} {pc} {i} a b in (e , trans q (cong (λ n → instr-ctrl (c-entry e n)) (words≡ f))) , r
       ; body   = λ f A → subst (λ n → Once.LinCore.VCode.Emit.FramedChain.Twin fmt {FS} ldConst k ro H n A C R (Bd f)) (words≡ f) (L.Map.body m f A)
-      ; reg    = reg }
+      ; reg    = L.Map.reg m }
       where
         m : L.Map C R FM.Framed.words Pl En Hd Bd
-        m = FM.map reg ps os
+        m = FM.map ps rg os
         words≡ : ∀ f → FM.Framed.words f ≡ FRs f
         words≡ f = proj₂ (proj₂ (proj₂ (proj₂ (at-piece f))))
 
@@ -193,30 +201,30 @@ module Places (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst)
         eq   = proj₁ (proj₂ (proj₂ P))
         main : FM.Piece
         main = FM.pl (instr-ctrl (c-start (frOf mainF) start-stack-words) ∷ bodyF mainF)
-        at : FM.Spot reg ps os (gP F)
+        at : FM.Spot ps rg os (gP F)
         at = FM.spot (main ∷ map gP pre) (map gP post) (cong (main ∷_) (trans (cong (map gP) eq) (map-++ gP pre (F ∷ post))))
-        base : FM.base reg ps os at ≡ length (funsC pre) + (length (bodyF mainF) + 1)
+        base : FM.base ps rg os at ≡ length (funsC pre) + (length (bodyF mainF) + 1)
         base = trans (cong suc (trans (length-++ (bodyF mainF)) (cong (λ t → length (bodyF mainF) + length t) (funs-code pre))))
                      (trans (+-comm 1 _) (trans (cong (_+ 1) (+-comm (length (bodyF mainF)) _)) (+-assoc (length (funsC pre)) (length (bodyF mainF)) 1)))
-        found : find-entry C q ≡ just (FM.base reg ps os at)
+        found : find-entry C q ≡ just (FM.base ps rg os at)
         found = trans (cong (λ t → find-entry t q) (code≡ mainF VP))
                   (trans (ft-go-++-miss (bodyF mainF) (funsC VP) q 1 (ne-go (bodyF mainF) 1 (bodyNE mainF)))
                     (trans (proj₂ (proj₂ (proj₂ (proj₂ P)))) (cong just (sym base))))
-        j≡ : j ≡ FM.base reg ps os at
+        j≡ : j ≡ FM.base ps rg os at
         j≡ = just-eq (trans (sym g) found)
         mem : F ∈ VP
         mem = subst (F ∈_) (sym eq) (∈-++⁺ʳ pre (here refl))
         out : ℕ
         out = suc j + length (entryR (frOf F) F)
-        out≡ : ∀ b → regFramed F ≡ b → out ≡ suc (FM.base reg ps os at) + length (ent F b)
+        out≡ : ∀ b → regFramed F ≡ b → out ≡ suc (FM.base ps rg os at) + length (ent F b)
         out≡ b r = cong₂ (λ x y → suc x + length (ent F y)) j≡ r
-        by : ∀ b → regFramed F ≡ b → (s : FM.Spot reg ps os (pieceOf F b)) → FM.base reg ps os s ≡ FM.base reg ps os at
+        by : ∀ b → regFramed F ≡ b → (s : FM.Spot ps rg os (pieceOf F b)) → FM.base ps rg os s ≡ FM.base ps rg os at
            → ((regFramed F ≡ false) × L.Go C R FRs Pl En Hd Bd out) ⊎ Σ I λ f → (FN f ≡ F) × Bd f out
         by false r s q =
           inj₁ (r , subst (L.Go C R FRs Pl En Hd Bd) (sym (trans (out≡ false r) (cong (λ x → suc x + length (ent F false)) (sym q))))
                       (L.Map.on M (inj₁ (_ , s , length (ent F false) , s≤s (ent-≤ F) , refl))))
         by true  r s q =
           inj₂ (FM.framed s , one-name (proj₂ nu) (proj₁ (proj₂ (at-piece (FM.framed s)))) mem (proj₁ (proj₂ (proj₂ (proj₂ (at-piece (FM.framed s))))))
-               , 0 , some {frOf F} {bodyF F} (lookup cs mem r) , trans (out≡ true r) (trans (cong (λ x → suc x + length (ent F true)) (sym q)) (past-ent F (FM.base reg ps os s))))
-        start : ∀ b → regFramed F ≡ b → Σ (FM.Spot reg ps os (pieceOf F b)) λ s → FM.base reg ps os s ≡ FM.base reg ps os at
+               , 0 , some {frOf F} {bodyF F} (lookup cs mem r) , trans (out≡ true r) (trans (cong (λ x → suc x + length (ent F true)) (sym q)) (past-ent F (FM.base ps rg os s))))
+        start : ∀ b → regFramed F ≡ b → Σ (FM.Spot ps rg os (pieceOf F b)) λ s → FM.base ps rg os s ≡ FM.base ps rg os at
         start _ refl = at , refl

@@ -35,18 +35,15 @@ module Once.LinCore.VCode.Image.StackSegments (fmt : TargetNum) (ans : FFIAnswer
 
 open import Data.Nat using (zero; suc; _+_)
 open import Data.Nat.Properties using (+-identityʳ; +-suc)
-open import Data.Bool using (Bool; true; false)
+open import Data.Bool using (Bool; true)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.List using (List; []; _∷_)
 import Data.List
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.All.Properties using (++⁻)
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
 open import Once.CCC.Label using (LabelId; EntryId)
 open import Once.CCC.Machine.SMCore
@@ -61,21 +58,17 @@ open import Once.LinCore.VCode.Compile.Emit fmt using (labOf)
 open import Once.LinCore.VCode.Image.EmittedFields fmt {FS} using (VS; module E)
 open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (LdC)
 open import Once.LinCore.LabelsC fmt ans bw using (module LabsC)
-open import Once.LinCore.Machine.JumpOf using (jump-of)
-open import Once.LinCore.Jumps fmt ans bw using (Jmps; jmp)
-open import Once.LinCore.Resources.StackBound {FS} using (Seg; opens; opens-at; Inv; module Steps)
+open import Once.LinCore.Resources.StackBound {FS} using (Seg; opens; opens-at)
 open import Once.LinCore.StackTag {FS} using (module Tags; module SegRoom)
 open import Once.LinCore.VCode.Image.OwnLabels fmt ans bw {FS} using (seg-lab)
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Image.SymbolsAny
 import Once.LinCore.VCode.Image.Guarded
+import Once.LinCore.VCode.Image.ThroughRegister
+import Once.LinCore.VCode.Image.ThroughRegisterTags
 import Once.LinCore.VCode.Emit.ImageFacts
 
-open FlatMachine {FS} using (fetch; FlatState; exec-flat; label-of?; entry-of?)
-open FlatState using (floc; falloc; fpc; fret)
-open AllocState using (frame-slots; saved-frames)
-open LabsC {FS} using (Labs; lab)
-open Once.LinCore.VCode.Image.SymbolsAny fmt ans bw {FS} using (OwnL; module OwnL)
+open FlatMachine {FS} using (FlatState; entry-of?)
 
 private
   just≢nothing : ∀ {A : Set} {a : A} → just a ≡ nothing → ⊥
@@ -218,13 +211,10 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
       in tag-++ 0 (instr-ctrl (c-start (frOf mainF) start-stack-words) ∷ bodyM mainF) (funsC VP)
            (mainTag vm) (funsTag VP 1 (λ i e → e) ts vf _)
 
-    -- ★★ the room-checked image has segments
-    seg : Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) (progC mainF VP))
-    seg = SegRoom.seg Lab Bud uniq (progC mainF VP) (EE.em-start mainF VP) (GD.em-guard mainF VP tm ts) image-tag
-
-    -- ★★ its stack is bounded: at every step a run from a start state has not halted at, the frames
-    -- in use are `F` of where it is
-    bounded : ∀ fs₀ → fpc fs₀ ≡ 0 → frame-slots (falloc fs₀) ≡ 0 → saved-frames (falloc fs₀) ≡ [] → fret fs₀ ≡ []
-            → ∀ n → LocState.halted (floc (exec-flat n (Rooms.room-checks (FrameSemantics.fs-rooms FS) (progC mainF VP)) fs₀)) ≡ false
-            → Inv (Rooms.room-checks (FrameSemantics.fs-rooms FS) (progC mainF VP)) (exec-flat n (Rooms.room-checks (FrameSemantics.fs-rooms FS) (progC mainF VP)) fs₀)
-    bounded = Steps.bounded (Rooms.room-checks (FrameSemantics.fs-rooms FS) (progC mainF VP)) seg
+    -- ★★ the room-checked image emitted, the plain one's through the frame's register (`ThroughRegister.Via`), has segments
+    seg : ∀ {rF R} → Once.LinCore.VCode.Image.ThroughRegister.Via {FS} rF (progC mainF VP) R → Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) R)
+    seg {rF} {R} v =
+      SegRoom.seg Lab Bud uniq R
+        (λ p b r e → EE.em-start mainF VP p b r (Once.LinCore.VCode.Image.ThroughRegister.back-own {FS} rF v p (Once.LinCore.VCode.Image.ThroughRegister.ctrl-own {FS} rF _) e))
+        (Once.LinCore.VCode.Image.ThroughRegisterTags.guards {FS} rF v (GD.em-guard mainF VP tm ts))
+        (Once.LinCore.VCode.Image.ThroughRegisterTags.tags {FS} rF Lab Bud v image-tag)

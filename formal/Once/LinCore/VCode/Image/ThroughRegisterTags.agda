@@ -15,27 +15,28 @@ module Once.LinCore.VCode.Image.ThroughRegisterTags {FS : FrameSemantics} (rF : 
 
 open import Data.Nat.Base using (ℕ; zero; suc)
 open import Data.Product.Base using (_,_)
+open import Data.Sum.Base using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂)
 open import Once.CCC.Label using (LabelId)
 open import Once.LinCore.Image.LabelNames {FS} using (names)
 open import Once.LinCore.Resources.StackBound {FS}
-open import Once.LinCore.StackTag {FS} using (module Tags; gf-cons)
-open import Once.LinCore.VCode.Image.ThroughRegister {FS} rF using (Sw; same; ld; st; ad₀; ad; Via; []; _∷_; back)
+open import Once.LinCore.StackTag {FS} using (module Tags; gf-cons; GuardT)
+open import Once.LinCore.VCode.Image.ThroughRegister {FS} rF using (Sw; same; sw-ld; sw-st; sw-ad₀; sw-ad; Via; []; _∷_; back; back-own; fore-own; ctrl-own; ctrl-fore)
 
 private
   opens-sw : ∀ {i i′} → Sw i i′ → opens i′ ≡ opens i
   opens-sw same     = refl
-  opens-sw (ld _ _) = refl
-  opens-sw (st _ _) = refl
-  opens-sw (ad₀ _)  = refl
-  opens-sw (ad _ _) = refl
+  opens-sw (sw-ld _ _) = refl
+  opens-sw (sw-st _ _) = refl
+  opens-sw (sw-ad₀ _)  = refl
+  opens-sw (sw-ad _ _) = refl
 
   names-sw : ∀ {i i′} → Sw i i′ → names i′ ≡ names i
   names-sw same     = refl
-  names-sw (ld _ _) = refl
-  names-sw (st _ _) = refl
-  names-sw (ad₀ _)  = refl
-  names-sw (ad _ _) = refl
+  names-sw (sw-ld _ _) = refl
+  names-sw (sw-st _ _) = refl
+  names-sw (sw-ad₀ _)  = refl
+  names-sw (sw-ad _ _) = refl
 
 -- ★ the budget at a pc
 budget : ∀ {C R} → Via C R → ∀ g p → Gf g R p ≡ Gf g C p
@@ -53,3 +54,12 @@ module _ (Lab : LabelId → ℕ → Set) (Bud : ℕ → ℕ) where
     let (i , s , f) = back v q e
         (j , lj , b) = t q l f (trans (sym (names-sw s)) n)
     in j , lj , trans (budget v g q) b
+
+-- ★★ what stands before an entry
+guards : ∀ {C R} → Via C R → GuardT C → GuardT R
+guards v g p ℓ bb e = by (g p ℓ bb (back-own v p (ctrl-own _) e))
+  where
+    by : _ → _
+    by (q , z , inj₁ (l , f))        = q , z , inj₁ (l , fore-own v q (ctrl-fore _) f)
+    by (q , z , inj₂ (inj₁ (b , f))) = q , z , inj₂ (inj₁ (b , fore-own v q (ctrl-fore _) f))
+    by (q , z , inj₂ (inj₂ f))       = q , z , inj₂ (inj₂ (fore-own v q (ctrl-fore _) f))
