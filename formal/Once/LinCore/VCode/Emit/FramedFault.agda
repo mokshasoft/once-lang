@@ -24,7 +24,10 @@ module Once.LinCore.VCode.Emit.FramedFault (fmt : TargetNum) {FS : FrameSemantic
   (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (image : AbstractTrace) (owner : EntryId) where
 
 import Data.Nat
-open import Data.Bool.Base using (Bool; true; false; if_then_else_)
+open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
+open import Data.Bool.Properties using (∧-zeroʳ)
+open import Data.Nat.Base using (_≡ᵇ_)
+open import Data.List.Base using ([]; _∷_)
 open import Data.Maybe.Base using (Maybe; just; nothing; maybe′)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
@@ -33,7 +36,7 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.FlatLog using (LogFree)
 open import Once.CCC.Machine.HaltsFaulted {FS} using (halts-faulted)
 open import Once.LinCore.Core.Syntax fmt using (module Sig)
-open Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; module VBlock; _⨾_; jmp; brt)
+open Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; module VBlock; _⨾_; jmp; brt; ret; vpop)
 open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
 open import Once.LinCore.VCode.Emit.FramedMem fmt {FS} ldConst
   using (Framed; f-mov; f-ld; f-st; f-addr; f-alloc; f-freec; f-lit; f-tag; f-code; f-z; f-bumpt; f-room; f-fits; f-op; FramedC; c-ins; c-jump; c-brt)
@@ -43,7 +46,7 @@ open AbstractExec {FS} using (exec-abstract)
 open FlatMachine {FS} using (gate-ok; tag-test; present)
 open Assemble ldConst fr VP k ro H image using (LitC; lcEx)
 open Step {FS} {ℕ} Data.Nat._≟_ ldConst
-open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; jumpS; faultS; blockAt)
+open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; jumpS; faultS; blockAt; retS; leaveM; susp)
 
 -- halted, it has faulted (a record: a goal unifies with a lemma's by the memory)
 record Flt (m : Mem) : Set where
@@ -144,3 +147,66 @@ flt-step lc {σ@(vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st)} c-brt f = σ
 flt-steps : LitC → ∀ n {σ} → Along n σ → Fltσ σ → Fltσ (stepsS VP n σ)
 flt-steps lc zero    L f = f
 flt-steps lc (suc n) {σ} L f = flt-steps lc n (λ j l → L (suc j) (s≤s l)) (flt-step lc {σ} (L 0 (s≤s z≤n)) f)
+
+----------------------------------------------------------------------
+-- ★ a return, and a pop
+----------------------------------------------------------------------
+
+private
+  leave-flt : ∀ b m → Flt m → Flt (leaveM b m)
+  leave-flt b (mem s al) f = go (FlatMachine.by-call {FS} (AllocState.marks al) ∧ (b ≡ᵇ AllocState.frame-slots al))
+    where
+      go : ∀ c → Flt (if c then mem s (FlatMachine.leave-frame {FS} al) else faultM (mem s al))
+      go true  = flt (is-fault f)
+      go false = broke (mem s al)
+
+  pop-flt : ∀ m → Flt m → Flt (popM m)
+  pop-flt (mem s al) f = go ((AllocState.frame-slots al ≡ᵇ 1) ∧ FlatMachine.by-push {FS} (AllocState.saved-frames al) (AllocState.marks al))
+    where
+      word : ∀ o → Flt (mem (FlatMachine.pop-mem {FS} Output o s) (FlatMachine.leave-frame {FS} al))
+      word (just _) = flt (is-fault f)
+      word nothing  = flt (λ _ → refl)
+      go : ∀ c → Flt (if c then mem (FlatMachine.pop-mem {FS} Output (LocState.stackMem s (AllocState.current-frame al) 0) s) (FlatMachine.leave-frame {FS} al) else faultM (mem s al))
+      go true  = word (LocState.stackMem s (AllocState.current-frame al) 0)
+      go false = broke (mem s al)
+
+flt-ret : ∀ {frm bl xs e m st} → Fltσ (vstate frm bl (ret xs) e m st) → Fltσ (stepS VP (vstate frm bl (ret xs) e m st))
+flt-ret {frm} {bl} {xs} {e} {m} {st} f = σ-if (LocState.halted (Mem.loc m)) f (to st (gets e xs))
+  where
+    σ = vstate frm bl (ret xs) e m st
+    to : ∀ st′ o → Fltσ (retS σ st′ o)
+    to []                      o         = faulted-at σ
+    to (susp b bl′ e′ c rs ∷ _) nothing   = faulted-at σ
+    to (susp b bl′ e′ c rs ∷ _) (just ws) = fltσ (leave-flt frm m (at-mem f))
+
+flt-pop : ∀ {frm bl d c e m st} → Fltσ (vstate frm bl (vpop d ⨾ c) e m st) → Fltσ (stepS VP (vstate frm bl (vpop d ⨾ c) e m st))
+flt-pop {m = m} f = σ-if (LocState.halted (Mem.loc m)) f (fltσ (pop-flt m (at-mem f)))
+
+-- ★ a pop where the frame in force is no pushed one stops, a return where it is one
+pop-stops : ∀ {frm bl d c e s al st} → FlatMachine.by-push {FS} (AllocState.saved-frames al) (AllocState.marks al) ≡ false
+          → LocState.halted (Mem.loc (VState.vmem (stepS VP (vstate frm bl (vpop d ⨾ c) e (mem s al) st)))) ≡ true
+pop-stops {frm} {bl} {d} {c} {e} {s} {al} {st} n = go (LocState.halted s) refl
+  where
+    m = mem s al
+    m′ = popM m
+    taken : Mem
+    taken = mem (FlatMachine.pop-mem {FS} Output (LocState.stackMem s (AllocState.current-frame al) 0) s) (FlatMachine.leave-frame {FS} al)
+    no : (AllocState.frame-slots al ≡ᵇ 1) ∧ FlatMachine.by-push {FS} (AllocState.saved-frames al) (AllocState.marks al) ≡ false
+    no = trans (cong ((AllocState.frame-slots al ≡ᵇ 1) ∧_) n) (∧-zeroʳ _)
+    go : ∀ b → LocState.halted s ≡ b
+       → LocState.halted (Mem.loc (VState.vmem (if b then vstate frm bl (vpop d ⨾ c) e m st else vstate frm bl c (proj₁ (named d e m′)) m′ st))) ≡ true
+    go true  h = h
+    go false h = cong (λ c → LocState.halted (Mem.loc (if c then taken else faultM m))) no
+
+ret-stops : ∀ {frm bl xs e s al st} → FlatMachine.by-call {FS} (AllocState.marks al) ≡ false
+          → LocState.halted (Mem.loc (VState.vmem (stepS VP (vstate frm bl (ret xs) e (mem s al) st)))) ≡ true
+ret-stops {frm} {bl} {xs} {e} {s} {al} {st} n = go (LocState.halted s) refl
+  where
+    σ = vstate frm bl (ret xs) e (mem s al) st
+    to : ∀ st′ o → LocState.halted (Mem.loc (VState.vmem (retS σ st′ o))) ≡ true
+    to []                      o         = refl
+    to (susp b bl′ e′ c rs ∷ _) nothing   = refl
+    to (susp b bl′ e′ c rs ∷ _) (just ws) = cong (λ c → LocState.halted (Mem.loc (if c ∧ (frm ≡ᵇ AllocState.frame-slots al) then mem s (FlatMachine.leave-frame {FS} al) else faultM (mem s al)))) n
+    go : ∀ b → LocState.halted s ≡ b → LocState.halted (Mem.loc (VState.vmem (if b then σ else retS σ st (gets e xs)))) ≡ true
+    go true  h = h
+    go false h = to st (gets e xs)

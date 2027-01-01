@@ -42,5 +42,6 @@ record Landed (P : VProg) (image : AbstractTrace) (σ : VState) (fs : FlatState)
     entry : find-entry image q ≡ just j
     blks  : VState.blocks σ ≡ VFun.blocks F
     code  : VState.code σ ≡ VFun.entry F
+    frm   : VState.frame σ ≡ fr F
     runs  : LocState.halted (FlatState.floc fs) ≡ false
     pc    : FlatState.fpc fs ≡ suc j + length (entryR (fr F) F)

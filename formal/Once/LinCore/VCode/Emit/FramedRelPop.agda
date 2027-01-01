@@ -31,7 +31,9 @@ module Once.LinCore.VCode.Emit.FramedRelPop (fmt : TargetNum) (ans : FFIAnswers)
   (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (C R : AbstractTrace) (owner : EntryId)
   -- the framed function that runs: itself, its frame, its body's pcs in both programs
   (F : Once.LinCore.VCode.Syntax.VFun fmt ℕ) (FR : ℕ) (In : ℕ → Set)
-  (tw : ∀ A → Once.LinCore.VCode.Emit.FramedChain.Twin fmt {FS} ldConst k ro H FR A C R In) where
+  (tw : ∀ A → Once.LinCore.VCode.Emit.FramedChain.Twin fmt {FS} ldConst k ro H FR A C R In)
+  -- what is asked of the return addresses: the function calls nothing
+  (Bk : List ℕ → Set) where
 
 import Data.Nat
 import Data.Maybe.Base
@@ -57,7 +59,7 @@ open import Once.LinCore.VCode.Emit.FramedCells fmt {FS} using (next; cells-keep
 open import Once.LinCore.VCode.Emit.FramedMove fmt {FS} ldConst using (pop-flat)
 open import Once.LinCore.VCode.Emit.FramedChain fmt {FS} ldConst k ro H FR using (At; module At; carry-one)
 open import Once.LinCore.VCode.Emit.FramedMem fmt {FS} ldConst using (ontoV; ontoM)
-open import Once.LinCore.VCode.Emit.FramedRel fmt ans bw {FS} ldConst fr VP k ro H C R owner F FR In tw using (FRel; FLive; module FLive; flive; at-past; free-ctl; moved-pop; put-FR; ite; itf)
+open import Once.LinCore.VCode.Emit.FramedRel fmt ans bw {FS} ldConst fr VP k ro H C R owner F FR In tw Bk using (FRel; FLive; module FLive; flive; at-past; free-ctl; moved-pop; put-FR; ite; itf)
 open import Once.LinCore.VCode.Emit.FramedCode fmt {FS} ldConst k ro H FR using (Low)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (stack-frame)
 open import Once.LinCore.VCode.Emit.FramedLive fmt {FS} ldConst fr VP k ro H C using (module FJ; pop-live-reg; pop-live-slot)
@@ -100,8 +102,8 @@ private
 -- ★★ THE STEP OF `vpop d`
 step-pop : ∀ d {c σ fs} (f : FLive σ fs) → Pushed (FLive.grown f) → VState.code (FLive.σ₀ f) ≡ vpop d ⨾ c → CFu.seqI (Live.P (FLive.live f)) (vpop d) c ≡ true
          → Seg {FS} ldConst fr VP R FRel (Anywhere {FS} ldConst fr) σ fs
-step-pop d (flive _ _ _ _ _ _ none _ _ _ _) () _ _
-step-pop d {c} (flive _ (vstate frm bl _ e m@(mem ms mal) st) fs₀ refl refl L (more {B} G) a ((v , vv , vf , nsv) , cl) S (q₀ , p)) _ refl sq = by (FunP.col P d <ᵇ k) refl
+step-pop d (flive _ _ _ _ _ _ none _ _ _ _ _) () _ _
+step-pop d {c} (flive _ (vstate frm bl _ e m@(mem ms mal) st) fs₀ refl refl L (more {B} G) a ((v , vv , vf , nsv) , cl) S (q₀ , p) bk) _ refl sq = by (FunP.col P d <ᵇ k) refl
   where
     P  = Live.P L
     Rn = Live.run L
@@ -133,7 +135,7 @@ step-pop d {c} (flive _ (vstate frm bl _ e m@(mem ms mal) st) fs₀ refl refl L 
                            (pop-live-reg (vpop d) d v L st-eq ow sq refl refl q nsv kp) G a
                            (cells-keep {s = ms} {t = floc fs₀} G (λ _ _ → refl) (λ _ _ → refl) cl)
                            (at-past _ _ a G S (word-kept rgs r v lo) (rd-kept (floc fs₀) r v lo) (subst In pc′ (proj₁ (proj₂ mv))))
-                           (q₀ , pos-tail {F = F} p))
+                           (q₀ , pos-tail {F = F} p) bk)
       where
         cd = FunP.col P d
         r  = Gp cd
@@ -165,7 +167,7 @@ step-pop d {c} (flive _ (vstate frm bl _ e m@(mem ms mal) st) fs₀ refl refl L 
                             (pop-live-slot (vpop d) d v L st-eq ow sq refl refl q nsv (λ _ → above-write rgs Output v tt)) G a
                             (cells-keep {s = ms} {t = floc fs₀} G (λ _ _ → refl) (λ g l → stack-frame s₁ cur j v g 0 (λ e′ → ≺-≢ l (sym e′))) cl)
                             (at-past _ _ a G S refl refl (subst In pc′ (At.here (proj₁ (proj₂ X)))))
-                            (q₀ , pos-tail {F = F} p))
+                            (q₀ , pos-tail {F = F} p) bk)
       where
         j   = slot k (FunP.B P) (FunP.col P d)
         -- a chain's end written otherwise

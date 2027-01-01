@@ -31,7 +31,9 @@ module Once.LinCore.VCode.Emit.FramedRelPush (fmt : TargetNum) (ans : FFIAnswers
   (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (C R : AbstractTrace) (owner : EntryId)
   -- the framed function that runs: itself, its frame, its body's pcs in both programs
   (F : Once.LinCore.VCode.Syntax.VFun fmt ℕ) (FR : ℕ) (In : ℕ → Set)
-  (tw : ∀ A → Once.LinCore.VCode.Emit.FramedChain.Twin fmt {FS} ldConst k ro H FR A C R In) where
+  (tw : ∀ A → Once.LinCore.VCode.Emit.FramedChain.Twin fmt {FS} ldConst k ro H FR A C R In)
+  -- what is asked of the return addresses: the function calls nothing
+  (Bk : List ℕ → Set) where
 
 import Data.Nat
 import Data.Maybe.Base
@@ -59,8 +61,8 @@ open import Once.LinCore.VCode.Emit.FramedCells fmt {FS} using (next; next-below
 open import Once.LinCore.VCode.Emit.FramedMove fmt {FS} ldConst using (push-flat)
 open import Once.LinCore.VCode.Emit.FramedChain fmt {FS} ldConst k ro H FR using (At; module At)
 open import Once.LinCore.VCode.Emit.FramedMem fmt {FS} ldConst using (ontoV; ontoM)
-open import Once.LinCore.VCode.Emit.FramedRel fmt ans bw {FS} ldConst fr VP k ro H C R owner F FR In tw using (FRel; FLive; module FLive; flive; at-past; free-ctl; moved; moved-at; itf)
-open import Once.LinCore.VCode.Emit.FramedRelOperand fmt ans bw {FS} ldConst fr VP k ro H C R owner F FR In tw using (Left; module Left; opC; opR; s-out; s-in; rd-at; module Loaded; module Ready; ready)
+open import Once.LinCore.VCode.Emit.FramedRel fmt ans bw {FS} ldConst fr VP k ro H C R owner F FR In tw Bk using (FRel; FLive; module FLive; flive; at-past; free-ctl; moved; moved-at; itf)
+open import Once.LinCore.VCode.Emit.FramedRelOperand fmt ans bw {FS} ldConst fr VP k ro H C R owner F FR In tw Bk using (Left; module Left; opC; opR; s-out; s-in; rd-at; module Loaded; module Ready; ready)
 open import Once.LinCore.VCode.Emit.FramedLive fmt {FS} ldConst fr VP k ro H C using (module FJ; push-live; skip-live)
 open import Once.LinCore.VCode.Compile.Emit fmt using (module EmitAt)
 open import Once.CCC.Machine.Locations using (AtDynamic)
@@ -69,7 +71,7 @@ open Stopped ldConst using (Stop)
 open Rel ldConst using (module MemRel)
 open FlatStepsAPI {FS} using (FlatSteps; FlatSteps-++; []; _∷_)
 open FlatMachine {FS} using (FlatState; module FlatState; fetch; flat-exec-instr; push-if; flat-fault; reg-test; tag-test; present)
-open FlatState using (floc; falloc; fpc)
+open FlatState using (floc; falloc; fpc; fret)
 open AllocState using (current-frame)
 open Assemble ldConst fr VP k ro H C using (Live; module Live; AtO; stays; after; def-use; module CJ; module CFu; module CE)
 open Calls ldConst fr VP k ro H C using (FunP; module FunP)
@@ -81,15 +83,15 @@ module PL = Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ 
 -- ★ the relation past a push, `x` the word, `r` the registers as left
 push-rel : ∀ (i : VIns ℕ) x r {c frm bl e m m₁ st A fs₀} (L : Live (vstate frm bl (i ⨾ c) e m st) fs₀) (G : Grown (falloc fs₀) A)
          → Once.LinCore.VCode.Emit.FramedPush.Asc fmt {FS} (current-frame (falloc fs₀)) (AllocState.saved-frames (falloc fs₀))
-         → Once.LinCore.VCode.Emit.FramedCells.Cells fmt {FS} (Mem.loc m) (floc fs₀) G → At A C R In fs₀ → PL.At F (vstate frm bl (i ⨾ c) e m st)
+         → Once.LinCore.VCode.Emit.FramedCells.Cells fmt {FS} (Mem.loc m) (floc fs₀) G → At A C R In fs₀ → PL.At F (vstate frm bl (i ⨾ c) e m st) → Bk (fret fs₀)
          → stepS VP (vstate frm bl (i ⨾ c) e m st) ≡ vstate frm bl c e m₁ st → AtO (Live.P L) st (stepS VP (vstate frm bl (i ⨾ c) e m st))
          → CFu.seqI (Live.P L) i c ≡ true → defI i ≡ [] → NS x → Left (Live.P L) fs₀ r → In (fpc fs₀ + length (CE.insC (Live.P L) i))
          → FLive (vstate frm bl c e (pushM x (ontoM A m)) st) (onto (over A) (FJ.offF (Live.P L) (next A) x r (length (CE.insC (Live.P L) i)) fs₀))
-push-rel i x r {c} {frm} {bl} {e} {m} {m₁} {st} {A} {fs₀} L G a cl S (q , p) eq ow sq d n lf w =
+push-rel i x r {c} {frm} {bl} {e} {m} {m₁} {st} {A} {fs₀} L G a cl S (q , p) b eq ow sq d n lf w =
   flive (over A) (vstate frm bl c e (FJ.offM P (next A) x m) st) fs₁ refl refl
         (push-live i x (next A) r L eq ow sq d (next-below G) (Left.gpk lf) (Left.kept lf)) (more G) a (cells-push G x n (cells-keep {s = Mem.loc m} {t = floc fs₀} {s′ = Mem.loc m} {t′ = record (floc fs₀) { regs = r }} G (λ _ _ → refl) (λ _ _ → refl) cl))
         (at-past _ _ a (more G) S (Left.word lf) (Left.rd lf) w)
-        (q , pos-tail {F = F} p)
+        (q , pos-tail {F = F} p) b
   where
     P = Live.P L
     fs₁ = FJ.offF P (next A) x r (length (CE.insC P i)) fs₀
@@ -97,14 +99,14 @@ push-rel i x r {c} {frm} {bl} {e} {m} {m₁} {st} {A} {fs₀} L G a cl S (q , p)
 -- … nothing pushed
 skip-rel : ∀ (i : VIns ℕ) r {c frm bl e m m₁ st A fs₀} (L : Live (vstate frm bl (i ⨾ c) e m st) fs₀) (G : Grown (falloc fs₀) A)
          → Once.LinCore.VCode.Emit.FramedPush.Asc fmt {FS} (current-frame (falloc fs₀)) (AllocState.saved-frames (falloc fs₀))
-         → Once.LinCore.VCode.Emit.FramedCells.Cells fmt {FS} (Mem.loc m) (floc fs₀) G → At A C R In fs₀ → PL.At F (vstate frm bl (i ⨾ c) e m st)
+         → Once.LinCore.VCode.Emit.FramedCells.Cells fmt {FS} (Mem.loc m) (floc fs₀) G → At A C R In fs₀ → PL.At F (vstate frm bl (i ⨾ c) e m st) → Bk (fret fs₀)
          → stepS VP (vstate frm bl (i ⨾ c) e m st) ≡ vstate frm bl c e m₁ st → AtO (Live.P L) st (stepS VP (vstate frm bl (i ⨾ c) e m st))
          → CFu.seqI (Live.P L) i c ≡ true → defI i ≡ [] → Left (Live.P L) fs₀ r → In (fpc fs₀ + length (CE.insC (Live.P L) i))
          → FLive (vstate frm bl c e (ontoM A m) st) (onto A (rd-at r (length (CE.insC (Live.P L) i)) fs₀))
-skip-rel i r {c} {frm} {bl} {e} {m} {m₁} {st} {A} {fs₀} L G a cl S (q , p) eq ow sq d lf w =
+skip-rel i r {c} {frm} {bl} {e} {m} {m₁} {st} {A} {fs₀} L G a cl S (q , p) b eq ow sq d lf w =
   flive A (vstate frm bl c e m st) (rd-at r (length (CE.insC P i)) fs₀) refl refl (skip-live i r L eq ow sq d (Left.gpk lf) (Left.kept lf)) G a
         (cells-keep {s = Mem.loc m} {t = floc fs₀} G (λ _ _ → refl) (λ _ _ → refl) cl)
-        (at-past _ _ a G S (Left.word lf) (Left.rd lf) w) (q , pos-tail {F = F} p)
+        (at-past _ _ a G S (Left.word lf) (Left.rd lf) w) (q , pos-tail {F = F} p) b
   where P = Live.P L
 
 ----------------------------------------------------------------------
@@ -150,7 +152,7 @@ private
 
 step-push : ∀ s {c σ fs} (f : FLive σ fs) → VState.code (FLive.σ₀ f) ≡ vpush s ⨾ c → CFu.seqI (Live.P (FLive.live f)) (vpush s) c ≡ true
           → Seg {FS} ldConst fr VP R FRel (Anywhere {FS} ldConst fr) σ fs
-step-push s {c} (flive A (vstate frm bl _ e m st) fs₀ refl refl L G a cl S p) refl sq =
+step-push s {c} (flive A (vstate frm bl _ e m st) fs₀ refl refl L G a cl S p b) refl sq =
   one {FS} ldConst fr (_ , _ , FlatSteps-++ (Loaded.ch O) ch , subst (λ τ → FRel τ (onto (over A) fs₂)) (sym (eq (ontoM A m) hv)) (inj₁ F′) , free-ctl {ontoV fr VP A σ₀} refl , in-++ (Loaded.ch O) ch (steady-in (Loaded.ch O) (Loaded.still O)) (in-one ch (proj₁ mv) refl) , _)
   where
     P  = Live.P L
@@ -171,14 +173,14 @@ step-push s {c} (flive A (vstate frm bl _ e m st) fs₀ refl refl L G a cl S p) 
     ch = subst (λ z → FlatSteps R 1 (onto A fs₁) (onto (over A) (record (pushed A x fs₁) { fpc = z }))) (Ready.end Q)
                (push-flat R A (opR P s Output) x fs₁ (CJ.Run.runs {P} Rn) (proj₁ mv) (cong₂ (λ b w → ifRd b (just w)) (Loaded.rdd O) (Loaded.wrd O)))
     F′ : FLive (vstate frm bl c e (pushM x (ontoM A m)) st) (onto (over A) fs₂)
-    F′ = push-rel (vpush s) x (Loaded.rs O) L G a cl S p (eq m hv) (stays L tt (after P (just (vpush s)) (λ _ _ _ → refl) c)) sq refl
+    F′ = push-rel (vpush s) x (Loaded.rs O) L G a cl S p b (eq m hv) (stays L tt (after P (just (vpush s)) (λ _ _ _ → refl) c)) sq refl
                   (CJ.Run.ns {P} Rn s x (proj₂ xs)) (Loaded.left O) (subst In (Ready.end Q) (proj₂ mv))
 
 -- ★ `vpushz s j`: the cell's word tested and read alike, whatever frames are on (its pointer is no stack pointer): a null passed over, any
 -- other pushed, no word a fault on both
 step-pushz : ∀ s j {c σ fs} (f : FLive σ fs) → VState.code (FLive.σ₀ f) ≡ vpushz s j ⨾ c → CFu.seqI (Live.P (FLive.live f)) (vpushz s j) c ≡ true
            → Seg {FS} ldConst fr VP R FRel (Anywhere {FS} ldConst fr) σ fs
-step-pushz s j {c} (flive A (vstate frm bl _ e m st) fs₀ refl refl L G a cl S p) refl sq =
+step-pushz s j {c} (flive A (vstate frm bl _ e m st) fs₀ refl refl L G a cl S p b) refl sq =
   by T W refl (wns nsx) refl
   where
     P  = Live.P L
@@ -248,9 +250,9 @@ step-pushz s j {c} (flive A (vstate frm bl _ e m st) fs₀ refl refl L G a cl S 
     by : ∀ t w → T ≡ t → (∀ v → w ≡ just v → NS v) → W ≡ w → Seg {FS} ldConst fr VP R FRel (Anywhere {FS} ldConst fr) σ (onto A fs₀)
     by (just true) w qt _ qw =
       seg qt qw (run qt qw (cong (λ z → onto A (record fs₁ { fpc = z })) (Ready.end Q)))
-          (inj₁ (skip-rel (vpushz s j) rs L G a cl S p (eq m hv refl) ow sq refl (Loaded.left O) here))
+          (inj₁ (skip-rel (vpushz s j) rs L G a cl S p b (eq m hv refl) ow sq refl (Loaded.left O) here))
     by (just false) (just v) qt nv qw =
       seg qt qw (run qt qw (cong (λ z → onto (over A) (record (pushed A v fs₁) { fpc = z })) (Ready.end Q)))
-          (inj₁ (push-rel (vpushz s j) v rs L G a cl S p (eq m hv refl) ow sq refl (nv v refl) (Loaded.left O) here))
+          (inj₁ (push-rel (vpushz s j) v rs L G a cl S p b (eq m hv refl) ow sq refl (nv v refl) (Loaded.left O) here))
     by (just false) nothing qt _ qw = seg qt qw (run qt qw refl) (inj₂ stop)
     by nothing      w       qt _ qw = seg qt qw (run qt qw refl) (inj₂ stop)

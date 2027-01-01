@@ -58,7 +58,7 @@ open import Once.LinCore.VCode.Syntax fmt using (module VFun; VFun; VIns; VCode;
                                           vpush; vpop; vpushz; vkeep; vtake; vgive; vbump; vbumpt; vfits; vroom)
 open import Once.LinCore.VCode.Layers fmt ans bw using (vctrl; vctrls; ctrlC; Obs; locOf)
 open import Once.LinCore.VCode.Emit.Lit fmt using (module Rel)
-open import Once.LinCore.VCode.Emit.StepKind using (still)
+open import Once.LinCore.VCode.Emit.StepKind using (still; words)
 open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (StepSim; one; Seg; module Seg; kindC)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.SigOp.Info using (module SigOpInfo)
@@ -82,7 +82,8 @@ module Segments {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractI
   open FlatEventTrace {FS} using (chain-ctrls)
   open import Once.LinCore.VCode.Emit.Steady {FS} using (Turn; straight-steady; Mv; steady-mv; not-into)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; kind)
-  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; blockAt; Susp; module Susp)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; blockAt; Susp; module Susp; findFn)
+  open Once.LinCore.VCode.Emit.Vop.VopShape fmt {FS} ldConst using (vopI)
   open Calls {FS} ldConst fr VP k ro H image using (FunP; module FunP; module Top; chain-inv)
   open Rel {FS} ldConst using (module MemRel)
   open Assemble {FS} ldConst fr VP k ro H image
@@ -107,7 +108,12 @@ module Segments {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractI
                                        -- the words decode at the register shape (no arch part: the register SigOp's, the compare's)
                                        × (RShape s ≡ true → ∀ {ws} → gets e as ≡ just ws → CRX.RegIn P s ws)
   HypI P (vcall fn as rs)   c e m fs = ∀ {ws} → gets e as ≡ just ws → CC.Callee P (e-fn fn) ws rs
-  HypI P (vcallt fn as rs)  c e m fs = ∀ {ws} → gets e as ≡ just ws → CC.Callee P (e-fn fn) ws rs
+  -- a top call, a push, a pop: the function bare, no frame; the one called too (`Bare`)
+  HypI P (vcallt fn as rs)  c e m fs = FunP.FR P ≡ 0 × (∀ {F} → findFn VP (e-fn fn) ≡ just F → fr F ≡ 0) × (∀ {ws} → gets e as ≡ just ws → CC.Callee P (e-fn fn) ws rs)
+  HypI P (vpush s)          c e m fs = FunP.FR P ≡ 0
+  HypI P (vpop d)           c e m fs = FunP.FR P ≡ 0
+  HypI P (vpushz p j)       c e m fs = FunP.FR P ≡ 0
+  HypI P (vkeep s)          c e m fs = FunP.FR P ≡ 0
   -- (D652) a load the emission fuses into the register SigOp after it: the pair's residue (none before a branch)
   HypI P (vld h p j)        c e m fs = CFu.seqI P (vld h p j) c ≡ false → CFz.FzEx P e m h p j c
   -- (plan 0.159) a literal the emission folds into the SigOp after it, as its immediate: the SigOp's words decode
@@ -120,6 +126,12 @@ module Segments {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractI
   {-# CATCHALL #-}
   HypI P i                  c e m fs = ⊤
 
+  -- ★ … of which a push instruction's are the VCode state's own: its function has no frame, nor has the one a top call calls
+  record Bare (σ : VState) : Set where
+    field
+      frame0 : ∀ {i c} → VState.code σ ≡ i ⨾ c → kindC (i ⨾ c) ≡ words → vopI i ≡ false → VState.frame σ ≡ 0
+      top0   : ∀ {g as rs c} → VState.code σ ≡ vcallt g as rs ⨾ c → VState.frame σ ≡ 0 × (∀ {F} → findFn VP (e-fn g) ≡ just F → fr F ≡ 0)
+
   -- ★ … which instructions assume something (the one enumeration: `HypI` by this view)
   data HypV : VIns ℕ → Set where
     hv-op    : ∀ {s as rs} → HypV (vop s as rs)
@@ -128,6 +140,7 @@ module Segments {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractI
     hv-callc : ∀ {x w as rs} → HypV (vcallc x w as rs)
     hv-ld    : ∀ {h p j} → HypV (vld h p j)
     hv-lit   : ∀ {d n} → HypV (vlit {b = int} d (+ n))
+    hv-bare  : ∀ {i} → vopI i ≡ false → (∀ c → kindC (i ⨾ c) ≡ words) → (∀ {P c e m fs} → FunP.FR P ≡ 0 → HypI P i c e m fs) → HypV i
     hv-no    : ∀ {i} → (∀ {P c e m fs} → HypI P i c e m fs) → HypV i
 
   hypV : ∀ i → HypV i
@@ -148,10 +161,10 @@ module Segments {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractI
   hypV (vcode d ℓ)             = hv-no tt
   hypV (vnz d s)               = hv-no tt
   hypV (vz d s)                = hv-no tt
-  hypV (vpush s)               = hv-no tt
-  hypV (vpop d)                = hv-no tt
-  hypV (vpushz p j)            = hv-no tt
-  hypV (vkeep s)               = hv-no tt
+  hypV (vpush s)               = hv-bare refl (λ _ → refl) (λ z → z)
+  hypV (vpop d)                = hv-bare refl (λ _ → refl) (λ z → z)
+  hypV (vpushz p j)            = hv-bare refl (λ _ → refl) (λ z → z)
+  hypV (vkeep s)               = hv-bare refl (λ _ → refl) (λ z → z)
   hypV (vcallt f as rs)        = hv-callt
   hypV (vtake d j)             = hv-no tt
   hypV (vgive s j)             = hv-no tt

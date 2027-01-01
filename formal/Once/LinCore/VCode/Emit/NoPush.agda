@@ -24,6 +24,7 @@ open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.LinCore.VCode.Syntax fmt
 import Data.Bool.ListAction
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 import Data.Bool.Properties
 import Data.List
 import Once.LinCore.VCode.Check.Soundness
@@ -102,15 +103,21 @@ module Covered (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   regFramed-cvP H free f q = regFramed-or H free f (allIF vopI f) refl q
 
   -- …as the simulation has the cover (`Vop.PushCover.CovF`)
-  regFramed-cov : ∀ H (free : EntryId → Bool) f → (allIF vopI f ≡ false → Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.bare fmt ldConst k ro H free f ≡ true)
-                → Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H f ≡ false
+  regFramed-cov : ∀ H (free : EntryId → Bool) f
+                → (allIF vopI f ≡ false → Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.bare fmt ldConst k ro H free f ≡ true ⊎ Once.LinCore.VCode.Emit.Vop.PushCover.FramedF fmt {FS} ldConst k ro H free f)
+                → Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H f ≡ false ⊎ Once.LinCore.VCode.Emit.Vop.PushCover.FramedF fmt {FS} ldConst k ro H free f
   regFramed-cov H free f c = go (allIF vopI f) refl
     where
       at : ∀ {a b p} → (a ∧ b) ≡ true → (p ∧ Data.Bool.not b) ≡ false
       at {true} {true} {p} refl = Data.Bool.Properties.∧-zeroʳ p
-      go : ∀ x → allIF vopI f ≡ x → Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H f ≡ false
-      go true  e = regFramed-no H f e
-      go false e = at {free (VFun.name f)} (c e)
+      go : ∀ x → allIF vopI f ≡ x
+         → Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H f ≡ false ⊎ Once.LinCore.VCode.Emit.Vop.PushCover.FramedF fmt {FS} ldConst k ro H free f
+      go true  e = inj₁ (regFramed-no H f e)
+      go false e = by (c e)
+        where
+          by : _ → _
+          by (inj₁ b) = inj₁ (at {free (VFun.name f)} b)
+          by (inj₂ F) = inj₂ F
 
   module _ (H : CanonicalName → ℕ) (free : EntryId → Bool) where
     open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (funC; bodyR; funR; funsC; funsR; progC; progR; frOf)

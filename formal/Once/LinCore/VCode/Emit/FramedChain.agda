@@ -43,14 +43,14 @@ open import Once.LinCore.VCode.Emit.FramedBelow fmt {FS} ldConst k ro H FR using
 open import Once.LinCore.VCode.Emit.FramedCode fmt {FS} ldConst k ro H FR
 open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Keeps)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (module Straight; pc-step)
-open import Once.LinCore.VCode.Emit.Frames {FS} using (step-saved)
+open import Once.LinCore.VCode.Emit.Frames {FS} using (step-saved; step-fret)
 open import Once.LinCore.VCode.Emit.Steady {FS} using (shift-of; shifts; shift-≤)
 open import Once.LinCore.VCode.Compile.Emit fmt using (module EmitAt)
 open EmitAt ldConst k ro H using (viaF; rF)
 open FlatStepsAPI {FS} using (FlatSteps; []; _∷_)
 open FlatEventTrace {FS} using (ctrl-of; chain-ctrls; chain-ctrls-subst-start)
 open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; flat-exec-instr; fetch; find-label; do-jump; do-branch-test; reg-test; polar)
-open FlatState using (floc; falloc; fpc)
+open FlatState using (floc; falloc; fpc; fret)
 open LocState using (halted; stackMem)
 open FrameSemantics FS using (_≺_)
 open AllocState using (frame-slots; current-frame)
@@ -85,6 +85,7 @@ record Same (fs fs′ : FlatState) : Set where
   constructor same
   field
     frames : own (falloc fs′) ≡ own (falloc fs)
+    backs  : fret fs′ ≡ fret fs
     below  : Lowest (falloc fs) → ∀ g → g ≺ current-frame (falloc fs) → ∀ j → stackMem (floc fs′) g j ≡ stackMem (floc fs) g j
 
 private
@@ -93,8 +94,8 @@ private
   LowF F = ∀ f j → ExecFinal.in-window {FS} ((Frames.cur F , Frames.slots F) ∷ Frames.saved F) f j ≡ true → Frames.cur F ≼ f
 
   same-trans : ∀ {a b c} → Same a b → Same b c → Same a c
-  same-trans {a} {b} {c} (same e p) (same e′ p′) =
-    same (trans e′ e) (λ L g l j → trans (p′ (subst LowF (sym e) L) g (subst (λ F → g ≺ Frames.cur F) (sym e) l) j) (p L g l j))
+  same-trans {a} {b} {c} (same e r p) (same e′ r′ p′) =
+    same (trans e′ e) (trans r′ r) (λ L g l j → trans (p′ (subst LowF (sym e) L) g (subst (λ F → g ≺ Frames.cur F) (sym e) l) j) (p L g l j))
 
   t≢f : true ≡ false → ⊥
   t≢f ()
@@ -124,7 +125,7 @@ private
         (trans (Straight.s-ctrl (Via.plain V)) (sym (Straight.s-ctrl (one-straight o))))
         (n≤0⇒n≡0 (subst (shift-of (Via.it V) ≤_) (Straight.s-ctrl (Via.plain V)) (shift-≤ (Via.it V))))
         (subst At (sym ex) (at-st (trans ks (At.slots S)) (based-step o (At.base S)) ab (subst In (sym (pc-step i fs h)) n)))
-        (subst (Same fs) (sym ex) (same (own-eq {falloc (flat-step-straight i fs)} {falloc fs} (Keeps.k-cur (one-keeps o) fs) ks (step-saved i fs)) (step-below o fs)))
+        (subst (Same fs) (sym ex) (same (own-eq {falloc (flat-step-straight i fs)} {falloc fs} (Keeps.k-cur (one-keeps o) fs) ks (step-saved i fs)) (step-fret i fs) (step-below o fs)))
     where
       own-eq : ∀ {a b : AllocState {FS}} → current-frame a ≡ current-frame b → frame-slots a ≡ frame-slots b
              → (AllocState.saved-frames a , AllocState.marks a) ≡ (AllocState.saved-frames b , AllocState.marks b) → own a ≡ own b
@@ -151,7 +152,7 @@ private
          → (do-jump (find-label R l) (onto A fs) ≡ onto A (do-jump (find-label P l) fs)) × At (do-jump (find-label P l) fs) × Same fs (do-jump (find-label P l) fs)
       by (just p) q _ = trans (cong (λ m → do-jump m (onto A fs)) (trans e q)) (cong (λ m → onto A (do-jump m fs)) (sym q))
                       , subst (λ m → At (do-jump m fs)) (sym q) (to p (t p q) S)
-                      , subst (λ m → Same fs (do-jump m fs)) (sym q) (same refl (λ _ _ _ _ → refl))
+                      , subst (λ m → Same fs (do-jump m fs)) (sym q) (same refl refl (λ _ _ _ _ → refl))
       by nothing  q h′ = ⊥-elim (t≢f h′)
 
   polar-up : ∀ z m m′ → (∀ {b} → m ≡ just b → m′ ≡ just b) → ∀ {b} → polar z m ≡ just b → polar z m′ ≡ just b
@@ -172,13 +173,13 @@ private
            × At (do-branch-test t′ l P fs) × Same fs (do-branch-test t′ l P fs)
       by (just true)  q′ h′ = let J = jump {fs} {l} e t S h′ in
         trans (cong (λ x → do-branch-test x l R (onto A fs)) (up q′)) (proj₁ J) , proj₂ J
-      by (just false) q′ h′ = cong (λ x → do-branch-test x l R (onto A fs)) (up q′) , to (suc (fpc fs)) n S , same refl (λ _ _ _ _ → refl)
+      by (just false) q′ h′ = cong (λ x → do-branch-test x l R (onto A fs)) (up q′) , to (suc (fpc fs)) n S , same refl refl (λ _ _ _ _ → refl)
       by nothing      q′ h′ = ⊥-elim (t≢f h′)
 
 -- ★ one step
 carry1 : ∀ {fs i} → Fit (fpc fs) i → shift-of i ≡ 0 → At fs → halted (floc (flat-exec-instr i P fs)) ≡ false → Link fs i
 carry1 {fs} (f-one {i} o v f n)    z S h = straight o v f n S (subst (λ x → halted (floc x) ≡ false) (Straight.s-exec (one-straight o) P fs) h)
-carry1 {fs} (f-label f n)          z S h = lnk _ f refl refl refl (to (suc (fpc fs)) n S) (same refl (λ _ _ _ _ → refl))
+carry1 {fs} (f-label f n)          z S h = lnk _ f refl refl refl (to (suc (fpc fs)) n S) (same refl refl (λ _ _ _ _ → refl))
 carry1 {fs} (f-jmp {l} f e t)      z S h = let J = jump {fs} {l} e t S h in lnk _ f (proj₁ J) refl refl (proj₁ (proj₂ J)) (proj₂ (proj₂ J))
 carry1 {fs} (f-br {c} {y} {l} f e t n) z S h =
   let J = branch {fs} {c} {y} {l} e t n S _ refl h in lnk _ f (proj₁ J) refl refl (proj₁ (proj₂ J)) (proj₂ (proj₂ J))
@@ -201,7 +202,7 @@ private
 -- ★★ THE CHAIN
 carry : Twin → ∀ {n fs fs′} (ch : FlatSteps P n fs fs′) → shifts ch ≡ 0 → halted (floc fs′) ≡ false → At fs
       → Σ (FlatSteps R n (onto A fs) (onto A fs′)) λ ch′ → chain-ctrls ch′ ≡ chain-ctrls ch × shifts ch′ ≡ 0 × At fs′ × Same fs fs′
-carry tw []                                       z h S = [] , refl , refl , S , same refl (λ _ _ _ _ → refl)
+carry tw []                                       z h S = [] , refl , refl , S , same refl refl (λ _ _ _ _ → refl)
 carry tw (_∷_ {fs = fs} {k = n} {fs' = fs′} {i = i} (r , f) rest) z h S =
   let L = carry1 (tw (fpc fs) (At.here S) f) (m+n≡0⇒m≡0 (shift-of i) z) S (starts rest h)
       (ch , c , z′ , S′ , o) = carry tw rest (m+n≡0⇒n≡0 (shift-of i) z) h (Link.next L)

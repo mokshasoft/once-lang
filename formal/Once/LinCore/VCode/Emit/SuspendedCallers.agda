@@ -158,11 +158,6 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       crossT   : ∀ {g as rs c} → Pos fn (vcallt g as rs ⨾ c) → Across LI Pm col (e-fn g) c rs
       -- (D608) its vops' shapes checked
       vopT     : Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopP fmt {FS} ldConst) fn ≡ true
-      -- (plan 0.159 arm 2) one with a push instruction and no frame register is bare: no frame (`Vop.PushCover.CovF`)
-      pushFR   : Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) fn ≡ false → setr ≡ false → FR ≡ 0
-      -- plan 0.159 step 4a (3e): … and none has a frame register, as long as the check takes only bare ones (`cvPush`); `Step`
-      -- alone reads it, until the relation with the pushed frames on takes those with one
-      pushN    : Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) fn ≡ false → setr ≡ false
       crossCc  : ∀ {x w as rs c ℓ} → Pos fn (vcallc x w as rs ⨾ c) → Across LI Pm col (e-thunk ℓ) c rs
       -- plan 0.166 (D788) at each of its vops that is called, not in line by itself nor with a literal before it
       -- (`QuietOps.absorbed`), a name live across in a register keeps it: above the block the machine's buffer SigOp clears

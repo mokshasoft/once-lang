@@ -31,7 +31,9 @@ module Once.LinCore.VCode.Emit.FramedRel (fmt : TargetNum) (ans : FFIAnswers) (b
   (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (C R : AbstractTrace) (owner : EntryId)
   -- the framed function that runs: itself, its frame, its body's pcs in both programs
   (F : Once.LinCore.VCode.Syntax.VFun fmt ℕ) (FR : ℕ) (In : ℕ → Set)
-  (tw : ∀ A → Once.LinCore.VCode.Emit.FramedChain.Twin fmt {FS} ldConst k ro H FR A C R In) where
+  (tw : ∀ A → Once.LinCore.VCode.Emit.FramedChain.Twin fmt {FS} ldConst k ro H FR A C R In)
+  -- what is asked of the return addresses: the function calls nothing
+  (Bk : List ℕ → Set) where
 
 import Data.Nat
 open import Data.Nat.Properties using (m<n⇒m<1+n)
@@ -69,7 +71,7 @@ open AbstractExec {FS} using (reg-rd)
 open FlatStepsAPI {FS} using (FlatSteps)
 open FlatEventTrace {FS} using (chain-ctrls)
 open FlatMachine {FS} using (FlatState; module FlatState; fetch)
-open FlatState using (floc; falloc; fpc)
+open FlatState using (floc; falloc; fpc; fret)
 open AllocState using (current-frame; saved-frames; frame-slots)
 open Assemble ldConst fr VP k ro H C using (Live; module Live; Rel; LitC; module CJ)
 open Stopped ldConst using (Stop; module Stop)
@@ -91,6 +93,7 @@ record FLive (σ : VState) (fs : FlatState) : Set where
     cells : Cells (locOf ldConst fr σ₀) (floc fs₀) grown
     at    : At A C R In fs₀
     place : PL.At F σ₀
+    rets  : Bk (fret fs₀)
 
 -- … or both machines stopped, alike
 FRel : VState → FlatState → Set
@@ -130,10 +133,10 @@ private
 steady : LitC → ∀ {Lands σ fs} (f : FLive σ fs) (g : Seg {FS} ldConst fr VP C Rel Lands (FLive.σ₀ f) (FLive.fs₀ f))
        → Along (suc (Seg.K g)) (FLive.σ₀ f) → PL.At F (stepsS VP (suc (Seg.K g)) (FLive.σ₀ f))
        → shifts (Seg.ch g) ≡ 0 → LocState.halted (floc (Seg.fs′ g)) ≡ false → Seg {FS} ldConst fr VP R FRel (Anywhere {FS} ldConst fr) σ fs
-steady lc {_} (flive A σ₀ fs₀ refl refl L G a c S p) g W p′ z h = record
+steady lc {_} (flive A σ₀ fs₀ refl refl L G a c S p b) g W p′ z h = record
   { K = K ; M = Seg.M g ; fs′ = onto A fs₁ ; ch = proj₁ X
   ; rel = inj₁ (flive A σ₁ fs₁ (on (suc K) Data.Nat.Properties.≤-refl) refl (running (Seg.rel g) h) (grown-own e G) (asc-own {falloc fs₀} {falloc fs₁} e a) (cells-own e G cells′)
-                (proj₁ (proj₂ (proj₂ (proj₂ X)))) p′)
+                (proj₁ (proj₂ (proj₂ (proj₂ X)))) p′ (subst Bk (sym (Same.backs sm)) b))
   ; ctl = subst₂ _≤_ (sym (vctrls-onto lc A (suc K) W good)) (sym (proj₁ (proj₂ X))) (Seg.ctl g)
   ; qt  = λ j l → quiet j l (Seg.qt g j l)
   ; mv  = steady-mv (proj₁ X) (kindC (VState.code (ontoV fr VP A σ₀))) (proj₁ (proj₂ (proj₂ X)))

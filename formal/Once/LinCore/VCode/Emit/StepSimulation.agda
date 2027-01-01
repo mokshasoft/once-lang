@@ -94,8 +94,9 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
   Anywhere : VState → FlatState → Set
   Anywhere _ _ = ⊤
 
-  forget : ∀ {P image R Lands σ fs} → Seg P image R Lands σ fs → Seg P image R Anywhere σ fs
-  forget g = record { K = Seg.K g ; M = Seg.M g ; fs′ = Seg.fs′ g ; ch = Seg.ch g ; rel = Seg.rel g ; ctl = Seg.ctl g ; qt = Seg.qt g ; mv = Seg.mv g ; al = Seg.al g }
+  -- a segment, its end in another relation
+  related : ∀ {P image R R′ Lands σ fs} (g : Seg P image R Lands σ fs) → R′ (stepsS P (suc (Seg.K g)) σ) (Seg.fs′ g) → Seg P image R′ Anywhere σ fs
+  related g r = record { K = Seg.K g ; M = Seg.M g ; fs′ = Seg.fs′ g ; ch = Seg.ch g ; rel = r ; ctl = Seg.ctl g ; qt = Seg.qt g ; mv = Seg.mv g ; al = Seg.al g }
 
   -- one VCode step: a segment
   one : ∀ {P image R Lands σ fs} → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → R (stepS P σ) fs′ × vctrl ldConst fr σ ≤ chain-ctrls ch

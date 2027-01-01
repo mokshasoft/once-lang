@@ -30,7 +30,9 @@ module Once.LinCore.VCode.Emit.FramedRelOperand (fmt : TargetNum) (ans : FFIAnsw
   (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (C R : AbstractTrace) (owner : EntryId)
   -- the framed function that runs: itself, its frame, its body's pcs in both programs
   (F : Once.LinCore.VCode.Syntax.VFun fmt ℕ) (FR : ℕ) (In : ℕ → Set)
-  (tw : ∀ A → Once.LinCore.VCode.Emit.FramedChain.Twin fmt {FS} ldConst k ro H FR A C R In) where
+  (tw : ∀ A → Once.LinCore.VCode.Emit.FramedChain.Twin fmt {FS} ldConst k ro H FR A C R In)
+  -- what is asked of the return addresses: the function calls nothing
+  (Bk : List ℕ → Set) where
 
 import Data.Nat
 import Data.Maybe.Base
@@ -51,7 +53,7 @@ open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Call
 open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (Frames; module Frames; onto)
 open import Once.LinCore.VCode.Emit.Steady {FS} using (shifts)
 open import Once.LinCore.VCode.Emit.FramedChain fmt {FS} ldConst k ro H FR using (At; module At; carry-one)
-open import Once.LinCore.VCode.Emit.FramedRel fmt ans bw {FS} ldConst fr VP k ro H C R owner F FR In tw using (in-FR)
+open import Once.LinCore.VCode.Emit.FramedRel fmt ans bw {FS} ldConst fr VP k ro H C R owner F FR In tw Bk using (in-FR)
 open import Once.LinCore.VCode.Emit.FramedLive fmt {FS} ldConst fr VP k ro H C using (module FJ)
 open import Once.LinCore.VCode.Compile.Emit fmt using (module EmitAt)
 open EmitAt ldConst k ro H using (rF)

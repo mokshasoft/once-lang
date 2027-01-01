@@ -17,9 +17,9 @@ open import Once.LinCore.Core.FlatTypes using (Base)
 
 module Once.LinCore.VCode.Apex.Lowered (Mach : FrameSemantics) (bw : Base → ℕ) where
 
-open import Data.Bool.Base using (Bool; true)
+open import Data.Bool.Base using (Bool; true; false)
 open import Data.List.Base using (List; [])
-open import Data.List.Relation.Unary.All using (All)
+open import Data.List.Relation.Unary.All using (All; [])
 open import Data.Product.Base using (_×_; _,_)
 open import Data.Sum.Base using (inj₁)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst₂; sym)
@@ -43,7 +43,10 @@ import Once.LinCore.VCode.Emit.Assemble
 import Once.LinCore.VCode.Emit.ImageBounds
 import Once.LinCore.VCode.Emit.RegisterResidue
 import Once.LinCore.VCode.Emit.Start
+import Once.LinCore.VCode.Emit.Placed
 import Once.LinCore.VCode.Emit.RegsKept
+import Once.LinCore.VCode.Emit.RunningFunction
+import Once.LinCore.VCode.Emit.NoPush
 import Once.LinCore.VCode.Emit.StepImageFacts
 import Once.LinCore.VCode.Emit.StepResidue
 import Once.LinCore.VCode.Emit.StepSimulationWindowed
@@ -86,14 +89,17 @@ module L (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (free : EntryId →
             → Once.LinCore.VCode.Check.Soundness.Valid.validF (fs-numerics Mach) ldConst k ro H g ≡ true
               × Once.LinCore.VCode.Check.Soundness.callsF (fs-numerics Mach) VP g ≡ true
               × Once.LinCore.VCode.Emit.Vop.PushCover.CovF (fs-numerics Mach) {Mach} ldConst k ro H free g
-    checked i = FunIs.valid i , FunIs.calls i , (coveredP i , pushBare i , pushOwn i)
+    checked i = FunIs.valid i , FunIs.calls i , (coveredP i , (λ e → inj₁ (pushBare i e)) , pushOwn i)
+
+    no-reg : ∀ {g} → FunIs cvP g → Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed (fs-numerics Mach) ldConst k ro H g ≡ false
+    no-reg {g} i = Once.LinCore.VCode.Emit.NoPush.Covered.regFramed-cvP (fs-numerics Mach) {Mach} ldConst k ro H free g (FunIs.covered i)
 
     pv = Data.List.Relation.Unary.All.map checked funs-are
 
     -- main's parameters, every field its own
     PM : Once.LinCore.VCode.Emit.SuspendedCallers.Calls.FunP (fs-numerics Mach) {Mach} ldConst fr VP k ro H image
     PM = Once.LinCore.VCode.Emit.StepImageFacts.Steps.ImageFacts.funP (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr VP k ro H free image I
-           kg lc mainF refl apart (λ _ → refl) pv held mainF (FunIs.valid main-is) (inj₁ refl) (FunIs.calls main-is) (coveredP main-is , pushBare main-is , pushOwn main-is)
+           kg lc mainF refl apart (λ _ → refl) pv held mainF (FunIs.valid main-is) (inj₁ refl) (FunIs.calls main-is) (coveredP main-is , (λ e → inj₁ (pushBare main-is e)) , pushOwn main-is)
 
     ini : Once.LinCore.VCode.Emit.Assemble.Assemble.Rel (fs-numerics Mach) {Mach} ldConst fr VP k ro H image v₀ St.fs₁
     ini = Once.LinCore.VCode.Emit.Start.Init.ini (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr VP k ro H free image entry-frame entry-regs mainF
@@ -112,7 +118,10 @@ module L (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (free : EntryId →
   E : SW.EmitSimG {Mach} ldConst fr VP v₀ image fs₀
   E = SW.emitSimG {Mach} ldConst fr
         (Once.LinCore.VCode.Emit.StepResidue.Steps.ImageFacts.stepSimG (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr VP k ro H free image I
-           kg lc mainF refl apart (λ _ → refl) pv held St.se St.sl (St.fst free refl refl) ini)
+           kg lc mainF refl apart (λ _ → refl) pv held St.se St.sl (St.fst free refl refl) ini
+           (Once.LinCore.VCode.Emit.RunningFunction.runs-at (refl , inj₁ Once.LinCore.VCode.Emit.Placed.here) refl [])
+           ((inj₁ refl , FunIs.valid main-is , FunIs.calls main-is , (coveredP main-is , (λ e → inj₁ (pushBare main-is e)) , pushOwn main-is)) , no-reg main-is)
+           (Data.List.Relation.Unary.All.map no-reg funs-are))
 
   -- ★★ `Lowered`, from a VCode run of this program, from this start, that follows the source
   module _ {Γ} {ds : Defs Γ} {f : LTm Γ One One} {W : World} {σ₀ : World.WSt W}

@@ -383,7 +383,7 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   open Assemble ldConst fr VP k ro H image
   open VStack ldConst using (Keep0)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets)
-  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; susp; enterM)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; susp; enterM; findFn)
   open Calls ldConst fr VP k ro H image using (FunP; module FunP; Frames; keepsA; RetOK; Across; OwnP)
   open Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP using (At; past-tail)
   module CC (P : FunP) = JointCall ldConst fr VP k ro H image P
@@ -398,7 +398,7 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   landed : ∀ P {q ws rs′} (Ce : CC.Callee P q ws rs′) {frm bl e c rs m st σ fs} → σ ≡ CC.called P Ce frm bl e c rs m st
          → CJ.Run (CC.Callee.P {P} Ce) (CC.called P Ce frm bl e c rs m st) fs → FlatState.fpc fs ≡ CC.landsAt P Ce → Landed VP image σ fs
   landed P Ce refl rn p = record
-    { F = CC.Callee.F {P} Ce ; found = CC.Callee.found {P} Ce ; entry = CC.Callee.entry {P} Ce ; blks = refl ; code = refl ; runs = CJ.Run.runs {CC.Callee.P {P} Ce} rn ; pc = trans p (cong (Data.Nat.suc (CC.Callee.j {P} Ce) Data.Nat.+_) (CC.Callee.preE {P} Ce)) }
+    { F = CC.Callee.F {P} Ce ; found = CC.Callee.found {P} Ce ; entry = CC.Callee.entry {P} Ce ; blks = refl ; code = refl ; frm = refl ; runs = CJ.Run.runs {CC.Callee.P {P} Ce} rn ; pc = trans p (cong (Data.Nat.suc (CC.Callee.j {P} Ce) Data.Nat.+_) (CC.Callee.preE {P} Ce)) }
 
   -- (D587) the callee's place: its entry, under its blocks
   entered : ∀ P {q ws rs′} (Ce : CC.Callee P q ws rs′) {frm bl e c rs m st}
@@ -456,14 +456,14 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
       aux (yes _) (no _)   = refl
 
   -- ★ (plan 0.159 arm 2) a push function's own top call: its joint (`JointCall.joint-calltop`). Both functions bare
-  -- (`FunP.pushFR`: a top call is a push instruction), the callee the function itself (`FunP.callTT`); the callee's
+  -- (a top call is a push instruction: `Segment.Bare`), the callee the function itself (`FunP.callTT`); the callee's
   -- pushed words the caller's (`PKept`), its frame of none clearing no cell
   step-vcallt : ∀ {fn as rs c frm bl e m st fs} (L : Live (vstate frm bl (vcallt fn as rs ⨾ c) e m st) fs)
-              → FunP.setr (Live.P L) ≡ false → length as ≤ FunP.B (Live.P L)
+              → FunP.FR (Live.P L) ≡ 0 → (∀ {F} → findFn VP (e-fn fn) ≡ just F → fr F ≡ 0) → length as ≤ FunP.B (Live.P L)
               → (∀ {ws} → gets e as ≡ just ws → CC.Callee (Live.P L) (e-fn fn) ws rs)
               → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
                 → Rel (stepS VP (vstate frm bl (vcallt fn as rs ⨾ c) e m st)) fs′ × Crossed ch × Landed VP image (stepS VP (vstate frm bl (vcallt fn as rs ⨾ c) e m st)) fs′
-  step-vcallt {fn} {as} {rs} {c} {frm} {bl} {e} {m} {st} {fs} L sn la ce =
+  step-vcallt {fn} {as} {rs} {c} {frm} {bl} {e} {m} {st} {fs} L fr0 cf0 la ce =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
     , inj₁ (subst (λ σ₀ → Live σ₀ (proj₁ (proj₂ J))) (sym (proj₁ R))
              record { P = Callee.P Ce ; run = proj₁ (proj₂ R) ; frames = proj₁ (proj₂ (proj₂ R)) ; frm = Callee.frF Ce
@@ -478,23 +478,8 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
       G = gets-total e as (λ n mn → def-use P (vcallt fn as rs) Rn n mn)
       Ce = ce (proj₂ G)
       open CC P using (module Callee)
-      -- a top call is a push instruction: its function bare
-      f≢t′ : false ≡ true → ⊥
-      f≢t′ ()
-      nv : ∀ b → Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) (FunP.fn P) ≡ b → b ≡ false
-      nv true  q = ⊥-elim (f≢t′ (Once.LinCore.VCode.Check.Soundness.allI-at fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) (FunP.fn P) (proj₂ (Live.place L)) q))
-      nv false q = refl
-      fr0 : FunP.FR P ≡ 0
-      fr0 = FunP.pushFR P (nv _ refl) sn
-      -- the callee: the function itself
-      tt′ = FunP.callTT P (proj₂ (Live.place L))
-      just-injF : ∀ {a b : VFun ℕ} → just a ≡ just b → a ≡ b
-      just-injF refl = refl
-      fnC : FunP.fn (Callee.P Ce) ≡ FunP.fn P
-      fnC = trans (Callee.fnF Ce) (just-injF (trans (sym (Callee.found Ce)) (proj₁ tt′)))
       fr0′ : FunP.FR (Callee.P Ce) ≡ 0
-      fr0′ = FunP.pushFR (Callee.P Ce) (trans (cong (Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst)) fnC) (nv _ refl))
-               (trans (FunP.setE (Callee.P Ce)) (trans (cong (Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H) fnC) (trans (sym (FunP.setE P)) sn)))
+      fr0′ = trans (sym (Callee.frF Ce)) (cf0 (Callee.found Ce))
       J = CC.joint-calltop P fn as rs c frm bl e m st fs Rn (Live.frames L) (proj₂ G) (Live.frm L) fr0 la
             (callPl {rs = rs} L {Data.Nat.Properties.m≤n⊔m (length as) (length rs)} (after P (just (vcallt fn as rs)) (λ _ _ _ → refl) c))
             (FunP.crossT P (proj₂ (Live.place L))) (Live.rok L) Ce fr0′

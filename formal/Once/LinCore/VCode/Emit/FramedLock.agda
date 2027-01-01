@@ -12,7 +12,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _≤_)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _≤_; _<_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
@@ -22,9 +22,9 @@ open import Once.LinCore.Core.FlatTypes using (Lit)
 module Once.LinCore.VCode.Emit.FramedLock (fmt : TargetNum) {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr)
                                           (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (C R : AbstractTrace) where
 
-open import Data.Nat.Properties using (n≤0⇒n≡0)
+open import Data.Nat.Properties using (n≤0⇒n≡0; <-irrefl)
 open import Data.Bool.Base using (true; false; if_then_else_; _∧_)
-open import Data.List.Base using (_∷_; [])
+open import Data.List.Base using (_∷_; []; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe.Base using (just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
@@ -39,7 +39,7 @@ open import Once.LinCore.VCode.Emit.Straight {FS} using (Straight; module Straig
 open import Once.LinCore.VCode.Emit.Frames {FS} using (step-fret)
 open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (Keeps; module Keeps)
 open import Once.LinCore.VCode.Emit.Steady {FS} using (shift-of; shifts; shift-≤; push-of; pushes; crosses; Tame; unpushed-tame; push-shift; enters; enter-of)
-open import Once.LinCore.VCode.Emit.Lockstep {FS} C R using (Next; n-on; n-lab; n-in; n-back; Alike; module Alike; step-alike; ret-back; jump-fret; branch-fret)
+open import Once.LinCore.VCode.Emit.Lockstep {FS} C R using (Next; n-on; n-lab; n-in; n-back; Alike; module Alike; step-alike; ret-back)
 open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (onto; based)
 open import Once.LinCore.VCode.Emit.FramedPush fmt {FS} using (own; own-in)
 open import Once.LinCore.Machine.JumpOf using (jump-of)
@@ -49,7 +49,7 @@ open import Once.LinCore.VCode.Compile.Emit fmt using (module EmitAt)
 open EmitAt ldConst k ro H using (rF)
 open FlatStepsAPI {FS} using (FlatSteps; []; _∷_)
 open FlatEventTrace {FS} using (ctrl-of; chain-ctrls; chain-ctrls-subst-start)
-open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; flat-exec-instr; straight-at; straight-go; gate-ok; fetch; find-label; find-entry; ≡ᵇ-self; polar; reg-test)
+open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; flat-exec-instr; straight-at; straight-go; gate-ok; fetch; find-label; find-entry; ≡ᵇ-self)
 open FlatState using (floc; falloc; fpc; fret)
 open LocState using (halted; regs)
 open AllocState using (frame-slots)
@@ -150,36 +150,40 @@ module _ {I : Set} (FRs : I → ℕ) (Pl : ℕ → Set) (En Hd Bd : I → ℕ �
               ex : straight-at true setR fs ≡ record fs { floc = record (floc fs) { regs = writeReg (regs (floc fs)) rF (SV-Ptr (AtStack (AllocState.current-frame (falloc fs)) 0)) } ; fpc = suc (fpc fs) }
               ex = cong (λ g → record fs { floc = AbstractExec.reg-guard {FS} g (floc fs) (AbstractExec.load-src {FS} (s-addr-slot 0) rF (floc fs) (falloc fs)) ; fpc = suc (fpc fs) }) (Map.reg M)
 
+      -- … in it still, the return addresses as they were; or returned
+      InOut : I → FlatState → FlatState → Set
+      InOut f fs fs′ = (FC.At f fs′ fs′ × (fret fs′ ≡ fret fs)) ⊎ (Go (fpc fs′) × All Go (fret fs′))
+
       -- in a body
       in-body : ∀ f fs {i} → FC.At f fs fs → fetch C (fpc fs) ≡ just i → halted (floc (flat-exec-instr i C fs)) ≡ false → All Go (fret fs)
-              → push-of i ≡ 0 → Pace fs i × Locked (flat-exec-instr i C fs)
+              → push-of i ≡ 0 → Pace fs i × InOut f fs (flat-exec-instr i C fs)
       in-body f fs S e h rs z = by (Map.body M f (own (falloc fs)) (fpc fs) (FC.At.here {f} {fs} S) e) h z
         where
           open FC f fs
           -- a step that moves no frame
           still : ∀ {i} → Fit (fpc fs) i → shift-of i ≡ 0 → halted (floc (flat-exec-instr i C fs)) ≡ false
-                → fret (flat-exec-instr i C fs) ≡ fret fs → Pace fs i × Locked (flat-exec-instr i C fs)
-          still {i} F s h′ r =
+                → Pace fs i × InOut f fs (flat-exec-instr i C fs)
+          still {i} F s h′ =
             pace (Link.it L) (Link.got L) (trans (Link.run L) (cong (λ A → onto A (flat-exec-instr i C fs)) (sym (Same.frames (Link.kept L)))))
                  (Link.ctrl L) (trans (Link.still L) (sym s))
                  (trans (proj₁ (push-shift (Link.it L) (Link.still L))) (sym (proj₁ (push-shift i s))))
                  (trans (proj₂ (push-shift (Link.it L) (Link.still L))) (sym (proj₂ (push-shift i s))))
-            , at-bd f (subst (λ A → Once.LinCore.VCode.Emit.FramedChain.At fmt {FS} ldConst k ro H (FRs f) A C R (Bd f) (flat-exec-instr i C fs)) (sym (Same.frames (Link.kept L))) (Link.next L))
-                      (subst (All Go) (sym r) rs)
+            , inj₁ (subst (λ A → Once.LinCore.VCode.Emit.FramedChain.At fmt {FS} ldConst k ro H (FRs f) A C R (Bd f) (flat-exec-instr i C fs)) (sym (Same.frames (Link.kept L))) (Link.next L)
+                    , Same.backs (Link.kept L))
             where
               L = carry1 F s S h′
-          by : ∀ {i} → Fit (fpc fs) i → halted (floc (flat-exec-instr i C fs)) ≡ false → push-of i ≡ 0 → Pace fs i × Locked (flat-exec-instr i C fs)
+          by : ∀ {i} → Fit (fpc fs) i → halted (floc (flat-exec-instr i C fs)) ≡ false → push-of i ≡ 0 → Pace fs i × InOut f fs (flat-exec-instr i C fs)
           by F@(f-one {i} o _ _ _) h′ z′ =
-            still F (n≤0⇒n≡0 (subst (shift-of i ≤_) (Straight.s-ctrl so) (shift-≤ i))) h′ (trans (cong fret (Straight.s-exec so C fs)) (step-fret i fs))
+            still F (n≤0⇒n≡0 (subst (shift-of i ≤_) (Straight.s-ctrl so) (shift-≤ i))) h′
             where so = Once.LinCore.VCode.Emit.FramedCode.one-straight fmt {FS} ldConst k ro H (FRs f) o
-          by F@(f-label _ _)            h′ z′ = still F refl h′ refl
-          by F@(f-jmp {l} _ _ _)        h′ z′ = still F refl h′ (jump-fret (find-label C l) fs)
-          by F@(f-br {c} {y} {l} _ _ _ _) h′ z′ = still F refl h′ (branch-fret (polar y (reg-test (falloc fs) (floc fs) c)) l C fs)
+          by F@(f-label _ _)            h′ z′ = still F refl h′
+          by F@(f-jmp {l} _ _ _)        h′ z′ = still F refl h′
+          by F@(f-br {c} {y} {l} _ _ _ _) h′ z′ = still F refl h′
           by (f-move (Once.LinCore.VCode.Emit.FramedCode.m-ret b) g _) h′ z′ = as-is g , back (ret-back b fs h′) rs
             where
               back : ∀ {rl} → rl ≡ fpc (flat-exec-instr (instr-ctrl (c-ret b)) C fs) ∷ fret (flat-exec-instr (instr-ctrl (c-ret b)) C fs) → All Go rl
-                   → Locked (flat-exec-instr (instr-ctrl (c-ret b)) C fs)
-              back refl (g′ ∷ gs) = at-go g′ gs
+                   → InOut f fs (flat-exec-instr (instr-ctrl (c-ret b)) C fs)
+              back refl (g′ ∷ gs) = inj₂ (g′ , gs)
           by (f-move (Once.LinCore.VCode.Emit.FramedCode.m-push _) _ _)  h′ ()
           by (f-move (Once.LinCore.VCode.Emit.FramedCode.m-keep _) _ _)  h′ ()
           by (f-move (Once.LinCore.VCode.Emit.FramedCode.m-at _ _) _ _)  h′ ()
@@ -223,8 +227,11 @@ module _ {I : Set} (FRs : I → ℕ) (Pl : ℕ → Set) (En Hd Bd : I → ℕ �
           by (g , inj₂ (refl , q)) h rest c =
             as-is g , at-bd f (set-at f fs q sl h) (subst (All Go) (sym (step-fret setR fs)) rs) , c
       step {fs} {i} (at-bd f S rs) r e h rest c =
-        let (P , S′) = in-body f fs S e h rs (head-0 c) in P , S′ , later S′ (tail-0 {push-of i} c)
+        let (P , S′) = in-body f fs S e h rs (head-0 c) in P , on S′ , later (on S′) (tail-0 {push-of i} c)
         where
+          on : InOut f fs (flat-exec-instr i C fs) → Locked (flat-exec-instr i C fs)
+          on (inj₁ (S′ , q))  = at-bd f S′ (subst (All Go) (sym q) rs)
+          on (inj₂ (g , gs)) = at-go g gs
           later : ∀ S′ → pushes rest ≡ 0 → Calm S′ rest
           later (at-go _ _)     z = unpushed-tame rest z
           later (at-hd _ _ _ _) z = z
@@ -275,3 +282,15 @@ module _ {I : Set} (FRs : I → ℕ) (Pl : ℕ → Set) (En Hd Bd : I → ℕ �
           where
             no : (Σ _ λ e′ → i ≡ instr-ctrl (c-entry e′ (FRs f))) → enter-of i ≡ 0 → ⊥
             no (_ , refl) ()
+
+    -- ★★ A RETURN OUT OF A BODY: no entry, no push, a return address fewer at its end — outside the bodies
+    leaves : ∀ {n f fs fs′} (ch : FlatSteps C n fs fs′) → halted (floc fs′) ≡ false → FC.At f fs fs → All Go (fret fs)
+           → pushes ch ≡ 0 → enters ch ≡ 0 → length (fret fs′) < length (fret fs) → Go (fpc fs′) × All Go (fret fs′)
+    leaves []                                                h S rs z y l = ⊥-elim (<-irrefl refl l)
+    leaves {f = f} {fs} {fs′} (_∷_ {i = i} (r , e) rest) h S rs z y l =
+      by (proj₂ (in-body f fs S e (starts rest h) rs (head-0 z)))
+      where
+        by : InOut f fs (flat-exec-instr i C fs) → Go (fpc fs′) × All Go (fret fs′)
+        by (inj₁ (S′ , q)) =
+          leaves rest h S′ (subst (All Go) (sym q) rs) (tail-0 {push-of i} z) (tail-0 {enter-of i} y) (subst (λ x → length (fret fs′) < length x) (sym q) l)
+        by (inj₂ g)        = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (same rest (tail-0 {enter-of i} y) (λ _ → g)))))) h

@@ -119,13 +119,13 @@ module FramedProgram (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC l
     emit-of f true  = cong (instr-ctrl (c-entry (VFun.name f) (frOf f)) ∷_) (shift (saveF f) (inF f) (setF true) (bodyR true (bodyF f)))
     emit-of f false = refl
 
-    funs-code : ∀ VP → code (map (λ f → pieceOf f (regFramed f)) VP) ≡ funsC VP
-    funs-code []       = refl
-    funs-code (f ∷ fs) = cong₂ _++_ (plain-of f (regFramed f)) (funs-code fs)
-
     funs-emit : ∀ VP → emit (map (λ f → pieceOf f (regFramed f)) VP) ≡ funsR VP
     funs-emit []       = refl
     funs-emit (f ∷ fs) = cong₂ _++_ (emit-of f (regFramed f)) (funs-emit fs)
+
+  funs-code : ∀ VP → code (map (λ f → pieceOf f (regFramed f)) VP) ≡ funsC VP
+  funs-code []       = refl
+  funs-code (f ∷ fs) = cong₂ _++_ (plain-of f (regFramed f)) (funs-code fs)
 
   -- ★ the two programs
   code≡ : ∀ mainF VP → code (pieces mainF VP) ≡ progC mainF VP

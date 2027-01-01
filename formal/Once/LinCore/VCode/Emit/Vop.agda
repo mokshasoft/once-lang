@@ -26,6 +26,7 @@ open import Data.Empty using (⊥)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
 import Data.Nat
+open import Data.Sum.Base using (_⊎_)
 import Data.Nat.Properties
 import Data.Maybe
 import Data.Bool
@@ -49,6 +50,7 @@ open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VF
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 import Once.LinCore.VCode.Emit.View
 import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Compile.FramedForms
 import Once.LinCore.VCode.Check.Soundness
 import Once.Spec.Name
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; runS-++)
@@ -532,8 +534,14 @@ module PushCover (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : Data.Nat.�
                  (free : EntryId → Bool) where
   open VopShape ldConst using (vopI; vopP; pushOK)
 
+  -- (plan 0.159 step 4a (3e)) …or a function with a frame register, its code the framed proof's, a register to spare
+  FramedF : VFun Data.Nat.ℕ → Set
+  FramedF f = Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H f ≡ true
+            × Once.LinCore.VCode.Compile.FramedForms.framedB fmt {FS} ldConst f ≡ true
+            × 1 Data.Nat.< k
+
   -- (the top call) …and its top calls its own (`cvPush`'s `allIF pushOK`)
   CovF : VFun Data.Nat.ℕ → Set
   CovF f = Once.LinCore.VCode.Check.Soundness.allIF fmt vopP f ≡ true
-         × (Once.LinCore.VCode.Check.Soundness.allIF fmt vopI f ≡ false → Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.bare fmt ldConst k ro H free f ≡ true)
+         × (Once.LinCore.VCode.Check.Soundness.allIF fmt vopI f ≡ false → Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.bare fmt ldConst k ro H free f ≡ true ⊎ FramedF f)
          × (Once.LinCore.VCode.Check.Soundness.allIF fmt vopI f ≡ false → Once.LinCore.VCode.Check.Soundness.allIF fmt (pushOK (VFun.name f)) f ≡ true)
