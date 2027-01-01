@@ -22,6 +22,7 @@ import Once.LinCore.VCode.Check.Soundness
 import Once.LinCore.VCode.Emit.ImageFacts
 import Once.LinCore.VCode.Emit.ImageBounds
 import Once.LinCore.VCode.Emit.NoPush
+import Once.LinCore.VCode.Check.FrameRegister
 import Once.LinCore.VCode.Emit.RegsKept
 import Once.LinCore.VCode.Emit.Absorbed
 import Once.LinCore.VCode.Check.QuietOps
@@ -295,6 +296,12 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
           where just-injF : ∀ {a b : VFun ℕ} → just a ≡ just b → a ≡ b
                 just-injF refl = refl
 
+    -- (plan 0.159 step 4a (3d)) a function with a frame register has others: of a covered one, which has none (its push mode is
+    -- bare, `NoPush`)
+    two-regs : ∀ f → Once.LinCore.VCode.Emit.Vop.PushCover.CovF fmt {FS} ldConst k ro H free f
+             → Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H f ≡ true → 1 Data.Nat.< k
+    two-regs f vf q = Data.Empty.⊥-elim (t≢f (trans (sym q) (Once.LinCore.VCode.Emit.NoPush.Covered.regFramed-cov fmt {FS} ldConst k ro H free f (proj₁ (proj₂ vf)))))
+
     funP : ∀ f → validF f ≡ true → Home f → Once.LinCore.VCode.Check.Soundness.callsF fmt VP f ≡ true
          → Once.LinCore.VCode.Emit.Vop.PushCover.CovF fmt {FS} ldConst k ro H free f → FunP
     funP f ok h cf vf = record
@@ -309,6 +316,8 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       ; blk = blockAtOf f ok h ; tgts = OfValid.targetsOK f ok
       ; labU = cntOf f
       ; h = boundE (VFun.name f)
+      ; setr = Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H f ; setk = two-regs f vf
+      ; offr = λ q → Once.LinCore.VCode.Check.FrameRegister.Col.off fmt ldConst k ro H f q (two-regs f vf q)
       ; crossC = OfValid.S.across f ok ; crossCc = OfValid.S.across f ok
       ; crossS = λ {s} {as} {rs} {c} p nq ab n q →
           sclob-at (colOf f n) (subst (λ w → w Data.Nat.⊓ k ≤ colOf f n) (called-writes f (prevP {F = f} p) s as rs c nq ab) (OfValid.S.across f ok p n q))
@@ -350,9 +359,10 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
           EA  = Once.LinCore.VCode.Emit.ImageFacts.Entries.entry-in fmt {FS} ldConst (lcEx lc) k ro H free fr image mainF VP q {F} img e
           j   = proj₁ EA
           nm  = found-name VP q {F} e
-          IF  = if Once.LinCore.VCode.Compile.Emit.Emit.argsInRegs fmt ldConst k ro (length (VFun.params F))
+          IF  = (if Once.LinCore.VCode.Compile.Emit.Emit.argsInRegs fmt ldConst k ro (length (VFun.params F))
                 then InFun.regsToNames (VFun.name F) (bufOf F) (frOf F) (colOf F) [] (Once.LinCore.VCode.Compile.Alloc.argBase fmt) (VFun.params F)
-                else InFun.paramsIn (VFun.name F) (bufOf F) (frOf F) (colOf F) [] 0 (VFun.params F)
+                else InFun.paramsIn (VFun.name F) (bufOf F) (frOf F) (colOf F) [] 0 (VFun.params F))
+                ++ Once.LinCore.VCode.Compile.Emit.EmitAt.setF fmt ldConst k ro H (Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H F)
           ps  = InFun.paramsAt (VFun.name F) (bufOf F) (frOf F) (colOf F) (usesF F) (VFun.blocks F)
           E   = proj₁ (InFun.codeC (VFun.name F) (bufOf F) (frOf F) (colOf F) (usesF F) ps 0 (length (VFun.blocks F)) (VFun.entry F))
           Bk  = InFun.blocksC (VFun.name F) (bufOf F) (frOf F) (colOf F) (usesF F) ps 0

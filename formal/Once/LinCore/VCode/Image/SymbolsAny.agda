@@ -267,7 +267,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (funC; funsC; progC; frOf)
   open Forms ldConst ld k ro H free using (tailOf; progC-tail)
   private
-    module FO = Forms ldConst ld k ro H free using (bodyO; restO; saveF; module In)
+    module FO = Forms ldConst ld k ro H free using (bodyO; restO; saveF; enterF; module In)
 
   -- the image, as `ImageSyms.Inv.image` spells it at main's frame and the program past its start
   img : VFun ℕ → List (VFun ℕ) → AbstractTrace
@@ -412,9 +412,10 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
   -- a function's parameters' copy-in, its body
   paramsF : VFun ℕ → AbstractTrace
-  paramsF f = if Once.LinCore.VCode.Compile.Emit.Emit.argsInRegs fmt ldConst k ro (length (VFun.params f))
+  paramsF f = (if Once.LinCore.VCode.Compile.Emit.Emit.argsInRegs fmt ldConst k ro (length (VFun.params f))
               then InFun.regsToNames (VFun.name f) (bufOf f) (frOf f) (colOf f) [] (Once.LinCore.VCode.Compile.Alloc.argBase fmt) (VFun.params f)
-              else InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f)
+              else InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f))
+              ++ Once.LinCore.VCode.Compile.Emit.EmitAt.setF fmt ldConst k ro H (Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H f)
 
   bodyF : VFun ℕ → AbstractTrace
   bodyF f = InFun.bodyC (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) f
@@ -439,7 +440,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   jmpsF f = trans (Jmps-++ (saveF f) (paramsF f ++ bodyF f))
               (trans (cong (_++ Jmps (paramsF f ++ bodyF f)) (Jmps-nj (noJ (FO.saveF (inRegsN (retsF f)) (bufOf f)))))
                 (trans (Jmps-++ (paramsF f) (bodyF f))
-                   (cong (_++ Jmps (bodyF f)) (Jmps-nj (noJ (FO.In.entryF (VFun.name f) (bufOf f) (frOf f) (colOf f) [] (VFun.params f)))))))
+                   (cong (_++ Jmps (bodyF f)) (Jmps-nj (noJ (FO.enterF f))))))
 
   funCl : ∀ f → targetsF f ≡ true → All (λ L → L ∈ Labs (funC f)) (Jmps (funC f))
   funCl f tg =

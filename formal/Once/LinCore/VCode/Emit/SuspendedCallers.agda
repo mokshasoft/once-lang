@@ -126,6 +126,11 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       fnbuf    : bufOf fn ≤ B
       -- plan 0.159 C12.4: how many registers, from the first, it may write with those it calls
       h        : ℕ
+      -- plan 0.159 step 4a (3d): whether it has a frame register (`Emit.EmitAt.regFramed`), `Gp (k ∸ 1)`; the target has
+      -- another, and no name is coloured in it
+      setr     : Bool
+      setk     : setr ≡ true → 1 < k
+      offr     : setr ≡ true → ∀ n → col n ≢ k Data.Nat.∸ 1
     -- … what each instruction of its code is checked for (D812: at a frame of 0 — a bare function — it reaches no slot)
     Bl : AbstractInstr → Set
     Bl = Bounded.Fl H k h FR

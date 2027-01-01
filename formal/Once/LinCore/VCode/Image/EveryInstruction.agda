@@ -204,7 +204,7 @@ ite1 false p q = q
 module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool) where
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro
     using (module InFun; Loc; lr; ls; lo; moveL; movesL; pmSeq; pmOK; regSig; kind; Kind; k-reg; k-mem; k-none; bufOf; usesF; inRegsN; argsInRegs; retsF; saveIf)
-  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf; regFramed; setF)
   open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (funC; funsC; progC; frOf)
 
   -- (`progC mainF fs` is its start, then this)
@@ -529,16 +529,25 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) 
   bodyO : ∀ {P} f → AllF P f → All (BForm ro P (Own (VFun.name f))) (bodyOf f)
   bodyO f a = In.bodyF (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) f (λ t → t , refl) a
 
-  -- a function's code before its body: the entry's keep, the parameters in
+  -- the frame's register set; the parameters in, and it
+  setP : ∀ b → All Plain (setF b)
+  setP true  = p-lads _ _ ∷ []
+  setP false = []
+
+  enterF : ∀ f → All Plain ((if argsInRegs (length (VFun.params f)) then InFun.regsToNames (VFun.name f) (bufOf f) (frOf f) (colOf f) [] argBase (VFun.params f)
+                             else InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f)) ++ setF (regFramed f))
+  enterF f = ++⁺ (In.entryF (VFun.name f) (bufOf f) (frOf f) (colOf f) [] (VFun.params f)) (setP (regFramed f))
+
+  -- a function's code before its body: the entry's keep, the parameters in, the frame's register set
   headF : ∀ f → All Plain (saveIf (inRegsN (retsF f)) (bufOf f)
-                           ++ (if argsInRegs (length (VFun.params f)) then InFun.regsToNames (VFun.name f) (bufOf f) (frOf f) (colOf f) [] argBase (VFun.params f)
-                               else InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f)))
-  headF f = ++⁺ (saveF (inRegsN (retsF f)) (bufOf f)) (In.entryF (VFun.name f) (bufOf f) (frOf f) (colOf f) [] (VFun.params f))
+                           ++ ((if argsInRegs (length (VFun.params f)) then InFun.regsToNames (VFun.name f) (bufOf f) (frOf f) (colOf f) [] argBase (VFun.params f)
+                                else InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f)) ++ setF (regFramed f)))
+  headF f = ++⁺ (saveF (inRegsN (retsF f)) (bufOf f)) (enterF f)
 
   -- past its entry
   restO : ∀ {P} f → AllF P f → All (BForm ro P (Own (VFun.name f))) (Data.List.Base.drop 1 (funC f))
   restO f a = ++⁺ (Data.List.Relation.Unary.All.map (λ p → x-s (x-plain p)) (saveF (inRegsN (retsF f)) (bufOf f)))
-                (++⁺ (Data.List.Relation.Unary.All.map (λ p → x-s (x-plain p)) (In.entryF (VFun.name f) (bufOf f) (frOf f) (colOf f) [] (VFun.params f)))
+                (++⁺ (Data.List.Relation.Unary.All.map (λ p → x-s (x-plain p)) (enterF f))
                      (bodyO f a))
 
   anyL : ∀ {P L i} → BForm ro P L i → PForm ro P i

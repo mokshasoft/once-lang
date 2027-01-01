@@ -173,7 +173,7 @@ tgt-nx bs nx l as t e = lt-false l nx (subst (l <_) e (blockAt-< bs l (proj₁ (
 
 module G (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool) where
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; usesF; inRegsN; argsInRegs; retsF; saveIf)
-  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf; regFramed; setF)
   open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (funC; funsC; progC; frOf)
   private
     module EE = E ldConst ld k ro H free
@@ -236,7 +236,7 @@ module G (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
   -- ★ a function: its entry guarded by what precedes it, its end guarded
   funE : ∀ f → targetsF f ≡ true → EndsG (funC f)
-  funE f t = ends-∷ _ _ (ends-++ (saveIf (inRegsN (retsF f)) (bufOf f)) _ (ends-++ (if argsInRegs (length (VFun.params f)) then InFun.regsToNames (VFun.name f) (bufOf f) (frOf f) (colOf f) [] argBase (VFun.params f) else InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f)) _
+  funE f t = ends-∷ _ _ (ends-++ (saveIf (inRegsN (retsF f)) (bufOf f)) _ (ends-++ ((if argsInRegs (length (VFun.params f)) then InFun.regsToNames (VFun.name f) (bufOf f) (frOf f) (colOf f) [] argBase (VFun.params f) else InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f)) ++ setF (regFramed f)) _
                (In.bodyE (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) f t)))
 
   funG : ∀ prev f → IsGuard prev → GoodG prev (funC f)

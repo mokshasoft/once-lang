@@ -40,7 +40,7 @@ import Once.LinCore.VCode.Emit.Op
 module FO {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ)
           (free : EntryId → Bool) where
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC; sizeBs; sizeF; bufI; bufOf; wordS; wordC; wordB; retsF; inRegsN; argsInRegs)
-  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (bareAt; allocOf)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (bareAt; allocOf; allocB)
   open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (frOf; bare; alignOf)
   open Once.LinCore.VCode.Machine.FrameCoversCode.F fmt bw {FS} ldConst frOf using (FitF; needS; needBS; needOpS; needS-le; needBS-le)
   open Once.LinCore.VCode.Emit.Op.Kinds fmt {FS} ldConst k ro using (shape-eq)
@@ -186,7 +186,7 @@ module FO {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
   bare-words : ∀ f → bare f ≡ true → (wordC (VFun.entry f) ∧ wordB (VFun.blocks f)) ≡ true
   bare-words f q =
     ∧-l (wordC (VFun.entry f) ∧ wordB (VFun.blocks f))
-      (∧-r ((proj₂ (allocOf f) ⊔ (1 ∸ k)) ≤ᵇ k)
+      (∧-r ((proj₂ (allocB f) ⊔ (1 ∸ k)) ≤ᵇ k)
         (∧-r (argsInRegs (length (VFun.params f)))
           (∧-r (inRegsN (retsF f)) (∧-r (free (VFun.name f)) q))))
 
