@@ -38,6 +38,7 @@ module Once.LinCore.VCode.Emit.FramedChain (fmt : TargetNum) {FS : FrameSemantic
 
 open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (ontoA; onto; Based; module Based; based)
 open import Once.LinCore.VCode.Emit.FramedGate fmt {FS} using (Above; test-up)
+open import Once.LinCore.VCode.Emit.FramedPush fmt {FS} using (own)
 open import Once.LinCore.VCode.Emit.FramedCode fmt {FS} ldConst k ro H FR
 open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Keeps)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (module Straight; pc-step)
@@ -93,6 +94,7 @@ private
       run  : flat-exec-instr it R (onto A fs) ≡ onto A (flat-exec-instr i P fs)
       ctrl : ctrl-of it ≡ ctrl-of i
       next : At (flat-exec-instr i P fs)
+      kept : own (falloc (flat-exec-instr i P fs)) ≡ own (falloc fs)
 
   straight : ∀ {fs i i′} (o : One i) → viaF i ≡ i′ ∷ [] → fetch R (fpc fs) ≡ just i′ → In (suc (fpc fs)) → At fs
            → halted (floc (flat-step-straight i fs)) ≡ false → Link fs i
@@ -101,7 +103,13 @@ private
         (trans (Straight.s-exec (Via.plain V) R (onto A fs)) (trans (Via.run V) (cong (onto A) (sym ex))))
         (trans (Straight.s-ctrl (Via.plain V)) (sym (Straight.s-ctrl (one-straight o))))
         (subst At (sym ex) (at-st (trans ks (At.slots S)) (based-step o (At.base S)) ab (subst In (sym (pc-step i fs h)) n)))
+        (trans (cong (λ x → own (falloc x)) ex) (own-eq {falloc (flat-step-straight i fs)} {falloc fs} (Keeps.k-cur (one-keeps o) fs) ks (step-saved i fs)))
     where
+      own-eq : ∀ {a b : AllocState {FS}} → current-frame a ≡ current-frame b → frame-slots a ≡ frame-slots b
+             → (AllocState.saved-frames a , AllocState.marks a) ≡ (AllocState.saved-frames b , AllocState.marks b) → own a ≡ own b
+      own-eq {a} {b} c s v =
+        trans (cong₂ (λ x y → Once.LinCore.VCode.Emit.FramedStep.frames x y (AllocState.saved-frames a) (AllocState.marks a)) c s)
+              (cong (λ w → Once.LinCore.VCode.Emit.FramedStep.frames (current-frame b) (frame-slots b) (proj₁ w) (proj₂ w)) v)
       V  = one {A} {fs} o (At.above S) h (At.slots S) (At.base S)
       ex = Straight.s-exec (one-straight o) P fs
       ks = Keeps.k-slots (one-keeps o) fs
@@ -115,13 +123,14 @@ private
   -- a jump, its label found
   jump : ∀ {fs l} → find-label R l ≡ find-label P l → (∀ p → find-label P l ≡ just p → In p) → At fs
        → halted (floc (do-jump (find-label P l) fs)) ≡ false
-       → (do-jump (find-label R l) (onto A fs) ≡ onto A (do-jump (find-label P l) fs)) × At (do-jump (find-label P l) fs)
+       → (do-jump (find-label R l) (onto A fs) ≡ onto A (do-jump (find-label P l) fs)) × At (do-jump (find-label P l) fs) × own (falloc (do-jump (find-label P l) fs)) ≡ own (falloc fs)
   jump {fs} {l} e t S h = by (find-label P l) refl h
     where
       by : ∀ m → find-label P l ≡ m → halted (floc (do-jump m fs)) ≡ false
-         → (do-jump (find-label R l) (onto A fs) ≡ onto A (do-jump (find-label P l) fs)) × At (do-jump (find-label P l) fs)
+         → (do-jump (find-label R l) (onto A fs) ≡ onto A (do-jump (find-label P l) fs)) × At (do-jump (find-label P l) fs) × own (falloc (do-jump (find-label P l) fs)) ≡ own (falloc fs)
       by (just p) q _ = trans (cong (λ m → do-jump m (onto A fs)) (trans e q)) (cong (λ m → onto A (do-jump m fs)) (sym q))
                       , subst (λ m → At (do-jump m fs)) (sym q) (to p (t p q) S)
+                      , cong (λ m → own (falloc (do-jump m fs))) q
       by nothing  q h′ = ⊥-elim (t≢f h′)
 
   polar-up : ∀ z m m′ → (∀ {b} → m ≡ just b → m′ ≡ just b) → ∀ {b} → polar z m ≡ just b → polar z m′ ≡ just b
@@ -132,25 +141,25 @@ private
   branch : ∀ {fs c z l} → find-label R l ≡ find-label P l → (∀ p → find-label P l ≡ just p → In p) → In (suc (fpc fs)) → At fs
          → ∀ t → polar z (reg-test (falloc fs) (floc fs) c) ≡ t → halted (floc (do-branch-test t l P fs)) ≡ false
          → (do-branch-test (polar z (reg-test (ontoA A (falloc fs)) (floc fs) c)) l R (onto A fs) ≡ onto A (do-branch-test t l P fs))
-           × At (do-branch-test t l P fs)
+           × At (do-branch-test t l P fs) × own (falloc (do-branch-test t l P fs)) ≡ own (falloc fs)
   branch {fs} {c} {z} {l} e t n S m q h = by m q h
     where
       up : ∀ {b} → polar z (reg-test (falloc fs) (floc fs) c) ≡ just b → polar z (reg-test (ontoA A (falloc fs)) (floc fs) c) ≡ just b
       up = polar-up z (reg-test (falloc fs) (floc fs) c) _ (test-up {A} {falloc fs} (At.above S) (floc fs) c)
       by : ∀ t′ → polar z (reg-test (falloc fs) (floc fs) c) ≡ t′ → halted (floc (do-branch-test t′ l P fs)) ≡ false
          → (do-branch-test (polar z (reg-test (ontoA A (falloc fs)) (floc fs) c)) l R (onto A fs) ≡ onto A (do-branch-test t′ l P fs))
-           × At (do-branch-test t′ l P fs)
+           × At (do-branch-test t′ l P fs) × own (falloc (do-branch-test t′ l P fs)) ≡ own (falloc fs)
       by (just true)  q′ h′ = let J = jump {fs} {l} e t S h′ in
         trans (cong (λ x → do-branch-test x l R (onto A fs)) (up q′)) (proj₁ J) , proj₂ J
-      by (just false) q′ h′ = cong (λ x → do-branch-test x l R (onto A fs)) (up q′) , to (suc (fpc fs)) n S
+      by (just false) q′ h′ = cong (λ x → do-branch-test x l R (onto A fs)) (up q′) , to (suc (fpc fs)) n S , refl
       by nothing      q′ h′ = ⊥-elim (t≢f h′)
 
   carry1 : ∀ {fs i} → Fit (fpc fs) i → shift-of i ≡ 0 → At fs → halted (floc (flat-exec-instr i P fs)) ≡ false → Link fs i
   carry1 {fs} (f-one {i} o v f n)    z S h = straight o v f n S (subst (λ x → halted (floc x) ≡ false) (Straight.s-exec (one-straight o) P fs) h)
-  carry1 {fs} (f-label f n)          z S h = lnk _ f refl refl (to (suc (fpc fs)) n S)
-  carry1 {fs} (f-jmp {l} f e t)      z S h = let J = jump {fs} {l} e t S h in lnk _ f (proj₁ J) refl (proj₂ J)
+  carry1 {fs} (f-label f n)          z S h = lnk _ f refl refl (to (suc (fpc fs)) n S) refl
+  carry1 {fs} (f-jmp {l} f e t)      z S h = let J = jump {fs} {l} e t S h in lnk _ f (proj₁ J) refl (proj₁ (proj₂ J)) (proj₂ (proj₂ J))
   carry1 {fs} (f-br {c} {y} {l} f e t n) z S h =
-    let J = branch {fs} {c} {y} {l} e t n S _ refl h in lnk _ f (proj₁ J) refl (proj₂ J)
+    let J = branch {fs} {c} {y} {l} e t n S _ refl h in lnk _ f (proj₁ J) refl (proj₁ (proj₂ J)) (proj₂ (proj₂ J))
   carry1 (f-move o)                  z S h = ⊥-elim (one≢0 (trans (sym o) z))
     where one≢0 : 1 ≡ 0 → ⊥
           one≢0 ()
@@ -162,12 +171,12 @@ private
 
 -- ★★ THE CHAIN
 carry : Twin → ∀ {n fs fs′} (ch : FlatSteps P n fs fs′) → shifts ch ≡ 0 → halted (floc fs′) ≡ false → At fs
-      → Σ (FlatSteps R n (onto A fs) (onto A fs′)) λ ch′ → chain-ctrls ch′ ≡ chain-ctrls ch × At fs′
-carry tw []                                       z h S = [] , refl , S
+      → Σ (FlatSteps R n (onto A fs) (onto A fs′)) λ ch′ → chain-ctrls ch′ ≡ chain-ctrls ch × At fs′ × own (falloc fs′) ≡ own (falloc fs)
+carry tw []                                       z h S = [] , refl , S , refl
 carry tw (_∷_ {fs = fs} {k = n} {fs' = fs′} {i = i} (r , f) rest) z h S =
   let L = carry1 (tw (fpc fs) (At.here S) f) (m+n≡0⇒m≡0 (shift-of i) z) S (starts rest h)
-      (ch , c , S′) = carry tw rest (m+n≡0⇒n≡0 (shift-of i) z) h (Link.next L)
+      (ch , c , S′ , o) = carry tw rest (m+n≡0⇒n≡0 (shift-of i) z) h (Link.next L)
       ch₁ = subst (λ s → FlatSteps R n s (onto A fs′)) (sym (Link.run L)) ch
   in (r , Link.got L) ∷ ch₁
    , cong₂ _+_ (Link.ctrl L) (trans (chain-ctrls-subst-start (sym (Link.run L)) ch) c)
-   , S′
+   , S′ , trans o (Link.kept L)
