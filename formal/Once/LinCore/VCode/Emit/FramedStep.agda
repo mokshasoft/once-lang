@@ -10,7 +10,7 @@
 -- the state `fs` whose current frame is the function's. A slot's load, store and address through `rF` at `onto A fs` are
 -- those at the slot itself at `fs`, put back onto `A` (`load-via`, `store-via`, `addr-via`), where `A` has the
 -- function's frame live (`Under`); every other straight instruction of such a function steps alike at both (`NoFrame`,
--- `load-heap`, `store-heap`). So what is proved of the code without the register (`Joint`) is read at the peeled state.
+-- `load-heap`, `store-heap`), so a stretch of them does (`runS-onto`). So what is proved of the code without the register (`Joint`) is read at the peeled state.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -24,16 +24,19 @@ module Once.LinCore.VCode.Emit.FramedStep (fmt : TargetNum) {FS : FrameSemantics
 
 open import Data.Nat.Base using (ℕ; suc; _<ᵇ_)
 open import Data.Nat.Properties using (+-identityʳ)
-open import Data.Bool.Base using (Bool; true; false; _∧_)
-open import Data.List.Base using (List; _∷_)
+open import Data.Bool.Base using (Bool; true; false; _∧_; if_then_else_)
+open import Data.List.Base using (List; []; _∷_)
 open import Data.Maybe.Base using (just)
-open import Data.Product.Base using (_×_; _,_)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (⊤)
+open import Data.Empty using (⊥)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Locations using (AtStack)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FrameSemantics FS using (Frame)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS; gate-ns)
+open import Once.LinCore.VCode.Emit.Straight {FS} using (runS)
 open ExecFinal {FS} using (live-frames; in-window; stack-gate; frame-gate; exec-load-at-resolved; exec-store-at-resolved; exec-load-with-value; live-size)
 open MemOps {FS} using (readLoc; writeLoc)
 open AbstractExec {FS} using (reg-guard; reg-rd; reg-in; mv-rd)
@@ -169,3 +172,24 @@ store-heap A fs r r′ j n =
                                    (exec-store-at-resolved (live-size (falloc fs)) j m (readReg (regs (floc fs)) r) (floc fs))
                         ; falloc = ontoA A (falloc fs) ; fpc = suc (fpc fs) })
        (trans (gate-ns n (ontoA A (falloc fs)) j) (sym (gate-ns n (falloc fs) j)))
+
+-- ★★ A STRETCH: code `t′` run with the pushed frames on is `t` run without them, the frames put back, where each of its
+-- instructions is (asked only where the run gets to it, the state there `t`'s own)
+Alike : Frames → AbstractTrace → AbstractTrace → FlatState → Set
+Alike A []      []        fs = ⊤
+Alike A (i ∷ t) (i′ ∷ t′) fs =
+  LocState.halted (floc fs) ≡ false
+  → (flat-step-straight i′ (onto A fs) ≡ onto A (flat-step-straight i fs)) × Alike A t t′ (flat-step-straight i fs)
+Alike A []      (_ ∷ _)   fs = ⊥
+Alike A (_ ∷ _) []        fs = ⊥
+
+runS-onto : ∀ A t t′ fs → Alike A t t′ fs → runS t′ (onto A fs) ≡ onto A (runS t fs)
+runS-onto A []      []        fs a = refl
+runS-onto A []      (_ ∷ _)   fs ()
+runS-onto A (_ ∷ _) []        fs ()
+runS-onto A (i ∷ t) (i′ ∷ t′) fs a = by (LocState.halted (floc fs)) refl
+  where
+    by : ∀ h → LocState.halted (floc fs) ≡ h
+       → (if h then onto A fs else runS t′ (flat-step-straight i′ (onto A fs))) ≡ onto A (if h then fs else runS t (flat-step-straight i fs))
+    by true  e = refl
+    by false e = trans (cong (runS t′) (proj₁ (a e))) (runS-onto A t t′ (flat-step-straight i fs) (proj₂ (a e)))
