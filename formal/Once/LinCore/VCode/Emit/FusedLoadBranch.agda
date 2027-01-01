@@ -132,7 +132,8 @@ module FusedLoadBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → 
     le1 = subst (_≤ 1) (sym (cong₂ _+_ z₀ (cong (λ z → vctrl {FS} ldConst fr z + 0) LB.s₁))) (le-h (LocState.halted (Mem.loc (LB.V LB.mw))))
     seg : ArmSeg σ fs
     seg = record { K = 1 ; M = proj₁ S ; fs′ = proj₁ (proj₂ S) ; ch = proj₁ (proj₂ (proj₂ S)) ; rel = proj₁ (proj₂ (proj₂ (proj₂ S)))
-                 ; ctl = Data.Nat.Properties.≤-trans le1 (proj₂ (proj₂ (proj₂ (proj₂ S))))
+                 ; ctl = Data.Nat.Properties.≤-trans le1 (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ S)))))
+                 ; mv = λ _ → proj₂ (proj₂ (proj₂ (proj₂ (proj₂ S))))
                  ; qt = λ j′ → q j′ LB.mw LB.s₁ }
       where
         q : ∀ j′ y → stepS VP σ ≡ LB.S₁ y → j′ < 1 → Quiet {FS} ldConst fr VP 1 σ j′

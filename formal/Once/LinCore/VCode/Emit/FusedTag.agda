@@ -31,12 +31,14 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine; litsOf)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
+open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
 open import Once.LinCore.Core.FlatTypes using (Base; Lit; int)
 
 module Once.LinCore.VCode.Emit.FusedTag (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
 import Once.LinCore.VCode.Emit.Placed
+open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (unmoved)
 import Once.LinCore.VCode.Check.Soundness
 import Once.LinCore.VCode.Emit.Segment
 import Once.LinCore.VCode.Compile.Emit
@@ -67,8 +69,9 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
                  (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) (I : Inst {FS} ro) where
   open FlatMachine {FS} using (FlatState; present)
   open FlatStepsAPI {FS} using (FlatSteps)
+  open FlatEventTrace {FS} using (chain-ctrls)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; set)
-  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; stepsS)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS)
   open Calls {FS} ldConst fr VP k ro H image using (FunP; module FunP; OwnP)
   open Assemble {FS} ldConst fr VP k ro H image using (Live; module Live; Rel; lift; past₂; after; LitC; module CE; module CFu; module CJ; kept0-run)
   open VStack {FS} ldConst using (Keep0)
@@ -85,8 +88,9 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
   -- a straight step, then two more: a segment, over abstract states (as `Segment.seg2`)
   segL2 : ∀ {σ₀ σ τ₁ τ₂ : VState} {fs} → stepS VP σ₀ ≡ σ → stepS VP σ ≡ τ₁ → stepS VP τ₁ ≡ τ₂ → obV σ ≡ obV τ₁ → obV τ₁ ≡ obV τ₂
         → vctrl {FS} ldConst fr σ₀ ≡ 0 → vctrl {FS} ldConst fr σ ≡ 0 → vctrl {FS} ldConst fr τ₁ ≡ 0
-        → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Rel τ₂ fs′) → ArmSeg σ₀ fs
-  segL2 {σ = σ} s₀ refl refl o₀ ob zl v0 v1 r = consSeg s₀ zl (seg2 {σ} refl refl ob v0 v1 r) (qt2 {σ} refl refl ob) (trans o₀ ob)
+        → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → chain-ctrls ch ≡ 0 × Rel τ₂ fs′)
+        → unmoved (VState.code σ) ≡ true → ArmSeg σ₀ fs
+  segL2 {σ = σ} s₀ refl refl o₀ ob zl v0 v1 r sy = consSeg s₀ zl (seg2 {σ} refl refl ob v0 v1 r) (qt2 {σ} refl refl ob) (trans o₀ ob) sy
 
   -- ★ the segment from the SigOp, its operands found by `mf`, at any running state `L` of the frame
   module TagS {frm bl c₀ e₀ m₀ st fs} (L : Live (vstate frm bl c₀ e₀ m₀ st) fs)
@@ -156,11 +160,11 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
     ob₀ = refl
 
     seg : ArmSeg TA.σ₀ fs
-    seg = seg2 {TA.σ₀} {TA.σ₁} {TA.σ₂} TA.s₁ TA.s₂ ob₁ z₀ (z₁ TI) (proj₁ TA.chR , _ , proj₁ (proj₂ TA.chR) , R)
+    seg = seg2 {TA.σ₀} {TA.σ₁} {TA.σ₂} TA.s₁ TA.s₂ ob₁ z₀ (z₁ TI) (proj₁ TA.chR , _ , proj₁ (proj₂ TA.chR) , proj₂ (proj₂ TA.chR) , R)
 
     -- … after a literal's step to it
     segL : ∀ {σ} → stepS VP σ ≡ TA.σ₀ → vctrl {FS} ldConst fr σ ≡ 0 → ArmSeg σ fs
-    segL {σ} s₀ zl = segL2 {σ} {TA.σ₀} {TA.σ₁} {TA.σ₂} s₀ TA.s₁ TA.s₂ ob₀ ob₁ zl z₀ (z₁ TI) (proj₁ TA.chR , _ , proj₁ (proj₂ TA.chR) , R)
+    segL {σ} s₀ zl = segL2 {σ} {TA.σ₀} {TA.σ₁} {TA.σ₂} s₀ TA.s₁ TA.s₂ ob₀ ob₁ zl z₀ (z₁ TI) (proj₁ TA.chR , _ , proj₁ (proj₂ TA.chR) , proj₂ (proj₂ TA.chR) , R) refl
 
   -- ★ the comparison's segment at its own state
   tagRSeg : ∀ {s as a t a′ z T c s′ cc ars frm bl e m st fs} (L : Live (vstate frm bl (vop s as (a ∷ []) ⨾ T ⨾ c) e m st) fs)

@@ -22,7 +22,7 @@ open import Data.Nat using (_<_; _∸_; s≤s; _≤?_; _≤′_; ≤′-refl; �
 open import Data.Nat.Properties using (≤-trans; ≤-refl; +-mono-≤; +-monoʳ-≤; +-identityʳ; +-assoc; ≰⇒>; <⇒≤; m+[n∸m]≡n; m∸n≤m; ≤⇒≤′; ≤′⇒≤)
 open import Relation.Nullary using (Dec; yes; no)
 open import Data.List.Base using ([])
-open import Data.Bool.Base using (false)
+open import Data.Bool.Base using (false; Bool; true)
 open import Data.Product.Base using (Σ; _×_; _,_)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst; sym; trans; cong)
@@ -38,15 +38,30 @@ import Data.Nat
 
 module Once.LinCore.VCode.Emit.StepSimulation (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VCode; _⨾_; ret; leave; vcall; vcallt; vcallc; vpush; vpushz; vkeep; vpop; module Machine)
 open import Once.LinCore.VCode.Layers fmt ans bw using (locOf; Obs; vctrl; vctrls; EmitSim)
+
+-- (plan 0.159 4a) the next instruction moves no frame: no call, no push, no pop, no return
+unmoved : VCode ℕ → Bool
+unmoved (vcall _ _ _ ⨾ _)    = false
+unmoved (vcallt _ _ _ ⨾ _)   = false
+unmoved (vcallc _ _ _ _ ⨾ _) = false
+unmoved (vpush _ ⨾ _)        = false
+unmoved (vpushz _ _ ⨾ _)     = false
+unmoved (vkeep _ ⨾ _)        = false
+unmoved (vpop _ ⨾ _)         = false
+unmoved (ret _)              = false
+unmoved leave                = false
+{-# CATCHALL #-}
+unmoved _                    = true
 
 module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) where
   open FlatMachine {FS} using (FlatState; module FlatState)
   open FlatState using (floc)
   open FlatStepsAPI {FS} using (FlatSteps; FlatSteps-++; [])
   open FlatEventTrace {FS} using (chain-ctrls; chain-ctrls-++; ctrls-≤ʳ)
-  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VProg; VState; stepS; stepsS)
+  open import Once.LinCore.VCode.Emit.Steady {FS} using (shifts)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VProg; VState; module VState; stepS; stepsS)
 
   -- a state after `j + 1` of a segment's `K + 1` steps shows what the last shows, or what the first did, no control
   -- step made (a load before the branch on its word, emitted as one instruction: the branch may fault)
@@ -65,13 +80,16 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       rel : R (stepsS P (suc K) σ) fs′
       ctl : vctrls ldConst fr P (suc K) σ ≤ chain-ctrls ch
       qt  : ∀ j → j < K → Quiet P K σ j
+      -- (plan 0.159 4a) no frame moved by code that moves none
+      mv  : unmoved (VState.code σ) ≡ true → shifts ch ≡ 0
 
   -- one VCode step: a segment
-  one : ∀ {P image R σ fs} → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → R (stepS P σ) fs′ × vctrl ldConst fr σ ≤ chain-ctrls ch)
+  one : ∀ {P image R σ fs} → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → R (stepS P σ) fs′ × vctrl ldConst fr σ ≤ chain-ctrls ch
+         × (unmoved (VState.code σ) ≡ true → shifts ch ≡ 0))
       → Seg P image R σ fs
-  one {σ = σ} (M , fs′ , ch , r , c) = record
+  one {σ = σ} (M , fs′ , ch , r , c , z) = record
     { K = 0 ; M = M ; fs′ = fs′ ; ch = ch ; rel = r
-    ; ctl = subst (_≤ chain-ctrls ch) (sym (+-identityʳ (vctrl ldConst fr σ))) c ; qt = λ j () }
+    ; ctl = subst (_≤ chain-ctrls ch) (sym (+-identityʳ (vctrl ldConst fr σ))) c ; qt = λ j () ; mv = z }
 
   -- the control steps of a prefix are no more
   vctrls-mono : ∀ {P} a b σ → a ≤ b → vctrls ldConst fr P a σ ≤ vctrls ldConst fr P b σ

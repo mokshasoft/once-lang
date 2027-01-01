@@ -147,7 +147,8 @@ module FusedBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abst
             (le-h (LocState.halted (Mem.loc TA.m′)))
     seg : ArmSeg σ fs
     seg = record { K = 1 ; M = proj₁ S ; fs′ = proj₁ (proj₂ S) ; ch = proj₁ (proj₂ (proj₂ S)) ; rel = proj₁ (proj₂ (proj₂ (proj₂ S)))
-                 ; ctl = Data.Nat.Properties.≤-trans le1 (proj₂ (proj₂ (proj₂ (proj₂ S))))
+                 ; ctl = Data.Nat.Properties.≤-trans le1 (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ S)))))
+                 ; mv = λ _ → proj₂ (proj₂ (proj₂ (proj₂ (proj₂ S))))
                  ; qt = λ j lt → inj₁ (qt2 {σ} TA.s₁ (TA.s₂ Ar) refl j lt) }
 
   -- ★ (plan 0.165 C1) the comparison cased at once, one compare-and-branch, from any running state `L` of the
@@ -181,7 +182,7 @@ module FusedBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abst
             (ite0 (LocState.halted (Mem.loc m))) (ite0 (LocState.halted (Mem.loc m₁))) (le-h (LocState.halted (Mem.loc m₂))) S
     -- … after a literal's step to it (K = 3)
     segL : ∀ {σ₀} → stepS VP σ₀ ≡ σ → vctrl {FS} ldConst fr σ₀ ≡ 0 → ArmSeg σ₀ fs
-    segL {σ₀} s₀ z₀ = consSeg {σ₀} {σ} s₀ z₀ seg (obs3 {σ} {τ₁} {τ₂} (CmpOut.s₁ O) (CmpOut.s₂ O) (CmpOut.jumpM O A₀ A₁) m₁₂) (obs0 {σ} {τ₁} {τ₂} (CmpOut.s₁ O) (CmpOut.s₂ O) (CmpOut.jumpM O A₀ A₁) m₁₂ m₀₁)
+    segL {σ₀} s₀ z₀ = consSeg {σ₀} {σ} s₀ z₀ seg (obs3 {σ} {τ₁} {τ₂} (CmpOut.s₁ O) (CmpOut.s₂ O) (CmpOut.jumpM O A₀ A₁) m₁₂) (obs0 {σ} {τ₁} {τ₂} (CmpOut.s₁ O) (CmpOut.s₂ O) (CmpOut.jumpM O A₀ A₁) m₁₂ m₀₁) refl
 
   module _ (lc : LitC) where
     -- ★ (plan 0.165 C1) the literal and the comparison cased at once it is folded into: four VCode steps (K = 3)

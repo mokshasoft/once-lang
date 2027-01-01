@@ -5,22 +5,30 @@
 -- Once.LinCore.VCode.Emit.Steady — plan 0.159 step 4a (3b) (x86-32's tree walks): ★ THE STEPS OF A CHAIN THAT MOVE THE
 -- FRAMES. A call, an entry, a return, a push, a pop change which frame is the current one; every other instruction keeps it.
 -- `shifts` counts them in a chain; it is at most the chain's control steps, so a straight run's has none (`straight-steady`).
+-- A jump's and a branch's chain takes a control step and moves no frame (`Turn`), put together of pieces that move none (`Still`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _≤_; z≤n; s≤s)
-open import Data.Nat.Properties using (+-assoc; +-mono-≤; n≤0⇒n≡0)
+open import Data.Nat.Properties using (+-assoc; +-mono-≤; n≤0⇒n≡0; ≤-trans; m≤n+m)
+open import Data.Bool.Base using (false)
+open import Data.Maybe.Base using (just)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 
 module Once.LinCore.VCode.Emit.Steady {FS : FrameSemantics} where
 
 open FlatStepsAPI {FS} using (FlatSteps; FlatSteps-++; []; _∷_)
-open FlatEventTrace {FS} using (ctrl-of; chain-ctrls)
+open FlatEventTrace {FS} using (ctrl-of; chain-ctrls; chain-ctrls-++)
+open FlatMachine {FS} using (FlatState; module FlatState; flat-exec-instr; fetch)
+open FlatState using (floc; fpc)
+open LocState using (halted)
 
 shift-of : AbstractInstr → ℕ
 shift-of (instr-ctrl (c-label _))           = 0
@@ -81,3 +89,23 @@ shifts-≤ (_∷_ {i = i} _ rest) = +-mono-≤ (shift-≤ i) (shifts-≤ rest)
 -- ★ a run with no control step moves none
 straight-steady : ∀ {prog k fs fs′} (ch : FlatSteps prog k fs fs′) → chain-ctrls ch ≡ 0 → shifts ch ≡ 0
 straight-steady ch z = n≤0⇒n≡0 (subst (shifts ch ≤_) z (shifts-≤ ch))
+
+-- ★ a chain that moves no frame
+Still : AbstractTrace → ℕ → FlatState → FlatState → Set
+Still prog n a b = Σ (FlatSteps prog n a b) λ ch → shifts ch ≡ 0
+
+still-++ : ∀ {prog n m a b c} → Still prog n a b → Still prog m b c → Still prog (n + m) a c
+still-++ (xs , p) (ys , q) = FlatSteps-++ xs ys , steady-++ xs ys p q
+
+-- one step, its end given
+still-step : ∀ {prog a b i} → halted (floc a) ≡ false → fetch prog (fpc a) ≡ just i → shift-of i ≡ 0
+           → flat-exec-instr i prog a ≡ b → Still prog 1 a b
+still-step h f z refl = (h , f) ∷ [] , trans (cong (_+ 0) z) refl
+
+-- ★ … that takes a control step (a jump's, a branch's)
+Turn : ∀ {prog n a b} → FlatSteps prog n a b → Set
+Turn ch = (1 ≤ chain-ctrls ch) × (shifts ch ≡ 0)
+
+turn-++ : ∀ {prog n m a b c} (s : Still prog n a b) {ys : FlatSteps prog m b c} → Turn ys → Turn (FlatSteps-++ (proj₁ s) ys)
+turn-++ (xs , p) {ys} (le , q) =
+  subst (1 ≤_) (sym (chain-ctrls-++ xs ys)) (≤-trans le (m≤n+m (chain-ctrls ys) (chain-ctrls xs))) , steady-++ xs ys p q

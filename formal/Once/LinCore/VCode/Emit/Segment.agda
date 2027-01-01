@@ -58,7 +58,7 @@ open import Once.LinCore.VCode.Syntax fmt using (module VFun; VFun; VIns; VCode;
                                           vpush; vpop; vpushz; vkeep; vtake; vgive; vbump; vbumpt; vfits; vroom)
 open import Once.LinCore.VCode.Layers fmt ans bw using (vctrl; vctrls; ctrlC; Obs; locOf)
 open import Once.LinCore.VCode.Emit.Lit fmt using (module Rel)
-open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (StepSim; one; Seg; module Seg)
+open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (StepSim; one; Seg; module Seg; unmoved)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.SigOp.Info using (module SigOpInfo)
 import Once.LinCore.VCode.Emit.RegisterResidue
@@ -79,6 +79,7 @@ module Segments {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractI
   open FlatMachine {FS} using (FlatState; module FlatState)
   open FlatStepsAPI {FS} using (FlatSteps; [])
   open FlatEventTrace {FS} using (chain-ctrls)
+  open import Once.LinCore.VCode.Emit.Steady {FS} using (Turn; straight-steady)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; kind)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; blockAt; Susp; module Susp)
   open Calls {FS} ldConst fr VP k ro H image using (FunP; module FunP; module Top; chain-inv)
@@ -256,10 +257,11 @@ module Segments {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractI
   seg2 : ∀ {σ τ₁ τ₂ : VState} {fs} → stepS VP σ ≡ τ₁ → stepS VP τ₁ ≡ τ₂
        → Obs {FS} ldConst fr (locOf {FS} ldConst fr τ₁) ≡ Obs {FS} ldConst fr (locOf {FS} ldConst fr τ₂)
        → vctrl {FS} ldConst fr σ ≡ 0 → vctrl {FS} ldConst fr τ₁ ≡ 0
-       → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Rel τ₂ fs′) → ArmSeg σ fs
-  seg2 {σ} refl refl ob v0 v1 (M , fs′ , ch , r) = record
+       → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → chain-ctrls ch ≡ 0 × Rel τ₂ fs′) → ArmSeg σ fs
+  seg2 {σ} refl refl ob v0 v1 (M , fs′ , ch , z , r) = record
     { K = 1 ; M = M ; fs′ = fs′ ; ch = ch ; rel = r
-    ; ctl = subst (_≤ chain-ctrls ch) (sym (cong₂ (λ u w → u + (w + 0)) v0 v1)) z≤n ; qt = λ j lt → inj₁ (qt2 {σ} refl refl ob j lt) }
+    ; ctl = subst (_≤ chain-ctrls ch) (sym (cong₂ (λ u w → u + (w + 0)) v0 v1)) z≤n ; qt = λ j lt → inj₁ (qt2 {σ} refl refl ob j lt)
+    ; mv = λ _ → straight-steady ch z }
 
   -- what is observed of a state
   obV : VState → Data.Bool.Bool × (Data.Bool.Bool × Data.Bool.Bool) × List SigOpEvent
@@ -286,20 +288,21 @@ module Segments {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractI
 
   seg3 : ∀ {σ τ₁ τ₂ : VState} {fs} → stepS VP σ ≡ τ₁ → stepS VP (stepS VP σ) ≡ τ₂ → VState.vmem (stepS VP τ₂) ≡ VState.vmem τ₂ → obV τ₁ ≡ obV τ₂
        → vctrl {FS} ldConst fr σ ≡ 0 → vctrl {FS} ldConst fr τ₁ ≡ 0 → vctrl {FS} ldConst fr τ₂ ≤ 1
-       → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Rel (stepS VP (stepS VP (stepS VP σ))) fs′ × 1 ≤ chain-ctrls ch)
+       → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Rel (stepS VP (stepS VP (stepS VP σ))) fs′ × Turn ch)
        → ArmSeg σ fs
   seg3 {σ} s₁ s₂ k o v0 v1 v2 (M , fs′ , ch , r , c) = record
     { K = 2 ; M = M ; fs′ = fs′ ; ch = ch ; rel = r
-    ; ctl = Data.Nat.Properties.≤-trans (ctl3 {σ} s₁ s₂ v0 v1 v2) c ; qt = λ j lt → inj₁ (obs3 {σ} s₁ s₂ k o j lt) }
+    ; ctl = Data.Nat.Properties.≤-trans (ctl3 {σ} s₁ s₂ v0 v1 v2) (proj₁ c) ; qt = λ j lt → inj₁ (obs3 {σ} s₁ s₂ k o j lt)
+    ; mv = λ _ → proj₂ c }
 
   -- ★ a straight step before a segment whose states all show its end, observed as that end too
   consSeg : ∀ {σ₀ σ : VState} {fs} → stepS VP σ₀ ≡ σ → vctrl {FS} ldConst fr σ₀ ≡ 0 → (g : ArmSeg σ fs)
           → (∀ j → j < Seg.K g → obV (stepsS VP (suc j) σ) ≡ obV (stepsS VP (suc (Seg.K g)) σ))
-          → obV σ ≡ obV (stepsS VP (suc (Seg.K g)) σ) → ArmSeg σ₀ fs
-  consSeg {σ₀} refl z₀ g qi o = record
+          → obV σ ≡ obV (stepsS VP (suc (Seg.K g)) σ) → unmoved (VState.code σ) ≡ true → ArmSeg σ₀ fs
+  consSeg {σ₀} refl z₀ g qi o sy = record
     { K = suc (Seg.K g) ; M = Seg.M g ; fs′ = Seg.fs′ g ; ch = Seg.ch g ; rel = Seg.rel g
     ; ctl = subst (λ u → u + vctrls {FS} ldConst fr VP (suc (Seg.K g)) (stepS VP σ₀) ≤ chain-ctrls (Seg.ch g)) (sym z₀) (Seg.ctl g)
-    ; qt = λ j lt → inj₁ (q j lt) }
+    ; qt = λ j lt → inj₁ (q j lt) ; mv = λ _ → Seg.mv g sy }
     where
       q : ∀ j → j < suc (Seg.K g) → obV (stepsS VP (suc j) σ₀) ≡ obV (stepsS VP (suc (suc (Seg.K g))) σ₀)
       q zero    _        = o

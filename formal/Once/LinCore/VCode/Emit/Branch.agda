@@ -64,6 +64,7 @@ open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatStepsAPI {FS} using (FlatSteps; FlatSteps-++; []; _∷_)
 open FlatEventTrace {FS} using (chain-ctrls; chain-ctrls-++)
+open import Once.LinCore.VCode.Emit.Steady {FS} using (Turn)
 open FlatMachine {FS} using (FlatState; module FlatState; find-label; fetch; flat-exec-instr; do-jump; do-branch-test; tag-test;
                              flat-step-straight; flat-fault; reg-test; polar; straight-at)
 open FlatState using (floc; falloc; fpc)
@@ -103,7 +104,7 @@ module JointBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open Stopped ldConst using (Stop)
 
   open JointBrK ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit bufit
-    using (rel-pc; Arm; module Arm; Kept; module Kept; moves-kept; one-≤; armOfB; tgtOf; brIn; module BrK)
+    using (rel-pc; Arm; module Arm; Kept; module Kept; moves-kept; armOfB; tgtOf; brIn; module BrK)
 
   W = StoredValue FS
 
@@ -224,7 +225,7 @@ module JointBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
     shape : ∀ J₀ J₁ → movesTo ps l₀ a₀ ≡ J₀ → movesTo ps l₁ a₁ ≡ J₁
           → At image a (proj₁ (brtC nx mL t l₀ l₁ J₀ J₁)) → All Bl (proj₁ (brtC nx mL t l₀ l₁ J₀ J₁)) → FallAt a nx (proj₁ (brtC nx mL t l₀ l₁ J₀ J₁))
           → ∀ r → tag-test (just x) ≡ r
-          → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Ends (stepS VP σ) fs′ × 1 ≤ chain-ctrls ch × Q fs′
+          → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Ends (stepS VP σ) fs′ × Turn ch × Q fs′
     shape = BrK.shape (brIn (testC t) (cd-tag (if inReg t then gp t else Output)) (tag-test (just x)) l₀ a₀ l₁ a₁ frm bl e m st fs (stepS VP σ) nx mL D
               (∧-l (jumpD D l₀ a₀) (∧-r (memN t D) dd)) (∧-r (jumpD D l₀ a₀) (∧-r (memN t D) dd)) (Run.dfn Rn) (Run.ns Rn) (Run.hns Rn) (Run.slots Rn)
               (testC-all st-load t) (testC-all kp-load t) (testC-all (λ _ _ _ _ → tt) t) (testC-all (λ _ _ _ _ → tt) t) (testC-all (λ _ _ → tt) t) (Run.bel Rn)
@@ -237,7 +238,7 @@ module JointBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
             → (∀ p → fetch image p ≡ just (instr-ctrl (c-label (lab (Run.lab Rn)))) → find-label image (lab (Run.lab Rn)) ≡ just p)
             → Arm bl e l₀ a₀ → Arm bl e l₁ a₁ → ∀ {Q} → Kept Q → Q fs → 0 < B
             → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-              → Ends (stepS VP (vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st)) fs′ × 1 ≤ chain-ctrls ch × Q fs′
+              → Ends (stepS VP (vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st)) fs′ × Turn ch × Q fs′
   joint-brt t l₀ a₀ l₁ a₁ frm bl e m st fs Rn flU A₀ A₁ {Q} KQ q₀ bp =
     BrtAt.shape t l₀ a₀ l₁ a₁ frm bl e m st fs Rn flU A₀ A₁ KQ q₀ bp _ _ refl refl (Run.at Rn) (Run.bel Rn) (Run.fall Rn) _ refl
 

@@ -35,9 +35,8 @@ open import Once.LinCore.VCode.Emit.TagJump fmt {FS} using (module JointTagJ)
 open import Once.LinCore.VCode.Emit.PushedStack fmt {FS} using (module VStack)
 open import Once.LinCore.VCode.Emit.BranchAny fmt {FS} using (module JointBrK)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
-open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatStepsAPI {FS} using (FlatSteps)
-open FlatEventTrace {FS} using (chain-ctrls)
+open import Once.LinCore.VCode.Emit.Steady {FS} using (Turn)
 open FlatMachine {FS} using (FlatState)
 
 module AssembleTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
@@ -65,7 +64,7 @@ module AssembleTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
             → CBK.Arm (Live.P L) bl (envT e d t m) (CE.pickL (Live.P L) t l₀ l₁) (CE.pickL (Live.P L) t a₀ a₁)
             → 0 < FunP.B (Live.P L)
             → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-              → Rel (stepS VP (stepS VP (vstate frm bl (vtag d t ⨾ brt d′ l₀ a₀ l₁ a₁) e m st))) fs′ × 1 ≤ chain-ctrls ch
+              → Rel (stepS VP (stepS VP (vstate frm bl (vtag d t ⨾ brt d′ l₀ a₀ l₁ a₁) e m st))) fs′ × Turn ch
   step-tagJ {d} {t} {d′} {l₀} {a₀} {l₁} {a₁} {frm} {bl} {e} {m} {st} {fs} L dd dead Ar bp =
     let P  = Live.P L
         Rn = Live.run L
