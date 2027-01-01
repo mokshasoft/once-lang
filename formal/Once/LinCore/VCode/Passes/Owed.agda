@@ -15,8 +15,8 @@
 --     `ops-kept-owed` for the others;
 --   * `pass-sim`: the lowering's program, run (`VCode.Apex.MachineWorld`, from the source), is the emitted program,
 --     run: the same observables, the control steps within a factor, the residue's trace (`VCode.Passes.Follow.PassSim`).
---     PROVED where no loop form is taken (`Passes.Compiled.noPass?`): the arm blocks' sinking (`Lower.sinkFn`) alone
---     stands between (`Passes.SinkSim`), the lowering run at each function's emitted size; the postulate
+--     PROVED where no loop form is taken (`Passes.Compiled.noPass?`): the arm blocks' sinking and the called SigOps'
+--     room checks (`Passes.SinkFn.passFn`) alone stand between (`Passes.SinkSim`), the lowering run at each function's emitted size; the postulate
 --     `pass-sim-owed` covers only the programs a loop form is taken in. `follows` (a covered program follows the
 --     source) is proved from it (`Follow.follow`).
 -- Each pass's proof discharges its part; the module goes with the last, before the branch lands on master.
@@ -139,17 +139,17 @@ module G {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) where
       litE {Once.LinCore.Core.FlatTypes.int}   v m = refl
       litE {Once.LinCore.Core.FlatTypes.float} v m = refl
 
-      -- (plan 0.159 B4) no loop form taken: the sinking alone stands between (`Passes.SinkSim.sink-at`), each function
-      -- sized as its sunk form (`Apex.Instance.I.fr-eq`), the program (`Passes.Compiled.prog-vp`) and the start
+      -- (plan 0.159 B4) no loop form taken: the sinking and the room checks stand between (`Passes.SinkFn.passFn`, `Passes.SinkSim.sink-at`), each function
+      -- sized as its emitted form (`Apex.Instance.I.fr-eq`), the program (`Passes.Compiled.prog-vp`) and the start
       -- (`Apex.Instance.I.start-eq`, `Passes.Compiled.compiled-main-eq`) the lowering's, sunk
       byPass : (decl : Decl) → Dec (Once.LinCore.VCode.Passes.Compiled.NoPass FS ds f k ro)
              → Once.LinCore.VCode.Passes.Follow.PassSim (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst fr₀ L.fr
                                    (V.VLowered.vprog (Vw decl)) VP (V.VLowered.v-start (Vw decl)) L.v₀
       byPass decl (yes np) =
-        Once.LinCore.VCode.Passes.SinkSim.sink-at (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst litW litE L.fr
+        Once.LinCore.VCode.Passes.SinkSim.sink-at (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst litW litE L.fr k ro
           {fr₀} {V.VLowered.vprog (Vw decl)}
           {Once.LinCore.VCode.Sim.Owed.Function.F.Prog (fs-numerics FS) (fs-ffi FS) bw {FS} ds f ldConst fr₀ (Once.LinCore.Machine.Literals.wordOf FS bw)}
-          {VP} {VP} {k} {ro} {H} {L.image}
+          {VP} {VP} {H} {L.image}
           {Once.LinCore.VCode.Compile.Lower.ProgramV.mainV (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl}
           {mainF} {entry-frame} {entry-regs} {V.VLowered.v-start (Vw decl)}
           (Once.LinCore.VCode.Apex.Instance.I.fr-eq FS bw ds f k ro entry-frame entry-regs [])

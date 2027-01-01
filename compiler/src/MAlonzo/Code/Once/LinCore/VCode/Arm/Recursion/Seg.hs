@@ -567,7 +567,7 @@ du_seg'45'trans_404 v0 v1
       C_constructor_376
       (addInt (coe d_N_366 (coe v0)) (coe d_N_366 (coe v1)))
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Trace.Residue.du_tr'45''43'_800
+         MAlonzo.Code.Once.LinCore.VCode.Trace.Residue.du_tr'45''43'_802
          (coe d_N_366 (coe v0)) (coe d_tr_370 (coe v0))
          (coe d_tr_370 (coe v1)))
       (coe

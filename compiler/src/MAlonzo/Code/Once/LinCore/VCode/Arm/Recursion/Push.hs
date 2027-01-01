@@ -2646,7 +2646,7 @@ d_keeps'45'run_1178 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13
                        coe
                          C_constructor_1092 v20 v22
                          (\ v23 v24 ->
-                            coe MAlonzo.Code.Once.LinCore.VCode.Trace.Residue.du_tr'45'0_742))
+                            coe MAlonzo.Code.Once.LinCore.VCode.Trace.Residue.du_tr'45'0_744))
              (:) v20 v21
                -> coe (\ v22 v23 v24 -> MAlonzo.RTE.mazUnreachableError)
              _ -> MAlonzo.RTE.mazUnreachableError
@@ -2763,7 +2763,7 @@ du_go_1262 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14 v15
                                     (coe v12) (coe v13) (coe v14) (coe v15) (coe v16) (coe v17)
                                     (coe v18) (coe v19) (coe v20) (coe v22) (coe v24)))
                               (coe
-                                 MAlonzo.Code.Once.LinCore.VCode.Trace.Residue.du_tr'45'step_750
+                                 MAlonzo.Code.Once.LinCore.VCode.Trace.Residue.du_tr'45'step_752
                                  (coe (\ v28 -> coe MAlonzo.Code.Agda.Builtin.Unit.C_tt_8))
                                  (coe
                                     d_tr_1090
@@ -3049,7 +3049,7 @@ d_pops'45'run_1400 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13
                        coe
                          C_constructor_1376 v20 v22
                          (\ v23 v24 ->
-                            coe MAlonzo.Code.Once.LinCore.VCode.Trace.Residue.du_tr'45'0_742))
+                            coe MAlonzo.Code.Once.LinCore.VCode.Trace.Residue.du_tr'45'0_744))
              (:) v17 v18
                -> coe
                     (\ v19 v20 v21 v22 v23 v24 -> MAlonzo.RTE.mazUnreachableError)
@@ -3077,7 +3077,7 @@ d_pops'45'run_1400 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13
                                (coe v13) (coe v14) (coe v17) (coe v18) (coe v19) (coe v20)
                                (coe v21) (coe v22) (coe v23) (coe v24) (coe v26)))
                          (coe
-                            MAlonzo.Code.Once.LinCore.VCode.Trace.Residue.du_tr'45'step_750
+                            MAlonzo.Code.Once.LinCore.VCode.Trace.Residue.du_tr'45'step_752
                             (coe (\ v27 -> coe MAlonzo.Code.Agda.Builtin.Unit.C_tt_8))
                             (coe
                                d_tr_1374

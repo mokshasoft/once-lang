@@ -39,6 +39,9 @@ import Once.LinCore.VCode.Compile.Lower
 import Once.LinCore.VCode.Emit.BoundsChosen
 import Once.LinCore.VCode.Emit.NoPush
 import Once.LinCore.VCode.Passes.AccId
+import Once.LinCore.VCode.Passes.SinkFn
+import Once.LinCore.VCode.Compile.CallRoom
+import Data.List.Properties
 import Data.Maybe
 import Once.LinCore.VCode.Sim.Owed.Function
 import Once.LinCore.Core.FlatTypes
@@ -120,7 +123,7 @@ opaque
       n = length (Once.LinCore.Image.Universe.allK (fs-numerics FS) bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
 
 -- ★ (plan 0.159 route 1) NO LOOP FORM TAKEN (`Emit.pickLoops`) — decided per program; where it holds the emitted
--- program is the lowering's, sunk (`compiled-vp-eq`, `Lower.sinkFn`), and `Passes.Owed.pass-sim` is the sinking's,
+-- program is the lowering's, each function passed (sunk, its called SigOps' room checks put in: `compiled-vp-eq`, `Passes.SinkFn.passFn`), and `Passes.Owed.pass-sim` is the sinking's,
 -- `Passes.SinkSim.sink-sim`. (Plan 0.159 arm 3:
 -- an accumulating loop's entry is the lowering's own, `Lowering.AccWalkCode`, so no pass adds one.)
 NoPass : ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ) (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One) (k : ℕ) (ro : RegOps) → Set
@@ -137,36 +140,39 @@ opaque
   compiled-VP : ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
                   (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One) k ro
               → Compiled.VP (compiled ds f k ro)
-                ≡ Once.LinCore.VCode.Compile.Emit.EmitAt.pickLoops (fs-numerics FS) ldConst k ro (λ _ → k)
+                ≡ Data.List.Base.map (Once.LinCore.VCode.Compile.CallRoom.roomFn (fs-numerics FS) ldConst k ro) (Once.LinCore.VCode.Compile.Emit.EmitAt.pickLoops (fs-numerics FS) ldConst k ro (λ _ → k)
                     (Once.LinCore.VCode.Compile.Lower.ProgramV.vprogₛ (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
-                    (Once.LinCore.VCode.Compile.Lower.ProgramV.vloopsₛ (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
+                    (Once.LinCore.VCode.Compile.Lower.ProgramV.vloopsₛ (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl))
   compiled-VP ds f k ro = refl
 
   compiled-main : ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
                     (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One) k ro
                 → Compiled.mainF (compiled ds f k ro)
-                  ≡ Once.LinCore.VCode.Compile.Lower.ProgramV.mainVₛ (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl
+                  ≡ Once.LinCore.VCode.Compile.CallRoom.roomFn (fs-numerics FS) ldConst k ro
+                      (Once.LinCore.VCode.Compile.Lower.ProgramV.mainVₛ (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
   compiled-main ds f k ro = refl
 
   -- ★ where no pass acts (no loop form: `NoPass`), the emitted program is
   -- the lowering's, sunk (stated here, in the block that unfolds `compiled`: D700, no spelling compared from outside)
   compiled-vp-eq : ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ) (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One) (k : ℕ) (ro : RegOps)
                  → NoPass ds f k ro
-                 → Compiled.VP (compiled ds f k ro) ≡ Data.List.Base.map (Once.LinCore.VCode.Compile.Lower.sinkFn (fs-numerics FS) bw) (Once.LinCore.VCode.Compile.Lower.ProgramV.vprog (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
+                 → Compiled.VP (compiled ds f k ro) ≡ Data.List.Base.map (Once.LinCore.VCode.Passes.SinkFn.passFn (fs-numerics FS) bw ldConst k ro) (Once.LinCore.VCode.Compile.Lower.ProgramV.vprog (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
   compiled-vp-eq ds f k ro nf =
-    Once.LinCore.VCode.Passes.AccId.pick-id FS k ro (Once.LinCore.VCode.Compile.Lower.ProgramV.vprogₛ (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
-      (Once.LinCore.VCode.Compile.Lower.ProgramV.vloopsₛ (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl) nf
+    trans (cong (Data.List.Base.map (Once.LinCore.VCode.Compile.CallRoom.roomFn (fs-numerics FS) ldConst k ro))
+     (Once.LinCore.VCode.Passes.AccId.pick-id FS k ro (Once.LinCore.VCode.Compile.Lower.ProgramV.vprogₛ (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
+      (Once.LinCore.VCode.Compile.Lower.ProgramV.vloopsₛ (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl) nf))
+     (sym (Data.List.Properties.map-∘ (Once.LinCore.VCode.Compile.Lower.ProgramV.vprog (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)))
 
   compiled-main-eq : ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ) (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One) (k : ℕ) (ro : RegOps)
-                   → Compiled.mainF (compiled ds f k ro) ≡ Once.LinCore.VCode.Compile.Lower.sinkFn (fs-numerics FS) bw (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
+                   → Compiled.mainF (compiled ds f k ro) ≡ Once.LinCore.VCode.Passes.SinkFn.passFn (fs-numerics FS) bw ldConst k ro (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
   compiled-main-eq ds f k ro = refl
 
 -- ★ the lowering's program as the simulation runs it (`Sim.Owed.Function.F.Prog`, `Apex.Instance.I.Pv`), sunk, is the
 -- emitted one where no loop form is taken (stated here: its `vprog` met by `compiled-vp-eq`'s, D700)
 prog-vp : ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ) (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One) (k : ℕ) (ro : RegOps) (fr : VFun ℕ → ℕ) (wordOf : ∀ {b} → Once.LinCore.Core.FlatTypes.⟦ b ⟧b → StoredValue FS)
         → NoPass ds f k ro
-        → Compiled.VP (compiled ds f k ro) ≡ Data.List.Base.map (Once.LinCore.VCode.Compile.Lower.sinkFn (fs-numerics FS) bw) (Once.LinCore.VCode.Sim.Owed.Function.F.Prog (fs-numerics FS) (fs-ffi FS) bw {FS} ds f ldConst fr wordOf)
+        → Compiled.VP (compiled ds f k ro) ≡ Data.List.Base.map (Once.LinCore.VCode.Passes.SinkFn.passFn (fs-numerics FS) bw ldConst k ro) (Once.LinCore.VCode.Sim.Owed.Function.F.Prog (fs-numerics FS) (fs-ffi FS) bw {FS} ds f ldConst fr wordOf)
 prog-vp ds f k ro fr wordOf np =
   trans (compiled-vp-eq ds f k ro np)
-        (cong (Data.List.Base.map (Once.LinCore.VCode.Compile.Lower.sinkFn (fs-numerics FS) bw))
+        (cong (Data.List.Base.map (Once.LinCore.VCode.Passes.SinkFn.passFn (fs-numerics FS) bw ldConst k ro))
               (sym (Once.LinCore.VCode.Sim.Owed.Function.F.Prog-at (fs-numerics FS) (fs-ffi FS) bw {FS} ds f ldConst fr wordOf (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)))

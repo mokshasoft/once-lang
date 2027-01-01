@@ -11932,7 +11932,6 @@ du_xrun_2444 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14 v15
       MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.Expr.du_xrun_5154
       (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5) (coe v6)
       (coe v7) (coe v8) (coe v9) (coe v10) v11 v12 v13 v14 v15 v16 v17
-      v18 v19 v20
 -- Once.LinCore.VCode.Arm.Recursion.Join.JN.SLM.Ld.any-false
 d_any'45'false_2448 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -27826,7 +27825,7 @@ du_wmRun_3726 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14 v15
             (coe v31) (coe v32) (coe v33) (coe v34) (coe v35) (coe v36)
             (coe v37) (coe v38) (coe v39)))
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Trace.Residue.du_tr'45''43'_800
+         MAlonzo.Code.Once.LinCore.VCode.Trace.Residue.du_tr'45''43'_802
          (coe
             MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.SunkWords.d_N_4268
             (coe

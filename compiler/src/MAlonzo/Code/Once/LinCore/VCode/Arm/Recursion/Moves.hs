@@ -1073,7 +1073,7 @@ d_movesRun_2548 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14
                 coe
                   C_constructor_2524 v14
                   (\ v21 v22 ->
-                     coe MAlonzo.Code.Once.LinCore.VCode.Trace.Residue.du_tr'45'0_742))
+                     coe MAlonzo.Code.Once.LinCore.VCode.Trace.Residue.du_tr'45'0_744))
       (:) v17 v18
         -> case coe v17 of
              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 v19 v20
@@ -1088,7 +1088,7 @@ d_movesRun_2548 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14
                                (coe v13) (coe v14) (coe v15) (coe v19) (coe v20) (coe v18)
                                (coe v24)))
                          (coe
-                            MAlonzo.Code.Once.LinCore.VCode.Trace.Residue.du_tr'45'step_750
+                            MAlonzo.Code.Once.LinCore.VCode.Trace.Residue.du_tr'45'step_752
                             (coe (\ v25 -> coe MAlonzo.Code.Agda.Builtin.Unit.C_tt_8))
                             (coe
                                d_tr_2522
