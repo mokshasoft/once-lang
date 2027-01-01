@@ -308,3 +308,13 @@ module _ (A : Frames) (P R : AbstractTrace) (a : ℕ) (t : AbstractTrace) where
       get (x ∷ t′) (suc j′) (s≤s l) = get t′ j′ l
       at-t : fetch t j ≡ just i
       at-t = trans (proj₂ (get t j j<)) (trans (sym (p j _ (proj₂ (get t j j<)))) e)
+
+  -- past an instruction that runs on, the run is still in the body
+  twin-next : At P a t → stops t ≡ true → ∀ {pc i} → In a (length t) pc → fetch P pc ≡ just i → flows i ≡ true → In a (length t) (suc pc)
+  twin-next p s {i = i} (j , j< , refl) e fl = suc j , on t s j at-t fl , sym (+-suc a j)
+    where
+      get : ∀ t′ j′ → j′ < length t′ → Σ AbstractInstr λ x → fetch t′ j′ ≡ just x
+      get (x ∷ t′) zero     _       = x , refl
+      get (x ∷ t′) (suc j′) (s≤s l) = get t′ j′ l
+      at-t : fetch t j ≡ just i
+      at-t = trans (proj₂ (get t j j<)) (trans (sym (p j _ (proj₂ (get t j j<)))) e)
