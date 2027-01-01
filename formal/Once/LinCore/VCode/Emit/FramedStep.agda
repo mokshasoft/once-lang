@@ -19,28 +19,29 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics
 
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Type using (FitsInReg)
+open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
 
 module Once.LinCore.VCode.Emit.FramedStep (fmt : TargetNum) {FS : FrameSemantics} where
 
-open import Data.Nat.Base using (ℕ; suc; _<ᵇ_)
+open import Data.Nat.Base using (ℕ; zero; suc; _<ᵇ_)
 open import Data.Nat.Properties using (+-identityʳ)
 open import Data.Bool.Base using (Bool; true; false; _∧_; if_then_else_)
 open import Data.List.Base using (List; []; _∷_)
-open import Data.Maybe.Base using (just)
+open import Data.Maybe.Base using (just; nothing)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (⊤)
 open import Data.Empty using (⊥)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Locations using (AtStack)
-open import Once.CCC.Machine.Flat using (module FlatMachine)
+open import Once.CCC.Machine.Flat using (module FlatMachine; litsOf; rk-ok)
 open FrameSemantics FS using (Frame)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS; gate-ns)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS)
 open ExecFinal {FS} using (live-frames; in-window; stack-gate; frame-gate; exec-load-at-resolved; exec-store-at-resolved; exec-load-with-value; live-size)
 open MemOps {FS} using (readLoc; writeLoc)
-open AbstractExec {FS} using (reg-guard; reg-rd; reg-in; mv-rd)
-open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at; straight-go; gate-ok)
+open AbstractExec {FS} using (reg-guard; reg-rd; reg-in; mv-rd; chainFree; chainStep; baseOk; sameBlock; heapRefOf; linkOf; freeBlock)
+open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at; straight-go; gate-ok; opnds-gated; present)
 open FlatState using (floc; falloc; fpc)
 open LocState using (regs)
 open AllocState using (current-frame; frame-slots; saved-frames; marks)
@@ -172,6 +173,66 @@ store-heap A fs r r′ j n =
                                    (exec-store-at-resolved (live-size (falloc fs)) j m (readReg (regs (floc fs)) r) (floc fs))
                         ; falloc = ontoA A (falloc fs) ; fpc = suc (fpc fs) })
        (trans (gate-ns n (ontoA A (falloc fs)) j) (sym (gate-ns n (falloc fs) j)))
+
+-- ★ a chain of blocks freed (D633): the walk reads no frame
+private
+  Onto2 : Frames → LocState FS × AllocState {FS} → LocState FS × AllocState {FS}
+  Onto2 A (s , al) = s , ontoA A al
+
+  chain-onto : ∀ A n f v l s al → chainFree n f v l s (ontoA A al) ≡ Onto2 A (chainFree n f v l s al)
+  cstep-onto : ∀ A n f v l g b mn s al → chainStep n f v l g b mn s (ontoA A al) ≡ Onto2 A (chainStep n f v l g b mn s al)
+  chain-onto A n zero    v l s al = refl
+  chain-onto A n (suc f) v l s al = cstep-onto A n f v l (baseOk n v al) (sameBlock (heapRefOf v) (heapRefOf l)) (linkOf v s) s al
+  cstep-onto A n f v l false b     mn        s al = refl
+  cstep-onto A n f v l true  true  mn        s al = refl
+  cstep-onto A n f v l true  false (just nx) s al = chain-onto A n f nx l (proj₁ (freeBlock v s al)) (proj₂ (freeBlock v s al))
+  cstep-onto A n f v l true  false nothing   s al = refl
+
+nf-chain : ∀ n f l → NoFrame (instr-free-chain n f l)
+nf-chain n f l A fs = any (instr-free-chain n f l) A fs
+  (cong (λ q → record fs { floc = proj₁ q ; falloc = proj₂ q ; fpc = suc (fpc fs) })
+        (chain-onto A n (suc (AllocState.next-heap-ref (falloc fs))) (readReg (regs (floc fs)) f) (readReg (regs (floc fs)) l) (floc fs) (falloc fs)))
+  (gate-ok (instr-free-chain n f l) (floc fs) (falloc fs))
+
+nf-bumpt : ∀ r n → NoFrame (instr-list (l-bumpt r n))
+nf-bumpt r n A fs = any (instr-list (l-bumpt r n)) A fs refl (gate-ok (instr-list (l-bumpt r n)) (floc fs) (falloc fs))
+
+nf-z : NoFrame (instr-reg-op out-z)
+nf-z A fs = any (instr-reg-op out-z) A fs refl (gate-ok (instr-reg-op out-z) (floc fs) (falloc fs))
+
+nf-bit : ∀ d → NoFrame (instr-reg-op (r-bit d))
+nf-bit d A fs = any (instr-reg-op (r-bit d)) A fs refl (gate-ok (instr-reg-op (r-bit d)) (floc fs) (falloc fs))
+
+nf-fits : NoFrame (instr-list l-fits)
+nf-fits A fs = refl
+
+nf-room : ∀ n → NoFrame (instr-list (l-room n))
+nf-room n A fs = refl
+
+-- ★ a sigop on registers, the words it reads in memory behind no stack address
+OpNS : LocState FS → List ROpnd → Set
+OpNS l []               = ⊤
+OpNS l (ro-reg r ∷ os)  = OpNS l os
+OpNS l (ro-at r j ∷ os) = NS (readReg (regs l) r) × OpNS l os
+OpNS l (ro-lit n ∷ os)  = OpNS l os
+
+private
+  gated-onto : ∀ A al l os → OpNS l os → opnds-gated (ontoA A al) l os ≡ opnds-gated al l os
+  gated-onto A al l []               n       = refl
+  gated-onto A al l (ro-reg r ∷ os)  n       = gated-onto A al l os n
+  gated-onto A al l (ro-at r j ∷ os) (n , m) =
+    cong₂ (λ g b → present g ∧ b) (trans (gate-ns n (ontoA A al) j) (sym (gate-ns n al j))) (gated-onto A al l os m)
+  gated-onto A al l (ro-lit n ∷ os)  m       = gated-onto A al l os m
+
+sigop-onto : ∀ A fs {X Y} (si : SigOpInfo X Y) as d → OpNS (floc fs) as
+           → flat-step-straight (instr-reg-op (r-sigop si as d)) (onto A fs) ≡ onto A (flat-step-straight (instr-reg-op (r-sigop si as d)) fs)
+sigop-onto A fs si as d n =
+  trans (cong (λ g → straight-at (g ∧ present (decodeM (SigOpInfo.baseA si) (opndWords (floc fs) as)) ∧ regIn FS d
+                                  ∧ (FrameSemantics.fs-rsig FS si (litsOf as)
+                                     ∧ (ropnds-fit (FrameSemantics.fs-memop FS) (FrameSemantics.fs-immop FS) as
+                                        ∧ rk-ok (FrameSemantics.fs-rkill FS si (litsOf as)) as d)))
+                                 (instr-reg-op (r-sigop si as d)) (onto A fs)) (gated-onto A (falloc fs) (floc fs) as n))
+        (any (instr-reg-op (r-sigop si as d)) A fs refl (gate-ok (instr-reg-op (r-sigop si as d)) (floc fs) (falloc fs)))
 
 -- ★★ A STRETCH: code `t′` run with the pushed frames on is `t` run without them, the frames put back, where each of its
 -- instructions is (asked only where the run gets to it, the state there `t`'s own)
