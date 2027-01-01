@@ -292,3 +292,19 @@ module _ (A : Frames) (P R : AbstractTrace) (a : ℕ) (t : AbstractTrace) where
 
       by : Σ AbstractInstr (λ x → fetch t j ≡ just x) → Fit (a + j) i
       by (x , q) = subst (Fit (a + j)) (just-inj (trans (sym (p j x q)) e)) (fit q (F j q))
+
+  -- ★ a push, a pop, the return: in the emitted program as they are
+  twin-move : At P a t → At R a (concatMap viaF t) → Forms t t → ∀ {pc i} → In a (length t) pc → fetch P pc ≡ just i → Move i → fetch R pc ≡ just i
+  twin-move p r F {i = i} (j , j< , refl) e mv = r j _ (via-at t F j at-t (as-is mv))
+    where
+      as-is : ∀ {x} → Move x → viaF x ≡ x ∷ []
+      as-is (m-push r)  = refl
+      as-is (m-keep r)  = refl
+      as-is (m-at r j)  = refl
+      as-is (m-pop r)   = refl
+      as-is (m-ret b)   = refl
+      get : ∀ t′ j′ → j′ < length t′ → Σ AbstractInstr λ x → fetch t′ j′ ≡ just x
+      get (x ∷ t′) zero     _       = x , refl
+      get (x ∷ t′) (suc j′) (s≤s l) = get t′ j′ l
+      at-t : fetch t j ≡ just i
+      at-t = trans (proj₂ (get t j j<)) (trans (sym (p j _ (proj₂ (get t j j<)))) e)
