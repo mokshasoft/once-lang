@@ -103,18 +103,19 @@ private
   to : ∀ {fs} p → In p → At fs → At (record fs { fpc = p })
   to p q (at-st s b a h) = at-st s (based (Based.word b) (Based.rd b) (Based.under b)) a q
 
-  -- one step carried over
-  record Link (fs : FlatState) (i : AbstractInstr) : Set where
-    constructor lnk
-    field
-      it   : AbstractInstr
-      got  : fetch R (fpc fs) ≡ just it
-      run  : flat-exec-instr it R (onto A fs) ≡ onto A (flat-exec-instr i P fs)
-      ctrl : ctrl-of it ≡ ctrl-of i
-      still : shift-of it ≡ 0
-      next : At (flat-exec-instr i P fs)
-      kept : Same fs (flat-exec-instr i P fs)
+-- one step carried over
+record Link (fs : FlatState) (i : AbstractInstr) : Set where
+  constructor lnk
+  field
+    it   : AbstractInstr
+    got  : fetch R (fpc fs) ≡ just it
+    run  : flat-exec-instr it R (onto A fs) ≡ onto A (flat-exec-instr i P fs)
+    ctrl : ctrl-of it ≡ ctrl-of i
+    still : shift-of it ≡ 0
+    next : At (flat-exec-instr i P fs)
+    kept : Same fs (flat-exec-instr i P fs)
 
+private
   straight : ∀ {fs i i′} (o : One i) → viaF i ≡ i′ ∷ [] → fetch R (fpc fs) ≡ just i′ → In (suc (fpc fs)) → At fs
            → halted (floc (flat-step-straight i fs)) ≡ false → Link fs i
   straight {fs} {i} o v f n S h =
@@ -174,18 +175,20 @@ private
       by (just false) q′ h′ = cong (λ x → do-branch-test x l R (onto A fs)) (up q′) , to (suc (fpc fs)) n S , same refl (λ _ _ _ _ → refl)
       by nothing      q′ h′ = ⊥-elim (t≢f h′)
 
-  carry1 : ∀ {fs i} → Fit (fpc fs) i → shift-of i ≡ 0 → At fs → halted (floc (flat-exec-instr i P fs)) ≡ false → Link fs i
-  carry1 {fs} (f-one {i} o v f n)    z S h = straight o v f n S (subst (λ x → halted (floc x) ≡ false) (Straight.s-exec (one-straight o) P fs) h)
-  carry1 {fs} (f-label f n)          z S h = lnk _ f refl refl refl (to (suc (fpc fs)) n S) (same refl (λ _ _ _ _ → refl))
-  carry1 {fs} (f-jmp {l} f e t)      z S h = let J = jump {fs} {l} e t S h in lnk _ f (proj₁ J) refl refl (proj₁ (proj₂ J)) (proj₂ (proj₂ J))
-  carry1 {fs} (f-br {c} {y} {l} f e t n) z S h =
-    let J = branch {fs} {c} {y} {l} e t n S _ refl h in lnk _ f (proj₁ J) refl refl (proj₁ (proj₂ J)) (proj₂ (proj₂ J))
-  carry1 (f-move (m-push r) _ _)     () S h
-  carry1 (f-move (m-keep r) _ _)     () S h
-  carry1 (f-move (m-at r j) _ _)     () S h
-  carry1 (f-move (m-pop r _) _ _)    () S h
-  carry1 (f-move (m-ret b) _ _)      () S h
+-- ★ one step
+carry1 : ∀ {fs i} → Fit (fpc fs) i → shift-of i ≡ 0 → At fs → halted (floc (flat-exec-instr i P fs)) ≡ false → Link fs i
+carry1 {fs} (f-one {i} o v f n)    z S h = straight o v f n S (subst (λ x → halted (floc x) ≡ false) (Straight.s-exec (one-straight o) P fs) h)
+carry1 {fs} (f-label f n)          z S h = lnk _ f refl refl refl (to (suc (fpc fs)) n S) (same refl (λ _ _ _ _ → refl))
+carry1 {fs} (f-jmp {l} f e t)      z S h = let J = jump {fs} {l} e t S h in lnk _ f (proj₁ J) refl refl (proj₁ (proj₂ J)) (proj₂ (proj₂ J))
+carry1 {fs} (f-br {c} {y} {l} f e t n) z S h =
+  let J = branch {fs} {c} {y} {l} e t n S _ refl h in lnk _ f (proj₁ J) refl refl (proj₁ (proj₂ J)) (proj₂ (proj₂ J))
+carry1 (f-move (m-push r) _ _)     () S h
+carry1 (f-move (m-keep r) _ _)     () S h
+carry1 (f-move (m-at r j) _ _)     () S h
+carry1 (f-move (m-pop r _) _ _)    () S h
+carry1 (f-move (m-ret b) _ _)      () S h
 
+private
   -- a chain that does not end halted starts so
   starts : ∀ {n a b} → FlatSteps P n a b → halted (floc b) ≡ false → halted (floc a) ≡ false
   starts []            h = h

@@ -53,7 +53,7 @@ open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (module Stopped)
 open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
 import Once.LinCore.VCode.Emit.Placed
 open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (Frames; module Frames; onto; module Based; based)
-open import Once.LinCore.VCode.Emit.FramedPush fmt {FS} using (own; Grown; none; more; Asc; low-asc; above)
+open import Once.LinCore.VCode.Emit.FramedPush fmt {FS} using (own; own-in; Grown; none; more; Asc; low-asc; above)
 open import Once.LinCore.VCode.Emit.FramedCells fmt {FS} using (Cells; cells-keep)
 open import Once.LinCore.VCode.Emit.FramedChain fmt {FS} ldConst k ro H FR using (At; module At; at-st; Same; module Same; carry; Fit; f-one; f-move)
 open import Once.LinCore.VCode.Emit.FramedMem fmt {FS} ldConst using (ontoV)
@@ -162,14 +162,6 @@ steady lc (flive A σ₀ fs₀ refl refl L G a c S p) g W p′ z h = record
 ----------------------------------------------------------------------
 -- what its pushes and pops share
 ----------------------------------------------------------------------
-
--- a slot of the current frame is live
-own-in : ∀ (al : AllocState {FS}) j → (j <ᵇ frame-slots al) ≡ true → in-window (live-frames al) (current-frame al) j ≡ true
-own-in al j lt = at (current-frame al ≟F current-frame al)
-  where
-    at : ∀ (d : Dec (current-frame al ≡ current-frame al)) → win-pick d (j <ᵇ frame-slots al) (in-window (AllocState.saved-frames al) (current-frame al) j) ≡ true
-    at (yes refl) = cong (_∨ in-window (AllocState.saved-frames al) (current-frame al) j) lt
-    at (no ne)    = ⊥-elim (ne refl)
 
 free-ctl : ∀ {σ : VState} {n} → ctrlC {FS} ldConst fr (VState.code σ) ≡ 0 → vctrl {FS} ldConst fr σ ≤ n
 free-ctl {σ} z = subst (_≤ _) (sym (by σ z (LocState.halted (Mem.loc (VState.vmem σ))))) z≤n

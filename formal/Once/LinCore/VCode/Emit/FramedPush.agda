@@ -17,13 +17,13 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 module Once.LinCore.VCode.Emit.FramedPush (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Data.Nat.Base using (ℕ; suc; _<ᵇ_; s≤s; z≤n)
-open import Data.Bool.Base using (true; false)
+open import Data.Bool.Base using (true; false; _∨_)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.Empty using (⊥-elim)
 open import Data.Product.Base using (Σ; _×_; _,_)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Nullary using (yes; no; Dec)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (Frames; frames; module Frames; ontoA; onto)
@@ -39,6 +39,14 @@ open AllocState using (current-frame; frame-slots; saved-frames; marks)
 -- the frames of a state: nothing pushed
 own : AllocState {FS} → Frames
 own al = frames (current-frame al) (frame-slots al) (saved-frames al) (marks al)
+
+-- a slot of the current frame is live
+own-in : ∀ (al : AllocState {FS}) j → (j <ᵇ frame-slots al) ≡ true → in-window (live-frames al) (current-frame al) j ≡ true
+own-in al j lt = at (current-frame al ≟F current-frame al)
+  where
+    at : ∀ (d : Dec (current-frame al ≡ current-frame al)) → win-pick d (j <ᵇ frame-slots al) (in-window (saved-frames al) (current-frame al) j) ≡ true
+    at (yes refl) = cong (_∨ in-window (saved-frames al) (current-frame al) j) lt
+    at (no ne)    = ⊥-elim (ne refl)
 
 -- one word more pushed
 over : Frames → Frames

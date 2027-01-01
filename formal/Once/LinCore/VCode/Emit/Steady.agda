@@ -210,33 +210,34 @@ private
   by-cross true  x y = x
   by-cross false x y = y
 
-  -- an instruction that moves no frame is neither
-  push-shift : ∀ i → shift-of i ≡ 0 → (push-of i ≡ 0) × (crosses i ≡ false)
-  push-shift (instr-ctrl (c-push _))              ()
-  push-shift (instr-ctrl (c-pop _))               ()
-  push-shift (instr-ctrl (c-push-at _ _))         ()
-  push-shift (instr-ctrl (c-keep _))              ()
-  push-shift (instr-load _ _)                     z = refl , refl
-  push-shift (instr-store _ _)                    z = refl , refl
-  push-shift instr-call-closure                   z = refl , refl
-  push-shift (instr-sigop _)                      z = refl , refl
-  push-shift instr-save-closure-reg               z = refl , refl
-  push-shift (instr-alloc-heap _ _)               z = refl , refl
-  push-shift (instr-reg-op _)                     z = refl , refl
-  push-shift (instr-free-heap _)                  z = refl , refl
-  push-shift (instr-free-chain _ _ _)             z = refl , refl
-  push-shift (instr-room _)                       z = refl , refl
-  push-shift (instr-list _)                       z = refl , refl
-  push-shift (instr-ctrl (c-label _))             z = refl , refl
-  push-shift (instr-ctrl (c-jmp _))               z = refl , refl
-  push-shift (instr-ctrl (c-branch-tag-zero _))   z = refl , refl
-  push-shift (instr-ctrl (c-branch-reg _ _ _))    z = refl , refl
-  push-shift (instr-ctrl (c-entry _ _))           ()
-  push-shift (instr-ctrl (c-start _ _))           ()
-  push-shift (instr-ctrl c-leave)                 ()
-  push-shift (instr-ctrl (c-call-fn _))           ()
-  push-shift (instr-ctrl (c-ret _))               ()
-  push-shift (instr-ctrl (c-call-top _))          ()
+
+-- an instruction that moves no frame is neither
+push-shift : ∀ i → shift-of i ≡ 0 → (push-of i ≡ 0) × (crosses i ≡ false)
+push-shift (instr-ctrl (c-push _))              ()
+push-shift (instr-ctrl (c-pop _))               ()
+push-shift (instr-ctrl (c-push-at _ _))         ()
+push-shift (instr-ctrl (c-keep _))              ()
+push-shift (instr-load _ _)                     z = refl , refl
+push-shift (instr-store _ _)                    z = refl , refl
+push-shift instr-call-closure                   z = refl , refl
+push-shift (instr-sigop _)                      z = refl , refl
+push-shift instr-save-closure-reg               z = refl , refl
+push-shift (instr-alloc-heap _ _)               z = refl , refl
+push-shift (instr-reg-op _)                     z = refl , refl
+push-shift (instr-free-heap _)                  z = refl , refl
+push-shift (instr-free-chain _ _ _)             z = refl , refl
+push-shift (instr-room _)                       z = refl , refl
+push-shift (instr-list _)                       z = refl , refl
+push-shift (instr-ctrl (c-label _))             z = refl , refl
+push-shift (instr-ctrl (c-jmp _))               z = refl , refl
+push-shift (instr-ctrl (c-branch-tag-zero _))   z = refl , refl
+push-shift (instr-ctrl (c-branch-reg _ _ _))    z = refl , refl
+push-shift (instr-ctrl (c-entry _ _))           ()
+push-shift (instr-ctrl (c-start _ _))           ()
+push-shift (instr-ctrl c-leave)                 ()
+push-shift (instr-ctrl (c-call-fn _))           ()
+push-shift (instr-ctrl (c-ret _))               ()
+push-shift (instr-ctrl (c-call-top _))          ()
 
 unpushed-tame : ∀ {prog n a b} (ch : FlatSteps prog n a b) → pushes ch ≡ 0 → Tame ch
 unpushed-tame []                   z = tt
