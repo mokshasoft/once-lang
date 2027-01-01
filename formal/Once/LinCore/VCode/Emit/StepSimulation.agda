@@ -39,21 +39,22 @@ import Data.Nat
 module Once.LinCore.VCode.Emit.StepSimulation (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VCode; _⨾_; ret; leave; vcall; vcallt; vcallc; vpush; vpushz; vkeep; vpop; module Machine)
+open import Once.LinCore.VCode.Emit.StepKind using (Kind; still; words; back; into)
 open import Once.LinCore.VCode.Layers fmt ans bw using (locOf; Obs; vctrl; vctrls; EmitSim)
 
--- (plan 0.159 4a) the next instruction moves no frame: no call, no push, no pop, no return
-unmoved : VCode ℕ → Bool
-unmoved (vcall _ _ _ ⨾ _)    = false
-unmoved (vcallt _ _ _ ⨾ _)   = false
-unmoved (vcallc _ _ _ _ ⨾ _) = false
-unmoved (vpush _ ⨾ _)        = false
-unmoved (vpushz _ _ ⨾ _)     = false
-unmoved (vkeep _ ⨾ _)        = false
-unmoved (vpop _ ⨾ _)         = false
-unmoved (ret _)              = false
-unmoved leave                = false
+-- (plan 0.159 4a) what the next instruction does to the frames
+kindC : VCode ℕ → Kind
+kindC (vcall _ _ _ ⨾ _)    = into
+kindC (vcallt _ _ _ ⨾ _)   = into
+kindC (vcallc _ _ _ _ ⨾ _) = into
+kindC (vpush _ ⨾ _)        = words
+kindC (vpushz _ _ ⨾ _)     = words
+kindC (vkeep _ ⨾ _)        = words
+kindC (vpop _ ⨾ _)         = words
+kindC (ret _)              = back
+kindC leave                = back
 {-# CATCHALL #-}
-unmoved _                    = true
+kindC _                    = still
 
 module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) where
   open FlatMachine {FS} using (FlatState; module FlatState)
@@ -61,6 +62,7 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
   open FlatStepsAPI {FS} using (FlatSteps; FlatSteps-++; [])
   open FlatEventTrace {FS} using (chain-ctrls; chain-ctrls-++; ctrls-≤ʳ)
   open import Once.LinCore.VCode.Emit.Steady {FS} using (Mv)
+  open import Once.LinCore.VCode.Emit.Landing fmt {FS} ldConst fr using (Landed)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VProg; VState; module VState; stepS; stepsS)
 
   -- a state after `j + 1` of a segment's `K + 1` steps shows what the last shows, or what the first did, no control
@@ -81,15 +83,17 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       ctl : vctrls ldConst fr P (suc K) σ ≤ chain-ctrls ch
       qt  : ∀ j → j < K → Quiet P K σ j
       -- (plan 0.159 4a) no frame moved by code that moves none; none pushed once in another function
-      mv  : Mv (unmoved (VState.code σ)) ch
+      mv  : Mv (kindC (VState.code σ)) ch
+      -- … and a call's is at its callee's code
+      lnd : kindC (VState.code σ) ≡ into → LocState.halted (floc fs′) ≡ false → Landed P image (stepsS P (suc K) σ) fs′
 
   -- one VCode step: a segment
   one : ∀ {P image R σ fs} → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → R (stepS P σ) fs′ × vctrl ldConst fr σ ≤ chain-ctrls ch
-         × Mv (unmoved (VState.code σ)) ch)
+         × Mv (kindC (VState.code σ)) ch × (kindC (VState.code σ) ≡ into → LocState.halted (floc fs′) ≡ false → Landed P image (stepS P σ) fs′))
       → Seg P image R σ fs
-  one {σ = σ} (M , fs′ , ch , r , c , z) = record
+  one {σ = σ} (M , fs′ , ch , r , c , z , l) = record
     { K = 0 ; M = M ; fs′ = fs′ ; ch = ch ; rel = r
-    ; ctl = subst (_≤ chain-ctrls ch) (sym (+-identityʳ (vctrl ldConst fr σ))) c ; qt = λ j () ; mv = z }
+    ; ctl = subst (_≤ chain-ctrls ch) (sym (+-identityʳ (vctrl ldConst fr σ))) c ; qt = λ j () ; mv = z ; lnd = l }
 
   -- the control steps of a prefix are no more
   vctrls-mono : ∀ {P} a b σ → a ≤ b → vctrls ldConst fr P a σ ≤ vctrls ldConst fr P b σ

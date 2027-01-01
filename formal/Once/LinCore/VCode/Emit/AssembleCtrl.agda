@@ -99,7 +99,7 @@ open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble; mo
 open FlatMachine {FS} using (FlatState; straight-at; flat-step-straight; by-push)
 open FlatStepsAPI {FS} using (FlatSteps)
 open FlatEventTrace {FS} using (chain-ctrls)
-open import Once.LinCore.VCode.Emit.Steady {FS} using (Turn; Crossed)
+open import Once.LinCore.VCode.Emit.Steady {FS} using (Turn; Back; Crossed; Past)
 open MemOps {FS} using (readLoc)
 open ExecFinal {FS} using (exec-load-with-value)
 open AbstractExec {FS} using (tsize)
@@ -269,7 +269,7 @@ module AssembleBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   -- ★ leave: both halt, having left
   step-leave : ∀ {frm bl e m st fs} (L : Live (vstate frm bl leave e m st) fs)
              → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-               → Rel (stepS VP (vstate frm bl leave e m st)) fs′ × Crossed ch
+               → Rel (stepS VP (vstate frm bl leave e m st)) fs′ × Back ch
   step-leave {frm} {bl} {e} {m} {st} {fs} L =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
     , lift L (proj₁ (proj₂ (proj₂ (proj₂ J))))
@@ -310,7 +310,7 @@ module AssembleRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   ret-pushed : ∀ {xs frm bl e m sp st fs} (L : Live (vstate frm bl (ret xs) e m (sp ∷ st)) fs)
              → PushedTop (savedOf (FlatMachine.FlatState.falloc fs))
              → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-               → Rel (stepS VP (vstate frm bl (ret xs) e m (sp ∷ st))) fs′ × Crossed ch
+               → Rel (stepS VP (vstate frm bl (ret xs) e m (sp ∷ st))) fs′ × Back ch
   ret-pushed {xs} {frm} {bl} {e} {m} {sp} {st} {fs} L pt =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J)) , inj₂ (proj₁ (proj₂ (proj₂ (proj₂ J)))) , proj₂ (proj₂ (proj₂ (proj₂ J)))
     where
@@ -324,7 +324,7 @@ module AssembleRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   step-ret-np : ∀ {xs frm bl e m sp st fs} (L : Live (vstate frm bl (ret xs) e m (sp ∷ st)) fs)
            → length (Susp.sres sp) ≡ length xs → (np : PushedTop (savedOf (FlatMachine.FlatState.falloc fs)) → ⊥)
            → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-             → Rel (stepS VP (vstate frm bl (ret xs) e m (sp ∷ st))) fs′ × Crossed ch
+             → Rel (stepS VP (vstate frm bl (ret xs) e m (sp ∷ st))) fs′ × Back ch
   step-ret-np {xs} {frm} {bl} {e} {m} {sp} {st} {fs} L lr np =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
     , inj₁ (subst (λ σ₀ → Live σ₀ (proj₁ (proj₂ J))) (sym v-eq)
@@ -356,7 +356,7 @@ module AssembleRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   step-ret : ∀ {xs frm bl e m sp st fs} (L : Live (vstate frm bl (ret xs) e m (sp ∷ st)) fs)
            → length (Susp.sres sp) ≡ length xs
            → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-             → Rel (stepS VP (vstate frm bl (ret xs) e m (sp ∷ st))) fs′ × Crossed ch
+             → Rel (stepS VP (vstate frm bl (ret xs) e m (sp ∷ st))) fs′ × Back ch
   step-ret {xs} {frm} {bl} {e} {m} {sp} {st} {fs} L lr = go (by-push (proj₁ sv) (proj₂ sv)) refl
     where
       sv = savedOf (FlatMachine.FlatState.falloc fs)
@@ -364,7 +364,7 @@ module AssembleRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
       t≢f ()
       go : ∀ x → by-push (proj₁ sv) (proj₂ sv) ≡ x
          → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-           → Rel (stepS VP (vstate frm bl (ret xs) e m (sp ∷ st))) fs′ × Crossed ch
+           → Rel (stepS VP (vstate frm bl (ret xs) e m (sp ∷ st))) fs′ × Back ch
       go true  q = ret-pushed L q
       go false q = step-ret-np L lr (λ pt → t≢f (trans (sym pt) q))
 
@@ -391,6 +391,14 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   -- the names live across the call of `q`, but its results: above its bound, or in slots (plan 0.159 C12.4)
   Cross : FunP → EntryId → VCode ℕ → List ℕ → Set
   Cross P q c rs = Across (FunP.LI P) (FunP.Pm P) (FunP.col P) q c rs
+
+  open import Once.LinCore.VCode.Emit.Landing fmt {FS} ldConst fr using (Landed)
+
+  -- (plan 0.159 4a) … which function it is, and where the pc is in its code
+  landed : ∀ P {q ws rs′} (Ce : CC.Callee P q ws rs′) {frm bl e c rs m st σ fs} → σ ≡ CC.called P Ce frm bl e c rs m st
+         → Past image (CC.Callee.j {P} Ce) (FlatState.fpc fs) → Landed VP image σ fs
+  landed P Ce refl p = record
+    { F = CC.Callee.F {P} Ce ; found = CC.Callee.found {P} Ce ; entry = CC.Callee.entry {P} Ce ; blks = refl ; code = refl ; past = p }
 
   -- (D587) the callee's place: its entry, under its blocks
   entered : ∀ P {q ws rs′} (Ce : CC.Callee P q ws rs′) {frm bl e c rs m st}
@@ -420,7 +428,7 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
              → length as ≤ FunP.B (Live.P L) → Cross (Live.P L) (e-fn fn) c rs
              → (∀ {ws} → gets e as ≡ just ws → CC.Callee (Live.P L) (e-fn fn) ws rs)
              → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-               → Rel (stepS VP (vstate frm bl (vcall fn as rs ⨾ c) e m st)) fs′ × Crossed ch
+               → Rel (stepS VP (vstate frm bl (vcall fn as rs ⨾ c) e m st)) fs′ × Crossed ch × Landed VP image (stepS VP (vstate frm bl (vcall fn as rs ⨾ c) e m st)) fs′
   step-vcall {fn} {as} {rs} {c} {frm} {bl} {e} {m} {st} {fs} L la xc ce =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
     , inj₁ (subst (λ σ₀ → Live σ₀ (proj₁ (proj₂ J))) (sym (proj₁ R))
@@ -428,7 +436,7 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
                     ; place = proj₁ (entered P Ce {frm} {bl} {e} {c} {rs} {m} {st}) ; own = proj₂ (entered P Ce {frm} {bl} {e} {c} {rs} {m} {st})
                     ; rok = subst (λ G → RetOK G (susp frm bl e c rs ∷ st)) (sym (Callee.fnF Ce)) (Callee.rets Ce)
                     ; vstk = vstk-none (proj₁ (proj₂ (proj₂ (proj₂ R)))) })
-    , proj₂ (proj₂ (proj₂ (proj₂ R)))
+    , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ R)))) , landed P Ce (proj₁ R) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R)))))
     where
       P = Live.P L
       Rn = Live.run L
@@ -454,7 +462,7 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
               → FunP.setr (Live.P L) ≡ false → length as ≤ FunP.B (Live.P L)
               → (∀ {ws} → gets e as ≡ just ws → CC.Callee (Live.P L) (e-fn fn) ws rs)
               → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-                → Rel (stepS VP (vstate frm bl (vcallt fn as rs ⨾ c) e m st)) fs′ × Crossed ch
+                → Rel (stepS VP (vstate frm bl (vcallt fn as rs ⨾ c) e m st)) fs′ × Crossed ch × Landed VP image (stepS VP (vstate frm bl (vcallt fn as rs ⨾ c) e m st)) fs′
   step-vcallt {fn} {as} {rs} {c} {frm} {bl} {e} {m} {st} {fs} L sn la ce =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
     , inj₁ (subst (λ σ₀ → Live σ₀ (proj₁ (proj₂ J))) (sym (proj₁ R))
@@ -463,7 +471,7 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
                     ; rok = subst (λ G → RetOK G (susp frm bl e c rs ∷ st)) (sym (Callee.fnF Ce)) (Callee.rets Ce)
                     ; vstk = vstkC (λ g p → trans (vk g) (trans (VStk.at (Live.vstk L) g (proj₁ (PK g p))) (sym (proj₂ (PK g p)))))
                                    (λ g p w q → VStk.wns (Live.vstk L) g (proj₁ (PK g p)) w (trans (sym (proj₂ (PK g p))) q)) })
-    , proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R))))
+    , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R))))) , landed P Ce (proj₁ R) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R))))))
     where
       P = Live.P L
       Rn = Live.run L
@@ -506,7 +514,7 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
               → length as ≤ FunP.B (Live.P L) → Cross (Live.P L) (e-thunk ℓ) c rs
               → (∀ {ws} → gets e as ≡ just ws → CC.Callee (Live.P L) (e-thunk ℓ) ws rs)
               → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-                → Rel (stepS VP (vstate frm bl (vcallc x w as rs ⨾ c) e m st)) fs′ × Crossed ch
+                → Rel (stepS VP (vstate frm bl (vcallc x w as rs ⨾ c) e m st)) fs′ × Crossed ch × Landed VP image (stepS VP (vstate frm bl (vcallc x w as rs ⨾ c) e m st)) fs′
   step-vcallc {x} {w} {as} {rs} {c} {frm} {bl} {e} {m} {st} {fs} {hl} {ℓ} L ex w1 cw ib la xc ce =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
     , inj₁ (subst (λ σ₀ → Live σ₀ (proj₁ (proj₂ J))) (sym (proj₁ R))
@@ -514,7 +522,7 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
                     ; place = proj₁ (entered P Ce {frm} {bl} {e} {c} {rs} {m} {st}) ; own = proj₂ (entered P Ce {frm} {bl} {e} {c} {rs} {m} {st})
                     ; rok = subst (λ G → RetOK G (susp frm bl e c rs ∷ st)) (sym (Callee.fnF Ce)) (Callee.rets Ce)
                     ; vstk = vstk-none (proj₁ (proj₂ (proj₂ (proj₂ R)))) })
-    , proj₂ (proj₂ (proj₂ (proj₂ R)))
+    , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ R)))) , landed P Ce (proj₁ R) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R)))))
     where
       P = Live.P L
       Rn = Live.run L

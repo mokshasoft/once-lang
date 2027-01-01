@@ -62,7 +62,8 @@ open import Once.LinCore.VCode.Syntax fmt using (module VFun; VFun; VIns; VCode;
                                           vmov; vpush; vpop; vpushz; vkeep; vcallt; vtake; vgive; vbump; vbumpt; vfits; vroom; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vst; vop; vcall; vcallc)
 open import Once.LinCore.VCode.Layers fmt ans bw using (vctrl; vctrls; ctrlC; Obs; locOf)
 open import Once.LinCore.VCode.Emit.Lit fmt using (module Rel)
-open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (StepSim; one; Seg; module Seg; unmoved)
+open import Once.LinCore.VCode.Emit.StepKind using (still; words; back; into)
+open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (StepSim; one; Seg; module Seg; kindC)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.SigOp.Info using (module SigOpInfo)
 import Once.LinCore.VCode.Emit.RegisterResidue
@@ -86,7 +87,8 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   open FlatMachine {FS} using (FlatState; module FlatState)
   open FlatStepsAPI {FS} using (FlatSteps; [])
   open FlatEventTrace {FS} using (chain-ctrls)
-  open import Once.LinCore.VCode.Emit.Steady {FS} using (Turn; straight-steady; Mv; steady-mv; moved-mv; Tame; tame-one; unpushed-tame; Crossed)
+  open import Once.LinCore.VCode.Emit.Steady {FS} using (Turn; straight-steady; Mv; steady-mv; moved-mv; not-into; enters; in-one; crosses; Crossed; Back)
+  open import Once.LinCore.VCode.Emit.Landing fmt {FS} ldConst fr using (Landed)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; kind)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; blockAt; Susp; module Susp)
   open Calls {FS} ldConst fr VP k ro H image using (FunP; module FunP; module Top; chain-inv)
@@ -107,10 +109,14 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   private
     module AB (P : FunP) = Once.LinCore.VCode.Emit.Absorbed.Ops.At fmt {FS} ldConst k ro H (FunP.owner P) (FunP.B P) (FunP.fb P) (FunP.col P) (FunP.us P) I
 
+  -- … a call's end, at its callee's code
+  Lnd : VState → FlatState → Set
+  Lnd σ fs′ = kindC (VState.code σ) ≡ into → LocState.halted (FlatState.floc fs′) ≡ false → Landed VP image (stepS VP σ) fs′
+
   -- what a step from a related state gives
   Out : VState → FlatState → Set
   Out σ fs = Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-             → Rel (stepS VP σ) fs′ × vctrl {FS} ldConst fr σ ≤ chain-ctrls ch × Mv (unmoved (VState.code σ)) ch
+             → Rel (stepS VP σ) fs′ × vctrl {FS} ldConst fr σ ≤ chain-ctrls ch × Mv (kindC (VState.code σ)) ch × Lnd σ fs′
 
   ----------------------------------------------------------------------
   -- ★ the step, by the code's form
@@ -131,26 +137,68 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     moved : ∀ {b} {X : Set} → b ≡ false → b ≡ true → X
     moved refl ()
 
-  -- a straight step's end; a push's or a pop's (`unmoved` no); a call's, a return's; a jump's, a branch's
+  -- a straight step's end; a push's or a pop's; a return's, the leave's; a call's; a jump's, a branch's
   wrapN : ∀ {σ fs fs′ M} (L : Live σ fs) → ctrlC {FS} ldConst fr (VState.code σ) ≡ 0 → (ch : FlatSteps image M fs fs′)
-        → Mv (unmoved (VState.code σ)) ch → Rel (stepS VP σ) fs′ → Out σ fs
-  wrapN {σ} L z ch s r = _ , _ , ch , r , vc-le {σ} _ (vm {σ} L) (subst (_≤ _) (sym z) z≤n) , s
+        → Mv (kindC (VState.code σ)) ch → Lnd σ fs′ → Rel (stepS VP σ) fs′ → Out σ fs
+  wrapN {σ} L z ch s l r = _ , _ , ch , r , vc-le {σ} _ (vm {σ} L) (subst (_≤ _) (sym z) z≤n) , s , l
 
-  wrap0 : ∀ {σ fs fs′ M} (L : Live σ fs) → ctrlC {FS} ldConst fr (VState.code σ) ≡ 0 → (ch : FlatSteps image M fs fs′)
+  wrap0 : ∀ {σ fs fs′ M} (L : Live σ fs) → ctrlC {FS} ldConst fr (VState.code σ) ≡ 0 → kindC (VState.code σ) ≡ still → (ch : FlatSteps image M fs fs′)
         → chain-ctrls ch ≡ 0 × Rel (stepS VP σ) fs′ → Out σ fs
-  wrap0 {σ} L z ch (c , r) = wrapN {σ} L z ch (steady-mv ch (unmoved (VState.code σ)) (straight-steady ch c)) r
+  wrap0 {σ} L z n ch (c , r) = wrapN {σ} L z ch (steady-mv ch (kindC (VState.code σ)) (straight-steady ch c)) (not-into n) r
 
-  wrapP : ∀ {σ fs fs′ M} (L : Live σ fs) → ctrlC {FS} ldConst fr (VState.code σ) ≡ 0 → unmoved (VState.code σ) ≡ false
-        → (ch : FlatSteps image M fs fs′) → Tame ch → Rel (stepS VP σ) fs′ → Out σ fs
-  wrapP {σ} L z n ch t r = wrapN {σ} L z ch (moved-mv {ch = ch} n t) r
+  wrapP : ∀ {σ fs fs′ M} (L : Live σ fs) → ctrlC {FS} ldConst fr (VState.code σ) ≡ 0 → kindC (VState.code σ) ≡ words
+        → (ch : FlatSteps image M fs fs′) → enters ch ≡ 0 → Rel (stepS VP σ) fs′ → Out σ fs
+  wrapP {σ} L z n ch t r = wrapN {σ} L z ch (moved-mv {ch = ch} words n t) (no n) r
+    where
+      no : ∀ {u} {X : Set} → u ≡ words → u ≡ into → X
+      no refl ()
 
-  wrap1 : ∀ {σ fs} (L : Live σ fs) → ctrlC {FS} ldConst fr (VState.code σ) ≡ 1 → unmoved (VState.code σ) ≡ false
-        → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Rel (stepS VP σ) fs′ × Crossed ch) → Out σ fs
-  wrap1 {σ} L o n (M , fs′ , ch , r , le , p) = M , fs′ , ch , r , vc-le {σ} _ (vm {σ} L) (subst (_≤ _) (sym o) le) , moved-mv {ch = ch} n (unpushed-tame ch p)
+  wrapR : ∀ {σ fs} (L : Live σ fs) → ctrlC {FS} ldConst fr (VState.code σ) ≡ 1 → kindC (VState.code σ) ≡ back
+        → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Rel (stepS VP σ) fs′ × Back ch) → Out σ fs
+  wrapR {σ} L o n (M , fs′ , ch , r , (le , p) , e) =
+    M , fs′ , ch , r , vc-le {σ} _ (vm {σ} L) (subst (_≤ _) (sym o) le) , moved-mv {ch = ch} back n (p , e) , no n
+    where
+      no : ∀ {u} {X : Set} → u ≡ back → u ≡ into → X
+      no refl ()
 
-  wrapT : ∀ {σ fs} (L : Live σ fs) → ctrlC {FS} ldConst fr (VState.code σ) ≡ 1
+  wrapC : ∀ {σ fs} (L : Live σ fs) → ctrlC {FS} ldConst fr (VState.code σ) ≤ 1 → kindC (VState.code σ) ≡ into
+        → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Rel (stepS VP σ) fs′ × Crossed ch × Landed VP image (stepS VP σ) fs′) → Out σ fs
+  wrapC {σ} L o n (M , fs′ , ch , r , (le , p) , l) =
+    M , fs′ , ch , r , vc-le {σ} _ (vm {σ} L) (Data.Nat.Properties.≤-trans o le) , moved-mv {ch = ch} into n p , λ _ _ → l
+
+  wrapT : ∀ {σ fs} (L : Live σ fs) → ctrlC {FS} ldConst fr (VState.code σ) ≡ 1 → kindC (VState.code σ) ≡ still
         → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Rel (stepS VP σ) fs′ × Turn ch) → Out σ fs
-  wrapT {σ} L o (M , fs′ , ch , r , le , s) = M , fs′ , ch , r , vc-le {σ} _ (vm {σ} L) (subst (_≤ _) (sym o) le) , steady-mv ch (unmoved (VState.code σ)) s
+  wrapT {σ} L o n (M , fs′ , ch , r , le , s) = M , fs′ , ch , r , vc-le {σ} _ (vm {σ} L) (subst (_≤ _) (sym o) le) , steady-mv ch (kindC (VState.code σ)) s , not-into n
+
+  -- a push's or a pop's code starts with no entry, so its one step is none
+  private
+    Head : AbstractTrace → Set
+    Head t = Σ AbstractInstr λ x → FlatMachine.fetch {FS} t 0 ≡ just x × crosses x ≡ false
+
+    if-head : ∀ b {t₁ t₂} r → Head (t₁ ++ r) → Head (t₂ ++ r) → Head ((if b then t₁ else t₂) ++ r)
+    if-head true  r h₁ h₂ = h₁
+    if-head false r h₁ h₂ = h₂
+
+    at-head : ∀ b {g v} (q : AbstractReg → AbstractInstr) r → (∀ g′ → crosses (q g′) ≡ false) → crosses v ≡ false
+            → let p = if b then ([] , g) else (v ∷ [] , Input1) in Head ((proj₁ p ++ q (proj₂ p) ∷ []) ++ r)
+    at-head true  q r h z = _ , refl , h _
+    at-head false q r h z = _ , refl , z
+
+    word-head : ∀ P i c r → kindC (i ⨾ c) ≡ words → Head (CE.insC P i ++ r)
+    word-head P (vpush s)    c r _ = if-head (CE.inReg P s) r (_ , refl , refl) (_ , refl , refl)
+    word-head P (vkeep s)    c r _ = if-head (CE.inReg P s) r (_ , refl , refl) (_ , refl , refl)
+    word-head P (vpop d)     c r _ = if-head (CE.inReg P d) r (_ , refl , refl) (_ , refl , refl)
+    word-head P (vpushz p j) c r _ = at-head (CE.inReg P p) (λ g → instr-ctrl (c-push-at g j)) r (λ _ → refl) refl
+
+  wrapW : ∀ {i c frm bl e m st fs fs′} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → ctrlC {FS} ldConst fr (i ⨾ c) ≡ 0 → kindC (i ⨾ c) ≡ words
+        → CFu.seqI (Live.P L) i c ≡ true → (ch : FlatSteps image 1 fs fs′) → Rel (stepS VP (vstate frm bl (i ⨾ c) e m st)) fs′
+        → Out (vstate frm bl (i ⨾ c) e m st) fs
+  wrapW {i} {c} {fs = fs} L z n sq ch r =
+    let P  = Live.P L
+        Rn = Live.run L
+        (x , f , no) = word-head P i c (proj₁ (CE.codeC P (FunP.ps P) (CJ.Run.nx {P} Rn) (CJ.Run.lab {P} Rn) c)) n
+    in wrapP L z n ch (in-one ch (subst (λ p → FlatMachine.fetch {FS} image p ≡ just x) (Data.Nat.Properties.+-identityʳ (FlatState.fpc fs))
+                                        (CJ.at-seq P (FlatState.fpc fs) (CJ.Run.nx {P} Rn) (CJ.Run.lab {P} Rn) i c sq (CJ.Run.at {P} Rn) 0 x f)) no) r
 
   -- ★ (D650) a vop's code: through the buffer, or the register SigOp's
   regSig : Sig → Bool
@@ -221,18 +269,18 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
                 (Once.LinCore.VCode.Check.Soundness.∧-r fmt {Once.LinCore.VCode.Emit.Vop.VopShape.argOKb fmt {FS} ldConst (Sig.sA s) kA as} ok) (insB L)
         -- (D816) a word SigOp through the buffer: its words decode (the register residue, at the shape)
         r   = step-vop L bv (insB L) aok nok ex (λ q → rx (trans (Once.LinCore.VCode.Emit.Op.Kinds.shape-eq fmt {FS} ldConst k ro s) q)) sqi (nq c)
-    in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
+    in wrap0 L refl refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
   vopGo {s} {as} {_} {c} {frm} {bl} {e} {m} L (kr rg oe) (_ , rx) sqi =
     let -- (D816) the residue: the words decode
         sh = Once.LinCore.VCode.Check.Soundness.∧-r fmt {Once.LinCore.VCode.Compile.Emit.Emit.inlOp fmt ldConst k ro (Sig.info s)} rg
         r  = step-vopR I L rg oe (λ {ws} g → rx sh g) sqi
-    in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
+    in wrap0 L refl refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
 
   module _ (lc : LitC) where
     private
       syn : ∀ {i c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → CF.SynI (Live.P L) i
-          → (∀ d s → ¬ i ≡ vnz d s) → CFu.seqI (Live.P L) i c ≡ true → ctrlC {FS} ldConst fr (i ⨾ c) ≡ 0 → Out (vstate frm bl (i ⨾ c) e m st) fs
-      syn {i} {c} L sy nnz sq z = let r = step-syn lc L sy nnz sq (AB.own-ins (Live.P L) i c sq) in wrap0 L z (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
+          → (∀ d s → ¬ i ≡ vnz d s) → CFu.seqI (Live.P L) i c ≡ true → ctrlC {FS} ldConst fr (i ⨾ c) ≡ 0 → kindC (i ⨾ c) ≡ still → Out (vstate frm bl (i ⨾ c) e m st) fs
+      syn {i} {c} L sy nnz sq z n = let r = step-syn lc L sy nnz sq (AB.own-ins (Live.P L) i c sq) in wrap0 L z n (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
 
     -- a push instruction's function has no frame register (`FunP.pushN`)
     unset : ∀ i {c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst i ≡ false
@@ -246,33 +294,33 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     -- (D652) an instruction whose code is its own
     stepIns : ∀ i {c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → Once.LinCore.VCode.Emit.Vop.VopShape.vopP fmt {FS} ldConst i ≡ true → HypI (Live.P L) i c e m fs
             → CFu.seqI (Live.P L) i c ≡ true → Out (vstate frm bl (i ⨾ c) e m st) fs
-    stepIns (vmov d s)    L _ _ q = syn L (CF.s-mov {Live.P L} d s) (λ _ _ ()) q refl
-    stepIns (vld d p j)   L _ _ q = syn L (CF.s-ld {Live.P L} d p j) (λ _ _ ()) q refl
-    stepIns (vaddr d p j) L _ _ q = syn L (CF.s-addr {Live.P L} d p j) (λ _ _ ()) q refl
-    stepIns (valloc d j)  L _ _ q = syn L (CF.s-alloc {Live.P L} d j) (λ _ _ ()) q refl
-    stepIns (vfree p j)   L _ _ q = syn L (CF.s-free {Live.P L} p j) (λ _ _ ()) q refl
-    stepIns (vlit d v)    L _ _ q = syn L (CF.s-lit {Live.P L} d v) (λ _ _ ()) q refl
-    stepIns (vtag d t)    L _ _ q = syn L (CF.s-tag {Live.P L} d t) (λ _ _ ()) q refl
-    stepIns (vcode d ℓ)   L _ _ q = syn L (CF.s-code {Live.P L} d ℓ) (λ _ _ ()) q refl
-    stepIns (vnz d s)     L _ _ q = let r = step-vnz lc L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
-    stepIns (vz d s)      L _ _ q = syn L (CF.s-z {Live.P L} d s) (λ _ _ ()) q refl
-    stepIns (vst p j s)   L _ _ q = let r = step-vst lc L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
+    stepIns (vmov d s)    L _ _ q = syn L (CF.s-mov {Live.P L} d s) (λ _ _ ()) q refl refl
+    stepIns (vld d p j)   L _ _ q = syn L (CF.s-ld {Live.P L} d p j) (λ _ _ ()) q refl refl
+    stepIns (vaddr d p j) L _ _ q = syn L (CF.s-addr {Live.P L} d p j) (λ _ _ ()) q refl refl
+    stepIns (valloc d j)  L _ _ q = syn L (CF.s-alloc {Live.P L} d j) (λ _ _ ()) q refl refl
+    stepIns (vfree p j)   L _ _ q = syn L (CF.s-free {Live.P L} p j) (λ _ _ ()) q refl refl
+    stepIns (vlit d v)    L _ _ q = syn L (CF.s-lit {Live.P L} d v) (λ _ _ ()) q refl refl
+    stepIns (vtag d t)    L _ _ q = syn L (CF.s-tag {Live.P L} d t) (λ _ _ ()) q refl refl
+    stepIns (vcode d ℓ)   L _ _ q = syn L (CF.s-code {Live.P L} d ℓ) (λ _ _ ()) q refl refl
+    stepIns (vnz d s)     L _ _ q = let r = step-vnz lc L in wrap0 L refl refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
+    stepIns (vz d s)      L _ _ q = syn L (CF.s-z {Live.P L} d s) (λ _ _ ()) q refl refl
+    stepIns (vst p j s)   L _ _ q = let r = step-vst lc L in wrap0 L refl refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
     stepIns (vop s as rs) L _ h q = vopGo L (vopK (Live.P L) s as rs) h q
-    stepIns (vfreec f l j) L _ _ q = let r = step-vfreec L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
-    stepIns (vcall fn as rs) L _ ce q = wrap1 L refl refl (step-vcall L (callB L as rs refl) (FunP.crossC (Live.P L) (proj₂ (Live.place L))) ce)
+    stepIns (vfreec f l j) L _ _ q = let r = step-vfreec L in wrap0 L refl refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
+    stepIns (vcall fn as rs) L _ ce q = wrapC L (s≤s z≤n) refl (step-vcall L (callB L as rs refl) (FunP.crossC (Live.P L) (proj₂ (Live.place L))) ce)
     stepIns (vcallc x w as rs) L _ (hl , ℓ , ex , w1 , cw , ib , ce) q =
-      wrap1 L refl refl (step-vcallc L ex w1 cw ib (callB L as rs refl) (FunP.crossCc (Live.P L) {ℓ = ℓ} (proj₂ (Live.place L))) ce)
-    stepIns (vpush s) L _ _ q = let r = step-vpush L (unset (vpush s) L refl) q in wrapP L refl refl (proj₁ (proj₂ r)) (tame-one (proj₁ (proj₂ r))) (proj₂ (proj₂ r))
-    stepIns (vpop d) L _ _ q = let r = step-vpop L (unset (vpop d) L refl) q in wrapP L refl refl (proj₁ (proj₂ r)) (tame-one (proj₁ (proj₂ r))) (proj₂ (proj₂ r))
-    stepIns (vpushz p j) L _ _ q = let r = step-vpushz L (unset (vpushz p j) L refl) q in wrapP L refl refl (proj₁ (proj₂ r)) (tame-one (proj₁ (proj₂ r))) (proj₂ (proj₂ r))
-    stepIns (vkeep s) L _ _ q = let r = step-vkeep L (unset (vkeep s) L refl) q in wrapP L refl refl (proj₁ (proj₂ r)) (tame-one (proj₁ (proj₂ r))) (proj₂ (proj₂ r))
-    stepIns (vcallt f as rs) L _ ce q = let r = step-vcallt L (unset (vcallt f as rs) L refl) (callB L as rs refl) ce in wrapP L refl refl (proj₁ (proj₂ (proj₂ r))) (unpushed-tame (proj₁ (proj₂ (proj₂ r))) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ r)))))) (proj₁ (proj₂ (proj₂ (proj₂ r))))
+      wrapC L (s≤s z≤n) refl (step-vcallc L ex w1 cw ib (callB L as rs refl) (FunP.crossCc (Live.P L) {ℓ = ℓ} (proj₂ (Live.place L))) ce)
+    stepIns (vpush s) L _ _ q = let r = step-vpush L (unset (vpush s) L refl) q in wrapW L refl refl q (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
+    stepIns (vpop d) L _ _ q = let r = step-vpop L (unset (vpop d) L refl) q in wrapW L refl refl q (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
+    stepIns (vpushz p j) L _ _ q = let r = step-vpushz L (unset (vpushz p j) L refl) q in wrapW L refl refl q (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
+    stepIns (vkeep s) L _ _ q = let r = step-vkeep L (unset (vkeep s) L refl) q in wrapW L refl refl q (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
+    stepIns (vcallt f as rs) L _ ce q = wrapC L z≤n refl (step-vcallt L (unset (vcallt f as rs) L refl) (callB L as rs refl) ce)
     stepIns (vtake _ _) L ()
     stepIns (vgive _ _) L ()
     stepIns (vbump _ _) L ()
-    stepIns (vbumpt d j) L _ _ q = syn L (CF.s-bumpt {Live.P L} d j) (λ _ _ ()) q refl
-    stepIns (vroom n) L _ _ q = let r = step-vroom L q in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
-    stepIns vfits L _ _ q = let r = step-vfits L q in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
+    stepIns (vbumpt d j) L _ _ q = syn L (CF.s-bumpt {Live.P L} d j) (λ _ _ ()) q refl refl
+    stepIns (vroom n) L _ _ q = let r = step-vroom L q in wrap0 L refl refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
+    stepIns vfits L _ _ q = let r = step-vfits L q in wrap0 L refl refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
 
     -- ★ a running state's step, its case's assumptions given (D652: a fused load and SigOp, their segment)
     stepLive : ∀ {σ fs} (L : Live σ fs) → Hyp L → ArmSeg σ fs
@@ -282,7 +330,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
         go true  q = one {FS} ldConst fr (stepIns i L (insOK L) H q)
         go false q = unseq lc i L H q
     stepLive {vstate frm bl (jmp l as) e m st} {fs} L H =
-      one {FS} ldConst fr (wrapT L refl (step-jmp L bq (FunP.blk P l (subst (λ bs → blockAt bs l ≡ just b) bF bq)) (proj₂ (proj₂ t)) (codeB L) (posB L)))
+      one {FS} ldConst fr (wrapT L refl refl (step-jmp L bq (FunP.blk P l (subst (λ bs → blockAt bs l ≡ just b) bF bq)) (proj₂ (proj₂ t)) (codeB L) (posB L)))
       where
         P  = Live.P L
         bF = proj₁ (Live.place L)
@@ -292,7 +340,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
         bq : blockAt bl l ≡ just b
         bq = tgtQ L l as tq
     stepLive {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} {fs} L H =
-      one {FS} ldConst fr (wrapT L refl (step-brt L (brtLab L) A₀ A₁ (posB L)))
+      one {FS} ldConst fr (wrapT L refl refl (step-brt L (brtLab L) A₀ A₁ (posB L)))
       where
         P   = Live.P L
         tg  = Once.LinCore.VCode.Check.Soundness.codeT-pos fmt (FunP.fn P) (proj₂ (Live.place L)) (FunP.tgts P)
@@ -308,15 +356,19 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     stepLive {vstate frm bl (ret xs) e m []} L _ =
       Data.Empty.⊥-elim (Once.LinCore.VCode.Check.Soundness.ret-at fmt nothing (FunP.fn (Live.P L)) (proj₂ (Live.place L)) (Live.rok L))
     stepLive {vstate frm bl (ret xs) e m (sp ∷ st)} L _ =
-      one {FS} ldConst fr (wrap1 L refl refl (step-ret L (sym (Once.LinCore.VCode.Check.Soundness.ret-at fmt (just (length (Susp.sres sp))) (FunP.fn (Live.P L)) (proj₂ (Live.place L)) (Live.rok L)))))
-    stepLive {vstate frm bl leave e m st} L _ = one {FS} ldConst fr (wrap1 L refl refl (step-leave L))
+      one {FS} ldConst fr (wrapR L refl refl (step-ret L (sym (Once.LinCore.VCode.Check.Soundness.ret-at fmt (just (length (Susp.sres sp))) (FunP.fn (Live.P L)) (proj₂ (Live.place L)) (Live.rok L)))))
+    stepLive {vstate frm bl leave e m st} L _ = one {FS} ldConst fr (wrapR L refl refl (step-leave L))
 
   -- ★ a stopped pair stays
   stepStop : ∀ {σ fs} → Stop (VState.vmem σ) fs → Out σ fs
   stepStop {σ} {fs} S =
     0 , fs , [] , subst (λ σ₀ → Rel σ₀ fs) (sym (ite {x = σ} (Stop.v-halted S))) (inj₂ S)
     , subst (λ b → (if b then 0 else ctrlC {FS} ldConst fr (VState.code σ)) ≤ 0) (sym (Stop.v-halted S)) z≤n
-    , steady-mv [] (unmoved (VState.code σ)) refl
+    , steady-mv [] (kindC (VState.code σ)) refl
+    , λ _ h → t≢f (trans (sym (Stop.f-halted S)) h)
+    where
+      t≢f : ∀ {X : Set} → true ≡ false → X
+      t≢f ()
 
   ----------------------------------------------------------------------
   -- ★ related states show the same: halted, how it ended, the events

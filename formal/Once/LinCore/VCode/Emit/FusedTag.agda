@@ -38,7 +38,8 @@ open import Once.LinCore.Core.FlatTypes using (Base; Lit; int)
 module Once.LinCore.VCode.Emit.FusedTag (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
 import Once.LinCore.VCode.Emit.Placed
-open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (unmoved)
+open import Once.LinCore.VCode.Emit.StepKind using (still)
+open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (kindC)
 import Once.LinCore.VCode.Check.Soundness
 import Once.LinCore.VCode.Emit.Segment
 import Once.LinCore.VCode.Compile.Emit
@@ -89,8 +90,8 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
   segL2 : ∀ {σ₀ σ τ₁ τ₂ : VState} {fs} → stepS VP σ₀ ≡ σ → stepS VP σ ≡ τ₁ → stepS VP τ₁ ≡ τ₂ → obV σ ≡ obV τ₁ → obV τ₁ ≡ obV τ₂
         → vctrl {FS} ldConst fr σ₀ ≡ 0 → vctrl {FS} ldConst fr σ ≡ 0 → vctrl {FS} ldConst fr τ₁ ≡ 0
         → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → chain-ctrls ch ≡ 0 × Rel τ₂ fs′)
-        → unmoved (VState.code σ) ≡ true → ArmSeg σ₀ fs
-  segL2 {σ = σ} s₀ refl refl o₀ ob zl v0 v1 r sy = consSeg s₀ zl (seg2 {σ} refl refl ob v0 v1 r) (qt2 {σ} refl refl ob) (trans o₀ ob) sy
+        → kindC (VState.code σ₀) ≡ still → kindC (VState.code σ) ≡ still → ArmSeg σ₀ fs
+  segL2 {σ = σ} s₀ refl refl o₀ ob zl v0 v1 r sy₀ sy = consSeg s₀ zl (seg2 {σ} refl refl ob v0 v1 r sy) (qt2 {σ} refl refl ob) (trans o₀ ob) sy₀ sy
 
   -- ★ the segment from the SigOp, its operands found by `mf`, at any running state `L` of the frame
   module TagS {frm bl c₀ e₀ m₀ st fs} (L : Live (vstate frm bl c₀ e₀ m₀ st) fs)
@@ -160,11 +161,11 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
     ob₀ = refl
 
     seg : ArmSeg TA.σ₀ fs
-    seg = seg2 {TA.σ₀} {TA.σ₁} {TA.σ₂} TA.s₁ TA.s₂ ob₁ z₀ (z₁ TI) (proj₁ TA.chR , _ , proj₁ (proj₂ TA.chR) , proj₂ (proj₂ TA.chR) , R)
+    seg = seg2 {TA.σ₀} {TA.σ₁} {TA.σ₂} TA.s₁ TA.s₂ ob₁ z₀ (z₁ TI) (proj₁ TA.chR , _ , proj₁ (proj₂ TA.chR) , proj₂ (proj₂ TA.chR) , R) refl
 
     -- … after a literal's step to it
-    segL : ∀ {σ} → stepS VP σ ≡ TA.σ₀ → vctrl {FS} ldConst fr σ ≡ 0 → ArmSeg σ fs
-    segL {σ} s₀ zl = segL2 {σ} {TA.σ₀} {TA.σ₁} {TA.σ₂} s₀ TA.s₁ TA.s₂ ob₀ ob₁ zl z₀ (z₁ TI) (proj₁ TA.chR , _ , proj₁ (proj₂ TA.chR) , proj₂ (proj₂ TA.chR) , R) refl
+    segL : ∀ {σ} → stepS VP σ ≡ TA.σ₀ → vctrl {FS} ldConst fr σ ≡ 0 → kindC (VState.code σ) ≡ still → ArmSeg σ fs
+    segL {σ} s₀ zl k = segL2 {σ} {TA.σ₀} {TA.σ₁} {TA.σ₂} s₀ TA.s₁ TA.s₂ ob₀ ob₁ zl z₀ (z₁ TI) (proj₁ TA.chR , _ , proj₁ (proj₂ TA.chR) , proj₂ (proj₂ TA.chR) , R) k refl
 
   -- ★ the comparison's segment at its own state
   tagRSeg : ∀ {s as a t a′ z T c s′ cc ars frm bl e m st fs} (L : Live (vstate frm bl (vop s as (a ∷ []) ⨾ T ⨾ c) e m st) fs)
@@ -196,7 +197,7 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
     tagLSeg {d} {n} {s} {as} {a} {T = T} {c} {frm = frm} {bl} {e} {m} {st} {fs} L cd TI tq rg oe E Z =
       TagS.segL L pos₁ (CT.ofLit P Rn LS.K refl E (proj₂ LS.G) dead) TI tq rg oe (proj₂ LS.G)
         (cong Mem.alloc (CFz.LitAt.mq P d n _ frm bl e m st fs Rn (lc (+ n)) (Inst.immop I))) (λ _ → Z (proj₂ LS.G)) LS.k0
-        (CFz.Known.k-step {P} LS.K frm bl (vop s as (a ∷ []) ⨾ T ⨾ c) st) (ite0 (LocState.halted (Mem.loc m)))
+        (CFz.Known.k-step {P} LS.K frm bl (vop s as (a ∷ []) ⨾ T ⨾ c) st) (ite0 (LocState.halted (Mem.loc m))) refl
       where
         P  = Live.P L
         Rn = Live.run L

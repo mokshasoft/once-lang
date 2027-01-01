@@ -47,8 +47,9 @@ open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open Once.LinCore.VCode.Syntax fmt using (VFun; module Step; module Machine)
 open import Once.LinCore.VCode.Layers fmt ans bw using (locOf; Obs; vctrl; vctrls; ctrlC)
-open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Seg; module Seg; Quiet; unmoved)
-open import Once.LinCore.VCode.Emit.Steady {FS} using (shifts; steady-mv)
+open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Seg; module Seg; Quiet; kindC)
+open import Once.LinCore.VCode.Emit.StepKind using (still)
+open import Once.LinCore.VCode.Emit.Steady {FS} using (shifts; steady-mv; not-into)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (module Stopped)
 open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
 import Once.LinCore.VCode.Emit.Placed
@@ -133,14 +134,15 @@ private
 -- ★ THE STEADY SEGMENT
 steady : LitC → ∀ {σ fs} (f : FLive σ fs) (g : Seg {FS} ldConst fr VP C Rel (FLive.σ₀ f) (FLive.fs₀ f))
        → Along (suc (Seg.K g)) (FLive.σ₀ f) → PL.At F (stepsS VP (suc (Seg.K g)) (FLive.σ₀ f))
-       → shifts (Seg.ch g) ≡ 0 → LocState.halted (floc (Seg.fs′ g)) ≡ false → Seg {FS} ldConst fr VP R FRel σ fs
-steady lc (flive A σ₀ fs₀ refl refl L G a c S p) g W p′ z h = record
+       → kindC (VState.code (FLive.σ₀ f)) ≡ still → shifts (Seg.ch g) ≡ 0 → LocState.halted (floc (Seg.fs′ g)) ≡ false → Seg {FS} ldConst fr VP R FRel σ fs
+steady lc (flive A σ₀ fs₀ refl refl L G a c S p) g W p′ kd z h = record
   { K = K ; M = Seg.M g ; fs′ = onto A fs₁ ; ch = proj₁ X
   ; rel = inj₁ (flive A σ₁ fs₁ (on (suc K) Data.Nat.Properties.≤-refl) refl (running (Seg.rel g) h) (grown-own e G) (asc-own {falloc fs₀} {falloc fs₁} e a) (cells-own e G cells′)
                 (proj₁ (proj₂ (proj₂ (proj₂ X)))) p′)
   ; ctl = subst₂ _≤_ (sym (vctrls-onto lc A (suc K) W good)) (sym (proj₁ (proj₂ X))) (Seg.ctl g)
   ; qt  = λ j l → quiet j l (Seg.qt g j l)
-  ; mv  = steady-mv (proj₁ X) (unmoved (VState.code (ontoV fr VP A σ₀))) (proj₁ (proj₂ (proj₂ X))) }
+  ; mv  = steady-mv (proj₁ X) (kindC (VState.code (ontoV fr VP A σ₀))) (proj₁ (proj₂ (proj₂ X)))
+  ; lnd = not-into kd }
   where
     K    = Seg.K g
     fs₁  = Seg.fs′ g

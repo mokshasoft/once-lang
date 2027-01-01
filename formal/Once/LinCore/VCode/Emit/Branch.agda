@@ -64,7 +64,7 @@ open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatStepsAPI {FS} using (FlatSteps; FlatSteps-++; []; _∷_)
 open FlatEventTrace {FS} using (chain-ctrls; chain-ctrls-++)
-open import Once.LinCore.VCode.Emit.Steady {FS} using (Turn; Crossed)
+open import Once.LinCore.VCode.Emit.Steady {FS} using (Turn; Back)
 open FlatMachine {FS} using (FlatState; module FlatState; find-label; fetch; flat-exec-instr; do-jump; do-branch-test; tag-test;
                              flat-step-straight; flat-fault; reg-test; polar; straight-at)
 open FlatState using (floc; falloc; fpc)
@@ -248,9 +248,9 @@ module JointBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
 
   joint-leave : ∀ frm bl e m st fs → Run (vstate frm bl leave e m st) fs
               → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-                → Ends (stepS VP (vstate frm bl leave e m st)) fs′ × Crossed ch
+                → Ends (stepS VP (vstate frm bl leave e m st)) fs′ × Back ch
   joint-leave frm bl e m st fs Rn =
-    1 , fs′ , ((Run.runs Rn , fetch-lv) ∷ []) , inj₂ (subst (λ σ₀ → Stop (VState.vmem σ₀) fs′) (sym v-eq) stp) , (Data.Nat.s≤s Data.Nat.z≤n , refl)
+    1 , fs′ , ((Run.runs Rn , fetch-lv) ∷ []) , inj₂ (subst (λ σ₀ → Stop (VState.vmem σ₀) fs′) (sym v-eq) stp) , ((Data.Nat.s≤s Data.Nat.z≤n , refl) , refl)
     where
       σ = vstate frm bl leave e m st
       R = Run.rel Rn

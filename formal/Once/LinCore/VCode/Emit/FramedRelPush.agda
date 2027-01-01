@@ -45,7 +45,7 @@ open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; vpush; vpushz; _⨾_; module Step; module Machine)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (defI; memN; minusN; unionN; none; module Walk)
 open import Once.LinCore.VCode.Compile.Slot using (slot)
-open import Once.LinCore.VCode.Emit.Steady {FS} using (tame-after; tame-one)
+open import Once.LinCore.VCode.Emit.Steady {FS} using (in-++; in-one; steady-in)
 open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Seg; one)
 open import Once.LinCore.VCode.Emit.Names fmt using (mem-unionˡ)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; ns-heap; module Stopped)
@@ -151,7 +151,7 @@ private
 step-push : ∀ s {c σ fs} (f : FLive σ fs) → VState.code (FLive.σ₀ f) ≡ vpush s ⨾ c → CFu.seqI (Live.P (FLive.live f)) (vpush s) c ≡ true
           → Seg {FS} ldConst fr VP R FRel σ fs
 step-push s {c} (flive A (vstate frm bl _ e m st) fs₀ refl refl L G a cl S p) refl sq =
-  one {FS} ldConst fr (_ , _ , FlatSteps-++ (Loaded.ch O) ch , subst (λ τ → FRel τ (onto (over A) fs₂)) (sym (eq (ontoM A m) hv)) (inj₁ F′) , free-ctl {ontoV fr VP A σ₀} refl , tame-after (Loaded.ch O) (Loaded.still O) (tame-one ch))
+  one {FS} ldConst fr (_ , _ , FlatSteps-++ (Loaded.ch O) ch , subst (λ τ → FRel τ (onto (over A) fs₂)) (sym (eq (ontoM A m) hv)) (inj₁ F′) , free-ctl {ontoV fr VP A σ₀} refl , in-++ (Loaded.ch O) ch (steady-in (Loaded.ch O) (Loaded.still O)) (in-one ch (proj₁ mv) refl) , λ ())
   where
     P  = Live.P L
     Rn = Live.run L
@@ -240,7 +240,7 @@ step-pushz s j {c} (flive A (vstate frm bl _ e m st) fs₀ refl refl L G a cl S 
     seg : ∀ {t w g} → T ≡ t → W ≡ w → FlatSteps R 1 (onto A fs₁) g → FRel (vstate frm bl c e (pushIf t w (ontoM A m)) st) g → Seg {FS} ldConst fr VP R FRel σ (onto A fs₀)
     seg {t} {w} {g} qt qw ch F′ =
       one {FS} ldConst fr (_ , g , FlatSteps-++ (Loaded.ch O) ch
-        , subst (λ τ → FRel τ g) (sym (trans (eq (ontoM A m) hv refl) (cong₂ (λ t′ w′ → vstate frm bl c e (pushIf t′ w′ (ontoM A m)) st) qt qw))) F′ , free-ctl {σ} refl , tame-after (Loaded.ch O) (Loaded.still O) (tame-one ch))
+        , subst (λ τ → FRel τ g) (sym (trans (eq (ontoM A m) hv refl) (cong₂ (λ t′ w′ → vstate frm bl c e (pushIf t′ w′ (ontoM A m)) st) qt qw))) F′ , free-ctl {σ} refl , in-++ (Loaded.ch O) ch (steady-in (Loaded.ch O) (Loaded.still O)) (in-one ch (proj₁ mv) refl) , λ ())
     here : In (fpc fs₀ + lenI)
     here = subst In (Ready.end Q) (proj₂ mv)
     stop : Stop (faultM (ontoM A m)) (flat-fault (onto A fs₁))

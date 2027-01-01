@@ -6,13 +6,13 @@
 -- FRAMES. A call, an entry, a return, a push, a pop change which frame is the current one; every other instruction keeps it.
 -- `shifts` counts them in a chain; it is at most the chain's control steps, so a straight run's has none (`straight-steady`).
 -- `pushes` counts the pushes and the pops alone: a call's and a return's chain has none (`Crossed`),
--- any step's chain none once it went into another function (`Tame`).
+-- any step's chain none once it went into another function (`Tame`). `enters` counts the entries: a call's chain alone has one.
 -- A jump's and a branch's chain takes a control step and moves no frame (`Turn`), put together of pieces that move none (`Still`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat.Base using (ℕ; zero; suc; _+_; _≤_; z≤n; s≤s)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _≤_; _<_; z≤n; s≤s)
 open import Data.Nat.Properties using (+-assoc; +-mono-≤; n≤0⇒n≡0; ≤-trans; m≤n+m; m≤m+n)
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.Unit.Base using (⊤; tt)
@@ -20,6 +20,7 @@ open import Data.Maybe.Base using (just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.LinCore.VCode.Emit.StepKind using (Kind; still; words; back; into)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
@@ -239,6 +240,9 @@ push-shift (instr-ctrl (c-call-fn _))           ()
 push-shift (instr-ctrl (c-ret _))               ()
 push-shift (instr-ctrl (c-call-top _))          ()
 
+straight-out : ∀ i → ctrl-of i ≡ 0 → crosses i ≡ false
+straight-out i z = proj₂ (push-shift i (n≤0⇒n≡0 (subst (shift-of i ≤_) z (shift-≤ i))))
+
 unpushed-tame : ∀ {prog n a b} (ch : FlatSteps prog n a b) → pushes ch ≡ 0 → Tame ch
 unpushed-tame []                   z = tt
 unpushed-tame (_∷_ {i = i} _ rest) z = by-cross (crosses i) (tail-0 {push-of i} z) (unpushed-tame rest (tail-0 {push-of i} z))
@@ -261,14 +265,101 @@ tame-after []                   z t = t
 tame-after (_∷_ {i = i} _ rest) {ys} z t =
   subst (λ b → if b then pushes (FlatSteps-++ rest ys) ≡ 0 else Tame (FlatSteps-++ rest ys)) (sym (proj₂ (push-shift i (head-0 z)))) (tame-after rest (tail-0 {shift-of i} z) t)
 
--- ★ what a step's chain is, by whether its code moves a frame (`StepSimulation.unmoved`)
-Mv : ∀ {prog n a b} → Bool → FlatSteps prog n a b → Set
-Mv true  ch = shifts ch ≡ 0
-Mv false ch = Tame ch
+----------------------------------------------------------------------
+-- ★ the entries: a call's chain has one, no other step's any
+----------------------------------------------------------------------
+
+enter-of : AbstractInstr → ℕ
+enter-of i = if crosses i then 1 else 0
+
+enters : ∀ {prog k fs fs′} → FlatSteps prog k fs fs′ → ℕ
+enters []                   = 0
+enters (_∷_ {i = i} _ rest) = enter-of i + enters rest
+
+enters-++ : ∀ {prog k₁ k₂ fs₁ fs₂ fs₃} (xs : FlatSteps prog k₁ fs₁ fs₂) (ys : FlatSteps prog k₂ fs₂ fs₃)
+          → enters (FlatSteps-++ xs ys) ≡ enters xs + enters ys
+enters-++ []                   ys = refl
+enters-++ (_∷_ {i = i} _ xs) ys =
+  trans (cong (enter-of i +_) (enters-++ xs ys)) (sym (+-assoc (enter-of i) (enters xs) (enters ys)))
+
+enters-subst : ∀ {prog n x y z} (eq : x ≡ y) (c : FlatSteps prog n x z) → enters (subst (λ w → FlatSteps prog n w z) eq c) ≡ enters c
+enters-subst refl c = refl
+
+-- a step that moves no frame is no entry
+steady-in : ∀ {prog n a b} (ch : FlatSteps prog n a b) → shifts ch ≡ 0 → enters ch ≡ 0
+steady-in []                   z = refl
+steady-in (_∷_ {i = i} _ rest) z =
+  cong₂ _+_ (cong (λ b → if b then 1 else 0) (proj₂ (push-shift i (head-0 z)))) (steady-in rest (tail-0 {shift-of i} z))
+
+straight-in : ∀ {prog n a b} (ch : FlatSteps prog n a b) → chain-ctrls ch ≡ 0 → enters ch ≡ 0
+straight-in ch z = steady-in ch (straight-steady ch z)
+
+-- with no entry, no push after one
+in-tame : ∀ {prog n a b} (ch : FlatSteps prog n a b) → enters ch ≡ 0 → Tame ch
+in-tame []                   z = tt
+in-tame (_∷_ {i = i} _ rest) z = by (crosses i) z
+  where
+    by : ∀ b → (if b then 1 else 0) + enters rest ≡ 0 → if b then pushes rest ≡ 0 else Tame rest
+    by true  ()
+    by false z = in-tame rest z
+
+-- ★ a return's chain, the leave's: a control step taken, nothing pushed or popped, no function entered
+Back : ∀ {prog n a b} → FlatSteps prog n a b → Set
+Back ch = Crossed ch × (enters ch ≡ 0)
+
+back-after : ∀ {prog n m a b c} (xs : FlatSteps prog n a b) {ys : FlatSteps prog m b c} → chain-ctrls xs ≡ 0 → Back ys → Back (FlatSteps-++ xs ys)
+back-after xs {ys} z (c , e) = cross-after xs z c , trans (enters-++ xs ys) (cong₂ _+_ (straight-in xs z) e)
+
+back-before : ∀ {prog n m a b c} (xs : FlatSteps prog n a b) {ys : FlatSteps prog m b c} → Back xs → chain-ctrls ys ≡ 0 → Back (FlatSteps-++ xs ys)
+back-before xs {ys} (c , e) z = cross-before xs c z , trans (enters-++ xs ys) (cong₂ _+_ e (straight-in ys z))
+
+-- ★ a call's chain: … and its end is past the entry at `j`, no other entry between
+Past : AbstractTrace → ℕ → ℕ → Set
+Past prog j pc = (j < pc) × (∀ i {x} → j < i → i < pc → fetch prog i ≡ just x → crosses x ≡ false)
+
+Into : ∀ {prog n a b} → ℕ → FlatSteps prog n a b → Set
+Into {prog} {b = b} j ch = Crossed ch × Past prog j (fpc b)
+
+into-after : ∀ {prog n m a b c j} (xs : FlatSteps prog n a b) {ys : FlatSteps prog m b c} → chain-ctrls xs ≡ 0 → Into j ys → Into j (FlatSteps-++ xs ys)
+into-after xs z (c , p) = cross-after xs z c , p
+
+-- one step of an instruction that is no entry; two chains, one after the other
+in-one : ∀ {prog a b i} (ch : FlatSteps prog 1 a b) → fetch prog (fpc a) ≡ just i → crosses i ≡ false → enters ch ≡ 0
+in-one ((_ , g) ∷ []) f z = by (trans (sym g) f) z
+  where
+    by : ∀ {i j} → just i ≡ just j → crosses j ≡ false → enter-of i + 0 ≡ 0
+    by refl z = cong (λ b → (if b then 1 else 0) + 0) z
+
+in-++ : ∀ {prog n m a b c} (xs : FlatSteps prog n a b) (ys : FlatSteps prog m b c) → enters xs ≡ 0 → enters ys ≡ 0 → enters (FlatSteps-++ xs ys) ≡ 0
+in-++ xs ys p q = trans (enters-++ xs ys) (cong₂ _+_ p q)
+
+----------------------------------------------------------------------
+-- ★ what a step's chain is, by its code's kind (`StepSimulation.kindC`): it moves no frame; it pushes or pops; it returns or
+-- leaves; it calls
+----------------------------------------------------------------------
+
+Mv : ∀ {prog n a b} → Kind → FlatSteps prog n a b → Set
+Mv still ch = shifts ch ≡ 0
+Mv words ch = enters ch ≡ 0
+Mv back  ch = (pushes ch ≡ 0) × (enters ch ≡ 0)
+Mv into  ch = pushes ch ≡ 0
 
 steady-mv : ∀ {prog n a b} (ch : FlatSteps prog n a b) u → shifts ch ≡ 0 → Mv u ch
-steady-mv ch true  z = z
-steady-mv ch false z = steady-tame ch z
+steady-mv ch still z = z
+steady-mv ch words z = steady-in ch z
+steady-mv ch back  z = steady-unpushed ch z , steady-in ch z
+steady-mv ch into  z = steady-unpushed ch z
 
-moved-mv : ∀ {prog n a b} {ch : FlatSteps prog n a b} {u} → u ≡ false → Tame ch → Mv u ch
-moved-mv refl t = t
+moved-mv : ∀ {prog n a b} {ch : FlatSteps prog n a b} {u} v → u ≡ v → Mv v ch → Mv u ch
+moved-mv v refl m = m
+
+-- a step that moves no frame is no call
+not-into : ∀ {u} {X : Set} → u ≡ still → u ≡ into → X
+not-into refl ()
+
+-- … never a push once in another function
+mv-tame : ∀ {prog n a b} (ch : FlatSteps prog n a b) u → Mv u ch → Tame ch
+mv-tame ch still z       = steady-tame ch z
+mv-tame ch words z       = in-tame ch z
+mv-tame ch back  (z , _) = unpushed-tame ch z
+mv-tame ch into  z       = unpushed-tame ch z

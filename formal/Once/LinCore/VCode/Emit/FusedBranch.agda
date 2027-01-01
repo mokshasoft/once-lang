@@ -55,7 +55,8 @@ open import Once.LinCore.VCode.Syntax fmt using (module VFun; VFun; VIns; VCode;
                                           vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vst; vop; vcall; vcallc)
 open import Once.LinCore.VCode.Layers fmt ans bw using (vctrl; vctrls; ctrlC; Obs; locOf)
 open import Once.LinCore.VCode.Emit.Lit fmt using (module Rel)
-open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Seg; module Seg; Quiet)
+open import Once.LinCore.VCode.Emit.StepKind using (still)
+open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Seg; module Seg; Quiet; kindC)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.SigOp.Info using (module SigOpInfo)
 import Once.LinCore.VCode.Emit.RegisterResidue
@@ -148,7 +149,7 @@ module FusedBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abst
     seg : ArmSeg σ fs
     seg = record { K = 1 ; M = proj₁ S ; fs′ = proj₁ (proj₂ S) ; ch = proj₁ (proj₂ (proj₂ S)) ; rel = proj₁ (proj₂ (proj₂ (proj₂ S)))
                  ; ctl = Data.Nat.Properties.≤-trans le1 (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ S)))))
-                 ; mv = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ S))))
+                 ; mv = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ S)))) ; lnd = λ ()
                  ; qt = λ j lt → inj₁ (qt2 {σ} TA.s₁ (TA.s₂ Ar) refl j lt) }
 
   -- ★ (plan 0.165 C1) the comparison cased at once, one compare-and-branch, from any running state `L` of the
@@ -179,10 +180,10 @@ module FusedBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abst
     m₀₁ = sym (cong₂ _,_ (proj₁ (CmpOut.quiet O)) (cong₂ _,_ (proj₁ (proj₂ (CmpOut.quiet O))) (proj₂ (proj₂ (CmpOut.quiet O)))))
     seg : ArmSeg σ fs
     seg = seg3 {σ} {τ₁} {τ₂} (CmpOut.s₁ O) (CmpOut.s₂ O) (CmpOut.jumpM O A₀ A₁) m₁₂
-            (ite0 (LocState.halted (Mem.loc m))) (ite0 (LocState.halted (Mem.loc m₁))) (le-h (LocState.halted (Mem.loc m₂))) S
+            (ite0 (LocState.halted (Mem.loc m))) (ite0 (LocState.halted (Mem.loc m₁))) (le-h (LocState.halted (Mem.loc m₂))) S refl
     -- … after a literal's step to it (K = 3)
-    segL : ∀ {σ₀} → stepS VP σ₀ ≡ σ → vctrl {FS} ldConst fr σ₀ ≡ 0 → ArmSeg σ₀ fs
-    segL {σ₀} s₀ z₀ = consSeg {σ₀} {σ} s₀ z₀ seg (obs3 {σ} {τ₁} {τ₂} (CmpOut.s₁ O) (CmpOut.s₂ O) (CmpOut.jumpM O A₀ A₁) m₁₂) (obs0 {σ} {τ₁} {τ₂} (CmpOut.s₁ O) (CmpOut.s₂ O) (CmpOut.jumpM O A₀ A₁) m₁₂ m₀₁) refl
+    segL : ∀ {σ₀} → stepS VP σ₀ ≡ σ → vctrl {FS} ldConst fr σ₀ ≡ 0 → kindC (VState.code σ₀) ≡ still → ArmSeg σ₀ fs
+    segL {σ₀} s₀ z₀ k = consSeg {σ₀} {σ} s₀ z₀ seg (obs3 {σ} {τ₁} {τ₂} (CmpOut.s₁ O) (CmpOut.s₂ O) (CmpOut.jumpM O A₀ A₁) m₁₂) (obs0 {σ} {τ₁} {τ₂} (CmpOut.s₁ O) (CmpOut.s₂ O) (CmpOut.jumpM O A₀ A₁) m₁₂ m₀₁) k refl
 
   module _ (lc : LitC) where
     -- ★ (plan 0.165 C1) the literal and the comparison cased at once it is folded into: four VCode steps (K = 3)
@@ -196,4 +197,4 @@ module FusedBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abst
             → ArmSeg (vstate frm bl (vlit {b = int} d (+ n) ⨾ vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st) fs
     cmpLSeg {m = m} L cd oq co oe E Z =
       CmpS.segL L (CmpSegL.pos₁ I lc L cd oq co oe E Z) (CmpSegL.out I lc L cd oq co oe E Z) (CmpSegL.s₀ I lc L cd oq co oe E Z)
-        (ite0 (LocState.halted (Mem.loc m)))
+        (ite0 (LocState.halted (Mem.loc m))) refl
