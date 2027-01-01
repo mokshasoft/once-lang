@@ -9,7 +9,8 @@
 -- covered key's entries (`Arm.Walk.Ops.WO.acc-ops`: foldl's, plan 0.159 arm 3 B), and a covered map's function
 -- (`Arm.ListMap.Ops.LO.map-arm`: list-map's, plan 0.159 arm 5 B; `MapArms`, every arm key a rec key or a covered map's),
 -- and a covered tree sum's function, owned or lent (`Arm.TreeWalk.Ops.TO.walk-arm`, `walk-armB`: the other tree walks W7;
--- `MapArms`' third case).
+-- `MapArms`' third case), a covered tree prune's, owned or lent (`Arm.TreeWrite.OpsPrune.TWP.prune-arm`, `prune-armB`), and a
+-- tree's free and copy (`Arm.TreeWalk.FreeOps.FO.free-arm`, `Arm.TreeWrite.OpsCopy.TWC.copy-arm`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -55,6 +56,10 @@ import Once.LinCore.VCode.Arm.TreeWrite.Cover
 import Once.LinCore.VCode.Arm.TreeWrite.Ops
 import Once.LinCore.VCode.Arm.TreeWrite.OpsB
 import Once.LinCore.VCode.Arm.TreeWrite.CoverB
+import Once.LinCore.VCode.Arm.TreeWrite.CoverPrune
+import Once.LinCore.VCode.Arm.TreeWrite.OpsPrune
+import Once.LinCore.VCode.Arm.TreeWrite.OpsCopy
+import Once.LinCore.VCode.Arm.TreeWalk.FreeOps
 import Once.LinCore.VCode.Arm.TreeWrite.SameLayer
 import Once.LinCore.VCode.Lowering.BlockChoice
 import Data.Unit.Base
@@ -82,6 +87,10 @@ module _ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
     module TWOm = Once.LinCore.VCode.Arm.TreeWrite.Ops.TWO (fs-numerics FS) (fs-ffi FS) bw {FS} V W.ncty W.blocks-in
     module TWOBm = Once.LinCore.VCode.Arm.TreeWrite.OpsB.TWOB (fs-numerics FS) (fs-ffi FS) bw {FS} V W.ncty W.blocks-in
     module CNBm = Once.LinCore.VCode.Arm.TreeWrite.CoverB.CNB (fs-numerics FS) (fs-ffi FS) bw V W.ncty
+    module CPm = Once.LinCore.VCode.Arm.TreeWrite.CoverPrune.CP (fs-numerics FS) (fs-ffi FS) bw V W.ncty
+    module TWPm = Once.LinCore.VCode.Arm.TreeWrite.OpsPrune.TWP (fs-numerics FS) (fs-ffi FS) bw {FS} V W.ncty W.blocks-in
+    module TWCm = Once.LinCore.VCode.Arm.TreeWrite.OpsCopy.TWC (fs-numerics FS) (fs-ffi FS) bw {FS} V W.ncty W.blocks-in
+    module FOm = Once.LinCore.VCode.Arm.TreeWalk.FreeOps.FO (fs-numerics FS) bw {FS} V W.ncty
 
     one : ∀ {σ} (κ : Once.LinCore.Image.Machine.Key (fs-numerics FS) bw σ) → Once.LinCore.VCode.Shape.NoArm.RecArm (fs-numerics FS) (fs-ffi FS) bw κ
         → I.BAIn (σ , κ) → PO.ArmOps (σ , κ)
@@ -163,6 +172,28 @@ module _ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
            → Once.LinCore.VCode.Compile.Lower.walkOn (fs-numerics FS) bw (Once.LinCore.Image.Machine.kbfold {at = pa} ds′ (Once.LinCore.Core.Syntax._⊕f_ Once.LinCore.Core.Syntax.Kone G) p alg) ≡ Data.Bool.Base.true
            → CNBm.CovNB ds′ G alg (Once.LinCore.Core.Values.wsz (fs-numerics FS) bw E)
            → CovW (Once.LinCore.Image.Machine.kbfold {at = pa} ds′ (Once.LinCore.Core.Syntax._⊕f_ Once.LinCore.Core.Syntax.Kone G) p alg)
+    -- …and a walk key the tree prune's cover reads (`Arm.TreeWrite.CoverPrune.CP.covP?`), owned or lent
+    covwP : ∀ {Γ′} {ds′ : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ′} {E G} {pa}
+              {alg : Once.LinCore.Core.Syntax.Tm (fs-numerics FS) Γ′ E
+                       (Once.LinCore.Core.Syntax.LF∙ (fs-numerics FS) (Once.LinCore.Core.Syntax._⊕f_ Once.LinCore.Core.Syntax.Kone G) (Once.LinCore.Core.Syntax.μt (Once.LinCore.Core.Syntax._⊕f_ Once.LinCore.Core.Syntax.Kone G)))
+                       (Once.LinCore.Core.Syntax.μt (Once.LinCore.Core.Syntax._⊕f_ Once.LinCore.Core.Syntax.Kone G))}
+          → Once.LinCore.VCode.Compile.Lower.walkOn (fs-numerics FS) bw (Once.LinCore.Image.Machine.kfold {at = pa} ds′ (Once.LinCore.Core.Syntax._⊕f_ Once.LinCore.Core.Syntax.Kone G) alg) ≡ Data.Bool.Base.true
+          → CPm.CovP ds′ G alg (Once.LinCore.Core.Values.wsz (fs-numerics FS) bw E) Data.Bool.Base.true
+          → CovW (Once.LinCore.Image.Machine.kfold {at = pa} ds′ (Once.LinCore.Core.Syntax._⊕f_ Once.LinCore.Core.Syntax.Kone G) alg)
+    covwPB : ∀ {Γ′} {ds′ : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ′} {E G} {pa} {p}
+               {alg : Once.LinCore.Core.Syntax.Tm (fs-numerics FS) Γ′
+                       (Once.LinCore.Core.Syntax._⊗t_ (Once.LinCore.Core.Syntax.LF∙ (fs-numerics FS) (Once.LinCore.Core.Syntax._⊕f_ Once.LinCore.Core.Syntax.Kone G) (Once.LinCore.Core.Syntax.μt (Once.LinCore.Core.Syntax._⊕f_ Once.LinCore.Core.Syntax.Kone G))) E)
+                       (Once.LinCore.Core.Syntax.LF∙ (fs-numerics FS) (Once.LinCore.Core.Syntax.shapeF (fs-numerics FS) (Once.LinCore.Core.Syntax._⊕f_ Once.LinCore.Core.Syntax.Kone G)) (Once.LinCore.Core.Syntax.μt (Once.LinCore.Core.Syntax._⊕f_ Once.LinCore.Core.Syntax.Kone G)))
+                       (Once.LinCore.Core.Syntax.μt (Once.LinCore.Core.Syntax._⊕f_ Once.LinCore.Core.Syntax.Kone G))}
+           → Once.LinCore.VCode.Compile.Lower.walkOn (fs-numerics FS) bw (Once.LinCore.Image.Machine.kbfold {at = pa} ds′ (Once.LinCore.Core.Syntax._⊕f_ Once.LinCore.Core.Syntax.Kone G) p alg) ≡ Data.Bool.Base.true
+           → CPm.CovP ds′ G alg (Once.LinCore.Core.Values.wsz (fs-numerics FS) bw E) Data.Bool.Base.false
+           → CovW (Once.LinCore.Image.Machine.kbfold {at = pa} ds′ (Once.LinCore.Core.Syntax._⊕f_ Once.LinCore.Core.Syntax.Kone G) p alg)
+    -- …and a tree's free (`Lowering.treeFreeOr`)
+    covwF : ∀ {F q} → Once.LinCore.VCode.Compile.Lower.treeOf (fs-numerics FS) bw F ≡ Data.Maybe.Base.just q
+          → CovW (Once.LinCore.Image.Machine.kfree (Once.LinCore.Core.Syntax.μt F))
+    -- …and a tree's copy (`Lowering.treeCopyOr`)
+    covwC : ∀ {F q} → Once.LinCore.VCode.Compile.Lower.treeOf (fs-numerics FS) bw F ≡ Data.Maybe.Base.just q
+          → CovW (Once.LinCore.Image.Machine.kcopy (Once.LinCore.Core.Syntax.μt F))
 
   private
     -- the cover at a layer flat with two or more children, decided
@@ -205,6 +236,7 @@ module _ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
            → Data.Maybe.Base.Maybe (CovW (Once.LinCore.Image.Machine.kfold {at = pa} ds′ (Once.LinCore.Core.Syntax._⊕f_ Once.LinCore.Core.Syntax.Kone G) alg))
       mapF {E} {G} alg (yes w) (yes fq) (yes kq) =
         Data.Maybe.Base.map (covwM w) (CNm.covN? ds′ G alg (Once.LinCore.Core.Values.wsz (fs-numerics FS) bw E) (Once.LinCore.VCode.Arm.Recursion.CoreRun.flat-of (fs-numerics FS) (fs-ffi FS) bw G fq) kq)
+        Data.Maybe.Base.<∣> Data.Maybe.Base.map (covwP w) (CPm.covP? ds′ G alg (Once.LinCore.Core.Values.wsz (fs-numerics FS) bw E) Data.Bool.Base.true (Once.LinCore.VCode.Arm.Recursion.CoreRun.flat-of (fs-numerics FS) (fs-ffi FS) bw G fq) kq)
       {-# CATCHALL #-}
       mapF alg _ _ _ = Data.Maybe.Base.nothing
       mapE : ∀ {G G′} → Data.Maybe.Base.Maybe (G ≡ G′)
@@ -228,6 +260,7 @@ module _ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
             → Data.Maybe.Base.Maybe (CovW (Once.LinCore.Image.Machine.kbfold {at = pa} ds′ (Once.LinCore.Core.Syntax._⊕f_ Once.LinCore.Core.Syntax.Kone G) p alg))
       mapFB {G} alg (yes w) (yes fq) (yes kq) =
         Data.Maybe.Base.map (covwMB w) (CNBm.covNB? ds′ G alg (Once.LinCore.Core.Values.wsz (fs-numerics FS) bw E) (Once.LinCore.VCode.Arm.Recursion.CoreRun.flat-of (fs-numerics FS) (fs-ffi FS) bw G fq) kq)
+        Data.Maybe.Base.<∣> Data.Maybe.Base.map (covwPB w) (CPm.covP? ds′ G alg (Once.LinCore.Core.Values.wsz (fs-numerics FS) bw E) Data.Bool.Base.false (Once.LinCore.VCode.Arm.Recursion.CoreRun.flat-of (fs-numerics FS) (fs-ffi FS) bw G fq) kq)
       {-# CATCHALL #-}
       mapFB alg _ _ _ = Data.Maybe.Base.nothing
       mapEB : ∀ {G G′} → Data.Maybe.Base.Maybe (G ≡ G′)
@@ -238,6 +271,16 @@ module _ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
                   (Once.LinCore.CoreOpt.Recognise.Tree.flatL (fs-numerics FS) G Data.Bool.Properties.≟ Data.Bool.Base.true)
                   ((1 Data.Nat.Base.<ᵇ Data.List.Base.length (Once.LinCore.CoreOpt.Recognise.Tree.kidsOf (fs-numerics FS) G 0)) Data.Bool.Properties.≟ Data.Bool.Base.true)
       mapEB Data.Maybe.Base.nothing alg = Data.Maybe.Base.nothing
+  covW? (Once.LinCore.Image.Machine.kfree (Once.LinCore.Core.Syntax.μt F)) = at (Once.LinCore.VCode.Compile.Lower.treeOf (fs-numerics FS) bw F) refl
+    where
+      at : ∀ m → Once.LinCore.VCode.Compile.Lower.treeOf (fs-numerics FS) bw F ≡ m → Data.Maybe.Base.Maybe (CovW (Once.LinCore.Image.Machine.kfree (Once.LinCore.Core.Syntax.μt F)))
+      at (Data.Maybe.Base.just q) e = Data.Maybe.Base.just (covwF e)
+      at Data.Maybe.Base.nothing  e = Data.Maybe.Base.nothing
+  covW? (Once.LinCore.Image.Machine.kcopy (Once.LinCore.Core.Syntax.μt F)) = at (Once.LinCore.VCode.Compile.Lower.treeOf (fs-numerics FS) bw F) refl
+    where
+      at : ∀ m → Once.LinCore.VCode.Compile.Lower.treeOf (fs-numerics FS) bw F ≡ m → Data.Maybe.Base.Maybe (CovW (Once.LinCore.Image.Machine.kcopy (Once.LinCore.Core.Syntax.μt F)))
+      at (Data.Maybe.Base.just q) e = Data.Maybe.Base.just (covwC e)
+      at Data.Maybe.Base.nothing  e = Data.Maybe.Base.nothing
   {-# CATCHALL #-}
   covW? κ = Data.Maybe.Base.nothing
 
@@ -249,26 +292,27 @@ module _ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
   MapArms : Set
   MapArms = All (λ x → MapArm (proj₂ x)) (Once.LinCore.Image.Universe.allK (fs-numerics FS) bw V)
 
-  private
-    mapArm? : ∀ {σ} (κ : Once.LinCore.Image.Machine.Key (fs-numerics FS) bw σ) → Data.Maybe.Base.Maybe (MapArm κ)
-    mapArm? κ = byA (Once.LinCore.VCode.Sim.Base.WhichCall.arm? (fs-numerics FS) (fs-ffi FS) bw κ)
-      where
-        byC : Relation.Nullary.Dec (Once.LinCore.VCode.Compile.Lower.listOn (fs-numerics FS) bw κ ≡ Data.Bool.Base.true) → Data.Maybe.Base.Maybe (MapArm κ)
-        byC (yes l) = Data.Maybe.Base.map (λ c → inj₂ (inj₁ (l , c))) (covK? κ)
-        byC (no _)  = Data.Maybe.Base.map (λ c → inj₂ (inj₂ c)) (covW? κ)
-        byA : Once.LinCore.VCode.Sim.Base.WhichCall.ArmKey (fs-numerics FS) (fs-ffi FS) bw κ ⊎ Once.LinCore.VCode.Sim.Base.WhichCall.NotArm (fs-numerics FS) (fs-ffi FS) bw κ
-            → Data.Maybe.Base.Maybe (MapArm κ)
-        byA (inj₂ na) = Data.Maybe.Base.just (inj₁ (inj₁ na))
-        byA (inj₁ a)  = byR (Once.LinCore.VCode.Compile.Lower.recOn (fs-numerics FS) bw κ Data.Bool.Properties.≟ Data.Bool.Base.true)
-          where
-            byR : Relation.Nullary.Dec (Once.LinCore.VCode.Compile.Lower.recOn (fs-numerics FS) bw κ ≡ Data.Bool.Base.true) → Data.Maybe.Base.Maybe (MapArm κ)
-            byR (yes r) = Data.Maybe.Base.just (inj₁ (inj₂ (inj₁ r)))
-            byR (no _)  = byF (Once.LinCore.VCode.Sim.Base.WhichCall.lfree? (fs-numerics FS) (fs-ffi FS) bw κ)
-              where
-                byF : Relation.Nullary.Dec (Once.LinCore.VCode.Sim.Base.WhichCall.LFree (fs-numerics FS) (fs-ffi FS) bw κ) → Data.Maybe.Base.Maybe (MapArm κ)
-                byF (yes l) = Data.Maybe.Base.just (inj₁ (inj₂ (inj₂ l)))
-                byF (no _)  = byC (Once.LinCore.VCode.Compile.Lower.listOn (fs-numerics FS) bw κ Data.Bool.Properties.≟ Data.Bool.Base.true)
+  -- (decided at a key; `Passes.Decided` names the keys it refuses)
+  mapArm? : ∀ {σ} (κ : Once.LinCore.Image.Machine.Key (fs-numerics FS) bw σ) → Data.Maybe.Base.Maybe (MapArm κ)
+  mapArm? κ = byA (Once.LinCore.VCode.Sim.Base.WhichCall.arm? (fs-numerics FS) (fs-ffi FS) bw κ)
+    where
+      byC : Relation.Nullary.Dec (Once.LinCore.VCode.Compile.Lower.listOn (fs-numerics FS) bw κ ≡ Data.Bool.Base.true) → Data.Maybe.Base.Maybe (MapArm κ)
+      byC (yes l) = Data.Maybe.Base.map (λ c → inj₂ (inj₁ (l , c))) (covK? κ)
+      byC (no _)  = Data.Maybe.Base.map (λ c → inj₂ (inj₂ c)) (covW? κ)
+      byA : Once.LinCore.VCode.Sim.Base.WhichCall.ArmKey (fs-numerics FS) (fs-ffi FS) bw κ ⊎ Once.LinCore.VCode.Sim.Base.WhichCall.NotArm (fs-numerics FS) (fs-ffi FS) bw κ
+          → Data.Maybe.Base.Maybe (MapArm κ)
+      byA (inj₂ na) = Data.Maybe.Base.just (inj₁ (inj₁ na))
+      byA (inj₁ a)  = byR (Once.LinCore.VCode.Compile.Lower.recOn (fs-numerics FS) bw κ Data.Bool.Properties.≟ Data.Bool.Base.true)
+        where
+          byR : Relation.Nullary.Dec (Once.LinCore.VCode.Compile.Lower.recOn (fs-numerics FS) bw κ ≡ Data.Bool.Base.true) → Data.Maybe.Base.Maybe (MapArm κ)
+          byR (yes r) = Data.Maybe.Base.just (inj₁ (inj₂ (inj₁ r)))
+          byR (no _)  = byF (Once.LinCore.VCode.Sim.Base.WhichCall.lfree? (fs-numerics FS) (fs-ffi FS) bw κ)
+            where
+              byF : Relation.Nullary.Dec (Once.LinCore.VCode.Sim.Base.WhichCall.LFree (fs-numerics FS) (fs-ffi FS) bw κ) → Data.Maybe.Base.Maybe (MapArm κ)
+              byF (yes l) = Data.Maybe.Base.just (inj₁ (inj₂ (inj₂ l)))
+              byF (no _)  = byC (Once.LinCore.VCode.Compile.Lower.listOn (fs-numerics FS) bw κ Data.Bool.Properties.≟ Data.Bool.Base.true)
 
+  private
     allM : ∀ {X : Set} {P : X → Set} → (∀ x → Data.Maybe.Base.Maybe (P x)) → ∀ xs → Data.Maybe.Base.Maybe (All P xs)
     allM d []       = Data.Maybe.Base.just []
     allM d (x ∷ xs) = d x Data.Maybe.Base.>>= λ p → Data.Maybe.Base.map (p ∷_) (allM d xs)
@@ -287,6 +331,10 @@ module _ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
     oneM κ (inj₂ (inj₂ (covwB {ds′ = ds′} {E} {G} {pa} {p} {alg} w C))) ba a j ev = TOm.walk-armB {ds′ = ds′} {E} {G} {pa} {p} {alg} w C (proj₂ ba) j ev
     oneM κ (inj₂ (inj₂ (covwM {ds′ = ds′} {E} {G} {pa} {alg} w C))) ba a j ev = TWOm.map-arm {ds′ = ds′} {E} {G} {pa} {alg} w C (proj₂ ba) j ev
     oneM κ (inj₂ (inj₂ (covwMB {ds′ = ds′} {E} {G} {pa} {p} {alg} w C))) ba a j ev = TWOBm.map-armB {ds′ = ds′} {E} {G} {pa} {p} {alg} w C (proj₂ ba) j ev
+    oneM κ (inj₂ (inj₂ (covwP {ds′ = ds′} {E} {G} {pa} {alg} w C))) ba a j ev = TWPm.prune-arm {ds′ = ds′} {E} {G} {pa} {alg} w C (proj₂ ba) j ev
+    oneM κ (inj₂ (inj₂ (covwPB {ds′ = ds′} {E} {G} {pa} {p} {alg} w C))) ba a j ev = TWPm.prune-armB {ds′ = ds′} {E} {G} {pa} {p} {alg} w C (proj₂ ba) j ev
+    oneM _ (inj₂ (inj₂ (covwF {F = F} {p , qs} q))) ba a j ev = FOm.free-arm {F = F} {p} {qs} q j ev
+    oneM κ (inj₂ (inj₂ (covwC {F = F} {p , qs} q))) ba a j ev = TWCm.copy-arm {F = F} {p} {qs} q (PO.low-ops κ) j ev
 
     goM : ∀ {xs} → All (λ x → MapArm (proj₂ x)) xs → All I.BAIn xs → All PO.ArmOps xs
     goM {[]}            []       []       = []
