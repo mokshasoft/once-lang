@@ -54,8 +54,8 @@ _≼_ : Frame → Frame → Set
 f ≼ g = g ≡ f ⊎ f ≺ g
 
 -- every live frame at or above the current one (`SuspendedCallers.Chain`'s order)
-Low : AllocState {FS} → Set
-Low al = ∀ f j → in-window (live-frames al) f j ≡ true → current-frame al ≼ f
+Lowest : AllocState {FS} → Set
+Lowest al = ∀ f j → in-window (live-frames al) f j ≡ true → current-frame al ≼ f
 
 -- ★ the order as the run keeps it: each saved frame above the one before (a call and a push add one below, a return and a pop
 -- take one off; the callers' chain orders its own frames alone, not those under `main`'s)
@@ -76,7 +76,7 @@ private
       at (yes refl) _ = l
       at (no _)     q = ≺-trans l (asc-in a f j q)
 
-low-asc : ∀ al → Asc (current-frame al) (saved-frames al) → Low al
+low-asc : ∀ al → Asc (current-frame al) (saved-frames al) → Lowest al
 low-asc al a f j w = at (current-frame al ≟F f) w
   where
     at : ∀ (d : Dec (current-frame al ≡ f)) → win-pick d (j <ᵇ frame-slots al) (in-window (saved-frames al) f j) ≡ true → current-frame al ≼ f
@@ -94,12 +94,12 @@ private
   ≺-≢ l refl = ≺-irrefl l
 
 -- the frames pushed lie below every frame live without them
-low : ∀ {al A} → Low al → Grown al A → ∀ f j → in-window (live-frames al) f j ≡ true → Frames.cur A ≼ f
+low : ∀ {al A} → Lowest al → Grown al A → ∀ f j → in-window (live-frames al) f j ≡ true → Frames.cur A ≼ f
 low L none     f j w = L f j w
 low L (more G) f j w = inj₂ (new (low L G f j w))
 
 -- ★ …so each of those is live with them
-above : ∀ {al A} → Low al → Grown al A → Above A al
+above : ∀ {al A} → Lowest al → Grown al A → Above A al
 above      L none         f j w = w
 above {al} L (more {A} G) = above-push {A} {al} (shift-frame (Frames.cur A) 1) 1 false (λ f j w → ≺-≢ (new (low L G f j w))) (above L G)
 

@@ -33,8 +33,7 @@ module Once.LinCore.VCode.Emit.FramedSteady (fmt : TargetNum) {FS : FrameSemanti
 open Once.LinCore.VCode.Syntax fmt using (module Machine)
 open Machine {FS} {ℕ} _≟_ ldConst fr using (VState; module VState; stepS)
 open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (onto)
-open import Once.LinCore.VCode.Emit.FramedPush fmt {FS} using (own)
-open import Once.LinCore.VCode.Emit.FramedChain fmt {FS} ldConst k ro H FR A P R In using (Twin; At; carry)
+open import Once.LinCore.VCode.Emit.FramedChain fmt {FS} ldConst k ro H FR A P R In using (Twin; At; Same; carry)
 open import Once.LinCore.VCode.Emit.FramedMem fmt {FS} ldConst using (NSE; ontoV; FramedC; stepS-onto)
 open import Once.LinCore.VCode.Emit.Steady {FS} using (shifts)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
@@ -42,7 +41,7 @@ open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatStepsAPI {FS} using (FlatSteps)
 open FlatEventTrace {FS} using (chain-ctrls)
 open FlatMachine {FS} using (FlatState; module FlatState)
-open FlatState using (floc; falloc)
+open FlatState using (floc)
 
 -- ★ the emitted program's answer: the same states' step, the frames on
 record Steady (Rel : VState → FlatState → Set) (σ : VState) (fs : FlatState) (c : ℕ) : Set where
@@ -54,13 +53,13 @@ record Steady (Rel : VState → FlatState → Set) (σ : VState) (fs : FlatState
     rel  : Rel (stepS VP σ) fs′
     ctl  : c ≤ chain-ctrls ch
     at   : At fs′
-    kept : own (falloc fs′) ≡ own (falloc fs)
+    kept : Same fs fs′
 
 steady : Twin → ∀ {Rel : VState → FlatState → Set} {σ fs c} → FramedC fr VP (VState.code σ) → NSE (VState.env σ) → At fs
        → (o : Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps P M fs fs′) λ ch → Rel (stepS VP σ) fs′ × c ≤ chain-ctrls ch × shifts ch ≡ 0)
        → LocState.halted (floc (proj₁ (proj₂ o))) ≡ false → Steady Rel σ fs c
 steady tw {Rel} {σ} {fs} {c} F n S (M , fs′ , ch , r , le , z) h = of (carry tw ch z h S)
   where
-    of : Σ (FlatSteps R M (onto A fs) (onto A fs′)) (λ ch′ → chain-ctrls ch′ ≡ chain-ctrls ch × At fs′ × own (falloc fs′) ≡ own (falloc fs)) → Steady Rel σ fs c
+    of : Σ (FlatSteps R M (onto A fs) (onto A fs′)) (λ ch′ → chain-ctrls ch′ ≡ chain-ctrls ch × At fs′ × Same fs fs′) → Steady Rel σ fs c
     of (ch′ , e , S′ , o) = record
       { M = M ; fs′ = fs′ ; ch = ch′ ; vm = stepS-onto fr VP A F n ; rel = r ; ctl = subst (c ≤_) (sym e) le ; at = S′ ; kept = o }

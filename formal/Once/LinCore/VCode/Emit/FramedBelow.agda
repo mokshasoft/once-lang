@@ -5,7 +5,7 @@
 -- Once.LinCore.VCode.Emit.FramedBelow — plan 0.159 step 4a (3e): A STEP OF THE FUNCTION'S OWN FRAME LEAVES THE FRAMES BELOW IT. The
 -- pushed words lie below the function's frame (`FramedCells`). An instruction of the forms a framed function emits writes its
 -- own frame's slots, the heap, or through a pointer; and through a pointer into the stack only a live frame (the machine's gate),
--- none of them below the current one (`FramedPush.Low`). So each cell below reads as it did (`step-below`).
+-- none of them below the current one (`FramedPush.Lowest`). So each cell below reads as it did (`step-below`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -29,7 +29,7 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
 open import Once.LinCore.VCode.Emit.Frames {FS} using (step-other; write-other)
 open import Once.LinCore.VCode.Emit.FramedCode fmt {FS} ldConst k ro H FR using (One; o-get; o-put; o-reg; o-tag; o-const; o-code; o-addr; o-ld; o-st; o-alloc; o-bumpt; o-chain; o-z; o-bit; o-sig)
-open import Once.LinCore.VCode.Emit.FramedPush fmt {FS} using (Low; _≼_)
+open import Once.LinCore.VCode.Emit.FramedPush fmt {FS} using (Lowest; _≼_)
 open import Once.LinCore.VCode.Emit.FramedCells fmt {FS} using (≺-≢)
 open FrameSemantics FS using (Frame; _≺_; ≺-trans)
 open ExecFinal {FS} using (live-frames; in-window; frame-gate; stack-gate; exec-store-at-resolved; exec-store-in-block; in-block?; live-size)
@@ -48,7 +48,7 @@ private
   up l (inj₂ m)    = off (≺-trans l m)
 
 -- a store through a gated pointer: into a live frame, or the heap
-store-below : ∀ al bs n (ml : Maybe (ValueLocation FS)) v s → Low al → ∀ g → g ≺ current-frame al → ∀ j
+store-below : ∀ al bs n (ml : Maybe (ValueLocation FS)) v s → Lowest al → ∀ g → g ≺ current-frame al → ∀ j
             → stackMem (exec-store-at-resolved bs n (frame-gate al n ml) v s) g j ≡ stackMem s g j
 store-below al bs n nothing               v s L g l j = refl
 store-below al bs n (just (AtDynamic hl)) v s L g l j = heap (in-block? bs (offsetLoc (AtDynamic hl) n))
@@ -66,7 +66,7 @@ store-below al bs n (just (AtStack f i))  v s L g l j = gated (in-window (live-f
     gated true  w = at (up l (L f (n + i) w)) (in-block? bs (offsetLoc (AtStack f i) n))
 
 -- ★ a step of the function's own frame
-step-below : ∀ {i} → One i → ∀ fs → Low (falloc fs) → ∀ g → g ≺ current-frame (falloc fs) → ∀ j
+step-below : ∀ {i} → One i → ∀ fs → Lowest (falloc fs) → ∀ g → g ≺ current-frame (falloc fs) → ∀ j
            → stackMem (floc (flat-step-straight i fs)) g j ≡ stackMem (floc fs) g j
 step-below (o-get i r _ _)   fs L g l j = step-other (instr-load (s-word (p-slot i)) r) fs tt g j (off l)
 step-below (o-put r i _)     fs L g l j = step-other (instr-store r (p-slot i)) fs tt g j (off l)
