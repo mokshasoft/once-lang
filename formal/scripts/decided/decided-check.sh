@@ -62,7 +62,10 @@ printf '%s\n' $new | sed 's/^/      /' | sed -i "${last}r /dev/stdin" compiler/o
 once=$(cd compiler && cabal list-bin --builddir=dist-decided once)
 work=$(mktemp -d "${TMPDIR:-/tmp}/decided.XXXXXX")
 rc=0; : > "$work/lines"
-for target in "${targets[@]}"; do for f in "${progs[@]}"; do
+for target in "${targets[@]}"; do
+  # (riscv64 is assembled by the cross tools, as `tests/run-exit-tests-riscv64.sh`)
+  if [ "$target" = riscv64 ]; then x=riscv64-unknown-linux-gnu; export AS=$x-as LD=$x-ld OBJCOPY=$x-objcopy; else unset AS LD OBJCOPY; fi
+  for f in "${progs[@]}"; do
   for inl in "" --inline; do
     (cd "$work" && "$once" build --target "$target" --vcode --report $inl --strata "$ROOT/Strata" "$f" -o prog > log 2>&1) \
       || { echo "$target $f$inl: build failed"; rc=1; continue; }
