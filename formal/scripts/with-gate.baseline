@@ -14,7 +14,7 @@ Once/Adequacy/ArchCorrectness/FlatCore/RunLow.agda 16
 Once/Adequacy/ArchCorrectness/FlatCore/RunWF.agda 13
 Once/Adequacy/ArchCorrectness/FlatCore/SigOpFrame.agda 1
 Once/Adequacy/ArchCorrectness/RiscV64/ArithBlockValue.agda 2
-Once/Adequacy/ArchCorrectness/RiscV64/ConcFlatSim.agda 9
+Once/Adequacy/ArchCorrectness/RiscV64/ConcFlatSim.agda 1
 Once/Adequacy/ArchCorrectness/RiscV64/FlatComposition.agda 2
 Once/Adequacy/ArchCorrectness/RiscV64/FlatSimulation.agda 10
 Once/Adequacy/ArchCorrectness/RiscV64/StepLemmas.agda 29
@@ -22,7 +22,7 @@ Once/Adequacy/ArchCorrectness/X86-32/ArithBlockValue.agda 2
 Once/Adequacy/ArchCorrectness/X86-32/ConcFlatSim.agda 10
 Once/Adequacy/ArchCorrectness/X86-32/FlatComposition.agda 2
 Once/Adequacy/ArchCorrectness/X86-32/FlatSimulation.agda 10
-Once/Adequacy/ArchCorrectness/X86-32/StepLemmas.agda 40
+Once/Adequacy/ArchCorrectness/X86-32/StepLemmas.agda 38
 Once/Adequacy/ArchCorrectness/X86-64/ArithBlockValue.agda 2
 Once/Adequacy/ArchCorrectness/X86-64/ConcFlatSim.agda 10
 Once/Adequacy/ArchCorrectness/X86-64/FlatComposition.agda 2

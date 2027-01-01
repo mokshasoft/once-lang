@@ -22,7 +22,8 @@ open import Data.Nat using (_<_; _∸_; s≤s; _≤?_; _≤′_; ≤′-refl; �
 open import Data.Nat.Properties using (≤-trans; ≤-refl; +-mono-≤; +-monoʳ-≤; +-identityʳ; +-assoc; ≰⇒>; <⇒≤; m+[n∸m]≡n; m∸n≤m; ≤⇒≤′; ≤′⇒≤)
 open import Relation.Nullary using (Dec; yes; no)
 open import Data.List.Base using ([])
-open import Data.Bool.Base using (false)
+open import Data.Bool.Base using (false; Bool; true)
+open import Data.Unit.Base using (⊤)
 open import Data.Product.Base using (Σ; _×_; _,_)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst; sym; trans; cong)
@@ -38,15 +39,31 @@ import Data.Nat
 
 module Once.LinCore.VCode.Emit.StepSimulation (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VCode; _⨾_; ret; leave; vcall; vcallt; vcallc; vpush; vpushz; vkeep; vpop; module Machine)
+open import Once.LinCore.VCode.Emit.StepKind using (Kind; still; words; back; into)
 open import Once.LinCore.VCode.Layers fmt ans bw using (locOf; Obs; vctrl; vctrls; EmitSim)
+
+-- (plan 0.159 4a) what the next instruction does to the frames
+kindC : VCode ℕ → Kind
+kindC (vcall _ _ _ ⨾ _)    = into
+kindC (vcallt _ _ _ ⨾ _)   = into
+kindC (vcallc _ _ _ _ ⨾ _) = into
+kindC (vpush _ ⨾ _)        = words
+kindC (vpushz _ _ ⨾ _)     = words
+kindC (vkeep _ ⨾ _)        = words
+kindC (vpop _ ⨾ _)         = words
+kindC (ret _)              = back
+kindC leave                = back
+{-# CATCHALL #-}
+kindC _                    = still
 
 module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) where
   open FlatMachine {FS} using (FlatState; module FlatState)
   open FlatState using (floc)
   open FlatStepsAPI {FS} using (FlatSteps; FlatSteps-++; [])
   open FlatEventTrace {FS} using (chain-ctrls; chain-ctrls-++; ctrls-≤ʳ)
-  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VProg; VState; stepS; stepsS)
+  open import Once.LinCore.VCode.Emit.Steady {FS} using (Mv)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VProg; VState; module VState; stepS; stepsS)
 
   -- a state after `j + 1` of a segment's `K + 1` steps shows what the last shows, or what the first did, no control
   -- step made (a load before the branch on its word, emitted as one instruction: the branch may fault)
@@ -56,7 +73,8 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
 
   -- ★ (D649) a segment: `K + 1` VCode steps (`K = 0` a plain step, more an arm's loop), a flat run to a related
   -- state, no fewer control steps; every VCode state before the last quiet
-  record Seg (P : VProg) (image : AbstractTrace) (R : VState → FlatState → Set) (σ : VState) (fs : FlatState) : Set where
+  record Seg (P : VProg) (image : AbstractTrace) (R : VState → FlatState → Set)
+             (Lands : VState → FlatState → Set) (σ : VState) (fs : FlatState) : Set where
     field
       K   : ℕ
       M   : ℕ
@@ -65,13 +83,28 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       rel : R (stepsS P (suc K) σ) fs′
       ctl : vctrls ldConst fr P (suc K) σ ≤ chain-ctrls ch
       qt  : ∀ j → j < K → Quiet P K σ j
+      -- (plan 0.159 4a) no frame moved by code that moves none; none pushed once in another function
+      mv  : Mv (kindC (VState.code σ)) ch
+      -- … of more than one step: none after the first moves a frame either
+      al  : ∀ j → j < K → kindC (VState.code (stepsS P (suc j) σ)) ≡ still
+      -- … and a call's end is where asked (`Landing.Landed`: at its callee's code)
+      lnd : kindC (VState.code σ) ≡ into → LocState.halted (floc fs) ≡ false → Lands (stepsS P (suc K) σ) fs′
+
+  -- nothing asked of a call's end
+  Anywhere : VState → FlatState → Set
+  Anywhere _ _ = ⊤
+
+  -- a segment, its end in another relation
+  related : ∀ {P image R R′ Lands σ fs} (g : Seg P image R Lands σ fs) → R′ (stepsS P (suc (Seg.K g)) σ) (Seg.fs′ g) → Seg P image R′ Anywhere σ fs
+  related g r = record { K = Seg.K g ; M = Seg.M g ; fs′ = Seg.fs′ g ; ch = Seg.ch g ; rel = r ; ctl = Seg.ctl g ; qt = Seg.qt g ; mv = Seg.mv g ; al = Seg.al g }
 
   -- one VCode step: a segment
-  one : ∀ {P image R σ fs} → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → R (stepS P σ) fs′ × vctrl ldConst fr σ ≤ chain-ctrls ch)
-      → Seg P image R σ fs
-  one {σ = σ} (M , fs′ , ch , r , c) = record
+  one : ∀ {P image R Lands σ fs} → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → R (stepS P σ) fs′ × vctrl ldConst fr σ ≤ chain-ctrls ch
+         × Mv (kindC (VState.code σ)) ch × (kindC (VState.code σ) ≡ into → LocState.halted (floc fs) ≡ false → Lands (stepS P σ) fs′))
+      → Seg P image R Lands σ fs
+  one {σ = σ} (M , fs′ , ch , r , c , z , l) = record
     { K = 0 ; M = M ; fs′ = fs′ ; ch = ch ; rel = r
-    ; ctl = subst (_≤ chain-ctrls ch) (sym (+-identityʳ (vctrl ldConst fr σ))) c ; qt = λ j () }
+    ; ctl = subst (_≤ chain-ctrls ch) (sym (+-identityʳ (vctrl ldConst fr σ))) c ; qt = λ j () ; mv = z ; al = λ j () ; lnd = l }
 
   -- the control steps of a prefix are no more
   vctrls-mono : ∀ {P} a b σ → a ≤ b → vctrls ldConst fr P a σ ≤ vctrls ldConst fr P b σ
@@ -84,10 +117,10 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
                        → Obs ldConst fr (floc fs′) ≡ Obs ldConst fr (locOf ldConst fr (stepsS P N σ)) × vctrls ldConst fr P N σ ≤ chain-ctrls ch
 
   -- ★ a run ending inside a segment: answered by the segment's end, or by the state it starts from
-  inside : ∀ {P image R σ fs} (g : Seg P image R σ fs) → Obs ldConst fr (floc fs) ≡ Obs ldConst fr (locOf ldConst fr σ)
+  inside : ∀ {P image R Lands σ fs} (g : Seg P image R Lands σ fs) → Obs ldConst fr (floc fs) ≡ Obs ldConst fr (locOf ldConst fr σ)
          → Obs ldConst fr (floc (Seg.fs′ g)) ≡ Obs ldConst fr (locOf ldConst fr (stepsS P (suc (Seg.K g)) σ))
          → ∀ {N} → N ≤′ Seg.K g → Ran P image (suc N) σ fs
-  inside {P} {image} {R} {σ} {fs} g o₀ o₁ {N} le = by (at le (Seg.qt g))
+  inside {P} {image} {R} {_} {σ} {fs} g o₀ o₁ {N} le = by (at le (Seg.qt g))
     where
       open Seg g using (K; M; fs′; ch; ctl)
       at : ∀ {k} → N ≤′ k → (∀ j → j < k → Quiet P k σ j) → Quiet P k σ N
@@ -110,7 +143,7 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       -- related states show the same
       obs  : ∀ {σ fs} → R σ fs → Obs ldConst fr (floc fs) ≡ Obs ldConst fr (locOf ldConst fr σ)
       -- ★ (D649) a segment of VCode steps: a flat run keeping the relation, with no fewer control steps
-      step : ∀ {σ fs} → R σ fs → Seg P image R σ fs
+      step : ∀ {σ fs} → R σ fs → Seg P image R Anywhere σ fs
 
   module _ {P : VProg} {v₀ : VState} {image : AbstractTrace} {fs₀ : FlatState} (S : StepSim P v₀ image fs₀) where
     open StepSim S using (R; fs₁; first; init; obs; step)

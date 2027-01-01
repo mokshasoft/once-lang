@@ -293,8 +293,11 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
   -- (decision B) no compare with 0 as a condition (`VCode.Compile.ZfJoin` writes them, in the file's image), so
   -- the guard holds vacuously
+  no-zf : ∀ mainF fs → All NoZf (progC mainF fs)
   em-zf : ∀ mainF fs → ZfGuard (progC mainF fs)
-  em-zf mainF fs = tt , guard-none nothing (tailOf mainF fs) (Data.List.Relation.Unary.All.map (λ {i} s → none i (Shape.zf s)) (shapes′ mainF fs))
+  em-zf mainF fs = guard-none nothing (progC mainF fs) (no-zf mainF fs)
+
+  no-zf mainF fs = refl ∷ Data.List.Relation.Unary.All.map (λ {i} s → none i (Shape.zf s)) (shapes′ mainF fs)
     where
       none : ∀ i → NotZfI i → NoZf i
       none (instr-ctrl (c-branch-reg (cd-zf r) _ _))    ()

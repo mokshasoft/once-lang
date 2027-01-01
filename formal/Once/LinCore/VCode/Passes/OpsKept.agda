@@ -379,8 +379,8 @@ ops-narrow ds f k ro np ra na =
              (Once.LinCore.VCode.Compile.Lower.ProgramV.vprog (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
              Relation.Binary.PropositionalEquality.Core.refl Relation.Binary.PropositionalEquality.Core.refl))
   where
-    -- (B4) a sunk function's instructions are the function's
+    -- (B4) an emitted function's instructions are the function's, and checks
     sunk : ∀ mF fs → Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics FS) bw {FS} (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) mF fs
          → Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics FS) bw {FS} (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f)
-             (Once.LinCore.VCode.Compile.Lower.sinkFn (fs-numerics FS) bw mF) (Data.List.Base.map (Once.LinCore.VCode.Compile.Lower.sinkFn (fs-numerics FS) bw) fs)
-    sunk mF fs (m , a) = Once.LinCore.VCode.Passes.SinkFn.all-sink (fs-numerics FS) bw mF m , Once.LinCore.VCode.Passes.SinkFn.all-sinks (fs-numerics FS) bw fs a
+             (Once.LinCore.VCode.Passes.SinkFn.passFn (fs-numerics FS) bw ldConst k ro mF) (Data.List.Base.map (Once.LinCore.VCode.Passes.SinkFn.passFn (fs-numerics FS) bw ldConst k ro) fs)
+    sunk mF fs (m , a) = Once.LinCore.VCode.Passes.SinkFn.all-pass (fs-numerics FS) bw ldConst k ro (λ _ → Data.Unit.Base.tt) mF m , Once.LinCore.VCode.Passes.SinkFn.all-passes (fs-numerics FS) bw ldConst k ro (λ _ → Data.Unit.Base.tt) fs a

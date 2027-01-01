@@ -26,7 +26,8 @@ open import Once.LinCore.Core.FlatTypes using (Base; Lit)
 
 module Once.LinCore.VCode.Check.Program (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) {FS : FrameSemantics} where
 
-open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_)
+open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_; T)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -34,7 +35,7 @@ open import Data.Nat.Base using (zero; suc; _<_)
 open import Data.Product.Base using (Σ; _×_; _,_)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (Dec; yes; no; ¬?)
 open import Relation.Nullary.Decidable using (map′; _×-dec_; _⊎-dec_)
 open import Once.CCC.Label using (EntryId; e-fn; e-thunk; _≟ᴱ_)
@@ -48,25 +49,38 @@ open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (AllC; AllF
 open import Once.LinCore.VCode.Image.EmittedFields fmt {FS} using (Made; made)
 import Data.Bool.Properties
 import Data.List.Relation.Unary.All
+import Data.Nat
 import Data.Nat.Properties
 import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Compile.FramedForms
 import Once.LinCore.VCode.Compile.FreeFunctions
 import Once.LinCore.VCode.Compile.High
+import Once.LinCore.VCode.Emit.FramedTwin
 import Once.LinCore.VCode.Emit.ImageFacts
+import Once.LinCore.VCode.Emit.NoPush
 import Once.LinCore.VCode.Emit.Vop
 
 module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (free : EntryId → Bool)
          (N : ℕ) (mainF : VFun ℕ) (VP : List (VFun ℕ)) where
   open Valid ldConst k ro H using (validF)
   open Once.LinCore.VCode.Emit.Vop.VopShape fmt {FS} ldConst using (vopI; vopP; pushOK)
+  open Once.LinCore.VCode.Emit.Vop.PushCover fmt {FS} ldConst k ro H free using (CovF; FramedF)
+  open Once.LinCore.VCode.Compile.FramedForms fmt {FS} ldConst using (framedB)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; usesF)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf; regFramed; bareAt)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (frOf; bare)
 
   -- ★ which functions' instructions the proofs cover: today's (no word pushed), and the push mode's (plan 0.159 arm 2:
   -- also a function the emission gives no frame, `Compile.Emit.EmitAt.Prog.bare`: free (it reaches no external call,
   -- so its pushes are at leaf points) and every name in a register, that keeps, pops, asks room; D833: allocating no
   -- cell, its pushes below the limit)
-  cv₀ cvPush cvP : VFun ℕ → Bool
+  -- (plan 0.159 step 4a (5)) …or a function with a frame register (`regFramed`): its code of the framed proof's forms, and as
+  -- emitted one instruction for one through the register (`FramedTwin.bodyB`); a register besides the frame's
+  framedOK cv₀ cvPush cvP : VFun ℕ → Bool
+  framedOK g = regFramed g ∧ framedB g ∧ (1 Data.Nat.<ᵇ k)
+               ∧ Once.LinCore.VCode.Emit.FramedTwin.bodyB fmt {FS} ldConst k ro H (frOf g) (InFun.bodyC (VFun.name g) (bufOf g) (frOf g) (colOf g) (usesF g) g)
   cv₀ g    = allIF vopI g
-  cvPush g = free (VFun.name g) ∧ Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H g ∧ allIF vopP g ∧ allIF (pushOK (VFun.name g)) g
+  cvPush g = free (VFun.name g) ∧ (bareAt g ∨ framedOK g) ∧ allIF vopP g ∧ allIF (pushOK (VFun.name g)) g
   cvP g    = cv₀ g ∨ cvPush g
 
   -- ★ of one function, its instructions covered as `cv` says
@@ -96,6 +110,8 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
       main-params : VFun.params mainF ≡ []
       main-stays  : retF nothing mainF ≡ true
       main-retw   : VFun.retw mainF ≡ 0
+      -- (main's code is emitted with no frame register)
+      main-plain  : regFramed mainF ≡ false
       funs-retw   : All (λ g → VFun.retw g ≡ 1) VP
       free-ok     : Once.LinCore.VCode.Compile.FreeFunctions.valid fmt free mainF VP ≡ true
       held        : Once.LinCore.VCode.Compile.High.Search.heldP fmt ldConst k ro H mainF VP
@@ -106,45 +122,76 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
   widenF {g} i = record { valid = FunIs.valid i ; covered = cong (_∨ cvPush g) (FunIs.covered i) ; calls = FunIs.calls i
                     ; targets = FunIs.targets i ; mades = FunIs.mades i }
 
-  -- (plan 0.159 arm 2) a function either cover takes: its instructions the simulation's, push mode's included
-  coveredP : ∀ {g} → FunIs cvP g → allIF vopP g ≡ true
-  coveredP {g} i = go (allIF vopI g) refl (FunIs.covered i)
+  -- ★ a function of the push mode's cover that today's does not take: in the push mode
+  in-push : ∀ {g} → FunIs cvP g → allIF vopI g ≡ false → cvPush g ≡ true
+  in-push {g} i e = subst (λ x → (x ∨ cvPush g) ≡ true) e (FunIs.covered i)
+
+  private
+    ∧₁ : ∀ {a b} → (a ∧ b) ≡ true → a ≡ true
+    ∧₁ {true} _ = refl
+
+    ∧₂ : ∀ a {b} → (a ∧ b) ≡ true → b ≡ true
+    ∧₂ true q = q
+
+    ∨⁻ : ∀ a {b} → (a ∨ b) ≡ true → (a ≡ true) ⊎ (b ≡ true)
+    ∨⁻ true  _ = inj₁ refl
+    ∨⁻ false q = inj₂ q
+
+    by-vop : ∀ {X : Set} g → (allIF vopI g ≡ true → X) → (allIF vopI g ≡ false → X) → X
+    by-vop g f h = go (allIF vopI g) f h
+      where
+        go : ∀ {X : Set} b → (b ≡ true → X) → (b ≡ false → X) → X
+        go true  f h = f refl
+        go false f h = h refl
+
+  -- … free, bare or with a frame register, its instructions the simulation's, its top calls its own
+  push-free : ∀ g → cvPush g ≡ true → free (VFun.name g) ≡ true
+  push-free g = ∧₁
+
+  push-vop : ∀ g → cvPush g ≡ true → allIF vopP g ≡ true
+  push-vop g c = ∧₁ (∧₂ (bareAt g ∨ framedOK g) (∧₂ (free (VFun.name g)) c))
+
+  push-own : ∀ g → cvPush g ≡ true → allIF (pushOK (VFun.name g)) g ≡ true
+  push-own g c = ∧₂ (allIF vopP g) (∧₂ (bareAt g ∨ framedOK g) (∧₂ (free (VFun.name g)) c))
+
+  push-form : ∀ g → cvPush g ≡ true → (bareAt g ≡ true) ⊎ (framedOK g ≡ true)
+  push-form g c = ∨⁻ (bareAt g) (∧₁ (∧₂ (free (VFun.name g)) c))
+
+  framed-is : ∀ g → framedOK g ≡ true → FramedF g
+  framed-is g q = ∧₁ q , ∧₁ (∧₂ (regFramed g) q) , Data.Nat.Properties.<ᵇ⇒< 1 k (subst T (sym (∧₁ (∧₂ (framedB g) (∧₂ (regFramed g) q)))) tt)
+
+  -- ★★ what the simulation reads of its instructions
+  covF : ∀ {g} → FunIs cvP g → CovF g
+  covF {g} i =
+    by-vop g (allIF-mono (Once.LinCore.VCode.Emit.Vop.VopShape.vopI⇒vopP fmt {FS} ldConst) g) (λ e → push-vop g (in-push i e))
+    , (λ e → let c = in-push i e in form (∧₁ c) (push-form g c))
+    , λ e → push-own g (in-push i e)
     where
-      go : ∀ x → allIF vopI g ≡ x → (x ∨ cvPush g) ≡ true → allIF vopP g ≡ true
-      go true  e c = allIF-mono (Once.LinCore.VCode.Emit.Vop.VopShape.vopI⇒vopP fmt {FS} ldConst) g e
-      go false e c = third (free (VFun.name g)) (Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H g) (allIF vopP g) (allIF (pushOK (VFun.name g)) g) c
+      form : free (VFun.name g) ≡ true → (bareAt g ≡ true) ⊎ (framedOK g ≡ true) → (bare g ≡ true) ⊎ FramedF g
+      form f (inj₁ b) = inj₁ (both f b)
         where
-          third : ∀ a b c d → (a ∧ (b ∧ (c ∧ d))) ≡ true → c ≡ true
-          third true true true d q = refl
-          third true true false d ()
-          third true false c d ()
-          third false b c d ()
+          both : ∀ {a b} → a ≡ true → b ≡ true → (a ∧ b) ≡ true
+          both refl refl = refl
+      form f (inj₂ q) = inj₂ (framed-is g q)
 
-  -- (plan 0.159 arm 2) …and one with a push instruction (`vopI` fails) in the push mode: the emission's bare function
-  pushBare : ∀ {g} → FunIs cvP g → allIF vopI g ≡ false → Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.bare fmt ldConst k ro H free g ≡ true
-  pushBare {g} i e = two (free (VFun.name g)) (Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H g) (allIF vopP g ∧ allIF (pushOK (VFun.name g)) g)
-                       (subst (λ x → (x ∨ cvPush g) ≡ true) e (FunIs.covered i))
+  -- ★★ … and the map of the two programs, of its code as emitted (`Image.FramedProgram.FramedProgram.Checked`)
+  checkedF : ∀ {g} → FunIs cvP g → regFramed g ≡ true
+           → Once.LinCore.VCode.Emit.FramedTwin.bodyB fmt {FS} ldConst k ro H (frOf g) (InFun.bodyC (VFun.name g) (bufOf g) (frOf g) (colOf g) (usesF g) g) ≡ true
+  checkedF {g} i q = by-vop g (λ e → ⊥-elim (unframed (Once.LinCore.VCode.Emit.NoPush.Covered.regFramed-no fmt {FS} ldConst k ro H g e))) (λ e → form (push-form g (in-push i e)))
     where
-      two : ∀ a b c → (a ∧ (b ∧ c)) ≡ true → (a ∧ b) ≡ true
-      two true  true  c q = refl
-      two true  false c ()
-      two false b     c ()
-
-  -- (the top call) …its top calls its own
-  pushOwn : ∀ {g} → FunIs cvP g → allIF vopI g ≡ false → allIF (pushOK (VFun.name g)) g ≡ true
-  pushOwn {g} i e = four (free (VFun.name g)) (Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H g) (allIF vopP g) (allIF (pushOK (VFun.name g)) g)
-                      (subst (λ x → (x ∨ cvPush g) ≡ true) e (FunIs.covered i))
-    where
-      four : ∀ a b c d → (a ∧ (b ∧ (c ∧ d))) ≡ true → d ≡ true
-      four true true true d q = q
-      four true true false d ()
-      four true false c d ()
-      four false b c d ()
+      unframed : regFramed g ≡ false → ⊥
+      unframed n = t≢f (trans (sym q) n)
+        where
+          t≢f : true ≡ false → ⊥
+          t≢f ()
+      form : (bareAt g ≡ true) ⊎ (framedOK g ≡ true) → _
+      form (inj₁ b) = ⊥-elim (unframed (Once.LinCore.VCode.Emit.NoPush.Covered.not-bare fmt {FS} ldConst k ro {Once.LinCore.VCode.Compile.Emit.Emit.pushesF fmt ldConst k ro g} {bareAt g} {true} (trans (Data.Bool.Properties.∧-identityʳ (bareAt g)) b)))
+      form (inj₂ c) = ∧₂ (1 Data.Nat.<ᵇ k) (∧₂ (framedB g) (∧₂ (regFramed g) c))
 
   widen : ProgOK cv₀ → ProgOK cvP
   widen ok = record { main-is = widenF (ProgOK.main-is ok) ; funs-are = Data.List.Relation.Unary.All.map widenF (ProgOK.funs-are ok)
                     ; main-named = ProgOK.main-named ok ; funs-named = ProgOK.funs-named ok ; apart = ProgOK.apart ok
-                    ; main-params = ProgOK.main-params ok ; main-stays = ProgOK.main-stays ok ; main-retw = ProgOK.main-retw ok
+                    ; main-params = ProgOK.main-params ok ; main-stays = ProgOK.main-stays ok ; main-retw = ProgOK.main-retw ok ; main-plain = ProgOK.main-plain ok
                     ; funs-retw = ProgOK.funs-retw ok ; free-ok = ProgOK.free-ok ok ; held = ProgOK.held ok }
 
   ----------------------------------------------------------------------
@@ -225,12 +272,12 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
   -- ★★ decided
   progOK? : ∀ cv → Dec (ProgOK cv)
   progOK? cv =
-    map′ (λ { (a , b , c , d , e , f , g , h , i , j , l) → prog-ok a b c d e f g h i j l })
-         (λ { (prog-ok a b c d e f g h i j l) → a , b , c , d , e , f , g , h , i , j , l })
+    map′ (λ { (a , b , c , d , e , f , g , h , z , i , j , l) → prog-ok a b c d e f g h z i j l })
+         (λ { (prog-ok a b c d e f g h z i j l) → a , b , c , d , e , f , g , h , z , i , j , l })
          (fun? cv mainF ×-dec Data.List.Relation.Unary.All.all? (fun? cv) VP
           ×-dec Data.Nat.Properties.anyUpTo? (λ n → VFun.name mainF ≟ᴱ e-fn (nameOf n)) N
           ×-dec Data.List.Relation.Unary.All.all? named? VP
           ×-dec apart? (mainF ∷ VP) ×-dec no-params? (VFun.params mainF) ×-dec is-true? (retF nothing mainF)
-          ×-dec (VFun.retw mainF Data.Nat.Properties.≟ 0)
+          ×-dec (VFun.retw mainF Data.Nat.Properties.≟ 0) ×-dec (regFramed mainF Data.Bool.Properties.≟ false)
           ×-dec Data.List.Relation.Unary.All.all? (λ g → VFun.retw g Data.Nat.Properties.≟ 1) VP
           ×-dec is-true? _ ×-dec is-true? _)

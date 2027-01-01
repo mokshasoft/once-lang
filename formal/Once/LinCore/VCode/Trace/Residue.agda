@@ -26,6 +26,7 @@
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; _∸_; z≤n; s≤s)
 import Data.Nat
+import Data.Nat.Properties
 open import Data.Bool using (Bool; true; false; if_then_else_; _∧_)
 open import Data.List.Base using (List; []; _∷_; length)
 open import Data.Maybe.Base using (just)
@@ -199,6 +200,15 @@ module VR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
   private
     t≢f : true ≡ false → ⊥
     t≢f ()
+
+  -- ★ a state that runs is before one that has halted (a halted machine stays)
+  before : ∀ {N N₀} σ → LocState.halted (Mem.loc (VState.vmem (stepsS P N σ))) ≡ true
+         → LocState.halted (Mem.loc (VState.vmem (stepsS P N₀ σ))) ≡ false → N₀ < N
+  before {N} {N₀} σ h h₀ = Data.Nat.Properties.≰⇒> (λ le → t≢f (trans (sym h) (trans (cong (λ τ → LocState.halted (Mem.loc (VState.vmem τ))) (same le)) h₀)))
+    where
+      same : N ≤ N₀ → stepsS P N σ ≡ stepsS P N₀ σ
+      same le = trans (sym (frozens (N₀ ∸ N) (stepsS P N σ) h))
+                  (trans (sym (steps-+ N (N₀ ∸ N) σ)) (cong (λ n → stepsS P n σ) (Data.Nat.Properties.m+[n∸m]≡n le)))
 
   -- ★ from a halted state, any trace (nothing runs)
   tr-halted : ∀ {N σ} → LocState.halted (Mem.loc (VState.vmem σ)) ≡ true → Tr N σ

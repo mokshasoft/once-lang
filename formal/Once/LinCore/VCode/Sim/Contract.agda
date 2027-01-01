@@ -163,6 +163,9 @@ module VR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       -- (plan 0.159 B3) one round's credit at the start: a while's round pays at its test's `brt`, after it has started
       start-rel : R (mainᴵ ds f) []ʳ start 1 v₀ 1
       start-log : LocState.ev-log (lo v₀) ≡ []
+      -- (4a, 3f) the machine has not faulted at the start, and runs at every related state
+      start-nf  : LocState.faulted (lo v₀) ≡ false
+      runs      : ∀ {sh U′} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n σ k} → R c r m n σ k → LocState.halted (lo σ) ≡ false
       -- ★ (D736) the frame covers the code: at the start, and in every function (so at every state)
       start-fit : FitS v₀
       prog-fit  : All FitF P

@@ -97,5 +97,5 @@ module _ {im : AbstractTrace} (c : Once.LinCore.VCode.Passes.Compiled.Compiled (
                       (Rooms.room-checks (FrameSemantics.fs-rooms (ArchSim.FS A)) im)
   ext-missV bes =
     subst (λ im → ExtMiss (ArchSim.FS A) (ArchSim.block-env A (file-table (Backend.payload B) (Once.LinCore.VCode.Apex.Image.bsV A tbl ir bf))) (Rooms.room-checks (FrameSemantics.fs-rooms (ArchSim.FS A)) im))
-          (Once.LinCore.VCode.Passes.Compiled.imageP≡ (ArchSim.FS A) c ok)
+          (Once.LinCore.VCode.Passes.Compiled.Compiled.imageR c)
           (ext-miss A bes (Once.LinCore.VCode.Apex.Image.bsV A tbl ir bf) (Rooms.room-checks (FrameSemantics.fs-rooms (ArchSim.FS A)) image) calls-ok)

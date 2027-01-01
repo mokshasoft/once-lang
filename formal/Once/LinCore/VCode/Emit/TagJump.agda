@@ -57,9 +57,8 @@ open import Once.LinCore.VCode.Emit.Frames {FS} using (Free; FreeB; NoPtrStore)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; At; At-++ˡ; At-++ʳ; st-load; st-store)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS; ns-tag; module Words)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
-open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatStepsAPI {FS} using (FlatSteps; FlatSteps-++)
-open FlatEventTrace {FS} using (chain-ctrls; chain-ctrls-++)
+open import Once.LinCore.VCode.Emit.Steady {FS} using (Turn; turn-++; Still; straight-steady)
 open FlatMachine {FS} using (FlatState; module FlatState; tag-test)
 open FlatState using (floc; falloc; fpc)
 
@@ -76,7 +75,7 @@ module JointTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open JointJmp ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit bufit
     using (JumpAt; JumpSt; jump-tail; jump-eq)
   open JointBrK ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit bufit
-    using (Arm; module Arm; Kept; module Kept; moves-kept; one-≤)
+    using (Arm; module Arm; Kept; module Kept; moves-kept)
   open Rel ldConst using (MemRel; module Names)
   open Names k B using (rdC)
   open P ldConst k ro B col using (rel-regs)
@@ -194,22 +193,22 @@ module JointTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       ; hns = run-hns I (Mem.loc m) (Mem.alloc m) (Run.hns Rn) (λ H′ → H′) }
 
     Goal : (Q : FlatState → Set) → Set
-    Goal Q = Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Ends (stepS VP σ₁) fs′ × 1 ≤ chain-ctrls ch × Q fs′
+    Goal Q = Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Ends (stepS VP σ₁) fs′ × Turn ch × Q fs′
 
     -- the branch's step: the arm's block, its parameters bound
     s₂ : (Ar : Arm bl e′ l a) → stepS VP σ₁ ≡ vstate frm bl (VBlock.body (Arm.blk Ar)) (sets e′ (VBlock.params (Arm.blk Ar)) (Arm.wds Ar)) m′ st
     s₂ Ar = trans s₂J (jump-eq σ₁ l a (Arm.bq Ar) (Arm.g Ar))
 
     -- ★ the arm, from the flat state past the tag's code
-    viaJump : (Ar : Arm bl e′ l a) → ∀ {Q} → Kept Q → 0 < B → ∀ fs₁ {M₁} → FlatSteps image M₁ fs fs₁ → JumpAt e′ m′ fs₁ l a → Q fs₁ → Goal Q
+    viaJump : (Ar : Arm bl e′ l a) → ∀ {Q} → Kept Q → 0 < B → ∀ fs₁ {M₁} → Still image M₁ fs fs₁ → JumpAt e′ m′ fs₁ l a → Q fs₁ → Goal Q
     viaJump Ar {Q} KQ bp fs₁ {M₁} c₁ JA q₁ =
       let T = jump-tail l a frm bl e′ m′ st fs₁ {Arm.blk Ar} {Arm.wds Ar} (Arm.g Ar) (Arm.BA Ar) JA (Arm.lp Ar)
                 (Data.Nat.Properties.m≤n⇒m≤1+n (Arm.lb Ar))
           c₂ = proj₁ (proj₂ (proj₂ T))
-      in M₁ + proj₁ T , proj₁ (proj₂ T) , FlatSteps-++ c₁ c₂
+      in M₁ + proj₁ T , proj₁ (proj₂ T) , FlatSteps-++ (proj₁ c₁) c₂
          , inj₁ (subst (λ σ₀ → Run σ₀ (proj₁ (proj₂ T))) (sym (s₂ Ar))
                        (proj₁ (proj₂ (proj₂ (proj₂ T)))))
-         , subst (1 ≤_) (sym (chain-ctrls-++ c₁ c₂)) (one-≤ (chain-ctrls c₁) _ (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ T))))))
+         , turn-++ c₁ {c₂} (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ T)))))
          , subst Q (sym (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ T))))))
              (Kept.k-pc KQ _ _ (moves-kept KQ bp l a fs₁ (Arm.lb Ar) (++⁻ˡ (movesTo ps l a) (++⁻ʳ (pre (once d)) bel₀)) q₁))
 
@@ -227,7 +226,7 @@ module JointTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                   ; fall = λ _ → subst (λ b → FallAt (fpc fs) nx (pre b ++ jumpTo ps nx l a)) od fall₀
                   ; bel = ++⁻ʳ (pre (once d)) bel₀ }
       go : (Ar : Arm bl e′ l a) → ∀ {Q} → Kept Q → Q fs → 0 < B → Goal Q
-      go Ar KQ q₀ bp = viaJump Ar KQ bp fs FlatStepsAPI.[] JA q₀
+      go Ar KQ q₀ bp = viaJump Ar KQ bp fs (FlatStepsAPI.[] , refl) JA q₀
 
     -- ★ the tag written: its code, then the jump
     module Write (od : once d ≡ false) where
@@ -253,7 +252,7 @@ module JointTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                   ; bel = ++⁻ʳ (pre (once d)) bel₀ }
       go : (Ar : Arm bl e′ l a) → ∀ {Q} → Kept Q → Q fs → 0 < B → Goal Q
       go Ar KQ q₀ bp =
-        viaJump Ar KQ bp fs₁ (Flat.e-chain F) JA
+        viaJump Ar KQ bp fs₁ (Flat.e-chain F , straight-steady (Flat.e-chain F) (Flat.e-ctrl F)) JA
           (Kept.k-run KQ T fs
             (into-all d (s-tag t) (kp-load (s-tag t) _) (kp-load (s-tag t) _) (kp-store Output _))
             (into-all {Free} d (s-tag t) (λ _ _ → tt) (λ _ _ → tt) (λ _ _ → tt))

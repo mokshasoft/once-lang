@@ -126,6 +126,12 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       fnbuf    : bufOf fn ≤ B
       -- plan 0.159 C12.4: how many registers, from the first, it may write with those it calls
       h        : ℕ
+      -- plan 0.159 step 4a (3d): whether it has a frame register (`Emit.EmitAt.regFramed`), `Gp (k ∸ 1)`; the target has
+      -- another, and no name is coloured in it
+      setr     : Bool
+      setE     : setr ≡ Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H fn
+      setk     : setr ≡ true → 1 < k
+      offr     : setr ≡ true → ∀ n → col n ≢ k Data.Nat.∸ 1
     -- … what each instruction of its code is checked for (D812: at a frame of 0 — a bare function — it reaches no slot)
     Bl : AbstractInstr → Set
     Bl = Bounded.Fl H k h FR
@@ -152,8 +158,6 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       crossT   : ∀ {g as rs c} → Pos fn (vcallt g as rs ⨾ c) → Across LI Pm col (e-fn g) c rs
       -- (D608) its vops' shapes checked
       vopT     : Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopP fmt {FS} ldConst) fn ≡ true
-      -- (plan 0.159 arm 2) one with a push instruction is bare: no frame (`Vop.PushCover.CovF`)
-      pushFR   : Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) fn ≡ false → FR ≡ 0
       crossCc  : ∀ {x w as rs c ℓ} → Pos fn (vcallc x w as rs ⨾ c) → Across LI Pm col (e-thunk ℓ) c rs
       -- plan 0.166 (D788) at each of its vops that is called, not in line by itself nor with a literal before it
       -- (`QuietOps.absorbed`), a name live across in a register keeps it: above the block the machine's buffer SigOp clears

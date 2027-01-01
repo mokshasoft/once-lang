@@ -22,17 +22,17 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 module Once.LinCore.VCode.Image.OfProgram (o : CanonicalName) (FS : FrameSemantics) (slot-size : ℕ)
                               (word-eq : FrameSemantics.frame-word FS ≡ slot-size) (bw : Base → ℕ) where
 
-open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_)
+open import Data.Bool.Base using (Bool; true; false; _∧_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Maybe.Base using (just; nothing)
-open import Data.Nat.Base using (zero; suc; _<_)
+open import Data.List.Relation.Unary.AllPairs using (AllPairs)
+open import Data.Maybe.Base using (just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
-open import Data.Unit.Base using (⊤; tt)
-open import Relation.Binary.PropositionalEquality.Core using (sym; trans; subst)
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.Unit.Base using (tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≢_; sym; trans; subst; subst₂)
 open import Relation.Nullary using (Dec; yes; no)
 import Relation.Nullary
 open import Once.Adequacy.RewriteOwned using (Named)
@@ -48,14 +48,13 @@ open import Once.LinCore.Apex.ImageInterface using (shaped)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.LinCore.Core.Syntax (fs-numerics FS) using (Sig; sig; module Sig)
 open import Once.LinCore.Image.Universe (fs-numerics FS) bw using (Univ; module Univ)
-open import Once.LinCore.Lower (fs-numerics FS) bw using (nameOf; tl; cmpOf; opSig; EntName; Fam; nameF)
+open import Once.LinCore.Lower (fs-numerics FS) bw using (cmpOf; opSig; EntName; Fam; nameF)
 open import Once.LinCore.VCode.Syntax (fs-numerics FS)
 open import Once.LinCore.VCode.Check.Soundness (fs-numerics FS) using (lookupF; callOK; targetsF; allI; allIF)
 import Once.LinCore.VCode.Check.Program
 open import Once.LinCore.VCode.Image.EveryInstruction (fs-numerics FS) {FS}
-open import Once.LinCore.VCode.Image.EmittedFields (fs-numerics FS) {FS} using (Made; made; Known; known; knownF; module E)
+open import Once.LinCore.VCode.Image.EmittedFields (fs-numerics FS) {FS} using (Made; Known; knownF; module E)
 open import Once.LinCore.VCode.Image.Ops (fs-numerics FS) bw {FS} using (OpIn; OpsIn)
-open import Once.LinCore.VCode.Image.SymbolsAny (fs-numerics FS) (fs-ffi FS) bw {FS} using (FunOK)
 open import Once.LinCore.VCode.Image.FreeLeaves (fs-numerics FS) (fs-ffi FS) bw {FS} using (StackI)
 import Data.Bool.ListAction
 import Data.List.Relation.Unary.All
@@ -69,7 +68,11 @@ import Once.LinCore.ImageOwned
 import Once.LinCore.ImageSyms
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Emit.Vop
+open import Once.LinCore.VCode.Emit.Mates {FS} using (entry-eq)
 import Once.LinCore.VCode.Image.Emitted
+import Once.LinCore.VCode.Image.EmittedImage
+import Once.LinCore.VCode.Image.ProgramVia
+import Once.LinCore.VCode.Image.ThroughRegister
 import Once.LinCore.VCode.Image.FreeLeaves
 import Once.LinCore.VCode.Image.SymbolsAny
 
@@ -113,7 +116,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
          (ok : Once.LinCore.VCode.Check.Program.P.ProgOK (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro H free N mainF VP
                 (Once.LinCore.VCode.Check.Program.P.cvP (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro H free N mainF VP)) where
   open Once.LinCore.VCode.Check.Program.P (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro H free N mainF VP
-    using (FunIs; module FunIs; module ProgOK; cvP; cvPush)
+    using (FunIs; module FunIs; module ProgOK; cvP; cvPush; in-push; push-free; push-vop; checkedF)
   open ProgOK ok
   open Once.LinCore.VCode.Emit.Vop.VopShape (fs-numerics FS) {FS} ldConst using (vopI; vopP; vopI⇒vopP)
   private
@@ -121,15 +124,22 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     module FL = Once.LinCore.VCode.Image.FreeLeaves.F (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst ld k ro H free
     module SY = Once.LinCore.VCode.Image.SymbolsAny.F (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst ld k ro H free
     module EE = E ldConst ld k ro H free
-  open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog (fs-numerics FS) ldConst k ro H free using (progC; frOf)
-  open Forms ldConst ld k ro H free using (tailOf; progF; progC-tail)
+    module EI = Once.LinCore.VCode.Image.EmittedImage.Image o FS slot-size word-eq bw ldConst ld k ro H free
+    module PV = Once.LinCore.VCode.Image.ProgramVia.Image (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst ld k ro H free
+  open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog (fs-numerics FS) ldConst k ro H free using (progC; progR; frOf)
+  open Forms ldConst ld k ro H free using (progF)
+  open Once.LinCore.VCode.Image.ThroughRegister {FS} (Once.LinCore.VCode.Compile.Emit.EmitAt.rF (fs-numerics FS) ldConst k ro H)
+    using (same; sw-ld; sw-st; sw-ad₀; sw-ad; via-all; back-own; mates)
 
-  -- ★ the image, shaped at main's frame
+  -- ★ the image emitted, shaped at main's frame
   image : AbstractTrace
-  image = progC mainF VP
+  image = progR mainF VP
 
-  image-shaped : image ≡ shaped (frOf mainF) (tailOf mainF VP)
-  image-shaped = progC-tail mainF VP
+  tail : AbstractTrace
+  tail = PV.tailR mainF VP
+
+  image-shaped : image ≡ shaped (frOf mainF) tail
+  image-shaped = PV.progR-tail mainF VP
 
   private
     vf : ∀ {g} → FunIs cvP g → EM.VFacts VP g
@@ -140,22 +150,19 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     tgs : All (λ g → targetsF g ≡ true) VP
     tgs = Data.List.Relation.Unary.All.map FunIs.targets funs-are
 
-    -- (plan 0.159 arm 2) of a function in the push mode, its other half
-    push-part : ∀ {a x} → a ≡ false → (a ∨ x) ≡ true → x ≡ true
-    push-part refl c = c
+    -- ★ (plan 0.159 step 4a (3g)) the plain image, through the frame's register the one emitted
+    via : Once.LinCore.VCode.Image.ThroughRegister.Via {FS} (Once.LinCore.VCode.Compile.Emit.EmitAt.rF (fs-numerics FS) ldConst k ro H) (progC mainF VP) image
+    via = PV.via mainF VP apart (FunIs.targets main-is) tgs (Data.List.Relation.Unary.All.map checkedF funs-are)
 
-    push-vop : ∀ g → cvPush g ≡ true → allIF vopP g ≡ true
-    push-vop g c = ∧-l {allIF vopP g} (∧-r {Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt (fs-numerics FS) ldConst k ro H g} (∧-r {free (VFun.name g)} c))
-
-    push-free : ∀ g → cvPush g ≡ true → free (VFun.name g) ≡ true
-    push-free g c = ∧-l {free (VFun.name g)} c
-
-    cov-at : ∀ g x → allIF vopI g ≡ x → cvP g ≡ true → AllF (λ i → vopP i ≡ true) g
-    cov-at g true  e c = allF-map (λ j q → vopI⇒vopP j q) g (allF-of vopI g e)
-    cov-at g false e c = allF-of vopP g (push-vop g (push-part e c))
+    forms : ∀ {Q} → AllF Q mainF → All (AllF Q) VP → All (PForm ro Q) tail
+    forms = EI.progFR mainF VP apart (FunIs.targets main-is) tgs (Data.List.Relation.Unary.All.map checkedF funs-are)
 
     covered : ∀ {g} → FunIs cvP g → AllF (λ i → vopP i ≡ true) g
-    covered {g} i = cov-at g (allIF vopI g) refl (FunIs.covered i)
+    covered {g} i = at (allIF vopI g) refl
+      where
+        at : ∀ x → allIF vopI g ≡ x → AllF (λ i → vopP i ≡ true) g
+        at true  e = allF-map (λ j q → vopI⇒vopP j q) g (allF-of vopI g e)
+        at false e = allF-of vopP g (push-vop g (in-push i e))
 
     -- an instruction today's cover holds neither pushes nor pops
     no-stack : ∀ i → vopI i ≡ true → StackI i ≡ true → ⊥
@@ -204,10 +211,6 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     cv-of (x-b (x-s (x-stack _ (so-keep _ _))))        = tt
     cv-of (x-b (x-s (x-stack _ (so-pop _ _))))         = tt
 
-    img-covered : All CoveredI image
-    img-covered = tt ∷ Data.List.Relation.Unary.All.map cv-of
-                    (progF mainF VP (covered main-is) (Data.List.Relation.Unary.All.map covered funs-are))
-
     -- an emitted list op is a room ask (the image holds `instr-free-chain`; its `l-link` comes at the expansion)
     pf-list : ∀ {o} → PForm ro (λ j → vopP j ≡ true) (instr-list o) → RoomL o
     pf-list (x-b (x-s (x-list () (lo-take _ _ _))))
@@ -219,40 +222,44 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
     img-nolist : All (λ i → ∀ o → i ≡ instr-list o → RoomL o) image
     img-nolist = (λ _ ()) ∷ Data.List.Relation.Unary.All.map (λ { pf o refl → pf-list pf })
-                   (progF mainF VP (covered main-is) (Data.List.Relation.Unary.All.map covered funs-are))
+                   (forms (covered main-is) (Data.List.Relation.Unary.All.map covered funs-are))
 
   -- ★★ what the arch layer reads of it
   emitted : RegOps.align-1 ro ≡ FrameSemantics.frame-align FS
           → Once.Adequacy.ArchCorrectness.FlatCore.RunContext.Emitted o FS slot-size word-eq image
-  emitted al =
-    EM.emitted mainF VP
-      (subst (λ a → Once.CCC.Machine.LeafPoints.Leaves {FS} a image) al
+  emitted al = EI.emittedR via (EE.no-zf mainF VP)
+    (EM.emitted mainF VP
+      (subst (λ a → Once.CCC.Machine.LeafPoints.Leaves {FS} a (progC mainF VP)) al
              (FL.At.leaves mainF VP free-ok (FunIs.targets main-is) tgs main-retw funs-retw
                 (stackless main-is) (Data.List.Relation.Unary.All.map stackless funs-are)))
-      img-covered
-      (vf main-is) vfs
+      plain-covered
+      (vf main-is) vfs)
     where
-      stack-at : ∀ g x → allIF vopI g ≡ x → cvP g ≡ true → FL.StackFree g
-      stack-at g true  e c = allF-map (λ j q s → ⊥-elim (no-stack j q s)) g (allF-of vopI g e)
-      stack-at g false e c = allF-map (λ j q s → push-free g (push-part e c)) g (allF-of vopP g (push-vop g (push-part e c)))
+      plain-covered : All CoveredI (progC mainF VP)
+      plain-covered = tt ∷ Data.List.Relation.Unary.All.map cv-of
+                        (progF mainF VP (covered main-is) (Data.List.Relation.Unary.All.map covered funs-are))
 
       stackless : ∀ {g} → FunIs cvP g → FL.StackFree g
-      stackless {g} i = stack-at g (allIF vopI g) refl (FunIs.covered i)
+      stackless {g} i = at (allIF vopI g) refl
+        where
+          at : ∀ x → allIF vopI g ≡ x → FL.StackFree g
+          at true  e = allF-map (λ j q s → ⊥-elim (no-stack j q s)) g (allF-of vopI g e)
+          at false e = allF-map (λ j q s → push-free g (in-push i e)) g (allF-of vopP g (push-vop g (in-push i e)))
 
   -- ★ no record word (any emitted program)
   no-lrec : ∀ p w r → fetch image p ≡ just (instr-load (s-word (p-rec w)) r) → ⊥
-  no-lrec = EE.no-lrec mainF VP
+  no-lrec p w r e = EE.no-lrec mainF VP p w r (back-own via p (λ { same → refl }) e)
 
   no-srec : ∀ p w r → fetch image p ≡ just (instr-store r (p-rec w)) → ⊥
-  no-srec = EE.no-srec mainF VP
+  no-srec p w r e = EE.no-srec mainF VP p w r (back-own via p (λ { same → refl }) e)
 
   -- ★ an allocation writes any register only where the target's allocator does; a compare's operand is one a machine at
   -- memop flag `m` reads
   alloc-to : All (AllocTo (RegOps.alloc-any ro)) image
-  alloc-to = EE.em-to mainF VP
+  alloc-to = via-all (λ { same q → q ; (sw-ld _ _) q → tt ; (sw-st _ _) q → tt ; (sw-ad₀ _) q → tt ; (sw-ad _ _) q → tt }) via (EE.em-to mainF VP)
 
   core-fit : ∀ {m mi} → (RegOps.mem-opnd ro ≡ true → m ≡ true) → (RegOps.imm-opnd ro ≡ true → mi ≡ true) → All (CmpFit m mi) image
-  core-fit mo im = EE.em-fit (mo , im) mainF VP
+  core-fit mo im = via-all (λ { same q → q ; (sw-ld _ _) q → tt ; (sw-st _ _) q → tt ; (sw-ad₀ _) q → tt ; (sw-ad _ _) q → tt }) via (EE.em-fit (mo , im) mainF VP)
 
   -- ★ no loop of it holds a free list: its one list op is a push's room ask (`RoomL`)
   no-list : ∀ p l → fetch image p ≡ just (instr-list l) → RoomL l
@@ -309,7 +316,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
     private
       image-sig : All SigIn image
-      image-sig = (λ si ()) ∷ Data.List.Relation.Unary.All.map sig-of (progF mainF VP (proj₁ ops) (proj₂ ops))
+      image-sig = (λ si ()) ∷ Data.List.Relation.Unary.All.map sig-of (forms (proj₁ ops) (proj₂ ops))
 
     private
       sig-re : ∀ n i → SigIn i → SigIn (Once.CCC.Codegen.RoomChecks.re n i)
@@ -336,11 +343,11 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
              (canon : ∀ {s} → s ∈ Univ.ops Uo → Canonical (Sig.info s)) where
       private
         module I = Once.LinCore.ImageSyms.Inv (fs-numerics FS) (fs-ffi FS) bw {FS}
-                     (Once.LinCore.Image.ArithBlocks.imageBlocks (fs-numerics FS) bw Uo) (frOf mainF) (tailOf mainF VP)
+                     (Once.LinCore.Image.ArithBlocks.imageBlocks (fs-numerics FS) bw Uo) (frOf mainF) tail
 
-        -- an entry the program has: the image's scan finds it (`found`, met at `Inv`'s spelling by `progC-tail`)
+        -- an entry the program has: the image's scan finds it (`found`, of the plain image; the same scan)
         found′ : ∀ q {F} → lookupF VP q ≡ just F → Σ ℕ λ j → find-entry I.image q ≡ just j
-        found′ q e = subst (λ im → Σ ℕ λ j → find-entry im q ≡ just j) (progC-tail mainF VP) (EE.found mainF VP q e)
+        found′ q e = subst (λ im → Σ ℕ λ j → find-entry im q ≡ just j) image-shaped (let (j , f) = EE.found mainF VP q e in j , trans (entry-eq (mates via) q) f)
 
         NameOK : EntryId → Set
         NameOK = EntName
@@ -412,10 +419,10 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
       sym-inv : I.SymInv
       sym-inv = record
-        { labs-shape = labs
-        ; ents-shape = SY.entsShape {NameOK} mainF VP names
-        ; labs-dst   = SY.labsDst mainF VP apart labs
-        ; ents-dst   = SY.entsDst mainF VP (proj₂ apart)
-        ; jumps-in   = SY.jumpsIn mainF VP (FunIs.targets main-is) tgs
-        ; refs       = Data.List.Relation.Unary.All.map ref (progF mainF VP (atF main-is (proj₁ ops)) (atFs funs-are (proj₂ ops))) }
+        { labs-shape = subst (All _) (sym (EI.labs-eq via)) labs
+        ; ents-shape = subst (All _) (sym (EI.ents-eq via)) (SY.entsShape {NameOK} mainF VP names)
+        ; labs-dst   = subst (AllPairs _≢_) (sym (EI.labs-eq via)) (SY.labsDst mainF VP apart labs)
+        ; ents-dst   = subst (AllPairs _≢_) (sym (EI.ents-eq via)) (SY.entsDst mainF VP (proj₂ apart))
+        ; jumps-in   = subst₂ (λ ls js → All (λ l → l ∈ ls) js) (sym (EI.labs-eq via)) (sym (EI.jmps-eq via)) (SY.jumpsIn mainF VP (FunIs.targets main-is) tgs)
+        ; refs       = Data.List.Relation.Unary.All.map ref (forms (atF main-is (proj₁ ops)) (atFs funs-are (proj₂ ops))) }
         where labs = SY.labsShape mainF VP (proj₁ main-named) (proj₂ (proj₂ main-named)) names

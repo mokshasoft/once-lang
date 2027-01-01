@@ -52,6 +52,7 @@ import Once.LinCore.VCode.Check.Program
 import Once.LinCore.VCode.Check.Soundness
 import Once.LinCore.VCode.Emit.Vop
 import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Compile.FramedForms
 import Once.LinCore.VCode.Compile.FreeFunctions
 import Once.LinCore.VCode.Compile.High
 import Once.LinCore.VCode.Syntax
@@ -238,6 +239,9 @@ private
              ("cover(cv0" ++ flag (Once.LinCore.VCode.Check.Program.P.cv₀ (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro H free N mainF VP g) "no"
               ++ " push:" ++ flag (free (Once.LinCore.VCode.Syntax.VFun.name g)) "free"
               ++ flag (Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt (fs-numerics FS) ldConst k ro H g) "bare"
+              ++ flag (Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed (fs-numerics FS) ldConst k ro H g) "regFramed"
+              ++ flag (Once.LinCore.VCode.Compile.FramedForms.framedB (fs-numerics FS) {FS} ldConst g) "framedB"
+              ++ flag (Once.LinCore.VCode.Check.Program.P.framedOK (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro H free N mainF VP g) "framedOK"
               ++ flag (Once.LinCore.VCode.Check.Soundness.allIF (fs-numerics FS) vopP g) "vopP"
               ++ flag (Once.LinCore.VCode.Check.Soundness.allIF (fs-numerics FS) (pOK (Once.LinCore.VCode.Syntax.VFun.name g)) g) "pushOK" ++ ")")
       funs : ℕ → List (Once.LinCore.VCode.Syntax.VFun (fs-numerics FS) ℕ) → String
@@ -247,6 +251,7 @@ private
       prog : String
       prog = " prog{"
         ++ flag (Once.LinCore.VCode.Check.Soundness.retF (fs-numerics FS) nothing mainF) "main-stays"
+        ++ flag (Data.Bool.not (Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed (fs-numerics FS) ldConst k ro H mainF)) "main-plain"
         ++ flag (apartB (mainF ∷ VP)) "apart"
         ++ flag (Once.LinCore.VCode.Compile.FreeFunctions.valid (fs-numerics FS) free mainF VP) "free-ok"
         ++ flag (Once.LinCore.VCode.Compile.High.Search.heldP (fs-numerics FS) ldConst k ro H mainF VP

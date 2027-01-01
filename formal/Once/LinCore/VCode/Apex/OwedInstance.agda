@@ -119,6 +119,9 @@ module Start {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   o-start-log : LocState.ev-log (locOf {FS} ldConst fr (vstart m₀)) ≡ []
   o-start-log = refl
 
+  o-start-nf : LocState.faulted (locOf {FS} ldConst fr (vstart m₀)) ≡ false
+  o-start-nf = refl
+
   o-fs₀ : FrameOK (vstart m₀)
   o-fs₀ = (s≤s z≤n , λ x _ → refl) , refl , tt
 

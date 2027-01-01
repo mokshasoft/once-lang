@@ -3,10 +3,10 @@
 
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Emit.Start (was `VEmitStart`, T4b) — plan 0.159 (D743 item 5): ★ THE EMISSION'S
--- START for `VCode.Emit.StepResidue.Steps.ImageFacts.stepSimG`. The flat run begins at
+-- START for `VCode.Image.FramedSimulation.Simulation.stepSim`. The flat run begins at
 -- master's start (`start-fs`: outside every frame, nothing in the heap or
 -- the log), the image's first instruction (`c-start`, fetched at 0 of
--- `progC`) opens main's frame, and there the VCode machine's start
+-- the plain program) opens main's frame, and there the VCode machine's start
 -- (`v₀`, main's entry over the memory after that step: `VBaseE.EB.vstart
 -- VOwedApex.Start.m₀` at `mainF = mainV`) is related: an initial `Live`
 -- (P = `funP mainF`, its `Run`: main's entry code at pc 1, block 0's label
@@ -18,8 +18,8 @@
 -- (as `pv` is for `VP`). `P` is a parameter with `MainP P` (its fields
 -- main's): at `ImageFacts.funP mainF okM (inj₁ refl) …` every field is
 -- `refl`. This module does not import `VCode.Emit.Step` (whose own check runs
--- past the 60 s cap); the call `stepSimG se sl (fst img fq) (ini P M)`
--- sits where `ImageFacts` is opened.
+-- past the 60 s cap); `Apex.Lowered` calls it
+-- where the program is known.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

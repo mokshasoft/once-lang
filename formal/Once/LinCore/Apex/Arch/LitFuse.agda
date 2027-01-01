@@ -84,7 +84,8 @@ open Once.CCC.Machine.LeafPoints {FS} using (Leaves; module Leaves; Falls; Words
 open import Once.CCC.Machine.FrameStep {FS} using (p-push; p-keep; p-at)
 open Once.LinCore.LabelsC (fs-numerics FS) (fs-ffi FS) bw using (module LabsC)
 open LabsC {FS} using (Labs; lab; Ents; ent)
-open Once.LinCore.Jumps (fs-numerics FS) (fs-ffi FS) bw using (jump-of; jmp; Jmps)
+open import Once.LinCore.Machine.JumpOf using (jump-of)
+open Once.LinCore.Jumps (fs-numerics FS) (fs-ffi FS) bw using (jmp; Jmps)
 
 ------------------------------------------------------------------------
 -- `Emitted`

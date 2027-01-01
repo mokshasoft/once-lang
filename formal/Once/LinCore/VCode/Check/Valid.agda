@@ -39,8 +39,9 @@ open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; VCode; _⨾_; jmp; brt; ret; leave; vop)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; copyOf; pairs; Writes; none; module Walk; both; lookupL; paramsOf; livesF; blkG; namesC; graphOf; Edges; module Graph; allocF)
-open import Once.LinCore.VCode.Compile.Check fmt using (apart; checkF; fixB; maxN; fallback)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; copyOf; pairs; Writes; none; module Walk; both; lookupL; paramsOf; livesF; blkG; namesC; graphOf; Edges; module Graph)
+open import Once.LinCore.VCode.Compile.Check fmt using (apart; checkF; fixB; maxN; fallback; allocV)
+open import Once.LinCore.VCode.Compile.SkipRegister using (module Embed; Embed; same; skips)
 open import Once.LinCore.VCode.Check.Soundness fmt using (all-mem; uniqB; targetsF; module Sound; module Valid)
 open import Once.LinCore.VCode.Emit.Names fmt using (mem-unionˡ; mem-unionʳ; minus-mem; refl-ᵇ; all-++)
 open import Once.LinCore.VCode.Emit.Placed fmt using (BlockIn; bhere; bthere)
@@ -48,6 +49,7 @@ open import Once.LinCore.VCode.Check.LivenessRounds fmt using (stepL; rounds-ind
 open import Once.LinCore.VCode.Check.DefinedBeforeUse fmt using (Closed; definedL-of)
 open import Once.LinCore.VCode.Check.QuietOps fmt using (Le; crossW; cross-mono; module Regs)
 open import Once.LinCore.VCode.Check.Bounds fmt using (on; bnd; bnd-walk; bnd-both; module Holds)
+import Once.LinCore.VCode.Compile.Alloc
 import Once.LinCore.VCode.Compile.Emit
 
 ----------------------------------------------------------------------
@@ -377,7 +379,7 @@ module Names (f : VFun ℕ) where
 
 module Col (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) where
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (colA; quiet; usesF)
-  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf; allocOf; writesAt)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf; allocOf; allocB; allocF; regFramed; writesAt)
   open Valid ldConst k ro H using (validF; mOf)
   open Regs ldConst k ro H using (writes-mono; writes-most)
 
@@ -395,28 +397,34 @@ module Col (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
   module V (f : VFun ℕ) where
     open Names f
 
-    -- a colouring's apartness carried to one equal to it on the names
-    apart-tr : ∀ (c₁ c₂ : ℕ → ℕ) → (∀ n → memN n NS ≡ true → c₂ n ≡ c₁ n) → ∀ es → all ok es ≡ true → apart c₁ es ≡ true
+    -- a colouring's apartness carried to one that is it, moved, on the names
+    apart-tr : ∀ (g c₁ c₂ : ℕ → ℕ) → (∀ x y → g x ≡ g y → x ≡ y) → (∀ n → memN n NS ≡ true → c₂ n ≡ g (c₁ n)) → ∀ es → all ok es ≡ true → apart c₁ es ≡ true
              → apart c₂ es ≡ true
-    apart-tr c₁ c₂ eq []       o a = refl
-    apart-tr c₁ c₂ eq (e ∷ es) o a =
-      ∧-i (trans (cong₂ (λ u v → not (u ≡ᵇ v)) (eq (proj₁ e) mx) (eq (proj₂ e) my)) (∧-l {not (c₁ (proj₁ e) ≡ᵇ c₁ (proj₂ e))} a))
-          (apart-tr c₁ c₂ eq es (∧-r {ok e} o) (∧-r {not (c₁ (proj₁ e) ≡ᵇ c₁ (proj₂ e))} a))
+    apart-tr g c₁ c₂ gi eq []       o a = refl
+    apart-tr g c₁ c₂ gi eq (e ∷ es) o a =
+      ∧-i (trans (cong₂ (λ u v → not (u ≡ᵇ v)) (eq (proj₁ e) mx) (eq (proj₂ e) my)) (moved (c₁ (proj₁ e)) (c₁ (proj₂ e)) (∧-l {not (c₁ (proj₁ e) ≡ᵇ c₁ (proj₂ e))} a)))
+          (apart-tr g c₁ c₂ gi eq es (∧-r {ok e} o) (∧-r {not (c₁ (proj₁ e) ≡ᵇ c₁ (proj₂ e))} a))
       where
         o₁ = ∧-l {ok e} o
         mx = ∧-l {memN (proj₁ e) NS} (∧-l {memN (proj₁ e) NS ∧ memN (proj₂ e) NS} o₁)
         my = ∧-r {memN (proj₁ e) NS} (∧-l {memN (proj₁ e) NS ∧ memN (proj₂ e) NS} o₁)
+        moved : ∀ x y → not (x ≡ᵇ y) ≡ true → not (g x ≡ᵇ g y) ≡ true
+        moved x y q = at (g x ≡ᵇ g y) refl
+          where
+            f≢t : false ≡ true → not true ≡ true
+            f≢t ()
+            at : ∀ b → (g x ≡ᵇ g y) ≡ b → not b ≡ true
+            at false r = refl
+            at true  r = f≢t (trans (sym (cong not (subst (λ z → (x ≡ᵇ z) ≡ true) (gi x y (≡ᵇ⇒≡ (g x) (g y) (bt r))) (refl-ᵇ x)))) q)
 
     -- the fallback's colours (`k + n`) apart on ok edges
-    apart-plus : ∀ es → all ok es ≡ true → apart (λ n → k + n) es ≡ true
-    apart-plus []       o = refl
-    apart-plus (e ∷ es) o =
-      ∧-i (trans (cong not (≡ᵇ-+ k (proj₁ e) (proj₂ e))) (∧-r {memN (proj₁ e) NS ∧ memN (proj₂ e) NS} (∧-l {ok e} o)))
-          (apart-plus es (∧-r {ok e} o))
+    apart-plus : ∀ k₀ es → all ok es ≡ true → apart (λ n → k₀ + n) es ≡ true
+    apart-plus k₀ []       o = refl
+    apart-plus k₀ (e ∷ es) o =
+      ∧-i (trans (cong not (≡ᵇ-+ k₀ (proj₁ e) (proj₂ e))) (∧-r {memN (proj₁ e) NS ∧ memN (proj₂ e) NS} (∧-l {ok e} o)))
+          (apart-plus k₀ es (∧-r {ok e} o))
 
     private
-      fb = fallback k f
-
       -- what is written where the names in registers are `reg`; with every op taken for a call
       Ql : (ℕ → Bool) → Writes
       Ql reg = writesAt (quiet (usesF f) reg)
@@ -438,52 +446,68 @@ module Col (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
     Good : (ℕ → ℕ) × ℕ → Set
     Good a = (apart (colA a) (Graph.confl (graphOf none f)) ≡ true) × Bounded (Ql (λ n → colA a n <ᵇ k)) (colA a)
 
-    private
-      -- an allocation the check passes, what is written as emitted no more than what it was checked at
-      goodC : ∀ a Q → checkF k Q f (proj₁ a) (proj₂ a) ≡ true
-            → ((∀ n → memN n NS ≡ true → colA a n ≡ proj₁ a n) → Le Over Q (Ql (λ n → colA a n <ᵇ k))) → Good a
-      goodC a Q e le =
-        apart-tr (proj₁ a) (colA a) eqc (Graph.confl (graphOf none f)) confl-ok S.apart-ok
-        , on-names Qe (colA a) (λ n m → subst (bnd n (Graph.cross (graphOf Qe f)) ⊓ k ≤_) (sym (eqc n m))
-            (≤-trans (⊓-monoˡ-≤ k (graph-mono {Q} {Qe} (le eqc) n)) (Holds.held k (proj₁ a) (Graph.cross (graphOf Q f)) S.cross-ok n)))
-        where
-          module S = Sound k Q f (proj₁ a) (proj₂ a) e
-          Qe : Writes
-          Qe = Ql (λ n → colA a n <ᵇ k)
-          eqc : ∀ n → memN n NS ≡ true → colA a n ≡ proj₁ a n
-          eqc n m = clamp-in a n (all-mem (λ x → proj₁ a x <ᵇ proj₂ a) NS n S.names-ok m)
+    -- ★ an allocation at `k₀` registers, its colours moved to `k` (`SkipRegister.Embed`: by none, or past the register left free)
+    module Moved {k₀ : ℕ} {g g# : ℕ → ℕ} (E : Embed k k₀ g g#) where
+      open Embed E
 
-      -- the allocator's, with the ops in line; with none
-      goodQ : ∀ a → checkF k (Ql (λ n → proj₁ a n <ᵇ k)) f (proj₁ a) (proj₂ a) ≡ true → Good a
-      goodQ a e = goodC a (Ql (λ n → proj₁ a n <ᵇ k)) e
-                    (λ eqc → writes-mono (usesF f) (λ n → proj₁ a n <ᵇ k) (λ n → colA a n <ᵇ k) Over
-                               (λ s as rs c o n m q → subst (λ z → (z <ᵇ k) ≡ true) (sym (eqc n (over-op s as rs c o n m))) q))
+      via : (ℕ → ℕ) × ℕ → (ℕ → ℕ) × ℕ
+      via a = (λ n → g (proj₁ a n)) , g# (proj₂ a)
 
-      goodL : ∀ a → checkF k L f (proj₁ a) (proj₂ a) ≡ true → Good a
-      goodL a e = goodC a L e (λ _ → writes-most (quiet (usesF f) (λ n → colA a n <ᵇ k)) Over)
+      private
+        -- an allocation the check passes, what is written as emitted no more than what it was checked at
+        goodC : ∀ a Q → checkF k₀ Q f (proj₁ a) (proj₂ a) ≡ true
+              → ((∀ n → memN n NS ≡ true → colA (via a) n ≡ g (proj₁ a n)) → Le Over Q (Ql (λ n → colA (via a) n <ᵇ k))) → Good (via a)
+        goodC a Q e le =
+          apart-tr g (proj₁ a) (colA (via a)) inj eqc (Graph.confl (graphOf none f)) confl-ok S.apart-ok
+          , on-names Qe (colA (via a)) (λ n m → subst (bnd n (Graph.cross (graphOf Qe f)) ⊓ k ≤_) (sym (eqc n m))
+              (bound (bnd n (Graph.cross (graphOf Qe f))) (proj₁ a n)
+                (≤-trans (⊓-monoˡ-≤ k₀ (graph-mono {Q} {Qe} (le eqc) n)) (Holds.held k₀ (proj₁ a) (Graph.cross (graphOf Q f)) S.cross-ok n))))
+          where
+            module S = Sound k₀ Q f (proj₁ a) (proj₂ a) e
+            Qe : Writes
+            Qe = Ql (λ n → colA (via a) n <ᵇ k)
+            eqc : ∀ n → memN n NS ≡ true → colA (via a) n ≡ g (proj₁ a n)
+            eqc n m = clamp-in (via a) n (tb (<⇒<ᵇ (inside (proj₁ a n) (proj₂ a)
+                        (<ᵇ⇒< (proj₁ a n) (proj₂ a) (bt (all-mem (λ x → proj₁ a x <ᵇ proj₂ a) NS n S.names-ok m))))))
 
-      eqf : ∀ n → memN n NS ≡ true → colA fb n ≡ k + n
-      eqf n m = clamp-in fb n (tb (<⇒<ᵇ (+-monoʳ-< k (maxN-gt n NS m))))
+        -- the allocator's, with the ops in line; with none
+        goodQ : ∀ a → checkF k₀ (Ql (λ n → proj₁ a n <ᵇ k₀)) f (proj₁ a) (proj₂ a) ≡ true → Good (via a)
+        goodQ a e = goodC a (Ql (λ n → proj₁ a n <ᵇ k₀)) e
+                      (λ eqc → writes-mono (usesF f) (λ n → proj₁ a n <ᵇ k₀) (λ n → colA (via a) n <ᵇ k) Over
+                                 (λ s as rs c o n m q → trans (cong (_<ᵇ k) (eqc n (over-op s as rs c o n m))) (trans (reg (proj₁ a n)) q)))
 
-      -- the fallback's are slots, past the registers
-      goodF : Good fb
-      goodF =
-        apart-tr (λ n → k + n) (colA fb) eqf (Graph.confl (graphOf none f)) confl-ok (apart-plus (Graph.confl (graphOf none f)) confl-ok)
-        , on-names (Ql (λ n → colA fb n <ᵇ k)) (colA fb) (λ n m → subst (B n ⊓ k ≤_) (sym (eqf n m)) (≤-trans (m⊓n≤n (B n) k) (m≤m+n k n)))
-        where
-          B : ℕ → ℕ
-          B n = bnd n (Graph.cross (graphOf (Ql (λ n → colA fb n <ᵇ k)) f))
+        goodL : ∀ a → checkF k₀ L f (proj₁ a) (proj₂ a) ≡ true → Good (via a)
+        goodL a e = goodC a L e (λ _ → writes-most (quiet (usesF f) (λ n → colA (via a) n <ᵇ k)) Over)
 
-    -- ★ the colouring used passes: the allocator's where it checks, the fallback where not
-    opaque
-      unfolding allocOf
-      good : Good (allocOf f)
-      good = if-dep Good (checkF k (Ql (λ n → proj₁ a₀ n <ᵇ k)) f (proj₁ a₀) (proj₂ a₀)) (goodQ a₀)
-               (λ _ → if-dep Good (checkF k L f (proj₁ a₁) (proj₂ a₁)) (goodL a₁) (λ _ → goodF))
+        fb = fallback k₀ f
+
+        eqf : ∀ n → memN n NS ≡ true → colA (via fb) n ≡ g (k₀ + n)
+        eqf n m = clamp-in (via fb) n (tb (<⇒<ᵇ (inside (k₀ + n) (proj₂ fb) (+-monoʳ-< k₀ (maxN-gt n NS m)))))
+
+        -- the fallback's are slots, past the registers
+        goodF : Good (via fb)
+        goodF =
+          apart-tr g (λ n → k₀ + n) (colA (via fb)) inj eqf (Graph.confl (graphOf none f)) confl-ok (apart-plus k₀ (Graph.confl (graphOf none f)) confl-ok)
+          , on-names (Ql (λ n → colA (via fb) n <ᵇ k)) (colA (via fb)) (λ n m → subst (B n ⊓ k ≤_) (sym (eqf n m))
+              (bound (B n) (k₀ + n) (≤-trans (m⊓n≤n (B n) k₀) (m≤m+n k₀ n))))
+          where
+            B : ℕ → ℕ
+            B n = bnd n (Graph.cross (graphOf (Ql (λ n → colA (via fb) n <ᵇ k)) f))
+
+      -- ★ the allocator's where it checks, the fallback where not
+      good : Good (via (allocV k₀ L Ql f))
+      good = if-dep (λ a → Good (via a)) (checkF k₀ (Ql (λ n → proj₁ a₀ n <ᵇ k₀)) f (proj₁ a₀) (proj₂ a₀)) (goodQ a₀)
+               (λ _ → if-dep (λ a → Good (via a)) (checkF k₀ L f (proj₁ a₁) (proj₂ a₁)) (goodL a₁) (λ _ → goodF))
         where
           a₀ a₁ : (ℕ → ℕ) × ℕ
-          a₀ = allocF k (Ql (λ _ → true)) f
-          a₁ = allocF k L f
+          a₀ = Once.LinCore.VCode.Compile.Alloc.allocF fmt k₀ (Ql (λ _ → true)) f
+          a₁ = Once.LinCore.VCode.Compile.Alloc.allocF fmt k₀ L f
+
+    -- ★ the colouring used passes
+    opaque
+      unfolding allocOf allocB allocF
+      good : Good (allocOf f)
+      good = if-dep Good (regFramed f) (λ _ → Moved.good (skips k)) (λ _ → Moved.good (same k))
 
     -- ★★ `validF` from the four structural facts
     validF-of : fixB LI P 0 bs ≡ true → Closed LI f → all (λ b → uniqB (VBlock.params b)) bs ≡ true → targetsF f ≡ true

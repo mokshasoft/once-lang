@@ -25,6 +25,7 @@ open import Data.List using (List; []; _∷_; _++_; length; foldr)
 open import Data.Bool.ListAction using (all; any)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Maybe using (Maybe; just; nothing)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Label using (LabelId; mkLabelId; EntryId; e-fn; e-thunk)
@@ -37,6 +38,7 @@ open import Once.Arith.SigOp.Compare using (int-c; cmp-block-info)
 import Data.Integer
 open import Once.Type using (fits-int)
 import Once.LinCore.VCode.Compile.FrameSize
+import Once.LinCore.VCode.Compile.SkipRegister
 open import Once.LinCore.VCode.Compile.Slot using (slot)
 open import Once.LinCore.VCode.Compile.Bounds using (frameless)
 open import Once.CCC.Machine.SMCore
@@ -936,17 +938,14 @@ module EmitAt (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   -- (the uses an argument: counted once; opaque: a proof compares two colourings by their functions, and the allocator
   -- run on an unknown function does not come to an end)
   opaque
-    allocOf : VFun ℕ → (ℕ → ℕ) × ℕ
-    allocOf f = allocU (usesF f) f
+    allocB : VFun ℕ → (ℕ → ℕ) × ℕ
+    allocB f = allocU (usesF f) f
       where
         allocU : List ℕ → VFun ℕ → (ℕ → ℕ) × ℕ
         allocU us f = allocV k (writesAt (λ _ _ → false)) (λ reg → writesAt (quiet us reg)) f
 
-  colOf : VFun ℕ → ℕ → ℕ
-  colOf f = colA (allocOf f)
-
   -- (a form: the function in the place of `f`, then those it calls; D809: every one taken, a function that pushes and
-  -- reaches its frame reaching it through the frame register, `Prog.funR`)
+  -- reaches its frame reaching it through the frame register, `Prog.bodyR`)
   pickLoop : VFun ℕ → List (VFun ℕ) → List (VFun ℕ)
   pickLoop f []       = f ∷ []
   pickLoop f (g ∷ gs) = g ∷ gs
@@ -955,22 +954,15 @@ module EmitAt (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   -- `Gp (k ∸ 1)`, the arch's last (a kept one: neither an arith block nor an external call writes it). While words are
   -- pushed the stack pointer is below the frame, so its slots are reached through the register, which holds slot 0's
   -- address (`SV-Ptr (AtStack f 0)`: the flat machine reads any live frame through it, `SMCore.frame-gate`). Its names
-  -- are coloured in the others (`allocF`), the colours from `k ∸ 1` on one up (`colF`), so no name is in the register
+  -- are coloured in the others (`allocF`), the colours from `k ∸ 1` on one up (`SkipRegister.skip`), so no name is in the register
   -- and the calling convention (`inRegsN`, `k`'s) is unchanged. A function that pushes and reaches no slot has no
   -- frame (`bare`, plan 0.159 C9); one that pushes nothing is as it was.
   opaque
     allocF : VFun ℕ → (ℕ → ℕ) × ℕ
-    allocF f = allocV (k ∸ 1) (writesAt (λ _ _ → false)) (λ reg → writesAt (quiet (usesF f) reg)) f
-
-  skipF : ℕ → ℕ
-  skipF c = if c <ᵇ k ∸ 1 then c else suc c
-
-  colF : VFun ℕ → ℕ → ℕ
-  colF f n = skipF (colA (allocF f) n)
-
-  -- (its colours' count, as `allocOf`'s second: one more where any is past the register)
-  countF : VFun ℕ → ℕ
-  countF f = if proj₂ (allocF f) ≤ᵇ k ∸ 1 then proj₂ (allocF f) else suc (proj₂ (allocF f))
+    allocF f = skipped (allocV (k ∸ 1) (writesAt (λ _ _ → false)) (λ reg → writesAt (quiet (usesF f) reg)) f)
+      where
+        skipped : (ℕ → ℕ) × ℕ → (ℕ → ℕ) × ℕ
+        skipped a = (λ n → Once.LinCore.VCode.Compile.SkipRegister.skip k (proj₁ a n)) , Once.LinCore.VCode.Compile.SkipRegister.count k (proj₂ a)
 
   rF : AbstractReg
   rF = Gp (k ∸ 1)
@@ -981,13 +973,33 @@ module EmitAt (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   -- bare function's code is the one checked and no name of it has a slot; route 1: its SigOps word SigOps, so the VCode
   -- machine runs it at a frame of 0 too — implied by the emitted check, a buffered op reaching the frame)
   bareAt : VFun ℕ → Bool
-  bareAt f = inRegsN (retsF f) ∧ argsInRegs (length (VFun.params f)) ∧ ((proj₂ (allocOf f) ⊔ (1 ∸ k)) ≤ᵇ k)
+  bareAt f = inRegsN (retsF f) ∧ argsInRegs (length (VFun.params f)) ∧ ((proj₂ (allocB f) ⊔ (1 ∸ k)) ≤ᵇ k)
              ∧ (wordC (VFun.entry f) ∧ wordB (VFun.blocks f))
-             ∧ all frameless (InFun.regsToNames (VFun.name f) (bufOf f) 0 (colOf f) [] argBase (VFun.params f)
-                              ++ InFun.bodyC (VFun.name f) (bufOf f) 0 (colOf f) (usesF f) f)
+             ∧ all frameless (InFun.regsToNames (VFun.name f) (bufOf f) 0 (colA (allocB f)) [] argBase (VFun.params f)
+                              ++ InFun.bodyC (VFun.name f) (bufOf f) 0 (colA (allocB f)) (usesF f) f)
 
   regFramed : VFun ℕ → Bool
   regFramed f = pushesF f ∧ Data.Bool.not (bareAt f)
+
+  -- ★ THE ALLOCATION USED (plan 0.159 step 4a (3d)): a function's with a frame register leaves it free
+  opaque
+    allocOf : VFun ℕ → (ℕ → ℕ) × ℕ
+    allocOf f = if regFramed f then allocF f else allocB f
+
+    allocOf-bare : ∀ f → bareAt f ≡ true → allocOf f ≡ allocB f
+    allocOf-bare f q = bareB (pushesF f) q
+      where
+        bareB : ∀ p {b} → b ≡ true → (if p ∧ Data.Bool.not b then allocF f else allocB f) ≡ allocB f
+        bareB true  refl = refl
+        bareB false refl = refl
+
+  colOf : VFun ℕ → ℕ → ℕ
+  colOf f = colA (allocOf f)
+
+  -- the frame's register set to slot 0's address, where a function has one
+  setF : Bool → AbstractTrace
+  setF true  = instr-load (s-addr-slot 0) rF ∷ []
+  setF false = []
 
   -- an instruction of its body, through the register: a slot's word or address; a call that may write the register keeps
   -- it on the stack across (the callee's bound `H`; a closure's, any; an out-of-line SigOp's, the block it writes)
@@ -1038,9 +1050,10 @@ module EmitAt (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
     funC f =
       instr-ctrl (c-entry (VFun.name f) (frOf f))
       ∷ saveIf (inRegsN (retsF f)) (bufOf f)
-      ++ (if argsInRegs (length (VFun.params f))
-          then InFun.regsToNames (VFun.name f) (bufOf f) (frOf f) (colOf f) [] argBase (VFun.params f)
-          else InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f))
+      ++ ((if argsInRegs (length (VFun.params f))
+           then InFun.regsToNames (VFun.name f) (bufOf f) (frOf f) (colOf f) [] argBase (VFun.params f)
+           else InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f))
+          ++ setF (regFramed f))
       ++ InFun.bodyC (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) f
 
     funsC : List (VFun ℕ) → AbstractTrace
@@ -1053,24 +1066,20 @@ module EmitAt (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
       instr-ctrl (c-start (frOf mainF) start-stack-words) ∷ InFun.bodyC (VFun.name mainF) (bufOf mainF) (frOf mainF) (colOf mainF) (usesF mainF) mainF
       ++ funsC fs
 
-    -- ★ D809: a function that pushes and reaches its frame (`regFramed`): its frame as `frOf`'s, at its own colouring;
-    -- its entry (before any word is pushed: the slots where the stack pointer has them) as `funC`'s, then the register
-    -- set to slot 0's address, then its body through it
-    frF : VFun ℕ → ℕ
-    frF f = Once.LinCore.VCode.Compile.FrameSize.round (alignOf f) (VFun.retw f) (suc (bufOf f) + ((countF f ⊔ (1 ∸ k)) ∸ k))
-
-    framedC : VFun ℕ → AbstractTrace
-    framedC f =
-      instr-ctrl (c-entry (VFun.name f) (frF f))
-      ∷ saveIf (inRegsN (retsF f)) (bufOf f)
-      ++ (if argsInRegs (length (VFun.params f))
-          then InFun.regsToNames (VFun.name f) (bufOf f) (frF f) (colF f) [] argBase (VFun.params f)
-          else InFun.paramsIn (VFun.name f) (bufOf f) (frF f) (colF f) [] 0 (VFun.params f))
-      ++ instr-load (s-addr-slot 0) rF
-      ∷ Data.List.concatMap viaF (InFun.bodyC (VFun.name f) (bufOf f) (frF f) (colF f) (usesF f) f)
+    -- ★ D809: a function that pushes and reaches its frame (`regFramed`): as `funC`'s (its entry before any word is pushed:
+    -- the slots where the stack pointer has them; the register set), its body through the register
+    bodyR : Bool → AbstractTrace → AbstractTrace
+    bodyR b t = if b then Data.List.concatMap viaF t else t
 
     funR : VFun ℕ → AbstractTrace
-    funR f = if regFramed f then framedC f else funC f
+    funR f =
+      instr-ctrl (c-entry (VFun.name f) (frOf f))
+      ∷ saveIf (inRegsN (retsF f)) (bufOf f)
+      ++ ((if argsInRegs (length (VFun.params f))
+           then InFun.regsToNames (VFun.name f) (bufOf f) (frOf f) (colOf f) [] argBase (VFun.params f)
+           else InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f))
+          ++ setF (regFramed f))
+      ++ bodyR (regFramed f) (InFun.bodyC (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) f)
 
     funsR : List (VFun ℕ) → AbstractTrace
     funsR []       = []

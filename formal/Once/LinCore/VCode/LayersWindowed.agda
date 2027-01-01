@@ -21,13 +21,12 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; _∸_; _<?_; s≤s)
-open import Data.Nat.Properties using (≤-trans; ≤-refl; <⇒≤; ≮⇒≥; m+[n∸m]≡n; +-identityʳ; n≤1+n; *-monoʳ-≤)
+open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; s≤s)
+open import Data.Nat.Properties using (≤-trans; ≤-refl; <⇒≤; +-identityʳ; n≤1+n; *-monoʳ-≤)
 open import Data.Bool.Base using (Bool; true; false)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₂)
 open import Data.Unit.Base using (tt)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Relation.Nullary using (Dec; yes; no)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -50,7 +49,7 @@ open import Once.LinCore.Apex.Lowered fmt ans bw using (Final; f-end; f-halt; En
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine)
 open import Once.LinCore.VCode.Layers fmt ans bw using (locOf; Obs; vctrls; VLowered; module VLowered; VEndLeft; halted-of; ending-of; log-of)
 open import Once.LinCore.VCode.Trace.LoweredWithTrace fmt ans bw using (module T)
-open import Once.LinCore.VCode.Emit.StepSimulationWindowed fmt ans bw using (fzB; Win; EmitSimG; module EmitSimG; LitLog; fz-log; fz-ctrl; vctrls-snoc; tr-take)
+open import Once.LinCore.VCode.Emit.StepSimulationWindowed fmt ans bw using (fzB; Win; Ok; EmitSimG; module EmitSimG; LitLog; fz-log; fz-ctrl; vctrls-snoc; tr-take)
 
 module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) where
   open FlatMachine {FS} using (FlatState; module FlatState)
@@ -67,7 +66,7 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       V = VLoweredT.V VT
       P = VLowered.vprog V
       v₀ = VLowered.v-start V
-    open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; VResR; frozens; steps-+)
+    open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; VResR; frozen; before)
     open EmitSimG E using (match)
 
     private
@@ -76,6 +75,9 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
 
       hlt : VState → Bool
       hlt τ = LocState.halted (locOf {FS} ldConst fr τ)
+
+      flt : VState → Bool
+      flt τ = LocState.faulted (locOf {FS} ldConst fr τ)
 
       lg : VState → _
       lg τ = LocState.ev-log (locOf {FS} ldConst fr τ)
@@ -86,19 +88,6 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       steps-suc : ∀ n v → stepsS P (suc n) v ≡ stepS P (stepsS P n v)
       steps-suc zero    v = refl
       steps-suc (suc n) v = steps-suc n (stepS P v)
-
-      -- a running state is before a halted one (a halted machine stays)
-      run-before : ∀ N₀ N → hlt (σ N₀) ≡ false → hlt (σ N) ≡ true → N₀ < N
-      run-before N₀ N r h = go (N₀ <? N)
-        where
-          go : Dec (N₀ < N) → N₀ < N
-          go (yes lt) = lt
-          go (no nlt) =
-            let ge = ≮⇒≥ nlt
-                eq : σ N₀ ≡ σ N
-                eq = trans (cong (λ n → stepsS P n v₀) (sym (m+[n∸m]≡n ge)))
-                           (trans (steps-+ N (N₀ ∸ N) v₀) (frozens (N₀ ∸ N) (σ N) h))
-            in ⊥-elim (t≢f (trans (sym h) (trans (cong hlt (sym eq)) r)))
 
       -- the window at a state the trace covers the one before of… and the state itself
       winIn : ∀ n N → n < N → Tr N v₀ → Win {FS} ldConst fr P n v₀
@@ -111,29 +100,35 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       winH (suc n) h = λ _ r → ⊥-elim (t≢f (trans (sym h) r))
 
       -- a match at a state before a halted end, in the end's trace
-      matchIn : ∀ N₀ N → N₀ < N → Tr N v₀ → _
-      matchIn N₀ N lt t = match N₀ (tr-take {FS} ldConst fr P (<⇒≤ lt) t) (winIn N₀ N lt t)
+      matchIn : ∀ N₀ N → N₀ < N → Tr N v₀ → Ok {FS} ldConst fr (σ N₀) → _
+      matchIn N₀ N lt t ok = match N₀ (tr-take {FS} ldConst fr P (<⇒≤ lt) t) (winIn N₀ N lt t) ok
+
+      -- (a running state owes nothing)
+      okR : ∀ {τ} → hlt τ ≡ false → Ok {FS} ldConst fr τ
+      okR h₀ h = ⊥-elim (t≢f (trans (sym h) h₀))
 
       endLeft : ∀ {T sh U′} {c′ : Codeᴵ sh U′} {r′ : Ret U′ T} (fin : Final c′ r′) {N fs′}
               → hlt (σ N) ≡ true → Tr N v₀
               → Obs {FS} ldConst fr (floc fs′) ≡ Obs {FS} ldConst fr (locOf {FS} ldConst fr (σ N)) → VEndLeft {FS} ldConst fr P v₀ fin N → EndLeft {FS} image fs₀ fin fs′
       endLeft f-end {N} {fs′} hN t o (N₀ , h₀ , e) =
-        let (M₀ , fs₁ , ch₀ , o₀ , _) = matchIn N₀ N (run-before N₀ N h₀ hN) t
+        let (M₀ , fs₁ , ch₀ , o₀ , _) = matchIn N₀ N (before {N} {N₀} v₀ hN h₀) t (okR {σ N₀} h₀)
         in fs₁ , suc M₀ , ch₀ , trans (halted-of {FS} ldConst fr o₀) h₀
            , trans (ending-of {FS} ldConst fr o) (trans e (cong (λ b → (true , b)) (sym (cong proj₂ (ending-of {FS} ldConst fr o₀)))))
       endLeft f-halt {N} {fs′} hN t o (N₀ , h₀ , e) =
-        let (M₀ , fs₁ , ch₀ , o₀ , _) = matchIn N₀ N (run-before N₀ N h₀ hN) t
+        let (M₀ , fs₁ , ch₀ , o₀ , _) = matchIn N₀ N (before {N} {N₀} v₀ hN h₀) t (okR {σ N₀} h₀)
         in fs₁ , suc M₀ , ch₀ , trans (halted-of {FS} ldConst fr o₀) h₀ , trans (ending-of {FS} ldConst fr o) (trans e (sym (ending-of {FS} ldConst fr o₀)))
 
       -- ★ a cut at `N`: a match there, or (a fused pair straddling the cut) one step before
-      cutB : ∀ n (b : Bool) → fzB (VState.code (σ n)) ≡ b → Tr (suc n) v₀ → ∀ {L} → lg (σ (suc n)) ≡ L
+      cutB : ∀ n (b : Bool) → fzB (VState.code (σ n)) ≡ b → Tr (suc n) v₀ → Ok {FS} ldConst fr (σ (suc n)) → ∀ {L} → lg (σ (suc n)) ≡ L
            → Σ ℕ λ M → Σ FlatState λ fs → Σ (FlatSteps image (suc M) fs₀ fs) λ ch
              → LocState.ev-log (floc fs) ≡ L × vctrls {FS} ldConst fr P (suc n) v₀ ≤ chain-ctrls ch
-      cutB n false e t lq =
-        let (M , fs′ , ch , o , c) = match (suc n) t (λ z → ⊥-elim (t≢f (trans (sym z) e)))
+      cutB n false e t ok lq =
+        let (M , fs′ , ch , o , c) = match (suc n) t (λ z → ⊥-elim (t≢f (trans (sym z) e))) ok
         in M , fs′ , ch , trans (log-of {FS} ldConst fr o) lq , c
-      cutB n true e t lq =
+      cutB n true e t ok lq =
         let (M , fs′ , ch , o , c) = match n (tr-take {FS} ldConst fr P (n≤1+n n) t) (winIn n (suc n) ≤-refl t)
+                                   -- (halted there, it is the cut's state)
+                                   (λ h → let q = trans (steps-suc n v₀) (frozen (σ n) h) in trans (cong flt (sym q)) (ok (trans (cong hlt q) h)))
             lgq : lg (σ n) ≡ lg (σ (suc n))
             lgq = trans (sym (fz-log {FS} ldConst fr lf P (σ n) e)) (cong lg (sym (steps-suc n v₀)))
             ctq : vctrls {FS} ldConst fr P (suc n) v₀ ≡ vctrls {FS} ldConst fr P n v₀
@@ -142,13 +137,13 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
         in M , fs′ , ch , trans (log-of {FS} ldConst fr o) (trans lgq lq) , subst (_≤ chain-ctrls ch) (sym ctq) c
 
       -- the cut at `N`
-      cut : ∀ N → Tr N v₀ → ∀ {L} → lg (σ N) ≡ L
+      cut : ∀ N → Tr N v₀ → Ok {FS} ldConst fr (σ N) → ∀ {L} → lg (σ N) ≡ L
           → Σ ℕ λ M → Σ FlatState λ fs → Σ (FlatSteps image (suc M) fs₀ fs) λ ch
             → LocState.ev-log (floc fs) ≡ L × vctrls {FS} ldConst fr P N v₀ ≤ chain-ctrls ch
-      cut zero    t lq =
-        let (M , fs′ , ch , o , c) = match zero t tt
+      cut zero    t ok lq =
+        let (M , fs′ , ch , o , c) = match zero t tt ok
         in M , fs′ , ch , trans (log-of {FS} ldConst fr o) lq , c
-      cut (suc n) t lq = cutB n (fzB (VState.code (σ n))) refl t lq
+      cut (suc n) t ok lq = cutB n (fzB (VState.code (σ n))) refl t ok lq
 
     -- ★★ the register path's `Lowered`, of the VCode run's traces and the windowed emission
     lowered-ofG : Lowered {FS} ds f W σ₀
@@ -158,10 +153,10 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       ; ends = λ run w fin →
           let (N , h , lgq , el) = VLowered.ends V run w fin
               t = VLoweredT.ends-tr VT run w fin
-              (M , fs′ , ch , o , _) = match N t (winH N h)
+              (M , fs′ , ch , o , _) = match N t (winH N h) (λ _ → VLoweredT.ends-nf VT run w fin)
           in suc M , fs′ , ch , trans (halted-of {FS} ldConst fr o) h , trans (log-of {FS} ldConst fr o) lgq , endLeft fin h t o el
       ; rate = VLowered.rate V
       ; from-startC = λ run w →
           let (N , lgq , lp) = VLowered.from-startC V run w
-              (M , fs′ , ch , lq , c) = cut N (VLoweredT.from-tr VT run w) lgq
+              (M , fs′ , ch , lq , c) = cut N (VLoweredT.from-tr VT run w) (λ _ → VLoweredT.from-nf VT run w) lgq
           in M , fs′ , ch , lq , ≤-trans lp (*-monoʳ-≤ (suc (VLowered.rate V)) (s≤s c)) }

@@ -88,6 +88,7 @@ sk-ret mn (push _ s)   = sk-ret mn s
 sk-ret mn (pop _ _ s)  = sk-ret mn s
 sk-ret mn (step _ _ s) = sk-ret mn s
 sk-ret mn (load _ _ s) = sk-ret mn s
+sk-ret mn (room s)     = sk-ret mn s
 
 blks-ret : ∀ mn {bs bs′} → Blks bs bs′
          → Data.Bool.ListAction.all (λ b → Once.LinCore.VCode.Check.Soundness.retC fmt mn (VBlock.body b)) bs
@@ -283,6 +284,7 @@ module SU {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
   nextRes p j (n-ctl c-brt)   q o r = tt
   nextRes p j (n-ctl c-ret)   q o r = tt
   nextRes p j (n-ctl c-leave) q o r = tt
+  nextRes p j n-room          q o r = tt
 
   -- a function found in one, its sunk form in the other
   find : ∀ {Q Q′} → Pointwise (FnR fr fr′) Q Q′ → ∀ x → Both (FnR fr fr′) (M.findFn Q x) (M′.findFn Q′ x)
@@ -582,6 +584,12 @@ module SU {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
       go (v-ld {d} {p} {k}) _ refl r =
         both h h′ (cond refl h) (cond refl h′) refl (nextRes p k {e} {e′} {m} {m′} n (q p) o r)
           (sim N (straightR {vld d p k} [] bk s pu q rd o ss tt) (tail (cond refl h) t))
+
+  -- a room check, the second's alone: its memory as it was (the flat machine's check passes, the real one's is `PushCheck`'s)
+  runS N {m′ = mem _ _} bk (room s) pu h q rd o ss t =
+    right h′ (cond refl h′) refl tt (runS N bk s pu h q rd o ss t)
+    where
+      h′ = trans (sym (Off.hlt-eq o)) h
 
   -- control, nothing pending
   runS N {b} {bl} {bl′} {e = e} {e′} {m} {m′} {st} {st′} bk (ctl x) pu h q rd o ss t = go x (rel bk (ctl x) pu (λ _ → q) rd o ss) t

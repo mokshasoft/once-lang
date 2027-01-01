@@ -33,9 +33,8 @@ open import Once.LinCore.VCode.Emit.PushedStack fmt {FS} using (module VStack)
 open import Once.LinCore.VCode.Emit.LoadBranch fmt {FS} using (module JointLdBr)
 open import Once.LinCore.VCode.Emit.BranchAny fmt {FS} using (module JointBrK)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
-open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatStepsAPI {FS} using (FlatSteps)
-open FlatEventTrace {FS} using (chain-ctrls)
+open import Once.LinCore.VCode.Emit.Steady {FS} using (Turn)
 open FlatMachine {FS} using (FlatState; tag-test; fetch; find-label)
 
 module AssembleLdBrJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
@@ -90,7 +89,7 @@ module AssembleLdBrJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun 
     step-ldBr : (∀ q → fetch image q ≡ just (instr-ctrl (c-label (CE.lab P (CJ.Run.lab {P} Rn)))) → find-label image (CE.lab P (CJ.Run.lab {P} Rn)) ≡ just q)
               → CBK.Arm P bl (LB.e₂ LB.mw) l₀ a₀ → CBK.Arm P bl (LB.e₂ LB.mw) l₁ a₁ → 0 < FunP.B P
               → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-                → Rel (stepS VP (stepS VP (vstate frm bl (vld h p j ⨾ brt t l₀ a₀ l₁ a₁) e m st))) fs′ × 1 ≤ chain-ctrls ch
+                → Rel (stepS VP (stepS VP (vstate frm bl (vld h p j ⨾ brt t l₀ a₀ l₁ a₁) e m st))) fs′ × Turn ch
     step-ldBr flU A₀ A₁ bp =
       let (M , fs′ , ch , en , c , q) = LB.seg flU A₀ A₁ (kept-× P (frames-kept P st) (fkc-kept P fs)) (Live.frames L , fkc-refl P fs) bp
           R : Rel (stepS VP τ) fs′

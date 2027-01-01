@@ -33,7 +33,8 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.Footprint using (FpView; fpView; fv-ctrl; fv-alloc; fv-free; fv-chain; fv-room; fv-other)
 open import Once.LinCore.VCode.Compile.Emit fmt using (labOf)
 open import Once.LinCore.LabelsC fmt ans bw using (module LabsC)
-open import Once.LinCore.Jumps fmt ans bw using (jump-of; Jmps; jmp)
+open import Once.LinCore.Machine.JumpOf using (jump-of)
+open import Once.LinCore.Jumps fmt ans bw using (Jmps; jmp)
 open import Once.LinCore.Image.LabelNames {FS} using (names; names-at)
 import Once.LinCore.VCode.Image.SymbolsAny
 

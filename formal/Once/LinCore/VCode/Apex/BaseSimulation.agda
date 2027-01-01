@@ -94,6 +94,7 @@ module Apex {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     ; o-run₀      = Once.LinCore.VCode.Apex.Instance.I.o-run₀ Mach bw ds f k ro entry-frame entry-regs image
     ; o-fs₀       = Once.LinCore.VCode.Apex.Instance.I.o-fs₀ Mach bw ds f k ro entry-frame entry-regs image
     ; o-start-log = Once.LinCore.VCode.Apex.Instance.I.o-start-log Mach bw ds f k ro entry-frame entry-regs image
+    ; o-start-nf  = Once.LinCore.VCode.Apex.Instance.I.o-start-nf Mach bw ds f k ro entry-frame entry-regs image
     ; o-fit       = Once.LinCore.VCode.Apex.Instance.I.o-fit Mach bw ds f k ro entry-frame entry-regs image
     ; o-fn        = Once.LinCore.VCode.Apex.Instance.I.o-fn Mach bw ds f k ro entry-frame entry-regs image
     ; o-tfn       = Once.LinCore.VCode.Apex.Instance.I.o-tfn Mach bw ds f k ro entry-frame entry-regs image

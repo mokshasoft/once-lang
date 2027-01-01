@@ -24,7 +24,7 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.VCode.Passes.Sunk (fmt : TargetNum) where
 
-open import Once.LinCore.VCode.Syntax fmt using (VIns; VCode; _⨾_; jmp; brt; ret; leave; VBlock; vblock)
+open import Once.LinCore.VCode.Syntax fmt using (VIns; VCode; _⨾_; vroom; jmp; brt; ret; leave; VBlock; vblock)
 open import Once.LinCore.VCode.Compile.Sink fmt
   using (Kind; k-pure; k-no; kindI; loadI; passK; hops; place; placeIf; sinkC; sinkT; anyIn; constI; callI; trades)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (useI; defI)
@@ -60,6 +60,8 @@ data Ctl : VCode ℕ → Set where
 data Next : VCode ℕ → VCode ℕ → Set where
   n-ins : ∀ {j c c′} → Next (j ⨾ c) (j ⨾ c′)
   n-ctl : ∀ {c} → Ctl c → Next c c
+  -- (plan 0.159 step 4a) a room check put there (`Compile.CallRoom`): it owes nothing
+  n-room : ∀ {n c c′} → Next c (vroom n ⨾ c′)
 
 data Sk : List (VIns ℕ) → VCode ℕ → VCode ℕ → Set where
   ctl  : ∀ {c} → Ctl c → Sk [] c c
@@ -67,6 +69,8 @@ data Sk : List (VIns ℕ) → VCode ℕ → VCode ℕ → Set where
   pop  : ∀ D₁ {D₂ i c c′} → All (λ d → Past d i) D₁ → Sk (D₁ ++ D₂) c c′ → Sk (D₁ ++ i ∷ D₂) c (i ⨾ c′)
   step : ∀ {D j c c′} → loadI j ≡ false → All (λ d → Past d j) D → Sk D c c′ → Sk D (j ⨾ c) (j ⨾ c′)
   load : ∀ {j c c′} → loadI j ≡ true → Next c c′ → Sk [] c c′ → Sk [] (j ⨾ c) (j ⨾ c′)
+  -- (plan 0.159 step 4a) a room check put in the second (`Compile.CallRoom`), anywhere: it moves no name and no memory
+  room : ∀ {D n c c′} → Sk D c c′ → Sk D c (vroom n ⨾ c′)
 
 ------------------------------------------------------------------------
 -- 2. ★ AN INSTRUCTION PLACED DOWN A CODE: before it, or past its first instruction
@@ -119,6 +123,7 @@ placed-sk (push k s)           (past q p) = push k (placed-sk s (past q p))
 placed-sk (pop D₁ ps s)        (past q p) = pop (_ ∷ D₁) (q ∷ ps) (placed-sk s p)
 placed-sk (step l ps s)        (past q p) = step l (q ∷ ps) (placed-sk s p)
 placed-sk {i} (load {j} l n s) (past q p) = ⊥-elim (past-load i j q l)
+placed-sk (room s)             (past q p) = room (placed-sk s p)
 
 ------------------------------------------------------------------------
 -- 4. ★★ THE SINKING

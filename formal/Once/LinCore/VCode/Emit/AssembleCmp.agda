@@ -46,9 +46,8 @@ open import Once.LinCore.VCode.Emit.CmpBranch fmt {FS} using (module JointCmpJ)
 open import Once.LinCore.VCode.Emit.BranchAny fmt {FS} using (module JointBrK)
 open import Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
-open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatStepsAPI {FS} using (FlatSteps)
-open FlatEventTrace {FS} using (chain-ctrls)
+open import Once.LinCore.VCode.Emit.Steady {FS} using (Turn)
 open FlatMachine {FS} using (FlatState)
 
 module AssembleCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
@@ -90,7 +89,7 @@ module AssembleCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
                 → FlatMachine.find-label {FS} image (CE.lab P mL) ≡ just p)
              → CBK.Arm P bl e₂ l₀ a₀ → CBK.Arm P bl e₂ l₁ a₁ → 0 < FunP.B P
              → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-               → Rel (stepS VP (stepS VP (stepS VP σ))) fs′ × 1 ≤ chain-ctrls ch
+               → Rel (stepS VP (stepS VP (stepS VP σ))) fs′ × Turn ch
 
   -- ★ the comparison cased at once, as one compare-and-branch: three VCode steps, the frames and the placement kept
   module StepCmp {s as a t a′ t′ l₀ a₀ l₁ a₁ frm bl c₀ e₀ m₀ e m st fs}
@@ -154,7 +153,7 @@ module AssembleCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
       ch = proj₁ (proj₂ (proj₂ J))
       E : CJ.Ends P (stepS VP C.σ₂) fs′
       E = proj₁ (proj₂ (proj₂ (proj₂ J)))
-      cc : 1 ≤ chain-ctrls ch
+      cc : Turn ch
       cc = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ J))))
       FQ : FrQ fs′
       FQ = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ J)))))
@@ -177,7 +176,7 @@ module AssembleCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
               → FlatMachine.find-label {FS} image (CE.lab P C.mL) ≡ just p)
            → (A₀ : CBK.Arm P bl C.e₂ l₀ a₀) (A₁ : CBK.Arm P bl C.e₂ l₁ a₁) → 0 < FunP.B P
            → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-             → Rel (stepS VP (stepS VP (stepS VP (vstate frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st)))) fs′ × 1 ≤ chain-ctrls ch
+             → Rel (stepS VP (stepS VP (stepS VP (vstate frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st)))) fs′ × Turn ch
     result flU A₀ A₁ bp = Res.M flU A₀ A₁ bp , Res.fs′ flU A₀ A₁ bp , Res.ch flU A₀ A₁ bp , Res.R₄ flU A₀ A₁ bp , Res.cc flU A₀ A₁ bp
 
     out : CmpOut P (vstate frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st) frm bl st fs t a′ t′ l₀ a₀ l₁ a₁ C.mL

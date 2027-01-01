@@ -142,7 +142,7 @@ open CFC using (HeapView; slots)
 -- plan 0.123 A.4 step 5: THE BUDGET the room checks re-arm, carried beside the
 -- correspondence; it is where every spending instruction's room comes from.
 open import Once.Adequacy.ArchCorrectness.FlatCore.PushRegion o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-  using (PBudget; InvOps; module InvOps; budget-ops; region-ops; ow-in; ow-pro; pb-bump-go; pb-fits-go; pb-in-i; pb-room0; pb-zroom; pb-open; open-r0; pb-cpush; pb-cskip; pb-entry-pro; pb-front-pro; pb-pro; pb-ret; module PBudget; pb-in-z; pb-word; pb-top; pb-enter; pb-arm; pb-lroom-pro; pb-keep; pb-pop; pb-restores; pb-push-mark)
+  using (PBudget; InvOps; module InvOps; budget-ops; region-ops; ow-in; ow-pro; pb-bump-go; pb-fits-go; pb-in-i; pb-room0; pb-zroom; pb-open; open-r0; pb-cpush; pb-cskip; pb-entry-pro; pb-front-pro; pb-pro; pb-ret; module PBudget; pb-in-z; pb-word; pb-top; pb-enter; pb-arm; pb-str; pb-words; pb-keep; pb-pop; pb-restores; pb-push-mark)
 open import Once.Adequacy.ArchCorrectness.FlatCore.Budget o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
   using (Budget; fbase; fbase-shift; straight-frame; straight-saved; bg-view; bg-plain; bg-str; bg-spent-str; bg-alloc; bg-ret-from
         ; bg-call; bg-room; bg-entry; bg-label; bg-ret; bg-start; front-lim′; floor-by; lim-sp; room-h; fresh-of; entry-room; entry-front; outZ-in
@@ -150,7 +150,7 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.Budget o FS slot-size word-eq
 -- D490: the depth table the checks were placed by, and its certificate
 open import Once.CCC.Codegen.RoomChecks using (module Rooms; r0)
 open Rooms (FrameSemantics.fs-rooms FS) using (tbl)
-open import Once.CCC.Codegen.StackDepth using (module Depths; module Cert)
+open import Once.CCC.Codegen.StackDepth using (module Depths; module Cert; sigop-need)
 import Once.CCC.Codegen.StackDepth
 module SD = Once.CCC.Codegen.StackDepth
 open import Once.CCC.Codegen.RoomChecksFacts (FrameSemantics.fs-rooms FS) using (module PickCert)
@@ -1237,12 +1237,12 @@ module Dispatch (sup : Supply) where
 
   -- STACK slot load (D527: into any register): J-bridge on the slot's abstract value.
   -- `just w` ⇒ the PROVEN `bs-load-slot` ⇒ ccc-step-bs; an empty slot is unreachable.
-  load-slot-step : ∀ {hv : HeapView} n → EventsIH n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv)
-                          prog fs s (r : AbstractReg) slot → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
+  load-slot-step : ∀ {Inv : HeapView → AbstractTrace → FlatMachine.FlatState {FS} → Set} (O : InvOps Inv) {hv : HeapView} n → InvIH Inv n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv)
+                          prog fs s (r : AbstractReg) slot → CompiledCorr hv prog fs s → Inv hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
                       → fetch prog (fpc fs) ≡ just (instr-load (s-word (p-slot slot)) r) → RegsAt hv prog fs s
                       → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                             (event-of (instr-load (s-word (p-slot slot)) r) fs ▹ flat-events n prog (flat-exec-instr (instr-load (s-word (p-slot slot)) r) prog fs)) (ctrl-of (instr-load (s-word (p-slot slot)) r) + flat-ctrls n prog (flat-exec-instr (instr-load (s-word (p-slot slot)) r) prog fs)) M)
-  load-slot-step {hv} n IH ev env prog fs s r slot cc bg wf h ftq fl =
+  load-slot-step O {hv} n IH ev env prog fs s r slot cc bg wf h ftq fl =
     go-mem (stackMem (floc fs) (current-frame (falloc fs)) slot) refl
     where go-mem : ∀ (mw : Maybe (StoredValue FS)) → stackMem (floc fs) (current-frame (falloc fs)) slot ≡ mw
                  → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
@@ -1250,7 +1250,7 @@ module Dispatch (sup : Supply) where
           go-mem (just w) st-eq =
             ccc-step-bs {hv} n IH ev env prog fs s (instr-load (s-word (p-slot slot)) r)
               (bs-load-slot bss prog fs s r slot w cc h ftq (slot-read-in-frame prog fs slot _ (inv-run wf) h ftq refl) st-eq regs-real ok) {cp = cc , proj₂ fl}
-              (λ _ → bg-str _ bg ftq refl refl refl refl) wf ftq h refl tt tt hpost
+              (λ _ → InvOps.o-str O _ bg ftq refl refl refl refl (λ _ _ _ → proj₂) refl) wf ftq h refl tt tt hpost
             where sg = slot-go (instr-load (s-word (p-slot slot)) r) prog fs refl (slot-read-in-frame prog fs slot _ (inv-run wf) h ftq refl)
                   ok = load-regs prog fs (s-word (p-slot slot)) r (inv-run wf) h ftq sg
                   hgo′ : halted (AbstractExec.load-src {FS} (s-word (p-slot slot)) r (floc fs) (falloc fs)) ≡ false
@@ -1401,13 +1401,16 @@ module Dispatch (sup : Supply) where
   -- ret-past state; recurse via events-agree. The only residual is external-sigop-contract
   -- (the honest per-target observable obligation). Emits AND Halts share this — for Halts
   -- the flat post-state is halted and both tails run to [] (events-agree's halted case).
-  sigop-external : ∀ {hv : HeapView} n → EventsIH n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv)
-                     prog fs s {A B} (si : SigOpInfo A B) → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
+  -- (plan 0.159 step 4a) …at any invariant: given the callee's room, and the invariant past the call
+  sigop-external : ∀ {Inv : HeapView → AbstractTrace → FlatMachine.FlatState {FS} → Set} {hv : HeapView} n → InvIH Inv n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv)
+                     prog fs s {A B} (si : SigOpInfo A B) → CompiledCorr hv prog fs s
+                 → CFC.HeapView.hfront hv + slots (sigop-need (FrameSemantics.fs-rooms FS) si) ≤ rreg s sp-reg
+                 → Inv hv prog (flat-exec-instr (instr-sigop si) prog fs) → FlatInv ev env prog fs → halted (floc fs) ≡ false
                  → fetch prog (fpc fs) ≡ just (instr-sigop si) → External (sem si)
                  → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                        (event-of (instr-sigop si) fs ▹ flat-events n prog (flat-exec-instr (instr-sigop si) prog fs)) (ctrl-of (instr-sigop si) + flat-ctrls n prog (flat-exec-instr (instr-sigop si) prog fs)) M)
-  sigop-external {hv} n IH ev env prog fs s si cc bg wf h ftq ext = M′ , goal
-    where contract = external-sigop-contract ev env prog fs s si (inv-run wf) (inv-ev wf) (inv-env wf) ext cc ftq (sigop-room bg (dataCorr cc) ftq) h
+  sigop-external {hv = hv} n IH ev env prog fs s si cc rm past wf h ftq ext = M′ , goal
+    where contract = external-sigop-contract ev env prog fs s si (inv-run wf) (inv-ev wf) (inv-env wf) ext cc ftq rm h
           lbl = once-symbol-path (SigOpInfo.name si)
           -- plan 0.111 S2.1 (D769): the call is past the moves (`ext-pre`)
           s₁ = ext-pre si s
@@ -1418,7 +1421,7 @@ module Dispatch (sup : Supply) where
                 → Σ ℕ (λ M → AgreeAt (RT.run-events-ret ev env (LocState.ev-log (floc fs′)) M (compile-trace prog) r)
                                      (flat-events n prog fs′) (flat-ctrls n prog fs′) M)
           after (just s′) (Data.Maybe.Relation.Unary.All.just cc′) =
-            IH ev env prog fs′ s′ cc′ (bg-spent-str _ bg ftq refl refl refl) (flat-inv-step (instr-sigop si) prog fs ftq h tt wf)
+            IH ev env prog fs′ s′ cc′ past (flat-inv-step (instr-sigop si) prog fs ftq h tt wf)
                (regs-post {hv} prog fs (instr-sigop si) s′ (inv-run wf) ftq tt tt)
           after nothing _ = zero , inj₂ (refl , proj₁ (flat-events n prog fs′) , refl)
           rec = after (ret-call (LocState.ev-log (floc fs)) lbl s₁) (proj₂ (proj₂ contract))
@@ -1446,27 +1449,28 @@ module Dispatch (sup : Supply) where
   -- (event-of-pure), recurse via events-agree on the flat post-state; the only residual
   -- is `arith-sigop-contract` (the offline arith obligation). Emits/Halts ⇒ external
   -- (sigop-external-rest, the value-carrying observable — next).
-  sigop-step : ∀ {hv : HeapView} n → EventsIH n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv)
-                 prog fs s {A B} (si : SigOpInfo A B) → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
+  sigop-step : ∀ {Inv : HeapView → AbstractTrace → FlatMachine.FlatState {FS} → Set} {hv : HeapView} n → InvIH Inv n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv)
+                 prog fs s {A B} (si : SigOpInfo A B) → CompiledCorr hv prog fs s
+               → CFC.HeapView.hfront hv + slots (sigop-need (FrameSemantics.fs-rooms FS) si) ≤ rreg s sp-reg
+               → Inv hv prog (flat-exec-instr (instr-sigop si) prog fs) → FlatInv ev env prog fs → halted (floc fs) ≡ false
                → fetch prog (fpc fs) ≡ just (instr-sigop si)
                → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                      (event-of (instr-sigop si) fs ▹ flat-events n prog (flat-exec-instr (instr-sigop si) prog fs)) (ctrl-of (instr-sigop si) + flat-ctrls n prog (flat-exec-instr (instr-sigop si) prog fs)) M)
-  sigop-step {hv} n IH ev env prog fs s {A} {B} si cc bg wf h ftq = route (sigop-owner (sem si))
+  sigop-step {hv = hv} n IH ev env prog fs s {A} {B} si cc rm past wf h ftq = route (sigop-owner (sem si))
     where route : Internal (sem si) ⊎ External (sem si)
                  → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                        (event-of (instr-sigop si) fs ▹ flat-events n prog (flat-exec-instr (instr-sigop si) prog fs)) (ctrl-of (instr-sigop si) + flat-ctrls n prog (flat-exec-instr (instr-sigop si) prog fs)) M)
           -- plan 0.105: an EXTERNAL SigOp — an interpretation's contract, pure
           -- FFI included (whose event is empty) — is a call of a symbol the
           -- binary does not define.
-          route (inj₂ ext) = sigop-external n IH ev env prog fs s si cc bg wf h ftq ext
+          route (inj₂ ext) = sigop-external n IH ev env prog fs s si cc rm past wf h ftq ext
           route (inj₁ int) = suc (proj₁ rec) , goal
             where eqe = internal-pure int
-                  contract = arith-sigop-contract env prog fs s si (inv-run wf) (inv-env wf) int cc ftq
-                               (sigop-room bg (dataCorr cc) ftq) h
+                  contract = arith-sigop-contract env prog fs s si (inv-run wf) (inv-env wf) int cc ftq rm h
                   pl  = proj₁ contract
                   rec = IH ev env prog (flat-exec-instr (instr-sigop si) prog fs)
                           (dispatchArith pl s) (proj₂ (proj₂ contract))
-                          (bg-spent-str _ bg ftq refl refl refl)
+                          past
                           (flat-inv-step (instr-sigop si) prog fs ftq h tt wf)
                           (regs-post {hv} prog fs (instr-sigop si) (dispatchArith pl s) (inv-run wf) ftq tt tt)
                   goal : AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) (suc (proj₁ rec)) (compile-trace prog) s)
@@ -1538,6 +1542,10 @@ module Dispatch (sup : Supply) where
     sh-rec   : ∀ r k → SharedI (instr-store r (p-rec k))
     sh-lrec  : ∀ k r → SharedI (instr-load (s-word (p-rec k)) r)
     sh-addr  : ∀ r′ k r → SharedI (instr-load (s-addr-at r′ k) r)
+    -- (plan 0.159 step 4a) a walk's own frame: its words, its address
+    sh-slot  : ∀ k r → SharedI (instr-load (s-word (p-slot k)) r)
+    sh-stsl  : ∀ r k → SharedI (instr-store r (p-slot k))
+    sh-lea   : ∀ k r → SharedI (instr-load (s-addr-slot k) r)
     sh-tag   : ∀ k r → SharedI (instr-load (s-tag k) r)
     sh-int   : ∀ v r → SharedI (instr-load (s-const fits-int v) r)
     sh-flt   : ∀ v r → SharedI (instr-load (s-const fits-float v) r)
@@ -1690,6 +1698,25 @@ module Dispatch (sup : Supply) where
     store-at-step O n IH ev env prog fs s r′ r k cc bg wf h ftq fl
   shared-step O {hv} n IH ev env prog fs s _ (sh-addr r′ k r) cc bg wf h ftq fl =
     addr-at-step O n IH ev env prog fs s r′ r k cc bg wf h ftq fl
+  shared-step O {hv} n IH ev env prog fs s _ (sh-slot k r) cc bg wf h ftq fl =
+    load-slot-step O n IH ev env prog fs s r k cc bg wf h ftq fl
+  shared-step O {hv} n IH ev env prog fs s _ (sh-stsl r slot) cc bg wf h ftq fl =
+    ccc-step-bs {hv} n IH ev env prog fs s (instr-store r (p-slot slot)) B
+      {λ gz qz kz → let z = proj₁ fl h _ gz ftq (rd-keep qz) kz
+                   in proj₁ z , bs-store-zf bss prog fs s r (p-slot slot) gz cc h ftq (proj₁ B) (proj₁ (proj₂ B)) (proj₂ z)} {cp = cc , proj₂ fl}
+      (λ _ → InvOps.o-str O _ bg ftq refl refl refl refl (λ _ _ _ → proj₂) refl) wf ftq h refl tt tt
+      (subst (λ t → halted (floc t) ≡ false) (sym sg) (store-halt r (p-slot slot) fs ok h))
+    where sg = slot-go (instr-store r (p-slot slot)) prog fs refl (slot-read-in-frame prog fs slot (instr-store r (p-slot slot)) (inv-run wf) h ftq refl)
+          ok = store-regs prog fs r (p-slot slot) (inv-run wf) h ftq sg
+          B  = bs-store-slot bss prog fs s r slot cc h ftq
+                 (slot-read-in-frame prog fs slot (instr-store r (p-slot slot)) (inv-run wf) h ftq refl)
+                 (slot-heap-disj {hv} fs s (dataCorr cc) slot) regs-real ok
+  shared-step O {hv} n IH ev env prog fs s _ (sh-lea slot r) cc bg wf h ftq fl =
+    ccc-step-bs {hv} n IH ev env prog fs s (instr-load (s-addr-slot slot) r)
+      (bs-lea-slot bss prog fs s r slot cc h ftq (slot-read-in-frame prog fs slot (instr-load (s-addr-slot slot) r) (inv-run wf) h ftq refl) (inv-run wf) regs-real ok) {cp = cc , proj₂ fl} (λ _ → InvOps.o-str O _ bg ftq refl refl refl refl (λ _ _ _ → proj₂) refl) wf ftq h refl tt tt
+      (subst (λ t → halted (floc t) ≡ false) (sym sg) (load-halt (s-addr-slot slot) r fs ok h))
+    where sg = slot-go (instr-load (s-addr-slot slot) r) prog fs refl (slot-read-in-frame prog fs slot (instr-load (s-addr-slot slot) r) (inv-run wf) h ftq refl)
+          ok = load-regs prog fs (s-addr-slot slot) r (inv-run wf) h ftq sg
   shared-step O {hv} n IH ev env prog fs s _ (sh-int v r) cc bg wf h ftq fl =
     ccc-step-bs {hv} n IH ev env prog fs s (instr-load (s-const fits-int v) r)
       (bs-load-const bss prog fs s r v cc h ftq
@@ -2030,20 +2057,20 @@ module Dispatch (sup : Supply) where
                                    (fret-straight (instr-room r0) fs) (straight-saved (instr-room r0) fs))
                           wf f h refl tt tt h
               where z = zroom-step prog fs s cc f
-    -- a callee's prologue's check (`PushRegion.pb-arm`): its credit armed
+    -- a callee's prologue's check, or one before a SigOp's call (`PushRegion.pb-arm`): its credit armed
     region-fetch n ev env prog fs s (instr-list (l-room k)) cc pb wf h ftq fl =
       lroom-run n (region-agree n) ev env prog fs s k cc wf h (PBudget.pb-started pb) ftq
-        (λ chk → pb-arm pb ftq (pb-lroom-pro pb ftq) refl refl refl chk refl refl refl refl refl)
+        (λ chk → pb-arm pb ftq refl refl refl chk refl refl refl refl refl)
     -- a prologue's bare entry (`PushRegion.pb-entry-pro`): the main engine's entry, its room the region's credit
     region-fetch {hv} n ev env prog fs s (instr-ctrl (c-entry e b)) cc pb wf h ftq fl = go (pb-entry-pro pb ftq)
       where go : (b ≡ 0) × _ × _
                → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                      (event-of (instr-ctrl (c-entry e b)) fs ▹ flat-events n prog (flat-exec-instr (instr-ctrl (c-entry e b)) prog fs))
                      (ctrl-of (instr-ctrl (c-entry e b)) + flat-ctrls n prog (flat-exec-instr (instr-ctrl (c-entry e b)) prog fs)) M)
-            go (refl , zp , zn) =
+            go (refl , zp , zn , zc) =
               entry-run n (region-agree n) ev env prog fs s e 0 cc wf h ftq
                 (subst (λ x → CFC.HeapView.hfront hv + slots 0 ≤ x) (sym (CFC.FlatCorr.sp-eq (dataCorr cc))) (pb-front-pro pb zp))
-                (λ hf hl hs → pb-pro pb zp zn (proj₁ (ow-pro (PBudget.pb-pc pb) ftq zp) refl refl) hf hl hs refl
+                (λ hf hl hs → pb-pro pb zp zn zc (proj₁ (ow-pro (PBudget.pb-pc pb) ftq zp) refl refl) hf hl hs refl
                                 (fbase-shift (flat-exec-instr (instr-ctrl (c-entry e 0)) prog fs) fs 0 refl) refl refl refl)
     -- a return (`PushRegion.pb-ret`): to an in-region call's return, or the region's last, to the main budget's rows
     region-fetch {hv} n ev env prog fs s (instr-ctrl (c-ret b)) cc pb wf h ftq fl =
@@ -2063,14 +2090,19 @@ module Dispatch (sup : Supply) where
         out req feq pc′ fb′ rq′ sq′ (inj₁ pb′) = inj₁ pb′
         out req feq pc′ fb′ rq′ sq′ (inj₂ sv)  =
           inj₂ (bg-ret-from (PBudget.pb-started pb) (PBudget.pb-lim pb ol) (PBudget.pb-pc pb) sv (PBudget.pb-cert pb) (PBudget.pb-ff pb) (inv-run wf) req feq refl refl refl pc′ fb′ rq′ sq′)
-    region-fetch n ev env prog fs s (instr-load (s-word (p-slot sl)) r) cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
+    region-fetch n ev env prog fs s (instr-load (s-word (p-slot sl)) r) cc pb wf h ftq fl = shared-step region-ops n (region-agree n) ev env prog fs s _ (sh-slot sl r) cc pb wf h ftq fl
     region-fetch n ev env prog fs s (instr-load (s-word (p-rec k)) r) cc pb wf h ftq fl = shared-step region-ops n (region-agree n) ev env prog fs s _ (sh-lrec k r) cc pb wf h ftq fl
-    region-fetch n ev env prog fs s (instr-load (s-addr-slot sl) r) cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
+    region-fetch n ev env prog fs s (instr-load (s-addr-slot sl) r) cc pb wf h ftq fl = shared-step region-ops n (region-agree n) ev env prog fs s _ (sh-lea sl r) cc pb wf h ftq fl
     region-fetch n ev env prog fs s (instr-load (s-code k) r) cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
-    region-fetch n ev env prog fs s (instr-store r (p-slot sl)) cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
+    region-fetch n ev env prog fs s (instr-store r (p-slot sl)) cc pb wf h ftq fl = shared-step region-ops n (region-agree n) ev env prog fs s _ (sh-stsl r sl) cc pb wf h ftq fl
     region-fetch n ev env prog fs s (instr-store r (p-rec k)) cc pb wf h ftq fl = shared-step region-ops n (region-agree n) ev env prog fs s _ (sh-rec r k) cc pb wf h ftq fl
     region-fetch n ev env prog fs s instr-call-closure cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
-    region-fetch n ev env prog fs s (instr-sigop si) cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
+    -- (plan 0.159 step 4a) a SigOp called with words pushed: its callee's room the credit its check armed
+    region-fetch {hv} n ev env prog fs s (instr-sigop si) cc pb wf h ftq fl =
+      sigop-step n (region-agree n) ev env prog fs s si cc
+        (subst (CFC.HeapView.hfront hv + slots (sigop-need (FrameSemantics.fs-rooms FS) si) ≤_) (sym (CFC.FlatCorr.sp-eq (dataCorr cc)))
+           (pb-words pb (pb-in-z pb ftq refl) (proj₁ (pb-in-i pb ftq refl))))
+        (pb-str (instr-sigop si) pb ftq refl refl (λ _ _ _ → proj₂) refl) wf h ftq
     region-fetch n ev env prog fs s instr-save-closure-reg cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
     region-fetch n ev env prog fs s (instr-alloc-heap ar k) cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
     region-fetch n ev env prog fs s (instr-free-heap k) cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
@@ -2215,18 +2247,8 @@ module Dispatch (sup : Supply) where
     events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-call-top f)) cc bg wf h ftq fl =
       ⊥-elim (PZR.out-push (Budget.bg-pc bg) (fpc fs) _ ftq refl (outZ-in (Budget.bg-out bg)))
     events-running-fetch {hv} n ev env prog fs s (instr-reg-op (r-dead d)) cc bg wf h ftq fl = shared-step budget-ops n (events-agree n) ev env prog fs s _ (sh-dead d) cc bg wf h ftq fl
-    events-running-fetch {hv} n ev env prog fs s (instr-load (s-word (p-slot slot)) r) cc bg wf h ftq fl = load-slot-step n (events-agree n) ev env prog fs s r slot cc bg wf h ftq fl
-    events-running-fetch {hv} n ev env prog fs s (instr-store r (p-slot slot)) cc bg wf h ftq fl =
-      ccc-step-bs {hv} n (events-agree n) ev env prog fs s (instr-store r (p-slot slot)) B
-        {λ gz qz kz → let z = proj₁ fl h _ gz ftq (rd-keep qz) kz
-                     in proj₁ z , bs-store-zf bss prog fs s r (p-slot slot) gz cc h ftq (proj₁ B) (proj₁ (proj₂ B)) (proj₂ z)} {cp = cc , proj₂ fl}
-        (λ _ → bg-str _ bg ftq refl refl refl refl) wf ftq h refl tt tt
-        (subst (λ t → halted (floc t) ≡ false) (sym sg) (store-halt r (p-slot slot) fs ok h))
-      where sg = slot-go (instr-store r (p-slot slot)) prog fs refl (slot-read-in-frame prog fs slot (instr-store r (p-slot slot)) (inv-run wf) h ftq refl)
-            ok = store-regs prog fs r (p-slot slot) (inv-run wf) h ftq sg
-            B  = bs-store-slot bss prog fs s r slot cc h ftq
-                   (slot-read-in-frame prog fs slot (instr-store r (p-slot slot)) (inv-run wf) h ftq refl)
-                   (slot-heap-disj {hv} fs s (dataCorr cc) slot) regs-real ok
+    events-running-fetch {hv} n ev env prog fs s (instr-load (s-word (p-slot slot)) r) cc bg wf h ftq fl = shared-step budget-ops n (events-agree n) ev env prog fs s _ (sh-slot slot r) cc bg wf h ftq fl
+    events-running-fetch {hv} n ev env prog fs s (instr-store r (p-slot slot)) cc bg wf h ftq fl = shared-step budget-ops n (events-agree n) ev env prog fs s _ (sh-stsl r slot) cc bg wf h ftq fl
     -- THE FOUR FRAME OPS ARE UNREACHABLE (plan 0.54 rung D, item 2): `ir-to-trace`
     -- emits none of them, and `FlatInv` carries `Emitted prog`. See `FrameFree`.
     -- D470/D472: the allocator record's words. The record's gate is open (the
@@ -2307,12 +2329,7 @@ module Dispatch (sup : Supply) where
     events-running-fetch {hv} n ev env prog fs s (instr-load (s-const fits-int v) r) cc bg wf h ftq fl = shared-step budget-ops n (events-agree n) ev env prog fs s _ (sh-int v r) cc bg wf h ftq fl
     events-running-fetch {hv} n ev env prog fs s (instr-load (s-const fits-float v) r) cc bg wf h ftq fl = shared-step budget-ops n (events-agree n) ev env prog fs s _ (sh-flt v r) cc bg wf h ftq fl
     -- plan 0.61: a stack POINTER now has an address, so lea-slot routes.
-    events-running-fetch {hv} n ev env prog fs s (instr-load (s-addr-slot slot) r) cc bg wf h ftq fl =
-      ccc-step-bs {hv} n (events-agree n) ev env prog fs s (instr-load (s-addr-slot slot) r)
-        (bs-lea-slot bss prog fs s r slot cc h ftq (slot-read-in-frame prog fs slot (instr-load (s-addr-slot slot) r) (inv-run wf) h ftq refl) (inv-run wf) regs-real ok) {cp = cc , proj₂ fl} (λ _ → bg-str _ bg ftq refl refl refl refl) wf ftq h refl tt tt
-        (subst (λ t → halted (floc t) ≡ false) (sym sg) (load-halt (s-addr-slot slot) r fs ok h))
-      where sg = slot-go (instr-load (s-addr-slot slot) r) prog fs refl (slot-read-in-frame prog fs slot (instr-load (s-addr-slot slot) r) (inv-run wf) h ftq refl)
-            ok = load-regs prog fs (s-addr-slot slot) r (inv-run wf) h ftq sg
+    events-running-fetch {hv} n ev env prog fs s (instr-load (s-addr-slot slot) r) cc bg wf h ftq fl = shared-step budget-ops n (events-agree n) ev env prog fs s _ (sh-lea slot r) cc bg wf h ftq fl
     -- D096: the code address is RESOLVED now, so this dispatches on the scan
     -- exactly as `cjmp-step` does — and the two scans agree by `find-thunk-corr`,
     -- which has been sitting in `FlatComposition` waiting for its consumer since
@@ -2376,7 +2393,8 @@ module Dispatch (sup : Supply) where
     events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-jmp m)) cc bg wf h ftq fl = shared-step budget-ops n (events-agree n) ev env prog fs s _ (sh-jmp m) cc bg wf h ftq fl
     events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-branch-tag-zero m)) cc bg wf h ftq fl = shared-step budget-ops n (events-agree n) ev env prog fs s _ (sh-btag m) cc bg wf h ftq fl
     events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-branch-reg r z m)) cc bg wf h ftq fl = shared-step budget-ops n (events-agree n) ev env prog fs s _ (sh-breg r z m) cc bg wf h ftq fl
-    events-running-fetch {hv} n ev env prog fs s (instr-sigop si) cc bg wf h ftq fl = sigop-step n (events-agree n) ev env prog fs s si cc bg wf h ftq
+    events-running-fetch {hv} n ev env prog fs s (instr-sigop si) cc bg wf h ftq fl = 
+      sigop-step n (events-agree n) ev env prog fs s si cc (sigop-room bg (dataCorr cc) ftq) (bg-spent-str _ bg ftq refl refl refl) wf h ftq
     -- (`instr-loop`, `instr-case-on-tag` and `lea-indexed` had absurd routes
     -- here — no producer — until plan 0.135 deleted them from the machine.)
     -- `instr-call-closure` — GENUINELY EMITTED (`apply`), and a MODEL gap rather

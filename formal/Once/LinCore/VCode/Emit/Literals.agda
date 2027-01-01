@@ -17,7 +17,10 @@ module Once.LinCore.VCode.Emit.Literals (Mach : FrameSemantics) (bw : Base → D
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.LinCore.Machine.Literals Mach bw using (ldConst)
 import Once.CCC.Machine.FlatLog
+open import Once.CCC.Machine.SMCore using (Output)
+open import Once.Type using (fits-int; fits-float)
 import Once.LinCore.VCode.Emit.Assemble
+open import Once.LinCore.VCode.Emit.FramedStep (fs-numerics Mach) {Mach} using (NoFrame; nf-const)
 
 -- `VCode.Emit.Assemble.Assemble.LitC` (which reads `ldConst` alone) spelled out, so it is passed for `LitC` at any
 -- emission parameters without naming them
@@ -29,3 +32,8 @@ lc {float} d = refl
 lit-log : ∀ {b} (v : Lit b) → Once.CCC.Machine.FlatLog.LogFree (ldConst v)
 lit-log {int}   z = _
 lit-log {float} d = _
+
+-- no frame word: a literal's step is the same at a frame laid differently (`Emit.FramedStep.NoFrame`)
+nf-lit : ∀ {b} (v : Lit b) → NoFrame (ldConst v)
+nf-lit {int}   z = nf-const fits-int z Output
+nf-lit {float} d = nf-const fits-float d Output

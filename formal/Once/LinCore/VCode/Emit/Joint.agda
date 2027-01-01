@@ -1174,11 +1174,11 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       f₀ : fetch image (fpc fs) ≡ just I
       f₀ = subst (λ p → fetch image p ≡ just I) (+-identityʳ (fpc fs)) (a₀ 0 I refl)
 
-  -- the run past it: the code after it, at the next pc, with what the step leaves given
-  run-past : ∀ (i : VIns ℕ) I c frm bl e m st fs m′ fs′ → Run (vstate frm bl (i ⨾ c) e m st) fs → seqI i c ≡ true → insC i ≡ I ∷ []
-           → defI i ≡ [] → fpc fs′ ≡ suc (fpc fs) → MemRel B m′ fs′ → LocState.halted (floc fs′) ≡ false → SlotsOK fs′
-           → NamesAt e fs′ (proj₁ (walk c)) → HeapNS (Mem.loc m′) → Run (vstate frm bl c e m′ st) fs′
-  run-past i I c frm bl e m st fs m′ fs′ Rn q ins defI′ pc′ R′ h′ sl′ nm′ hn′ = record
+  -- the run past an instruction that defines nothing: the code after its own, with what the step leaves given
+  past : ∀ (i : VIns ℕ) c frm bl e m st fs m′ fs′ → Run (vstate frm bl (i ⨾ c) e m st) fs → seqI i c ≡ true
+       → defI i ≡ [] → fpc fs′ ≡ fpc fs + length (insC i) → MemRel B m′ fs′ → LocState.halted (floc fs′) ≡ false → SlotsOK fs′
+       → NamesAt e fs′ (proj₁ (walk c)) → HeapNS (Mem.loc m′) → Run (vstate frm bl c e m′ st) fs′
+  past i c frm bl e m st fs m′ fs′ Rn q defI′ pc′ R′ h′ sl′ nm′ hn′ = record
         { rel    = R′
         ; runs   = h′
         ; slots  = sl′
@@ -1191,16 +1191,69 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
         ; hns    = hn′
         ; nx     = nx
         ; lab    = Run.lab Rn
-        ; at     = subst (λ p → At image p rest) pc-eq (at-tl (fpc fs) nx (Run.lab Rn) i c q (Run.at Rn))
+        ; at     = subst (λ p → At image p rest) (sym pc′) (at-tl (fpc fs) nx (Run.lab Rn) i c q (Run.at Rn))
         ; bel    = bel-tl nx (Run.lab Rn) i c q (Run.bel Rn)
-        ; fall   = subst (λ p → FallAt p nx rest) pc-eq (fall-tl (fpc fs) nx (Run.lab Rn) i c q (Run.fall Rn)) }
+        ; fall   = subst (λ p → FallAt p nx rest) (sym pc′) (fall-tl (fpc fs) nx (Run.lab Rn) i c q (Run.fall Rn)) }
     where
       nx = Run.nx Rn
       rest = proj₁ (codeC ps nx (Run.lab Rn) c)
-      pc-eq : fpc fs + length (insC i) ≡ fpc fs′
-      pc-eq = trans (cong (λ t → fpc fs + length t) ins) (trans (Data.Nat.Properties.+-comm (fpc fs) 1) (sym pc′))
       dfn′ : Defined e (unionN (defI i) (Run.D Rn))
       dfn′ n mn = Run.dfn Rn n (subst (λ d → memN n (unionN d (Run.D Rn)) ≡ true) defI′ mn)
+
+  -- the run past an instruction that defines `d`, no copy: `v` in its colour, every other colour as it was
+  past-def : ∀ (i : VIns ℕ) d v c frm bl e m st fs m′ fs′ → Run (vstate frm bl (i ⨾ c) e m st) fs → seqI i c ≡ true
+           → defI i ≡ d ∷ [] → copyOf i ≡ [] → fpc fs′ ≡ fpc fs + length (insC i) → MemRel B m′ fs′ → LocState.halted (floc fs′) ≡ false → SlotsOK fs′
+           → NS v → HeapNS (Mem.loc m′) → rdC fs′ (col d) ≡ just v → (∀ n → col n ≢ col d → rdC fs′ (col n) ≡ rdC fs (col n))
+           → Run (vstate frm bl c (set e d v) m′ st) fs′
+  past-def i d v c frm bl e m st fs m′ fs′ Rn q df cp pc′ R′ h′ sl′ nv hn′ new other = record
+        { rel    = R′
+        ; runs   = h′
+        ; slots  = sl′
+        ; names  = names′
+        ; apartC = proj₂ sep
+        ; D      = unionN (defI i) (Run.D Rn)
+        ; defd   = ∧-r _ (Run.defd Rn)
+        ; dfn    = λ n mn → dfn′ n (subst (λ ds → memN n (unionN ds (Run.D Rn)) ≡ true) df mn)
+        ; ns     = ns′
+        ; hns    = hn′
+        ; nx     = nx
+        ; lab    = Run.lab Rn
+        ; at     = subst (λ p → At image p rest) (sym pc′) (at-tl (fpc fs) nx (Run.lab Rn) i c q (Run.at Rn))
+        ; bel    = bel-tl nx (Run.lab Rn) i c q (Run.bel Rn)
+        ; fall   = subst (λ p → FallAt p nx rest) (sym pc′) (fall-tl (fpc fs) nx (Run.lab Rn) i c q (Run.fall Rn)) }
+    where
+      nx = Run.nx Rn
+      rest = proj₁ (codeC ps nx (Run.lab Rn) c)
+      sep = def-sep i c d df cp (Run.apartC Rn)
+      names′ : NamesAt (set e d v) fs′ (proj₁ (walk c))
+      names′ n mn w en = go′ (n Data.Nat.≟ d) en
+        where
+          go′ : (dc : Dec (n ≡ d)) → (if does dc then just v else e n) ≡ just w → rdC fs′ (col n) ≡ just w
+          go′ (yes refl) eq = trans new eq
+          go′ (no ne)    eq = trans (other n (proj₁ sep n mn ne)) (Run.names Rn n (def-live i c d df n mn ne) w eq)
+      dfn′ : ∀ n → memN n (unionN (d ∷ []) (Run.D Rn)) ≡ true → Σ _ λ w → set e d v n ≡ just w
+      dfn′ n mn = by (n Data.Nat.≟ d)
+        where
+          inD : n ≢ d → (memN n (d ∷ []) ≡ true) ⊎ (memN n (Run.D Rn) ≡ true) → memN n (Run.D Rn) ≡ true
+          inD ne (inj₁ p) = ⊥-elim (ne (one-is p))
+          inD ne (inj₂ p) = p
+          by : (dc : Dec (n ≡ d)) → Σ _ λ w → (if does dc then just v else e n) ≡ just w
+          by (yes _) = v , refl
+          by (no ne) = Run.dfn Rn n (inD ne (mem-union n (d ∷ []) (Run.D Rn) mn))
+      ns′ : ∀ n w → set e d v n ≡ just w → NS w
+      ns′ n w en = by (n Data.Nat.≟ d) en
+        where
+          by : (dc : Dec (n ≡ d)) → (if does dc then just v else e n) ≡ just w → NS w
+          by (yes _) eq = subst NS (just-injective eq) nv
+          by (no _)  eq = Run.ns Rn n w eq
+
+  -- … its code one flat instruction
+  run-past : ∀ (i : VIns ℕ) I c frm bl e m st fs m′ fs′ → Run (vstate frm bl (i ⨾ c) e m st) fs → seqI i c ≡ true → insC i ≡ I ∷ []
+           → defI i ≡ [] → fpc fs′ ≡ suc (fpc fs) → MemRel B m′ fs′ → LocState.halted (floc fs′) ≡ false → SlotsOK fs′
+           → NamesAt e fs′ (proj₁ (walk c)) → HeapNS (Mem.loc m′) → Run (vstate frm bl c e m′ st) fs′
+  run-past i I c frm bl e m st fs m′ fs′ Rn q ins defI′ pc′ =
+    past i c frm bl e m st fs m′ fs′ Rn q defI′
+         (trans pc′ (sym (trans (cong (λ t → fpc fs + length t) ins) (Data.Nat.Properties.+-comm (fpc fs) 1))))
 
   -- a word pushed by such an instruction (no frame): on both sides into a new frame of one slot, at its slot 0
   push-run : ∀ (i : VIns ℕ) I c frm bl e m st fs v → FR ≡ 0 → Run (vstate frm bl (i ⨾ c) e m st) fs → seqI i c ≡ true
@@ -1350,9 +1403,6 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
     gp-inj : ∀ {a b} → Gp a ≡ Gp b → a ≡ b
     gp-inj refl = refl
 
-    just-inj′ : ∀ {A : Set} {a b : A} → just a ≡ just b → a ≡ b
-    just-inj′ refl = refl
-
   -- its code: the one pop
   ins-vpop : FR ≡ 0 → ∀ d → insC (vpop d) ≡ instr-ctrl (c-pop (Gp (col d))) ∷ []
   ins-vpop z d = if-t (reg0 z d)
@@ -1425,29 +1475,17 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
                ; end-eq = cong₂ _,_ (trans lv (trans (MemRel.lft-eq R) (sym lf))) (trans fv (sym ff))
                ; log-eq = trans gv (trans (MemRel.log-eq R) (sym gf)) }
       -- the word popped into `d`'s register, every other colour's register as it was
-      sep = proj₁ (def-sep (vpop d) c d refl refl (Run.apartC Rn))
       run′ : pushedB fs ≡ true → ∀ v → wf ≡ just v → Run (vstate frm bl c (set e d v) (Mof (just v)) st) (Fof (just v))
-      run′ pb v qw = record
-        { rel    = record { al-eq = cong leave-frame (MemRel.al-eq R) ; hlt-eq = MemRel.hlt-eq R ; flt-eq = MemRel.flt-eq R
-                          ; lft-eq = MemRel.lft-eq R ; log-eq = MemRel.log-eq R ; pub = pub′ }
-        ; runs   = Run.runs Rn
-        ; slots  = sl′ pb (pop-mem r (just v) (floc fs))
-        ; names  = names′
-        ; apartC = proj₂ (def-sep (vpop d) c d refl refl (Run.apartC Rn))
-        ; D      = unionN (d ∷ []) (Run.D Rn)
-        ; defd   = ∧-r _ (Run.defd Rn)
-        ; dfn    = dfn′
-        ; ns     = ns′
-        ; hns    = Run.hns Rn
-        ; nx     = nx
-        ; lab    = Run.lab Rn
-        ; at     = subst (λ p → At image p rest) pc-eq (at-tl (fpc fs) nx (Run.lab Rn) (vpop d) c q (Run.at Rn))
-        ; bel    = bel-tl nx (Run.lab Rn) (vpop d) c q (Run.bel Rn)
-        ; fall   = subst (λ p → FallAt p nx rest) pc-eq (fall-tl (fpc fs) nx (Run.lab Rn) (vpop d) c q (Run.fall Rn)) }
+      run′ pb v qw = past-def (vpop d) d v c frm bl e m st fs (Mof (just v)) fsv Rn q refl refl (sym pc-eq) rel′ (Run.runs Rn)
+                              (sl′ pb (pop-mem r (just v) (floc fs))) (wns pb v qw) (Run.hns Rn) rd-new (λ n → rd-other (col n) (reg0 z n))
         where
           fsv = Fof (just v)
-          pub′ : ∀ l → Pub l → readLoc (Mem.loc (Mof (just v))) l ≡ readLoc (floc fsv) l
-          pub′ (AtDynamic hl) tt = MemRel.pub R (AtDynamic hl) tt
+          rel′ : MemRel B (Mof (just v)) fsv
+          rel′ = record { al-eq = cong leave-frame (MemRel.al-eq R) ; hlt-eq = MemRel.hlt-eq R ; flt-eq = MemRel.flt-eq R
+                        ; lft-eq = MemRel.lft-eq R ; log-eq = MemRel.log-eq R ; pub = pub′ }
+            where
+              pub′ : ∀ l → Pub l → readLoc (Mem.loc (Mof (just v))) l ≡ readLoc (floc fsv) l
+              pub′ (AtDynamic hl) tt = MemRel.pub R (AtDynamic hl) tt
           rd-new : rdC fsv cd ≡ just v
           rd-new = trans (if-t rk) (trans (cong (λ o → if o then just (readReg (writeReg rgs r v) r) else nothing) (gp-upd-same cd true (Registers.gp-ok rgs)))
                                           (cong just (writeReg-same rgs r v)))
@@ -1455,27 +1493,6 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
           rd-other c′ kc ne = rd-reg (c′ <ᵇ k) kc
             (cong₂ (λ o w′ → if o then just w′ else nothing) (gp-upd-other cd c′ true (Registers.gp-ok rgs) ne)
                    (writeReg-preserves rgs r (Gp c′) v (λ e′ → ne (gp-inj e′))))
-          names′ : NamesAt (set e d v) fsv (proj₁ (walk c))
-          names′ n mn w en = go′ (n Data.Nat.≟ d) en
-            where
-              go′ : (dc : Dec (n ≡ d)) → (if does dc then just v else e n) ≡ just w → rdC fsv (col n) ≡ just w
-              go′ (yes refl) eq = trans rd-new eq
-              go′ (no ne)    eq = trans (rd-other (col n) (reg0 z n) (sep n mn ne)) (Run.names Rn n (def-live (vpop d) c d refl n mn ne) w eq)
-          dfn′ : ∀ n → memN n (unionN (d ∷ []) (Run.D Rn)) ≡ true → Σ _ λ w → set e d v n ≡ just w
-          dfn′ n mn = by (n Data.Nat.≟ d)
-            where
-              inD : n ≢ d → (memN n (d ∷ []) ≡ true) ⊎ (memN n (Run.D Rn) ≡ true) → memN n (Run.D Rn) ≡ true
-              inD ne (inj₁ p) = ⊥-elim (ne (one-is p))
-              inD ne (inj₂ p) = p
-              by : (dc : Dec (n ≡ d)) → Σ _ λ w → (if does dc then just v else e n) ≡ just w
-              by (yes _) = v , refl
-              by (no ne) = Run.dfn Rn n (inD ne (mem-union n (d ∷ []) (Run.D Rn) mn))
-          ns′ : ∀ n w → set e d v n ≡ just w → NS w
-          ns′ n w en = by (n Data.Nat.≟ d) en
-            where
-              by : (dc : Dec (n ≡ d)) → (if does dc then just v else e n) ≡ just w → NS w
-              by (yes _) eq = subst NS (just-inj′ eq) (wns pb v qw)
-              by (no _)  eq = Run.ns Rn n w eq
       pmv : pushedB fs ≡ true → ∀ mv → wf ≡ mv → Q (vstate frm bl c (set e d (outOf (Mof mv))) (Mof mv) st) (Fof mv)
       pmv pb nothing  _  = qs _ _ (flt (Mof nothing) (Fof nothing) refl refl refl refl refl refl refl refl)
       pmv pb (just v) qw = qr v pb qw (run′ pb v qw)

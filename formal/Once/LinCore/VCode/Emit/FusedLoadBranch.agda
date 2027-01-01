@@ -51,7 +51,8 @@ open import Once.LinCore.VCode.Syntax fmt using (module VFun; VFun; VIns; VCode;
                                           vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vst; vop; vcall; vcallc)
 open import Once.LinCore.VCode.Layers fmt ans bw using (vctrl; vctrls; ctrlC; Obs; locOf)
 open import Once.LinCore.VCode.Emit.Lit fmt using (module Rel)
-open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Seg; module Seg; Quiet)
+open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Seg; module Seg; Quiet; kindC)
+open import Once.LinCore.VCode.Emit.StepKind using (still)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.SigOp.Info using (module SigOpInfo)
 import Once.LinCore.VCode.Emit.RegisterResidue
@@ -132,9 +133,15 @@ module FusedLoadBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → 
     le1 = subst (_≤ 1) (sym (cong₂ _+_ z₀ (cong (λ z → vctrl {FS} ldConst fr z + 0) LB.s₁))) (le-h (LocState.halted (Mem.loc (LB.V LB.mw))))
     seg : ArmSeg σ fs
     seg = record { K = 1 ; M = proj₁ S ; fs′ = proj₁ (proj₂ S) ; ch = proj₁ (proj₂ (proj₂ S)) ; rel = proj₁ (proj₂ (proj₂ (proj₂ S)))
-                 ; ctl = Data.Nat.Properties.≤-trans le1 (proj₂ (proj₂ (proj₂ (proj₂ S))))
+                 ; ctl = Data.Nat.Properties.≤-trans le1 (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ S)))))
+                 ; mv = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ S)))) ; lnd = λ ()
+                 ; al = λ j′ → al1 j′ LB.mw LB.s₁
                  ; qt = λ j′ → q j′ LB.mw LB.s₁ }
       where
+        al1 : ∀ j′ y → stepS VP σ ≡ LB.S₁ y → j′ < 1 → kindC (VState.code (stepsS VP (suc j′) σ)) ≡ still
+        al1 zero    (just w) s₁ _ = subst (λ τ → kindC (VState.code τ) ≡ still) (sym s₁) refl
+        al1 zero    nothing  s₁ _ = subst (λ τ → kindC (VState.code τ) ≡ still) (sym s₁) refl
+        al1 (suc _) _        _  (s≤s ())
         q : ∀ j′ y → stepS VP σ ≡ LB.S₁ y → j′ < 1 → Quiet {FS} ldConst fr VP 1 σ j′
         q zero    (just w) s₁ _ = inj₂ (sym (cong obV s₁) , trans (cong (_+ 0) z₀) refl)
         q zero    nothing  s₁ _ = inj₁ (cong obV (trans s₁ (sym (cong (stepS VP) s₁))))

@@ -20,13 +20,13 @@
 -- The budget reads them (`FlatCore.Budget`: outside `z-in` as before; inside, frontier + credit ≤ frame base).
 ------------------------------------------------------------------------
 
-open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 
 module Once.CCC.Codegen.PushZones {FS : FrameSemantics} where
 
 open import Once.CCC.Machine.SMCore
-  using (AbstractInstr; AbstractTrace; instr-ctrl; instr-load; instr-store; instr-reg-op; instr-room; instr-list
-        ; s-reg; s-word; s-addr-at; s-tag; s-const; p-at; p-rec; l-link; l-next; l-room; l-bumpt; l-fits
+  using (AbstractInstr; AbstractTrace; instr-ctrl; instr-load; instr-store; instr-reg-op; instr-room; instr-list; instr-sigop
+        ; s-reg; s-word; s-addr-at; s-addr-slot; p-slot; s-tag; s-const; p-at; p-rec; l-link; l-next; l-room; l-bumpt; l-fits
         ; c-entry; c-start; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-ret; c-pop; c-keep; c-call-top; c-push; c-push-at)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Data.Bool using (Bool; true; false; _∨_)
@@ -39,7 +39,7 @@ open import Data.Maybe using (just)
 open import Data.List using ([]; _∷_)
 open import Data.Nat using (ℕ; zero; suc; _≤_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
-open import Once.CCC.Codegen.StackDepth using (kind; falls-k; jumps-k)
+open import Once.CCC.Codegen.StackDepth using (kind; falls-k; jumps-k; sigop-need)
 open import Once.CCC.Codegen.RoomChecks using (r0)
 open FlatMachine {FS} using (fetch; find-label; find-fn)
 
@@ -63,6 +63,10 @@ inPlain (instr-store _ (p-at _ _))        = true
 inPlain (instr-store _ (p-rec _))         = true
 -- (D833 option a) a push function's allocation pops its class's head first: the head's read
 inPlain (instr-load (s-word (p-rec _)) _) = true
+-- (plan 0.159 step 4a) a walk with a frame: its arguments stored, its frame's address taken, a word of it read
+inPlain (instr-load (s-word (p-slot _)) _) = true
+inPlain (instr-load (s-addr-slot _) _)    = true
+inPlain (instr-store _ (p-slot _))        = true
 inPlain (instr-reg-op _)                  = true
 inPlain (instr-list (l-link _ _))         = true
 inPlain (instr-list (l-next _ _))         = true
@@ -111,10 +115,12 @@ anyBump-at (i ∷ is) (suc pc) f    = trans (cong (isBumpt i ∨_) (anyBump-at i
 
 module _ (prog : AbstractTrace) (zone : ℕ → Zone) (cred : ℕ → ℕ) where
 
-  -- a prologue's instructions: its bare entry, a zero check, its `l-room` (which arms the credit)
+  -- a prologue's instructions: its entry, a zero check, its `l-room` (which arms the credit). In a prologue `cred` is the
+  -- frame its entry reserves (plan 0.159 step 4a: a walk entered from outside may have one; a function its own region
+  -- calls has none, `InI`'s top call)
   data ProI (pc : ℕ) : AbstractInstr → Set where
-    pro-entry : ∀ e → zone (suc pc) ≡ z-pro → ProI pc (instr-ctrl (c-entry e 0))
-    pro-room  : zone (suc pc) ≡ z-pro → ProI pc (instr-room r0)
+    pro-entry : ∀ e b → zone (suc pc) ≡ z-pro → cred (suc pc) ≡ 0 → b ≤ cred pc → ProI pc (instr-ctrl (c-entry e b))
+    pro-room  : zone (suc pc) ≡ z-pro → cred (suc pc) ≡ 0 → ProI pc (instr-room r0)
     pro-lroom : ∀ n → zone (suc pc) ≡ z-in → cred (suc pc) ≤ n → ProI pc (instr-list (l-room n))
     -- (the other tree walks W1) …or, a walk's (a function whose words are pushed each checked), its last zero check:
     -- the region opened with no credit
@@ -128,7 +134,7 @@ module _ (prog : AbstractTrace) (zone : ℕ → Zone) (cred : ℕ → ℕ) where
   -- spends it: no credit past it, whether it pushed (`c-push-at`: a null word is not pushed)
   InI pc (instr-ctrl (c-push _))     = cred (suc pc) ≡ 0
   InI pc (instr-ctrl (c-push-at _ _)) = cred (suc pc) ≡ 0
-  InI pc (instr-ctrl (c-call-top f)) = 1 ≤ cred pc × cred (suc pc) ≤ cred pc × (∀ j → find-fn prog f ≡ just j → zone j ≡ z-pro)
+  InI pc (instr-ctrl (c-call-top f)) = 1 ≤ cred pc × cred (suc pc) ≤ cred pc × (∀ j → find-fn prog f ≡ just j → zone j ≡ z-pro × cred j ≡ 0)
   InI pc (instr-ctrl (c-jmp ℓ))      = ∀ t → find-label prog ℓ ≡ just t → cred t ≤ cred pc
   InI pc (instr-ctrl (c-branch-tag-zero ℓ)) = (∀ t → find-label prog ℓ ≡ just t → cred t ≤ cred pc) × cred (suc pc) ≤ cred pc
   InI pc (instr-ctrl (c-branch-reg c b ℓ))  = (∀ t → find-label prog ℓ ≡ just t → cred t ≤ cred pc) × cred (suc pc) ≤ cred pc
@@ -138,6 +144,9 @@ module _ (prog : AbstractTrace) (zone : ℕ → Zone) (cred : ℕ → ℕ) where
   -- be up to the stack pointer); the limit's read where the function is left
   InI pc (instr-list (l-bumpt _ _))  = cred (suc pc) ≡ 0
   InI pc (instr-list l-fits)         = cred (suc pc) ≤ cred pc
+  -- (plan 0.159 step 4a) a check in a region arms the credit anew; a SigOp's call spends its callee's words of it
+  InI pc (instr-list (l-room n))     = cred (suc pc) ≤ n
+  InI pc (instr-sigop si)            = sigop-need (FrameSemantics.fs-rooms FS) si ≤ cred pc × cred (suc pc) ≤ cred pc
   {-# CATCHALL #-}
   InI pc i                           = inPlain i ≡ true × cred (suc pc) ≤ cred pc
 
@@ -150,8 +159,8 @@ module _ (prog : AbstractTrace) (zone : ℕ → Zone) (cred : ℕ → ℕ) where
   NotProI i = ∀ {p} → ProI p i → ⊥
 
   notPro : ∀ {i} → proShape? i ≡ false → NotProI i
-  notPro () (pro-entry _ _)
-  notPro () (pro-room _)
+  notPro () (pro-entry _ _ _ _ _)
+  notPro () (pro-room _ _)
   notPro () (pro-lroom _ _ _)
   notPro () (pro-open _ _)
 
@@ -238,8 +247,8 @@ module Rules {prog : AbstractTrace} (C : PushCert prog) where
   out-jump p i ℓ t f j fl o = trans (z-jump p i ℓ t f j fl) (go (zone p) refl)
     where
       pro : ∀ {i′} → ProI prog zone cred p i′ → jumps-k (kind i′) ℓ → ⊥
-      pro (pro-entry _ _)   ()
-      pro (pro-room _)      ()
+      pro (pro-entry _ _ _ _ _) ()
+      pro (pro-room _ _)    ()
       pro (pro-lroom _ _ _) ()
       go : ∀ z → zone p ≡ z → zone p ≡ z-out
       go z-out e = e
@@ -258,8 +267,8 @@ module Rules {prog : AbstractTrace} (C : PushCert prog) where
   out-push p i f po o = go (zone p) refl
     where
       pro : ∀ {i′} → ProI prog zone cred p i′ → pushOnly i′ ≡ true → ⊥
-      pro (pro-entry e z)   ()
-      pro (pro-room z)      ()
+      pro (pro-entry _ _ _ _ _) ()
+      pro (pro-room _ _)    ()
       pro (pro-lroom n z c) ()
       go : ∀ z → zone p ≡ z → ⊥
       go z-out e = t≢f (trans (sym po) (proj₂ (z-out-i p i f e)))
@@ -271,8 +280,8 @@ module Rules {prog : AbstractTrace} (C : PushCert prog) where
   out-start p b r f = go (zone p) refl
     where
       pro : ∀ {i′} → ProI prog zone cred p i′ → i′ ≡ instr-ctrl (c-start b r) → ⊥
-      pro (pro-entry _ _)   ()
-      pro (pro-room _)      ()
+      pro (pro-entry _ _ _ _ _) ()
+      pro (pro-room _ _)    ()
       pro (pro-lroom _ _ _) ()
       f≢t : false ≡ true → ∀ {A : Set} → A
       f≢t ()

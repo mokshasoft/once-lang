@@ -138,7 +138,7 @@ ne-go {q} (x ∷ xs) i (p ∷ ps) = trans (cong (λ mo → ft-at mo xs q i) p) (
 module Entries (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool)
                (fr : VFun ℕ → ℕ) where
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; usesF; module InFun; inRegsN; argsInRegs; retsF; saveIf)
-  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf; regFramed; setF)
   open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (funC; funsC; progC; frOf)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
   open Forms ldConst ld k ro H free using (bodyOf; bodyO; restO)
@@ -402,7 +402,7 @@ to-landed (pc , lb , fd , tl) = landed pc lb fd tl
 module FunLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool)
                  (fr : VFun ℕ → ℕ) where
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; usesF; module InFun; inRegsN; argsInRegs; retsF; saveIf)
-  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf; regFramed; setF)
   open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (funC; funsC; progC; frOf)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
   module IF (f : VFun ℕ) = InFun (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f)
@@ -435,10 +435,19 @@ module FunLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldCon
   saveNL L true  B′ = []
   saveNL L false B′ = nl (λ m ()) ∷ nl (λ m ()) ∷ []
 
+  -- (the parameters in, the frame's register set)
+  enterNL : ∀ f L → All (NL L) ((if argsInRegs (Data.List.length (VFun.params f)) then IF.regsToNames f (Once.LinCore.VCode.Compile.Alloc.argBase fmt) (VFun.params f)
+                                 else IF.paramsIn f 0 (VFun.params f)) ++ setF (regFramed f))
+  enterNL f L = ++⁺ (LB.entryNL f L (VFun.params f)) (setNL (regFramed f))
+    where
+      setNL : ∀ b → All (NL L) (setF b)
+      setNL true  = nl (λ m ()) ∷ []
+      setNL false = []
+
   funNL-other : ∀ g o t → VFun.name g ≢ o → All (NL (labOf o t)) (funC g)
   funNL-other g o t ne =
     nl (λ m ()) ∷ ++⁺ (saveNL (labOf o t) (inRegsN (retsF g)) (bufOf g))
-                      (++⁺ (LB.entryNL g (labOf o t) (VFun.params g)) (bodyNL-other g o t ne))
+                      (++⁺ (enterNL g (labOf o t)) (bodyNL-other g o t ne))
 
   -- ★ the running function's own body: the scan for block `t` lands on it
   body-go : ∀ {img} f t {b} pc → Once.LinCore.VCode.Compile.Alloc.blockAt fmt (VFun.blocks f) t ≡ just b → At img pc (IF.bodyC f f)
@@ -499,8 +508,8 @@ module FunLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldCon
         let no  : VFun.name f ≡ o
             no  = ≡ᵇᴱ-true (VFun.name f) o d
             S   = saveIf (inRegsN (retsF f)) (bufOf f)
-            P₀  = if argsInRegs (Data.List.length (VFun.params f))
-                  then IF.regsToNames f (Once.LinCore.VCode.Compile.Alloc.argBase fmt) (VFun.params f) else IF.paramsIn f 0 (VFun.params f)
+            P₀  = (if argsInRegs (Data.List.length (VFun.params f))
+                   then IF.regsToNames f (Once.LinCore.VCode.Compile.Alloc.argBase fmt) (VFun.params f) else IF.paramsIn f 0 (VFun.params f)) ++ setF (regFramed f)
             P   = S ++ P₀
             Bd  = IF.bodyC f f
             R   = funsC fs
@@ -516,7 +525,7 @@ module FunLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldCon
             sc  = trans (cong (λ z → fl-go z (labOf (VFun.name f) t) (suc pc)) asc)
                     (trans (fl-go-++-miss P (Bd ++ R) (labOf (VFun.name f) t) (suc pc)
                               (nl-go P (suc pc) (++⁺ (saveNL (labOf (VFun.name f) t) (inRegsN (retsF f)) (bufOf f))
-                                                     (LB.entryNL f (labOf (VFun.name f) t) (VFun.params f)))))
+                                                     (enterNL f (labOf (VFun.name f) t)))))
                            (fl-go-++-hit Bd R (labOf (VFun.name f) t) _ _ (proj₁ (proj₂ (proj₂ G)))))
         in proj₁ G , proj₁ (proj₂ G)
            , subst (λ z → fl-go (funsC (f ∷ fs)) (labOf z t) pc ≡ just (proj₁ G)) no sc
@@ -750,7 +759,7 @@ NamesU (f ∷ fs) = All (λ g → VFun.name f ≢ VFun.name g) fs × NamesU fs
 module ImageCnt (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool)
                 (fr : VFun ℕ → ℕ) where
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; usesF; module InFun; inRegsN; argsInRegs; retsF; saveIf)
-  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf; regFramed; setF)
   open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (funC; funsC; progC; frOf)
   private
     module FL = FunLabels ldConst ld k ro H free fr
@@ -762,12 +771,12 @@ module ImageCnt (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldCons
     subst (_≤ 1) (sym (trans (cnt-++ L S (P₀ ++ FL.IF.bodyC f f))
                      (trans (cong (_+ cnt L (P₀ ++ FL.IF.bodyC f f)) (cnt-NL _ _ (FL.saveNL L (inRegsN (retsF f)) (bufOf f))))
                        (trans (cnt-++ L P₀ (FL.IF.bodyC f f))
-                         (cong (_+ cnt L (FL.IF.bodyC f f)) (cnt-NL _ _ (FL.LB.entryNL f L (VFun.params f))))))))
+                         (cong (_+ cnt L (FL.IF.bodyC f f)) (cnt-NL _ _ (FL.enterNL f L)))))))
       (CN.bodyCnt f t f)
     where
       L = labOf (VFun.name f) t
       S = saveIf (inRegsN (retsF f)) (bufOf f)
-      P₀ = if argsInRegs (Data.List.length (VFun.params f)) then FL.IF.regsToNames f (Once.LinCore.VCode.Compile.Alloc.argBase fmt) (VFun.params f) else FL.IF.paramsIn f 0 (VFun.params f)
+      P₀ = (if argsInRegs (Data.List.length (VFun.params f)) then FL.IF.regsToNames f (Once.LinCore.VCode.Compile.Alloc.argBase fmt) (VFun.params f) else FL.IF.paramsIn f 0 (VFun.params f)) ++ setF (regFramed f)
 
   funCnt-other : ∀ g o t → VFun.name g ≢ o → cnt (labOf o t) (funC g) ≡ 0
   funCnt-other g o t ne = cnt-NL _ _ (FL.funNL-other g o t ne)

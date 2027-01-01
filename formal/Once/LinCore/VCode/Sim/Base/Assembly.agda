@@ -313,6 +313,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       -- (D722) the start's reservation is main's frame
       o-fs₀       : FrameOK v₀
       o-start-log : LocState.ev-log (lo v₀) ≡ []
+      o-start-nf  : LocState.faulted (lo v₀) ≡ false
       -- (route 1) the sizing covers every function's code (the emitted one: `VCode.Machine.FrameOf.fit-frOf`)
       o-fit       : ∀ g → FitF g
       o-arm : ArmLands
@@ -524,6 +525,8 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     baseSim = record
       { start₀     = paid (start-base m₀ o-run₀ o-fs₀)
       ; start-log₀ = o-start-log
+      ; start-nf₀  = o-start-nf
+      ; runs₀      = λ d → VRelated.v-run (BaseR.rel (under d))
       ; start-fit₀ = start-fit (rootFun r-main) (o-fit (rootFun r-main))
       ; prog-fit₀  = fit-all o-fit Pv
       ; step₀      = λ st inv kin b ag fσ → step-elim cases st inv kin b ag fσ

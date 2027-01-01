@@ -22,10 +22,12 @@
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; z≤n)
 open import Data.Nat using (_<_; _∸_; s≤s; _≤?_; _≤′_; ≤′-refl; ≤′-step)
-open import Data.Nat.Properties using (≤-trans; ≤-refl; +-mono-≤; +-monoʳ-≤; +-assoc; +-comm; +-suc; ≰⇒>; m+[n∸m]≡n; m≤n+m; ≤⇒≤′; ≤′⇒≤; +-monoʳ-<)
+open import Data.Nat.Properties using (≤-trans; ≤-refl; ≤-reflexive; +-mono-≤; +-monoʳ-≤; +-assoc; +-comm; +-suc; ≰⇒>; m+[n∸m]≡n; m≤n+m; ≤⇒≤′; ≤′⇒≤; +-monoʳ-<)
 open import Relation.Nullary using (Dec; yes; no)
 open import Data.List.Base using ([])
 open import Data.Unit.Base using (⊤)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Maybe.Base using (Maybe; just; nothing; maybe′)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
@@ -47,7 +49,7 @@ module Once.LinCore.VCode.Emit.StepSimulationWindowed (fmt : TargetNum) (ans : F
 
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VCode; _⨾_; jmp; brt; ret; leave; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vst; vop; vcall; vcallt; vcallc; vpush; vpop; vpushz; vkeep; vtake; vgive; vbump; vbumpt; vfits; vroom; module Machine; module Step)
 open import Once.LinCore.VCode.Layers fmt ans bw using (locOf; Obs; vctrl; vctrls)
-open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Ran; inside; Seg; module Seg)
+open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Ran; inside; Seg; module Seg; Anywhere)
 
 ------------------------------------------------------------------------
 -- 1. ★ THE FUSED PAIR'S HEAD, VCode alone
@@ -203,6 +205,20 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
   -- 3. ★ THE WINDOWED STEP SIMULATION
   ----------------------------------------------------------------------
 
+  -- a state that has halted has not faulted: what a source's run says of its states (`LoweredWithTrace.ends-nf`, `from-nf`)
+  Ok : VState → Set
+  Ok σ = LocState.halted (locOf {FS} ldConst fr σ) ≡ true → LocState.faulted (locOf {FS} ldConst fr σ) ≡ false
+
+  -- ★ (plan 0.159 4a, 3f) a VCode run into a fault, nothing shown before it: no source's run has one, so the emission
+  -- owes nothing for it
+  record Falls (P : VProg) (σ : VState) : Set where
+    field
+      K     : ℕ
+      stops : LocState.halted (locOf {FS} ldConst fr (stepsS P (suc K) σ)) ≡ true
+      fault : LocState.faulted (locOf {FS} ldConst fr (stepsS P (suc K) σ)) ≡ true
+      quiet : ∀ j → j ≤ K → (Obs {FS} ldConst fr (locOf {FS} ldConst fr σ) ≡ Obs {FS} ldConst fr (locOf {FS} ldConst fr (stepsS P j σ)))
+                            × vctrls {FS} ldConst fr P j σ ≡ 0
+
   -- ★ a step simulation whose step is given the residue: the state's, and the next's at a fused pair's head
   record StepSimG (P : VProg) (v₀ : VState) (image : AbstractTrace) (fs₀ : FlatState) : Set₁ where
     field
@@ -213,21 +229,21 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       first : FlatSteps image 1 fs₀ fs₁
       init  : R v₀ fs₁
       obs  : ∀ {σ fs} → R σ fs → Obs {FS} ldConst fr (floc fs) ≡ Obs {FS} ldConst fr (locOf {FS} ldConst fr σ)
-      step : ∀ {σ fs} → R σ fs → VRP.VResR P σ → (Fz σ → VRP.VResR P (stepS P σ)) → Seg {FS} ldConst fr P image R σ fs
+      step : ∀ {σ fs} → R σ fs → VRP.VResR P σ → (Fz σ → VRP.VResR P (stepS P σ)) → Seg {FS} ldConst fr P image R (Anywhere {FS} ldConst fr) σ fs ⊎ Falls P σ
 
-  -- ★ the emission's simulation, for runs whose trace (and last window) is given
+  -- ★ the emission's simulation, for runs whose trace (and last window) is given, and that end in no fault
   record EmitSimG (P : VProg) (v₀ : VState) (image : AbstractTrace) (fs₀ : FlatState) : Set where
     field
       start-ending : ending (floc fs₀) ≡ (false , false)
       start-log    : LocState.ev-log (floc fs₀) ≡ []
-      match : ∀ N → VRP.Tr P N v₀ → Win P N v₀
+      match : ∀ N → VRP.Tr P N v₀ → Win P N v₀ → Ok (stepsS P N v₀)
             → Σ ℕ λ M → Σ FlatState λ fs → Σ (FlatSteps image (suc M) fs₀ fs) λ ch
               → Obs {FS} ldConst fr (floc fs) ≡ Obs {FS} ldConst fr (locOf {FS} ldConst fr (stepsS P N v₀))
               × vctrls {FS} ldConst fr P N v₀ ≤ chain-ctrls ch
 
   module _ {P : VProg} {v₀ : VState} {image : AbstractTrace} {fs₀ : FlatState} (S : StepSimG P v₀ image fs₀) where
     open StepSimG S using (R; fs₁; first; init; obs; step)
-    open VRP P using (Tr; VResR; steps-+)
+    open VRP P using (Tr; VResR; steps-+; frozens)
 
     private
       O : VState → _
@@ -244,11 +260,27 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       win₀ (suc N) σ t w = λ _ → t 1 (s≤s (s≤s z≤n))
 
     -- ★ `N` VCode steps from related states, their trace and last window given: as `VCode.Emit.StepSimulation.run`
-    runG : ∀ fuel N {σ fs} → N ≤ fuel → R σ fs → Tr N σ → Win P N σ → Ran {FS} ldConst fr P image N σ fs
-    runG fuel       zero    le r t w = 0 , _ , [] , obs r , z≤n
-    runG (suc fuel) (suc N) {σ} {fs} (s≤s le) r t w = go (N ≤? Seg.K sg)
+    runG : ∀ fuel N {σ fs} → N ≤ fuel → R σ fs → Tr N σ → Win P N σ → Ok (stepsS P N σ) → Ran {FS} ldConst fr P image N σ fs
+    runG fuel       zero    le r t w _ = 0 , _ , [] , obs r , z≤n
+    runG (suc fuel) (suc N) {σ} {fs} (s≤s le) r t w ok = by (step r (t 0 (s≤s z≤n)) (win₀ N σ t w))
       where
-        sg = step r (t 0 (s≤s z≤n)) (win₀ N σ t w)
+       falls : (F : Falls P σ) → Dec (suc N ≤ Falls.K F) → Ran {FS} ldConst fr P image (suc N) σ fs
+       falls F (yes l) = 0 , fs , [] , trans (obs r) (proj₁ (Falls.quiet F (suc N) l)) , ≤-reflexive (proj₂ (Falls.quiet F (suc N) l))
+       falls F (no g)  = ⊥-elim (t≢f (trans (sym (trans (cong flt (same)) (Falls.fault F))) (ok (trans (cong hlt (same)) (Falls.stops F)))))
+         where
+           hlt flt : VState → Bool
+           hlt τ = LocState.halted (locOf {FS} ldConst fr τ)
+           flt τ = LocState.faulted (locOf {FS} ldConst fr τ)
+           t≢f : true ≡ false → ⊥
+           t≢f ()
+           K₀ = Falls.K F
+           -- the fault's state stays
+           same : stepsS P (suc N) σ ≡ stepsS P (suc K₀) σ
+           same = trans (cong (λ n → stepsS P n σ) (sym (m+[n∸m]≡n (≰⇒> g))))
+                        (trans (steps-+ (suc K₀) (suc N ∸ suc K₀) σ) (frozens (suc N ∸ suc K₀) (stepsS P (suc K₀) σ) (Falls.stops F)))
+       seg : Seg {FS} ldConst fr P image R (Anywhere {FS} ldConst fr) σ fs → Ran {FS} ldConst fr P image (suc N) σ fs
+       seg sg = go (N ≤? Seg.K sg)
+        where
         open Seg sg using (K; M; fs′; ch; rel; ctl)
         go : Dec (N ≤ K) → Ran {FS} ldConst fr P image (suc N) σ fs
         go (yes le′) = inside {FS} ldConst fr sg (obs r) (obs rel) (≤⇒≤′ le′)
@@ -271,7 +303,7 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
               w′  = λ z → subst VResR (sym eS) (w (subst Fz eL z))
               le₂ : suc d ≤ fuel
               le₂ = ≤-trans (subst (suc d ≤_) eN (s≤s (m≤n+m d K))) le
-              (M₂ , fs₃ , ch₂ , o₂ , c₂) = runG fuel (suc d) le₂ rel t′ w′
+              (M₂ , fs₃ , ch₂ , o₂ , c₂) = runG fuel (suc d) le₂ rel t′ w′ (subst Ok (sym eS) ok)
           in M + M₂ , fs₃ , FlatSteps-++ ch ch₂
              , subst (λ n → Obs {FS} ldConst fr (floc fs₃) ≡ O (stepsS P n σ)) sp
                      (trans o₂ (cong O (sym (steps-+ (suc K) (suc d) σ))))
@@ -279,11 +311,14 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
                      (subst (_≤ chain-ctrls (FlatSteps-++ ch ch₂)) (sym (vctrls-+ (suc K) (suc d) σ))
                        (subst (vctrls {FS} ldConst fr P (suc K) σ + vctrls {FS} ldConst fr P (suc d) σ′ ≤_) (sym (chain-ctrls-++ ch ch₂))
                               (+-mono-≤ ctl c₂)))
+       by : Seg {FS} ldConst fr P image R (Anywhere {FS} ldConst fr) σ fs ⊎ Falls P σ → Ran {FS} ldConst fr P image (suc N) σ fs
+       by (inj₁ sg) = seg sg
+       by (inj₂ F)  = falls F (suc N ≤? Falls.K F)
 
     -- ★★ the emission's windowed simulation, of its windowed step simulation
     emitSimG : EmitSimG P v₀ image fs₀
     emitSimG = record
       { start-ending = StepSimG.start-ending S ; start-log = StepSimG.start-log S
-      ; match = λ N t w →
-          let (M , fs′ , ch , o , c) = runG N N ≤-refl init t w
+      ; match = λ N t w ok →
+          let (M , fs′ , ch , o , c) = runG N N ≤-refl init t w ok
           in M , fs′ , FlatSteps-++ first ch , o , ≤-trans c (ctrls-≤ʳ first ch) }

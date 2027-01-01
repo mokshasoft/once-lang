@@ -15,6 +15,7 @@ open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; s≤s; _⊔_; _∸_
 import Data.Bool
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Compile.Alloc
+import Once.LinCore.VCode.Compile.EntryCode
 import Once.LinCore.VCode.Compile.Check
 import Once.LinCore.VCode.Compile.Slot
 import Once.LinCore.VCode.Emit.Placed
@@ -22,6 +23,7 @@ import Once.LinCore.VCode.Check.Soundness
 import Once.LinCore.VCode.Emit.ImageFacts
 import Once.LinCore.VCode.Emit.ImageBounds
 import Once.LinCore.VCode.Emit.NoPush
+import Once.LinCore.VCode.Check.FrameRegister
 import Once.LinCore.VCode.Emit.RegsKept
 import Once.LinCore.VCode.Emit.Absorbed
 import Once.LinCore.VCode.Check.QuietOps
@@ -65,7 +67,7 @@ import Once.LinCore.VCode.Emit.Segment
 
 module Once.LinCore.VCode.Emit.StepImageFacts (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open Once.LinCore.VCode.Emit.Placed fmt using (Suffix; here; there; BlockIn; bhere; bthere; Pos; prevP)
+open Once.LinCore.VCode.Emit.Placed fmt using (Suffix; here; there; BlockIn; bhere; bthere; Pos; PlacedIn; prevP)
 
 open import Once.LinCore.VCode.Syntax fmt using (module VFun; VFun; VIns; VCode; VBlock; module VBlock; module Step; module Machine; _⨾_; jmp; brt; ret; leave;
                                           vlit; vld; vop; vcall; vcallc; vcallt)
@@ -87,7 +89,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
              -- (D656) the instantiation: what the emission inlines and where it reads, the arch computes and reads
              (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst fmt {FS} ro) where
   open Once.LinCore.VCode.Emit.Step.Steps fmt ans bw {FS} ldConst fr VP k ro H free image I using (btl; clamp-<; ltb; t-true)
-  open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro H image I using (HypI; Hyp; HypV; hypV; hv-op; hv-call; hv-callt; hv-callc; hv-ld; hv-lit; hv-no)
+  open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro H image I using (HypI; Hyp; HypV; hypV; hv-op; hv-call; hv-callt; hv-callc; hv-ld; hv-lit; hv-bare; hv-no; Bare; module Bare)
   open FlatMachine {FS} using (FlatState; module FlatState)
   open FlatStepsAPI {FS} using (FlatSteps; [])
   open FlatEventTrace {FS} using (chain-ctrls)
@@ -295,6 +297,16 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
           where just-injF : ∀ {a b : VFun ℕ} → just a ≡ just b → a ≡ b
                 just-injF refl = refl
 
+    -- (plan 0.159 step 4a (3d)) a function with a frame register has others: of a covered one, which has none (its push mode is
+    -- bare, `NoPush`)
+    two-regs : ∀ f → Once.LinCore.VCode.Emit.Vop.PushCover.CovF fmt {FS} ldConst k ro H free f
+             → Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H f ≡ true → 1 Data.Nat.< k
+    two-regs f vf q = by (Once.LinCore.VCode.Emit.NoPush.Covered.regFramed-cov fmt {FS} ldConst k ro H free f (proj₁ (proj₂ vf)))
+      where
+        by : Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H f ≡ false ⊎ Once.LinCore.VCode.Emit.Vop.PushCover.FramedF fmt {FS} ldConst k ro H free f → 1 Data.Nat.< k
+        by (inj₁ n)           = Data.Empty.⊥-elim (t≢f (trans (sym q) n))
+        by (inj₂ (_ , _ , l)) = l
+
     funP : ∀ f → validF f ≡ true → Home f → Once.LinCore.VCode.Check.Soundness.callsF fmt VP f ≡ true
          → Once.LinCore.VCode.Emit.Vop.PushCover.CovF fmt {FS} ldConst k ro H free f → FunP
     funP f ok h cf vf = record
@@ -309,13 +321,16 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       ; blk = blockAtOf f ok h ; tgts = OfValid.targetsOK f ok
       ; labU = cntOf f
       ; h = boundE (VFun.name f)
+      ; setr = Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H f ; setE = refl ; setk = two-regs f vf
+      ; offr = λ q → Once.LinCore.VCode.Check.FrameRegister.Col.off fmt ldConst k ro H f q (two-regs f vf q)
       ; crossC = OfValid.S.across f ok ; crossCc = OfValid.S.across f ok
       ; crossS = λ {s} {as} {rs} {c} p nq ab n q →
           sclob-at (colOf f n) (subst (λ w → w Data.Nat.⊓ k ≤ colOf f n) (called-writes f (prevP {F = f} p) s as rs c nq ab) (OfValid.S.across f ok p n q))
       ; callT = λ p → let r = Once.LinCore.VCode.Check.Soundness.call-at fmt VP f p cf
                       in proj₁ r , trans (Once.LinCore.VCode.Check.Soundness.lookupF-eq fmt {FS} Data.Nat._≟_ ldConst fr VP _) (proj₁ (proj₂ r)) , proj₂ (proj₂ r)
       ; callTT = topOf f h vf cf ; crossT = OfValid.S.across f ok
-      ; vopT = proj₁ vf ; pushFR = λ q → bare-fr f (proj₁ (proj₂ vf) q) ; usE = refl ; liE = refl ; pmE = refl }
+      ; vopT = proj₁ vf
+      ; usE = refl ; liE = refl ; pmE = refl }
 
     ----------------------------------------------------------------------
     -- ★★ (D605) THE CALLEE of a direct call, from the program: found by `findFn`, its code where the call's scan lands
@@ -330,6 +345,39 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     funOf : ∀ q {F} → findFn VP q ≡ just F → FunP
     funOf q {F} e = let v = found-all VP q pv e in funP F (proj₁ v) (homeOf q e) (proj₁ (proj₂ v)) (proj₂ (proj₂ v))
 
+
+    ----------------------------------------------------------------------
+    -- ★ a function of the program; the state it runs in: a push instruction's function has no frame, nor the one a top call calls
+    ----------------------------------------------------------------------
+
+    Own : VFun ℕ → Set
+    Own f = Home f × (validF f ≡ true) × (Once.LinCore.VCode.Check.Soundness.callsF fmt VP f ≡ true) × Once.LinCore.VCode.Emit.Vop.PushCover.CovF fmt {FS} ldConst k ro H free f
+
+    own-found : ∀ q {F} → findFn VP q ≡ just F → Own F
+    own-found q e = homeOf q e , found-all VP q pv e
+
+    -- … with no frame register
+    Plain : VFun ℕ → Set
+    Plain f = Own f × (Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H f ≡ false)
+
+    bareOf : ∀ {f} → Plain f → ∀ {σ} → PlacedIn f (VState.blocks σ) (VState.code σ) → VState.frame σ ≡ fr f → Bare σ
+    bareOf {f} ((h , ok , cf , vf) , nr) {σ} (_ , p) q = record
+      { frame0 = λ {i} e _ v → trans q (bare0 (subst (Pos f) e p) v)
+      ; top0   = λ {g} {as} {rs} e → let p′ = subst (Pos f) e p in trans q (bare0 p′ refl) , λ fq →
+                   trans (cong fr (just-in (trans (sym fq) (proj₁ (topOf f h vf cf {g} {as} {rs} p′))))) (bare0 p′ refl) }
+      where
+        just-in : ∀ {a b : VFun ℕ} → just a ≡ just b → a ≡ b
+        just-in refl = refl
+        bare0 : ∀ {i c} → Pos f (i ⨾ c) → Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst i ≡ false → fr f ≡ 0
+        bare0 {i} {c} p v = trans (frq f) (by (proj₁ (proj₂ vf) (nv _ refl)))
+          where
+            nv : ∀ b → Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) f ≡ b → b ≡ false
+            nv true  z = Data.Empty.⊥-elim (t≢f (trans (sym (Once.LinCore.VCode.Check.Soundness.allI-at fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) f p z)) v))
+            nv false z = refl
+            by : Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.bare fmt ldConst k ro H free f ≡ true ⊎ Once.LinCore.VCode.Emit.Vop.PushCover.FramedF fmt {FS} ldConst k ro H free f
+               → Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.frOf fmt ldConst k ro H free f ≡ 0
+            by (inj₁ b)       = bare-fr f b
+            by (inj₂ (r , _)) = Data.Empty.⊥-elim (t≢f (trans (sym r) nr))
 
     private
       -- (D627) block 0's label first in the blocks
@@ -350,9 +398,10 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
           EA  = Once.LinCore.VCode.Emit.ImageFacts.Entries.entry-in fmt {FS} ldConst (lcEx lc) k ro H free fr image mainF VP q {F} img e
           j   = proj₁ EA
           nm  = found-name VP q {F} e
-          IF  = if Once.LinCore.VCode.Compile.Emit.Emit.argsInRegs fmt ldConst k ro (length (VFun.params F))
+          IF  = (if Once.LinCore.VCode.Compile.Emit.Emit.argsInRegs fmt ldConst k ro (length (VFun.params F))
                 then InFun.regsToNames (VFun.name F) (bufOf F) (frOf F) (colOf F) [] (Once.LinCore.VCode.Compile.Alloc.argBase fmt) (VFun.params F)
-                else InFun.paramsIn (VFun.name F) (bufOf F) (frOf F) (colOf F) [] 0 (VFun.params F)
+                else InFun.paramsIn (VFun.name F) (bufOf F) (frOf F) (colOf F) [] 0 (VFun.params F))
+                ++ Once.LinCore.VCode.Compile.Emit.EmitAt.setF fmt ldConst k ro H (Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H F)
           ps  = InFun.paramsAt (VFun.name F) (bufOf F) (frOf F) (colOf F) (usesF F) (VFun.blocks F)
           E   = proj₁ (InFun.codeC (VFun.name F) (bufOf F) (frOf F) (colOf F) (usesF F) ps 0 (length (VFun.blocks F)) (VFun.entry F))
           Bk  = InFun.blocksC (VFun.name F) (bufOf F) (frOf F) (colOf F) (usesF F) ps 0
@@ -378,7 +427,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
         { F = F ; P = P ; j = j ; o = VFun.name F ; labE = length (VFun.blocks F)
         ; found = e
         ; entry = proj₁ (proj₂ EA)
-        ; frF = frq F ; fnF = refl ; code = atP ; fallE = fallE
+        ; frF = frq F ; fnF = refl ; code = atP ; preE = cong (λ b → length (Once.LinCore.VCode.Compile.EntryCode.entryR fmt ldConst k ro H b F)) (sym (frq F)) ; fallE = fallE
         ; bnd = cong boundE nm ; parsh = params-in q {F} e
         ; belE = Data.List.Relation.Unary.All.Properties.++⁻ˡ X (subst (All (Bounded.Fl H k (boundE (VFun.name F)) (frOf F))) (sym eqX)
                    (Bounded.fl-zip H k _ (IBh.restIn F (rest-in q F e)) (IBh.rest-bare F)))
@@ -401,8 +450,8 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
 
     -- (the top call) Hyp's top call, discharged: the function itself (FunP.callTT), its callee from the program
     hypCallT : ∀ {g as rs c frm bl e m st fs} (L : Live (vstate frm bl (vcallt g as rs ⨾ c) e m st) fs)
-             → HypI (Live.P L) (vcallt g as rs) c e m fs
-    hypCallT {g} {as} {rs} {e = e} L {ws} q =
+             → FunP.FR (Live.P L) ≡ 0 × (∀ {F} → findFn VP (e-fn g) ≡ just F → fr F ≡ 0) → HypI (Live.P L) (vcallt g as rs) c e m fs
+    hypCallT {g} {as} {rs} {e = e} L (z , z′) = z , z′ , λ {ws} q →
       let t = FunP.callTT (Live.P L) (proj₂ (Live.place L))
       in calleeOf (Live.P L) g {as} (proj₁ t) (proj₁ (proj₂ t))
            (Once.LinCore.VCode.Emit.Op.OpStep.gets-len fmt {FS} ldConst k ro 0 (e-fn g) 0 (λ _ → 0) [] e as q) (proj₂ (proj₂ t))
@@ -414,7 +463,8 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
 
     Left : ∀ {i} → HypV i → FunP → VCode ℕ → Env → Mem → FlatState → Set
     Left hv-call           P c e m fs = ⊤
-    Left hv-callt          P c e m fs = ⊤
+    Left (hv-callt {g})    P c e m fs = FunP.FR P ≡ 0 × (∀ {F} → findFn VP (e-fn g) ≡ just F → fr F ≡ 0)
+    Left (hv-bare _ _ _)     P c e m fs = FunP.FR P ≡ 0
     Left (hv-no _)         P c e m fs = ⊤
     Left (hv-op {s} {as} {rs}) P c e m fs = HypI P (vop s as rs) c e m fs
     Left (hv-callc {x} {w} {as} {rs}) P c e m fs = HypI P (vcallc x w as rs) c e m fs
@@ -431,7 +481,8 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     private
       hypI : ∀ {i} (v : HypV i) {c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → Left v (Live.P L) c e m fs → HypI (Live.P L) i c e m fs
       hypI hv-call   L _ = hypCall L
-      hypI hv-callt  L _ = hypCallT L
+      hypI hv-callt  L h = hypCallT L h
+      hypI (hv-bare _ _ t) L h = t h
       hypI (hv-no t) L _ = t
       hypI hv-op     L h = h
       hypI hv-callc  L h = h

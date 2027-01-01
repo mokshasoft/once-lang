@@ -34105,3 +34105,51 @@ change of the flat machine:
 
 Against a liveness flag, or the call clearing `fclosure`: both change the flat machine, so every simulation over it is
 re-proved, and a flag would make the generic machine know x86-32's scratch register. No Spec change; no codegen change.
+
+### D925 — A SigOp called with words pushed asks for its room: a bug of the emitted code, and what hid it (plan 0.159, the other archs, 2027-01-01)
+
+**The bug.** A function's entry checks the stack its code may take, its pushes excepted: each push asks for its own word.
+So a walk that CALLS a SigOp with words pushed (one the emitter cannot compute in line: x86's divide with an operand in a
+slot) had checked only that the frontier is at or below the stack pointer. The called code's own words (the return
+address, its saved registers, its scratch) were never asked for. Near the memory's end they are written over live heap
+cells, where the program should have stopped with `exhausted`. Found by `decided-check` x86_32: lent tree-prune's push
+tables were refused at the call. A scan of the emitted assembly finds the same in `tree-walk` on x86-64 and x86-32, and in
+`tree-write` on x86-32.
+
+**What hid it.** `RunLow.PushCertOwed.low-push-owed`, the postulate for an image whose push tables the check refuses. A
+refused image was read as a proof still to write, not as code that may be wrong. Since that day the reading is the other
+one: each refusal is traced to its instruction first. TO TIGHTEN: `low-push-owed` off every program the compiler emits a
+walk for (proved of the lowering, or the compiler refusing what the check refuses), and `decided-check` run over the
+bench rows too, not only the arms' B programs.
+
+**The fix.** A last VCode pass, `Compile.CallRoom.roomFn`: in a function that pushes, a `vroom` of the SigOp's words
+(`StackDepth.sigop-need`) before each SigOp the emitter does not compute in line (`Emit.quiet`, the allocator's own test).
+A walk's SigOps are the compiler's own (`Normalise.pureSig`), so their words are known where the image is made. Functions
+that push nothing, and SigOps in line, are as they were.
+
+**The proof.** One constructor more in the sinking's relation (`Passes.Sunk.Sk.room`: a check put in the second code,
+anywhere), one case more in its simulation (`SunkState.runS`): the flat machine's check passes and moves nothing. So the
+two passes are one relation (`Passes.SinkFn.passFn`), and where the check is put needs no proof: that it is there where
+owed is decided on the code emitted (`PushCheck`: in a region a room check arms the credit, a SigOp's call spends its
+callee's words of it, `PushRegion.pb-words`).
+
+Against the other places: a flag in `Emit.InFun` is in the type of some 200 uses; the walks' own lowering would put it in
+each arm's proof. No Spec change.
+
+Measured (test programs at every target, plain and `--inline`, 972 outputs): 964 the same, 8 with the check added and no
+line removed: lent tree-prune and tree-write on x86-32, tree-walk on x86-32 and x86-64. riscv64 calls no SigOp in a walk.
+The check goes before the literal the SigOp is made for, if one is next to it: between the two, the allocator gave the
+literal a register and the loop's other names went to slots.
+
+### D926 — OPEN, inherited: x86-32's divide block writes one word more than is checked (found in D925, 2027-01-01)
+
+On x86-32 a guarded divide's block writes 7 words: the return address, its 4 saved registers, its scratch word, and the
+divisor, which the printed text of the one divide instruction pushes (`Arith/Backend/X86-32/Emit`, `idivl (%esp)`).
+`StackDepth.sigop-call-words` (5) and the block's scratch count 6. So at the exact limit of memory one heap word can be
+overwritten, from any function that calls the block, not only a walk. Found by reading; not reproduced. On master too.
+
+What hid it: the push is inside one abstract instruction's text, and that instruction's model (`ExecArith`) writes no
+memory, so no proof sees the word. TO TIGHTEN: an instruction printed as several lines has a model that says what each
+line writes. The fix is the count (6, which changes the checks of every program that calls a SigOp, on all three
+targets), or a divide that needs no push. Not fixed on this branch (an inherited problem; the emitted code of every such
+program would change); the user decides when.

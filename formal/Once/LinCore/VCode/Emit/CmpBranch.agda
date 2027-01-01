@@ -51,7 +51,6 @@ open import Once.LinCore.VCode.Compile.Slot using (slot)
 import Once.LinCore.VCode.Emit.View
 import Once.LinCore.VCode.Compile.Emit
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
-open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 
 module Once.LinCore.VCode.Emit.CmpBranch (fmt : TargetNum) {FS : FrameSemantics} where
 open import Once.LinCore.VCode.Emit.Frames {FS} using (Free; FreeB)
@@ -75,7 +74,7 @@ open import Once.LinCore.VCode.Emit.Op fmt {FS} using (module OpStep)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS; ns-tag; ns-lit; HeapNS)
 
 open FlatStepsAPI {FS} using (FlatSteps)
-open FlatEventTrace {FS} using (chain-ctrls)
+open import Once.LinCore.VCode.Emit.Steady {FS} using (Turn)
 open FlatMachine {FS} using (FlatState; module FlatState; tag-test; fetch; find-label; flat-exec-instr; do-branch-test; polar; reg-test; opnds-fit)
 open FlatState using (floc; falloc; fpc)
 
@@ -359,7 +358,7 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       vJ b q = trans s₃ (trans (cong K₂ (just-injective q)) (jumpArm b))
 
       Goal : (Q : FlatState → Set) → Set
-      Goal Q = Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Ends (stepS VP σ₂) fs′ × 1 ≤ chain-ctrls ch × Q fs′
+      Goal Q = Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Ends (stepS VP σ₂) fs′ × Turn ch × Q fs′
 
       seg : (flU : ∀ p → fetch image p ≡ just (instr-ctrl (c-label (lab mL))) → find-label image (lab mL) ≡ just p)
           → ∀ {Q} → Kept Q → Q fs → 0 < B → Goal Q

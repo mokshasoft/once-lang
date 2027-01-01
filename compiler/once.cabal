@@ -116,6 +116,7 @@ library
       MAlonzo.Code.Once.LinCore.VCode.Compile.InPlace
       MAlonzo.Code.Once.LinCore.VCode.Compile.ListBack
       MAlonzo.Code.Once.LinCore.VCode.Compile.Bounds
+      MAlonzo.Code.Once.LinCore.VCode.Compile.CallRoom
       MAlonzo.Code.Once.LinCore.VCode.Compile.High
       MAlonzo.Code.Once.LinCore.CoreOpt.Silent
       MAlonzo.Code.Once.LinCore.VCode.Compile.Z90ZfJoin
@@ -123,6 +124,7 @@ library
       MAlonzo.Code.Once.LinCore.VCode.Show
       MAlonzo.Code.Once.LinCore.VCode.Compile.FrameSize
       MAlonzo.Code.Once.LinCore.VCode.Compile.Slot
+      MAlonzo.Code.Once.LinCore.VCode.Compile.SkipRegister
       MAlonzo.Code.Once.LinCore.VCode.Compile.FreeFunctions
       MAlonzo.Code.Once.LinCore.VCode.Compile.Lower
       MAlonzo.Code.Once.LinCore.Core.TypeEquality

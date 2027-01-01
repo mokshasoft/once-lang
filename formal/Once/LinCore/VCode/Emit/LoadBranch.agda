@@ -51,9 +51,8 @@ open import Once.LinCore.VCode.Emit.Load fmt {FS} using (module LoadStep)
 open import Once.LinCore.VCode.Emit.FusedLoad fmt {FS} using (module JointFuse)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; ns-heap; heapOf; ldOut; heap-same; ld-ns; HeapNS)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
-open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatStepsAPI {FS} using (FlatSteps)
-open FlatEventTrace {FS} using (chain-ctrls)
+open import Once.LinCore.VCode.Emit.Steady {FS} using (Turn)
 open FlatMachine {FS} using (FlatState; module FlatState; tag-test; reg-test; polar; do-branch-test; present; find-label; fetch)
 open FlatState using (floc; falloc; fpc)
 open MemOps {FS} using (readLoc)
@@ -223,7 +222,7 @@ module JointLdBr (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
     code-eq = cong proj₁ (E ps nx mL)
 
     Goal : (Q : FlatState → Set) → Set
-    Goal Q = Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Ends (stepS VP (S₁ mw)) fs′ × 1 ≤ chain-ctrls ch × Q fs′
+    Goal Q = Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Ends (stepS VP (S₁ mw)) fs′ × Turn ch × Q fs′
 
     -- ★ the segment
     seg : (flU : ∀ p′ → fetch image p′ ≡ just (instr-ctrl (c-label (lab mL))) → find-label image (lab mL) ≡ just p′)

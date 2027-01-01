@@ -60,9 +60,8 @@ open import Once.LinCore.VCode.Emit.Op fmt {FS} using (module OpStep)
 open import Once.LinCore.VCode.Emit.Vop fmt {FS} using (module VopStep)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
-open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatStepsAPI {FS} using (FlatSteps; FlatSteps-++; [];  _∷_)
-open FlatEventTrace {FS} using (chain-ctrls; chain-ctrls-++)
+open import Once.LinCore.VCode.Emit.Steady {FS} using (Turn; turn-++; Still; still-step; straight-steady)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 
 module JumpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
@@ -655,9 +654,9 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   -- the target block's `Run`
   land : ∀ l as frm bl e m st fs {b ws t} → gets e as ≡ just ws → (BA : BlockAt l b) → JumpSt e m fs l as
        → length as ≡ length (VBlock.params b) → (MV : Moved e m fs l ws t)
-       → ∀ M (ch : FlatSteps image M (Moved.fs₂ MV) (record (Moved.fs₂ MV) { fpc = suc (BlockAt.pcB BA) })) → 1 ≤ chain-ctrls ch
+       → ∀ M (ch : FlatSteps image M (Moved.fs₂ MV) (record (Moved.fs₂ MV) { fpc = suc (BlockAt.pcB BA) })) → Turn ch
        → Σ ℕ λ M′ → Σ FlatState λ fs′ → Σ (FlatSteps image M′ fs fs′) λ ch′
-         → Run (vstate frm bl (VBlock.body b) (sets e (VBlock.params b) ws) m st) fs′ × 1 ≤ chain-ctrls ch′
+         → Run (vstate frm bl (VBlock.body b) (sets e (VBlock.params b) ws) m st) fs′ × Turn ch′
            × fs′ ≡ record (runS t fs) { fpc = suc (BlockAt.pcB BA) }
   land l as frm bl e m st fs {b} {ws} {t} g BA JS lp′ MV M ch c₁ =
     Flat.e-M F + M , fs₃ , FlatSteps-++ ch₀ ch , run′ , ctl , cong (λ z → record z { fpc = suc pcB }) (Moved.eq MV)
@@ -670,9 +669,8 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       h₂ = Moved.runs₂ MV
       fs₃ = record fs₂ { fpc = suc pcB }
       ch₀ = Flat.e-chain F
-      ctl : 1 ≤ chain-ctrls (FlatSteps-++ ch₀ ch)
-      ctl = subst (1 ≤_) (sym (chain-ctrls-++ ch₀ ch))
-                  (Data.Nat.Properties.≤-trans c₁ (Data.Nat.Properties.m≤n+m (chain-ctrls ch) (chain-ctrls ch₀)))
+      ctl : Turn (FlatSteps-++ ch₀ ch)
+      ctl = turn-++ (ch₀ , straight-steady ch₀ (Flat.e-ctrl F)) {ch} c₁
       ln : length as ≡ length ws
       ln = gets-len e as g
       lp : length as ≡ length pb
@@ -725,7 +723,7 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   jump-tail : ∀ l as frm bl e m st fs {b ws} → gets e as ≡ just ws → (BA : BlockAt l b) → JumpAt e m fs l as
             → length as ≡ length (VBlock.params b) → length as ≤ suc B
             → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-              → Run (vstate frm bl (VBlock.body b) (sets e (VBlock.params b) ws) m st) fs′ × 1 ≤ chain-ctrls ch
+              → Run (vstate frm bl (VBlock.body b) (sets e (VBlock.params b) ws) m st) fs′ × Turn ch
                 × fs′ ≡ record (runS (movesTo ps l as) fs) { fpc = suc (BlockAt.pcB BA) }
   jump-tail l as frm bl e m st fs {b} {ws} g BA Rn lp′ lb =
     land l as frm bl e m st fs {b} {ws} g BA JS lp′ MV (proj₁ CT) (proj₁ (proj₂ CT)) (proj₂ (proj₂ CT))
@@ -749,12 +747,12 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       fetch-lab = subst (λ p → fetch image p ≡ just (instr-ctrl (c-label (lab l)))) (Data.Nat.Properties.+-identityʳ pcB) (atB 0 _ refl)
       -- the label at the pc: one step past it
       past : ∀ p → fpc fs₂ ≡ p → fetch image (fpc fs₂) ≡ just (instr-ctrl (c-label (lab l)))
-           → Σ (FlatSteps image 1 fs₂ (record fs₂ { fpc = suc p })) λ ch → 1 ≤ chain-ctrls ch
-      past p refl f = (h₂ , f) ∷ [] , Data.Nat.s≤s Data.Nat.z≤n
+           → Σ (FlatSteps image 1 fs₂ (record fs₂ { fpc = suc p })) λ ch → Turn ch
+      past p refl f = (h₂ , f) ∷ [] , Data.Nat.s≤s Data.Nat.z≤n , refl
       at-tg : At image (fpc fs + length tm) tg
       at-tg = At-++ʳ image (fpc fs) tm tg at₀
       -- the control: none into the next block, else a jump; then the label
-      ctrl : ∀ c → (l ≡ᵇ nx) ≡ c → Σ ℕ λ M → Σ (FlatSteps image M fs₂ fs₃) λ ch → 1 ≤ chain-ctrls ch
+      ctrl : ∀ c → (l ≡ᵇ nx) ≡ c → Σ ℕ λ M → Σ (FlatSteps image M fs₂ fs₃) λ ch → Turn ch
       ctrl true q = 1 , past pcB (onlyB (fpc fs₂) lab₂) lab₂
         where
           le : l ≡ nx
@@ -767,8 +765,7 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
           lab₂ : fetch image (fpc fs₂) ≡ just (instr-ctrl (c-label (lab l)))
           lab₂ = subst₂ (λ p L → fetch image p ≡ just (instr-ctrl (c-label (lab L)))) pc-eq (sym le)
                         (JumpAt.fall Rn le (subst (_< nb) le ltB))
-      ctrl false q = 2 , (h₂ , fetch-jmp) ∷ subst (λ z → FlatSteps image 1 (do-jump z fs₂) fs₃) (sym found) ((h₂ , fetch-lab) ∷ [])
-                       , Data.Nat.s≤s Data.Nat.z≤n
+      ctrl false q = 2 , FlatSteps-++ (proj₁ jump₁) ((h₂ , fetch-lab) ∷ []) , turn-++ jump₁ {(h₂ , fetch-lab) ∷ []} (Data.Nat.s≤s Data.Nat.z≤n , refl)
         where
           tg-j : tg ≡ instr-ctrl (c-jmp (lab l)) ∷ []
           tg-j = cong (λ c → if c then [] else instr-ctrl (c-jmp (lab l)) ∷ []) q
@@ -776,6 +773,8 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
           fetch-jmp = subst (λ p → fetch image p ≡ just (instr-ctrl (c-jmp (lab l))))
                             (trans (Data.Nat.Properties.+-identityʳ _) (sym pc₂))
                             (subst (At image (fpc fs + length tm)) tg-j at-tg 0 (instr-ctrl (c-jmp (lab l))) refl)
+          jump₁ : Still image 1 fs₂ (record fs₂ { fpc = pcB })
+          jump₁ = still-step h₂ fetch-jmp refl (cong (λ z → do-jump z fs₂) found)
       CT = ctrl (l ≡ᵇ nx) refl
 
   -- the VCode machine's jump
@@ -791,7 +790,7 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
             → Run (vstate frm bl (jmp l as) e m st) fs
             → length as ≡ length (VBlock.params b) → length as ≤ suc B
             → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-              → Ends (stepS VP (vstate frm bl (jmp l as) e m st)) fs′ × 1 ≤ chain-ctrls ch
+              → Ends (stepS VP (vstate frm bl (jmp l as) e m st)) fs′ × Turn ch
                 × fs′ ≡ record (runS (movesTo ps l as) fs) { fpc = suc (BlockAt.pcB BA) }
   joint-jmp l as frm bl e m st fs {b} {ws} bq g BA Rn lp lb =
     proj₁ T , proj₁ (proj₂ T) , proj₁ (proj₂ (proj₂ T))

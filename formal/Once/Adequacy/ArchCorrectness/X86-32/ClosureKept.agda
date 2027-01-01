@@ -40,7 +40,7 @@ open import Once.Adequacy.ArchCorrectness.X86-32.FlatComposition FS using (modul
 open FlatComposition using (blk-len; blk-off; fetch-block-head)
 import Once.Adequacy.ArchCorrectness.X86-32.RegFacts as XF
 open import Once.Adequacy.ArchCorrectness.X86-32.StepLemmas
-  using (step-mov-rr; step-mov-ri; step-mov-rm; step-mov-mr; step-mov-code; step-mov-code-miss; step-lea)
+  using (fetch-exec; exec-mov-none; step-mov-rr; step-mov-ri; step-mov-rm; step-mov-mr; step-mov-code; step-mov-code-miss; step-lea)
 
 private
   rd : X.State → Reg → X.Word
@@ -78,7 +78,7 @@ private
   -- a load from memory: from a word it holds (else the step is stuck, and there is no state past it)
   stuck : ∀ {cp s r m} → X.fetch cp (X.State.pc s) ≡ just (mov (reg r) (mem m)) → X.readMem (X.State.memory s) (X.effectiveAddr s m) ≡ nothing
         → X.step-not-halted cp s ≡ nothing
-  stuck ft e rewrite ft | e = refl
+  stuck {cp} {s} {r} {m} ft e = trans (fetch-exec {cp} ft) (exec-mov-none {cp} {s} {reg r} {mem m} e)
 
   no-state : ∀ {A : Set} {a : A} {m : Maybe A} → m ≡ just a → ¬ (m ≡ nothing)
   no-state refl ()
