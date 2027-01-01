@@ -88,7 +88,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   open FlatStepsAPI {FS} using (FlatSteps; [])
   open FlatEventTrace {FS} using (chain-ctrls)
   open import Once.LinCore.VCode.Emit.Steady {FS} using (Turn; straight-steady; Mv; steady-mv; moved-mv; not-into; enters; in-one; crosses; Crossed; Back)
-  open import Once.LinCore.VCode.Emit.Landing fmt {FS} ldConst fr using (Landed)
+  open import Once.LinCore.VCode.Emit.Landing fmt {FS} ldConst fr k ro H using (Landed)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; kind)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; blockAt; Susp; module Susp)
   open Calls {FS} ldConst fr VP k ro H image using (FunP; module FunP; module Top; chain-inv)
@@ -110,13 +110,13 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     module AB (P : FunP) = Once.LinCore.VCode.Emit.Absorbed.Ops.At fmt {FS} ldConst k ro H (FunP.owner P) (FunP.B P) (FunP.fb P) (FunP.col P) (FunP.us P) I
 
   -- … a call's end, at its callee's code
-  Lnd : VState → FlatState → Set
-  Lnd σ fs′ = kindC (VState.code σ) ≡ into → LocState.halted (FlatState.floc fs′) ≡ false → Landed VP image (stepS VP σ) fs′
+  Lnd : VState → FlatState → FlatState → Set
+  Lnd σ fs fs′ = kindC (VState.code σ) ≡ into → LocState.halted (FlatState.floc fs) ≡ false → Landed VP image (stepS VP σ) fs′
 
   -- what a step from a related state gives
   Out : VState → FlatState → Set
   Out σ fs = Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-             → Rel (stepS VP σ) fs′ × vctrl {FS} ldConst fr σ ≤ chain-ctrls ch × Mv (kindC (VState.code σ)) ch × Lnd σ fs′
+             → Rel (stepS VP σ) fs′ × vctrl {FS} ldConst fr σ ≤ chain-ctrls ch × Mv (kindC (VState.code σ)) ch × Lnd σ fs fs′
 
   ----------------------------------------------------------------------
   -- ★ the step, by the code's form
@@ -139,7 +139,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
 
   -- a straight step's end; a push's or a pop's; a return's, the leave's; a call's; a jump's, a branch's
   wrapN : ∀ {σ fs fs′ M} (L : Live σ fs) → ctrlC {FS} ldConst fr (VState.code σ) ≡ 0 → (ch : FlatSteps image M fs fs′)
-        → Mv (kindC (VState.code σ)) ch → Lnd σ fs′ → Rel (stepS VP σ) fs′ → Out σ fs
+        → Mv (kindC (VState.code σ)) ch → Lnd σ fs fs′ → Rel (stepS VP σ) fs′ → Out σ fs
   wrapN {σ} L z ch s l r = _ , _ , ch , r , vc-le {σ} _ (vm {σ} L) (subst (_≤ _) (sym z) z≤n) , s , l
 
   wrap0 : ∀ {σ fs fs′ M} (L : Live σ fs) → ctrlC {FS} ldConst fr (VState.code σ) ≡ 0 → kindC (VState.code σ) ≡ still → (ch : FlatSteps image M fs fs′)

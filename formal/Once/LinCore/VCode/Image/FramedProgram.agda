@@ -95,11 +95,9 @@ module FramedProgram (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC l
     module FT (n : ℕ) = Once.LinCore.VCode.Emit.FramedTwin fmt {FS} ldConst k ro H n
   open S using (bodyF; saveF; bodyOwn; funOwn; funCl; module IF)
 
-  -- a function's parameters in, from registers or the area
+  open import Once.LinCore.VCode.Compile.EntryCode fmt ldConst k ro H using (paramsR)
   inF : VFun ℕ → AbstractTrace
-  inF f = if argsInRegs (length (VFun.params f))
-          then InFun.regsToNames (VFun.name f) (bufOf f) (frOf f) (colOf f) [] argBase (VFun.params f)
-          else InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f)
+  inF f = paramsR (frOf f) f
 
   -- ★ a function, by whether it has a frame register
   pieceOf : VFun ℕ → Bool → Piece

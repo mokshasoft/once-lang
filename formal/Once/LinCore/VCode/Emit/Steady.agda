@@ -12,7 +12,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat.Base using (ℕ; zero; suc; _+_; _≤_; _<_; z≤n; s≤s)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _≤_; z≤n; s≤s)
 open import Data.Nat.Properties using (+-assoc; +-mono-≤; n≤0⇒n≡0; ≤-trans; m≤n+m; m≤m+n)
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.Unit.Base using (⊤; tt)
@@ -240,9 +240,6 @@ push-shift (instr-ctrl (c-call-fn _))           ()
 push-shift (instr-ctrl (c-ret _))               ()
 push-shift (instr-ctrl (c-call-top _))          ()
 
-straight-out : ∀ i → ctrl-of i ≡ 0 → crosses i ≡ false
-straight-out i z = proj₂ (push-shift i (n≤0⇒n≡0 (subst (shift-of i ≤_) z (shift-≤ i))))
-
 unpushed-tame : ∀ {prog n a b} (ch : FlatSteps prog n a b) → pushes ch ≡ 0 → Tame ch
 unpushed-tame []                   z = tt
 unpushed-tame (_∷_ {i = i} _ rest) z = by-cross (crosses i) (tail-0 {push-of i} z) (unpushed-tame rest (tail-0 {push-of i} z))
@@ -313,14 +310,11 @@ back-after xs {ys} z (c , e) = cross-after xs z c , trans (enters-++ xs ys) (con
 back-before : ∀ {prog n m a b c} (xs : FlatSteps prog n a b) {ys : FlatSteps prog m b c} → Back xs → chain-ctrls ys ≡ 0 → Back (FlatSteps-++ xs ys)
 back-before xs {ys} (c , e) z = cross-before xs c z , trans (enters-++ xs ys) (cong₂ _+_ e (straight-in ys z))
 
--- ★ a call's chain: … and its end is past the entry at `j`, no other entry between
-Past : AbstractTrace → ℕ → ℕ → Set
-Past prog j pc = (j < pc) × (∀ i {x} → j < i → i < pc → fetch prog i ≡ just x → crosses x ≡ false)
-
+-- ★ a call's chain, its end at the pc `at`
 Into : ∀ {prog n a b} → ℕ → FlatSteps prog n a b → Set
-Into {prog} {b = b} j ch = Crossed ch × Past prog j (fpc b)
+Into {b = b} at ch = Crossed ch × (fpc b ≡ at)
 
-into-after : ∀ {prog n m a b c j} (xs : FlatSteps prog n a b) {ys : FlatSteps prog m b c} → chain-ctrls xs ≡ 0 → Into j ys → Into j (FlatSteps-++ xs ys)
+into-after : ∀ {prog n m a b c at} (xs : FlatSteps prog n a b) {ys : FlatSteps prog m b c} → chain-ctrls xs ≡ 0 → Into at ys → Into at (FlatSteps-++ xs ys)
 into-after xs z (c , p) = cross-after xs z c , p
 
 -- one step of an instruction that is no entry; two chains, one after the other

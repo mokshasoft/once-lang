@@ -15,6 +15,7 @@ open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; s≤s; _⊔_; _∸_
 import Data.Bool
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Compile.Alloc
+import Once.LinCore.VCode.Compile.EntryCode
 import Once.LinCore.VCode.Compile.Check
 import Once.LinCore.VCode.Compile.Slot
 import Once.LinCore.VCode.Emit.Placed
@@ -389,7 +390,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
         { F = F ; P = P ; j = j ; o = VFun.name F ; labE = length (VFun.blocks F)
         ; found = e
         ; entry = proj₁ (proj₂ EA)
-        ; frF = frq F ; fnF = refl ; code = atP ; fallE = fallE
+        ; frF = frq F ; fnF = refl ; code = atP ; preE = cong (λ b → length (Once.LinCore.VCode.Compile.EntryCode.entryR fmt ldConst k ro H b F)) (sym (frq F)) ; fallE = fallE
         ; bnd = cong boundE nm ; parsh = params-in q {F} e
         ; belE = Data.List.Relation.Unary.All.Properties.++⁻ˡ X (subst (All (Bounded.Fl H k (boundE (VFun.name F)) (frOf F))) (sym eqX)
                    (Bounded.fl-zip H k _ (IBh.restIn F (rest-in q F e)) (IBh.rest-bare F)))

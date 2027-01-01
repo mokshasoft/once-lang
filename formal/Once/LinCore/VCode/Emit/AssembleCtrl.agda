@@ -99,7 +99,7 @@ open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble; mo
 open FlatMachine {FS} using (FlatState; straight-at; flat-step-straight; by-push)
 open FlatStepsAPI {FS} using (FlatSteps)
 open FlatEventTrace {FS} using (chain-ctrls)
-open import Once.LinCore.VCode.Emit.Steady {FS} using (Turn; Back; Crossed; Past)
+open import Once.LinCore.VCode.Emit.Steady {FS} using (Turn; Back; Crossed)
 open MemOps {FS} using (readLoc)
 open ExecFinal {FS} using (exec-load-with-value)
 open AbstractExec {FS} using (tsize)
@@ -392,13 +392,13 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   Cross : FunP → EntryId → VCode ℕ → List ℕ → Set
   Cross P q c rs = Across (FunP.LI P) (FunP.Pm P) (FunP.col P) q c rs
 
-  open import Once.LinCore.VCode.Emit.Landing fmt {FS} ldConst fr using (Landed)
+  open import Once.LinCore.VCode.Emit.Landing fmt {FS} ldConst fr k ro H using (Landed)
 
   -- (plan 0.159 4a) … which function it is, and where the pc is in its code
   landed : ∀ P {q ws rs′} (Ce : CC.Callee P q ws rs′) {frm bl e c rs m st σ fs} → σ ≡ CC.called P Ce frm bl e c rs m st
-         → Past image (CC.Callee.j {P} Ce) (FlatState.fpc fs) → Landed VP image σ fs
-  landed P Ce refl p = record
-    { F = CC.Callee.F {P} Ce ; found = CC.Callee.found {P} Ce ; entry = CC.Callee.entry {P} Ce ; blks = refl ; code = refl ; past = p }
+         → CJ.Run (CC.Callee.P {P} Ce) (CC.called P Ce frm bl e c rs m st) fs → FlatState.fpc fs ≡ CC.landsAt P Ce → Landed VP image σ fs
+  landed P Ce refl rn p = record
+    { F = CC.Callee.F {P} Ce ; found = CC.Callee.found {P} Ce ; entry = CC.Callee.entry {P} Ce ; blks = refl ; code = refl ; runs = CJ.Run.runs {CC.Callee.P {P} Ce} rn ; pc = trans p (cong (Data.Nat.suc (CC.Callee.j {P} Ce) Data.Nat.+_) (CC.Callee.preE {P} Ce)) }
 
   -- (D587) the callee's place: its entry, under its blocks
   entered : ∀ P {q ws rs′} (Ce : CC.Callee P q ws rs′) {frm bl e c rs m st}
@@ -436,7 +436,7 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
                     ; place = proj₁ (entered P Ce {frm} {bl} {e} {c} {rs} {m} {st}) ; own = proj₂ (entered P Ce {frm} {bl} {e} {c} {rs} {m} {st})
                     ; rok = subst (λ G → RetOK G (susp frm bl e c rs ∷ st)) (sym (Callee.fnF Ce)) (Callee.rets Ce)
                     ; vstk = vstk-none (proj₁ (proj₂ (proj₂ (proj₂ R)))) })
-    , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ R)))) , landed P Ce (proj₁ R) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R)))))
+    , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ R)))) , landed P Ce (proj₁ R) (proj₁ (proj₂ R)) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R)))))
     where
       P = Live.P L
       Rn = Live.run L
@@ -471,7 +471,7 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
                     ; rok = subst (λ G → RetOK G (susp frm bl e c rs ∷ st)) (sym (Callee.fnF Ce)) (Callee.rets Ce)
                     ; vstk = vstkC (λ g p → trans (vk g) (trans (VStk.at (Live.vstk L) g (proj₁ (PK g p))) (sym (proj₂ (PK g p)))))
                                    (λ g p w q → VStk.wns (Live.vstk L) g (proj₁ (PK g p)) w (trans (sym (proj₂ (PK g p))) q)) })
-    , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R))))) , landed P Ce (proj₁ R) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R))))))
+    , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R))))) , landed P Ce (proj₁ R) (proj₁ (proj₂ R)) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R))))))
     where
       P = Live.P L
       Rn = Live.run L
@@ -522,7 +522,7 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
                     ; place = proj₁ (entered P Ce {frm} {bl} {e} {c} {rs} {m} {st}) ; own = proj₂ (entered P Ce {frm} {bl} {e} {c} {rs} {m} {st})
                     ; rok = subst (λ G → RetOK G (susp frm bl e c rs ∷ st)) (sym (Callee.fnF Ce)) (Callee.rets Ce)
                     ; vstk = vstk-none (proj₁ (proj₂ (proj₂ (proj₂ R)))) })
-    , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ R)))) , landed P Ce (proj₁ R) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R)))))
+    , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ R)))) , landed P Ce (proj₁ R) (proj₁ (proj₂ R)) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R)))))
     where
       P = Live.P L
       Rn = Live.run L

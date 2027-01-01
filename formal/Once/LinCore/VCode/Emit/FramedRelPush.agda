@@ -46,7 +46,7 @@ open Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; vpush; vpushz; _⨾
 open import Once.LinCore.VCode.Compile.Alloc fmt using (defI; memN; minusN; unionN; none; module Walk)
 open import Once.LinCore.VCode.Compile.Slot using (slot)
 open import Once.LinCore.VCode.Emit.Steady {FS} using (in-++; in-one; steady-in)
-open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Seg; one)
+open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Seg; one; Anywhere)
 open import Once.LinCore.VCode.Emit.Names fmt using (mem-unionˡ)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; ns-heap; module Stopped)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel)
@@ -149,9 +149,9 @@ private
     trans (E m h) (cong (λ o → vstate frm bl c (proj₁ (Data.Maybe.Base.maybe′ (λ y → e , g y m) (e , faultM m) o)) (proj₂ (Data.Maybe.Base.maybe′ (λ y → e , g y m) (e , faultM m) o)) st) es)
 
 step-push : ∀ s {c σ fs} (f : FLive σ fs) → VState.code (FLive.σ₀ f) ≡ vpush s ⨾ c → CFu.seqI (Live.P (FLive.live f)) (vpush s) c ≡ true
-          → Seg {FS} ldConst fr VP R FRel σ fs
+          → Seg {FS} ldConst fr VP R FRel (Anywhere {FS} ldConst fr) σ fs
 step-push s {c} (flive A (vstate frm bl _ e m st) fs₀ refl refl L G a cl S p) refl sq =
-  one {FS} ldConst fr (_ , _ , FlatSteps-++ (Loaded.ch O) ch , subst (λ τ → FRel τ (onto (over A) fs₂)) (sym (eq (ontoM A m) hv)) (inj₁ F′) , free-ctl {ontoV fr VP A σ₀} refl , in-++ (Loaded.ch O) ch (steady-in (Loaded.ch O) (Loaded.still O)) (in-one ch (proj₁ mv) refl) , λ ())
+  one {FS} ldConst fr (_ , _ , FlatSteps-++ (Loaded.ch O) ch , subst (λ τ → FRel τ (onto (over A) fs₂)) (sym (eq (ontoM A m) hv)) (inj₁ F′) , free-ctl {ontoV fr VP A σ₀} refl , in-++ (Loaded.ch O) ch (steady-in (Loaded.ch O) (Loaded.still O)) (in-one ch (proj₁ mv) refl) , _)
   where
     P  = Live.P L
     Rn = Live.run L
@@ -177,7 +177,7 @@ step-push s {c} (flive A (vstate frm bl _ e m st) fs₀ refl refl L G a cl S p) 
 -- ★ `vpushz s j`: the cell's word tested and read alike, whatever frames are on (its pointer is no stack pointer): a null passed over, any
 -- other pushed, no word a fault on both
 step-pushz : ∀ s j {c σ fs} (f : FLive σ fs) → VState.code (FLive.σ₀ f) ≡ vpushz s j ⨾ c → CFu.seqI (Live.P (FLive.live f)) (vpushz s j) c ≡ true
-           → Seg {FS} ldConst fr VP R FRel σ fs
+           → Seg {FS} ldConst fr VP R FRel (Anywhere {FS} ldConst fr) σ fs
 step-pushz s j {c} (flive A (vstate frm bl _ e m st) fs₀ refl refl L G a cl S p) refl sq =
   by T W refl (wns nsx) refl
   where
@@ -237,15 +237,15 @@ step-pushz s j {c} (flive A (vstate frm bl _ e m st) fs₀ refl refl L G a cl S 
     run qt qw e′ = single (CJ.Run.runs {P} Rn) (proj₁ mv) (trans (cong₂ (λ t w → push-if t w (onto A fs₁)) (trans tf qt) (trans wf qw)) e′)
     ow : AtO P st (stepS VP σ₀)
     ow = stays L tt (after P (just (vpushz s j)) (λ _ _ _ → refl) c)
-    seg : ∀ {t w g} → T ≡ t → W ≡ w → FlatSteps R 1 (onto A fs₁) g → FRel (vstate frm bl c e (pushIf t w (ontoM A m)) st) g → Seg {FS} ldConst fr VP R FRel σ (onto A fs₀)
+    seg : ∀ {t w g} → T ≡ t → W ≡ w → FlatSteps R 1 (onto A fs₁) g → FRel (vstate frm bl c e (pushIf t w (ontoM A m)) st) g → Seg {FS} ldConst fr VP R FRel (Anywhere {FS} ldConst fr) σ (onto A fs₀)
     seg {t} {w} {g} qt qw ch F′ =
       one {FS} ldConst fr (_ , g , FlatSteps-++ (Loaded.ch O) ch
-        , subst (λ τ → FRel τ g) (sym (trans (eq (ontoM A m) hv refl) (cong₂ (λ t′ w′ → vstate frm bl c e (pushIf t′ w′ (ontoM A m)) st) qt qw))) F′ , free-ctl {σ} refl , in-++ (Loaded.ch O) ch (steady-in (Loaded.ch O) (Loaded.still O)) (in-one ch (proj₁ mv) refl) , λ ())
+        , subst (λ τ → FRel τ g) (sym (trans (eq (ontoM A m) hv refl) (cong₂ (λ t′ w′ → vstate frm bl c e (pushIf t′ w′ (ontoM A m)) st) qt qw))) F′ , free-ctl {σ} refl , in-++ (Loaded.ch O) ch (steady-in (Loaded.ch O) (Loaded.still O)) (in-one ch (proj₁ mv) refl) , _)
     here : In (fpc fs₀ + lenI)
     here = subst In (Ready.end Q) (proj₂ mv)
     stop : Stop (faultM (ontoM A m)) (flat-fault (onto A fs₁))
     stop = record { v-halted = refl ; f-halted = refl ; end-eq = cong (λ l → l , true) (MemRel.lft-eq Rl) ; log-eq = MemRel.log-eq Rl }
-    by : ∀ t w → T ≡ t → (∀ v → w ≡ just v → NS v) → W ≡ w → Seg {FS} ldConst fr VP R FRel σ (onto A fs₀)
+    by : ∀ t w → T ≡ t → (∀ v → w ≡ just v → NS v) → W ≡ w → Seg {FS} ldConst fr VP R FRel (Anywhere {FS} ldConst fr) σ (onto A fs₀)
     by (just true) w qt _ qw =
       seg qt qw (run qt qw (cong (λ z → onto A (record fs₁ { fpc = z })) (Ready.end Q)))
           (inj₁ (skip-rel (vpushz s j) rs L G a cl S p (eq m hv refl) ow sq refl (Loaded.left O) here))

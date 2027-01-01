@@ -140,21 +140,15 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       ending-eq : ∀ {N} (m : Matched ldConst fr fr′ P P′ v₀ v₀′ S.K N) → ending (Y′.locOf (M′.stepsS P′ (Matched.M m) v₀′)) ≡ ending (Y.locOf (M.stepsS P N v₀))
       ending-eq m = cong (λ o → proj₁ (proj₂ o)) (Matched.obs m)
 
+      fault-eq : ∀ {N} (m : Matched ldConst fr fr′ P P′ v₀ v₀′ S.K N) → LocState.faulted (Y′.locOf (M′.stepsS P′ (Matched.M m) v₀′)) ≡ LocState.faulted (Y.locOf (M.stepsS P N v₀))
+      fault-eq m = cong proj₂ (ending-eq m)
+
       log-eq : ∀ {N} (m : Matched ldConst fr fr′ P P′ v₀ v₀′ S.K N) → LocState.ev-log (Y′.locOf (M′.stepsS P′ (Matched.M m) v₀′)) ≡ LocState.ev-log (Y.locOf (M.stepsS P N v₀))
       log-eq m = cong (λ o → proj₂ (proj₂ o)) (Matched.obs m)
 
-      -- a state that runs is before one that has halted, so its run's trace is a part
+      -- a state that runs is before one that has halted (`Residue.before`), so its run's trace is a part
       before : ∀ {N N₀} → LocState.halted (Y.locOf (M.stepsS P N v₀)) ≡ true → LocState.halted (Y.locOf (M.stepsS P N₀ v₀)) ≡ false → Tr N → Tr N₀
-      before {N} {N₀} h h₀ t j lt = t j (Data.Nat.Properties.<-≤-trans lt (Data.Nat.Properties.≮⇒≥ late))
-        where
-          late : Data.Nat._<_ N N₀ → ⊥
-          late l = t≢f (trans (sym h) (trans (cong (λ σ → LocState.halted (Y.locOf σ)) same) h₀))
-            where
-              t≢f : true ≡ false → ⊥
-              t≢f ()
-              same : M.stepsS P N v₀ ≡ M.stepsS P N₀ v₀
-              same = trans (sym (R.frozens (Data.Nat._∸_ N₀ N) (M.stepsS P N v₀) h))
-                           (trans (sym (R.steps-+ N (Data.Nat._∸_ N₀ N) v₀)) (cong (λ n → M.stepsS P n v₀) (Data.Nat.Properties.m+[n∸m]≡n (Data.Nat.Properties.<⇒≤ l))))
+      before {N} {N₀} h h₀ t j lt = t j (Data.Nat.Properties.<-trans lt (R.before {N} {N₀} v₀ h h₀))
 
       end-left : ∀ {T sh U′} {c′ : Codeᴵ sh U′} {r′ : Ret U′ T} (fin : Final c′ r′) {N} (m : Matched ldConst fr fr′ P P′ v₀ v₀′ S.K N)
                → LocState.halted (Y.locOf (M.stepsS P N v₀)) ≡ true → Tr N → Y.VEndLeft P v₀ fin N → Y′.VEndLeft P′ v₀′ fin (Matched.M m)
@@ -185,4 +179,6 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       { V       = V′
       ; ends-tr = λ run w fin → Matched.tr (S.match (proj₁ (Y.VLowered.ends V run w fin)) (T.VLoweredT.ends-tr VT run w fin))
       ; from-tr = λ run w → Matched.tr (S.match (proj₁ (Y.VLowered.from-startC V run w)) (T.VLoweredT.from-tr VT run w))
+      ; ends-nf = λ run w fin → trans (fault-eq (S.match (proj₁ (Y.VLowered.ends V run w fin)) (T.VLoweredT.ends-tr VT run w fin))) (T.VLoweredT.ends-nf VT run w fin)
+      ; from-nf = λ run w → trans (fault-eq (S.match (proj₁ (Y.VLowered.from-startC V run w)) (T.VLoweredT.from-tr VT run w))) (T.VLoweredT.from-nf VT run w)
       }

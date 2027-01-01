@@ -47,9 +47,9 @@ open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open Once.LinCore.VCode.Syntax fmt using (VFun; module Step; module Machine)
 open import Once.LinCore.VCode.Layers fmt ans bw using (locOf; Obs; vctrl; vctrls; ctrlC)
-open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Seg; module Seg; Quiet; kindC)
+open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Seg; module Seg; Quiet; kindC; Anywhere)
 open import Once.LinCore.VCode.Emit.StepKind using (still)
-open import Once.LinCore.VCode.Emit.Steady {FS} using (shifts; steady-mv; not-into)
+open import Once.LinCore.VCode.Emit.Steady {FS} using (shifts; steady-mv)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (module Stopped)
 open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
 import Once.LinCore.VCode.Emit.Placed
@@ -58,7 +58,8 @@ open import Once.LinCore.VCode.Emit.FramedPush fmt {FS} using (own; own-in; Grow
 open import Once.LinCore.VCode.Emit.FramedCells fmt {FS} using (Cells; cells-keep)
 open import Once.LinCore.VCode.Emit.FramedChain fmt {FS} ldConst k ro H FR using (At; module At; at-st; Same; module Same; carry; Fit; f-one; f-move)
 open import Once.LinCore.VCode.Emit.FramedMem fmt {FS} ldConst using (ontoV)
-open import Once.LinCore.VCode.Emit.FramedGood fmt {FS} ldConst fr VP k ro H C owner using (Along; GoodS; good-step; step-onto; steps-onto; steps-k0)
+open import Once.LinCore.VCode.Emit.FramedGood fmt {FS} ldConst fr VP k ro H C owner using (Along; GoodS; steps-onto; steps-k0)
+open import Once.LinCore.VCode.Emit.FramedBody fmt ans bw {FS} ldConst fr VP k ro H C owner using (vctrls-onto)
 open import Once.LinCore.VCode.Emit.FramedCode fmt {FS} ldConst k ro H FR using (o-get; o-put; m-push; m-pop; Low)
 open import Once.LinCore.VCode.Compile.Emit fmt using (module EmitAt)
 open EmitAt ldConst k ro H using (rF)
@@ -125,24 +126,18 @@ private
   along-≤ : ∀ {m n σ} → m ≤ n → Along n σ → Along m σ
   along-≤ le L j l = L j (Data.Nat.Properties.≤-trans l le)
 
-  vctrls-onto : LitC → ∀ A n {σ} → Along n σ → GoodS σ → vctrls ldConst fr VP n (ontoV fr VP A σ) ≡ vctrls ldConst fr VP n σ
-  vctrls-onto lc A zero    L g = refl
-  vctrls-onto lc A (suc n) {σ} L g =
-    cong₂ _+_ refl (trans (cong (vctrls ldConst fr VP n) (step-onto A (L 0 (s≤s Data.Nat.z≤n)) g))
-                          (vctrls-onto lc A n (λ j l → L (suc j) (s≤s l)) (good-step lc {σ} (L 0 (s≤s Data.Nat.z≤n)) g)))
-
 -- ★ THE STEADY SEGMENT
-steady : LitC → ∀ {σ fs} (f : FLive σ fs) (g : Seg {FS} ldConst fr VP C Rel (FLive.σ₀ f) (FLive.fs₀ f))
+steady : LitC → ∀ {Lands σ fs} (f : FLive σ fs) (g : Seg {FS} ldConst fr VP C Rel Lands (FLive.σ₀ f) (FLive.fs₀ f))
        → Along (suc (Seg.K g)) (FLive.σ₀ f) → PL.At F (stepsS VP (suc (Seg.K g)) (FLive.σ₀ f))
-       → kindC (VState.code (FLive.σ₀ f)) ≡ still → shifts (Seg.ch g) ≡ 0 → LocState.halted (floc (Seg.fs′ g)) ≡ false → Seg {FS} ldConst fr VP R FRel σ fs
-steady lc (flive A σ₀ fs₀ refl refl L G a c S p) g W p′ kd z h = record
+       → shifts (Seg.ch g) ≡ 0 → LocState.halted (floc (Seg.fs′ g)) ≡ false → Seg {FS} ldConst fr VP R FRel (Anywhere {FS} ldConst fr) σ fs
+steady lc {_} (flive A σ₀ fs₀ refl refl L G a c S p) g W p′ z h = record
   { K = K ; M = Seg.M g ; fs′ = onto A fs₁ ; ch = proj₁ X
   ; rel = inj₁ (flive A σ₁ fs₁ (on (suc K) Data.Nat.Properties.≤-refl) refl (running (Seg.rel g) h) (grown-own e G) (asc-own {falloc fs₀} {falloc fs₁} e a) (cells-own e G cells′)
                 (proj₁ (proj₂ (proj₂ (proj₂ X)))) p′)
   ; ctl = subst₂ _≤_ (sym (vctrls-onto lc A (suc K) W good)) (sym (proj₁ (proj₂ X))) (Seg.ctl g)
   ; qt  = λ j l → quiet j l (Seg.qt g j l)
   ; mv  = steady-mv (proj₁ X) (kindC (VState.code (ontoV fr VP A σ₀))) (proj₁ (proj₂ (proj₂ X)))
-  ; lnd = not-into kd }
+  ; al = λ j l → subst (λ τ → kindC (VState.code τ) ≡ still) (sym (on (suc j) (m<n⇒m<1+n l))) (Seg.al g j l) ; lnd = _ }
   where
     K    = Seg.K g
     fs₁  = Seg.fs′ g

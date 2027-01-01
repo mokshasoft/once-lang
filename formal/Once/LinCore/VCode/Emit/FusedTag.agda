@@ -90,8 +90,8 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
   segL2 : ∀ {σ₀ σ τ₁ τ₂ : VState} {fs} → stepS VP σ₀ ≡ σ → stepS VP σ ≡ τ₁ → stepS VP τ₁ ≡ τ₂ → obV σ ≡ obV τ₁ → obV τ₁ ≡ obV τ₂
         → vctrl {FS} ldConst fr σ₀ ≡ 0 → vctrl {FS} ldConst fr σ ≡ 0 → vctrl {FS} ldConst fr τ₁ ≡ 0
         → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → chain-ctrls ch ≡ 0 × Rel τ₂ fs′)
-        → kindC (VState.code σ₀) ≡ still → kindC (VState.code σ) ≡ still → ArmSeg σ₀ fs
-  segL2 {σ = σ} s₀ refl refl o₀ ob zl v0 v1 r sy₀ sy = consSeg s₀ zl (seg2 {σ} refl refl ob v0 v1 r sy) (qt2 {σ} refl refl ob) (trans o₀ ob) sy₀ sy
+        → kindC (VState.code σ₀) ≡ still → kindC (VState.code σ) ≡ still → kindC (VState.code τ₁) ≡ still → ArmSeg σ₀ fs
+  segL2 {σ = σ} s₀ refl refl o₀ ob zl v0 v1 r sy₀ sy sy₁ = consSeg s₀ zl (seg2 {σ} refl refl ob v0 v1 r sy sy₁) (qt2 {σ} refl refl ob) (trans o₀ ob) sy₀ sy
 
   -- ★ the segment from the SigOp, its operands found by `mf`, at any running state `L` of the frame
   module TagS {frm bl c₀ e₀ m₀ st fs} (L : Live (vstate frm bl c₀ e₀ m₀ st) fs)
@@ -124,6 +124,11 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
     rs : FrameSemantics.fs-rsig FS si′ (litsOf ars) ≡ true
     rs = Inst.inl I si′ (litsOf ars) (trans (cong (RegOps.inline ro si′ ∨_) (inlL-ops I si′ P mf _ as oe))
                                             (∧-l {CRS.E.inlOp P si′ ∨ RegOps.inlineL ro si′ (CE.litsM P mf as)} rg))
+
+    -- the flag moves no frame
+    T-still : ∀ {z′ T′} → CFu.TagI P t a′ z′ T′ → kindC (T′ ⨾ c) ≡ still
+    T-still CFu.t-nz = refl
+    T-still CFu.t-z  = refl
 
     -- the 0/1 word read by the flag alone
     usT : ∀ {z′ T′} → CFu.TagI P t a′ z′ T′ → memN a (useI T′) ≡ true
@@ -161,11 +166,11 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
     ob₀ = refl
 
     seg : ArmSeg TA.σ₀ fs
-    seg = seg2 {TA.σ₀} {TA.σ₁} {TA.σ₂} TA.s₁ TA.s₂ ob₁ z₀ (z₁ TI) (proj₁ TA.chR , _ , proj₁ (proj₂ TA.chR) , proj₂ (proj₂ TA.chR) , R) refl
+    seg = seg2 {TA.σ₀} {TA.σ₁} {TA.σ₂} TA.s₁ TA.s₂ ob₁ z₀ (z₁ TI) (proj₁ TA.chR , _ , proj₁ (proj₂ TA.chR) , proj₂ (proj₂ TA.chR) , R) refl (T-still TI)
 
     -- … after a literal's step to it
     segL : ∀ {σ} → stepS VP σ ≡ TA.σ₀ → vctrl {FS} ldConst fr σ ≡ 0 → kindC (VState.code σ) ≡ still → ArmSeg σ fs
-    segL {σ} s₀ zl k = segL2 {σ} {TA.σ₀} {TA.σ₁} {TA.σ₂} s₀ TA.s₁ TA.s₂ ob₀ ob₁ zl z₀ (z₁ TI) (proj₁ TA.chR , _ , proj₁ (proj₂ TA.chR) , proj₂ (proj₂ TA.chR) , R) k refl
+    segL {σ} s₀ zl k = segL2 {σ} {TA.σ₀} {TA.σ₁} {TA.σ₂} s₀ TA.s₁ TA.s₂ ob₀ ob₁ zl z₀ (z₁ TI) (proj₁ TA.chR , _ , proj₁ (proj₂ TA.chR) , proj₂ (proj₂ TA.chR) , R) k refl (T-still TI)
 
   -- ★ the comparison's segment at its own state
   tagRSeg : ∀ {s as a t a′ z T c s′ cc ars frm bl e m st fs} (L : Live (vstate frm bl (vop s as (a ∷ []) ⨾ T ⨾ c) e m st) fs)

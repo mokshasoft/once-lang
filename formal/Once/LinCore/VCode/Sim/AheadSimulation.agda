@@ -123,6 +123,8 @@ module VA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       field
         start₀     : R₀ (mainᴵ ds f) []ʳ start 1 v₀ 1
         start-log₀ : LocState.ev-log (lo v₀) ≡ []
+        start-nf₀  : LocState.faulted (lo v₀) ≡ false
+        runs₀      : ∀ {sh U′} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n σ k} → R₀ c r m n σ k → LocState.halted (lo σ) ≡ false
         start-fit₀ : FitS v₀
         prog-fit₀  : All FitF P
         step₀ : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ h σ k}
@@ -151,6 +153,8 @@ module VA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       { R = AheadR
       ; start-rel = ahead done refl start₀ refl
       ; start-log = start-log₀
+      ; start-nf = start-nf₀
+      ; runs = λ { (ahead _ _ b _) → runs₀ b }
       ; start-fit = start-fit₀
       ; prog-fit = prog-fit₀
       ; step = stepA

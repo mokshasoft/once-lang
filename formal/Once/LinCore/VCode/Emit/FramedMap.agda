@@ -21,10 +21,10 @@ open import Once.LinCore.Core.FlatTypes using (Lit)
 module Once.LinCore.VCode.Emit.FramedMap (fmt : TargetNum) {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr)
                                          (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) where
 
-open import Data.Nat.Properties using (+-assoc; +-suc; +-identityʳ; ≤-refl; ≤-reflexive; ≤-trans; m≤m+n; <-irrefl; +-cancelˡ-<; ≤-pred; n≤1+n)
+open import Data.Nat.Properties using (+-assoc; +-suc; +-identityʳ; ≤-refl; ≤-reflexive; ≤-trans; m≤m+n; <-irrefl; +-cancelˡ-<; +-cancelˡ-≡; +-monoʳ-<; ≤-pred; n≤1+n)
 open import Data.Bool.Base using (true)
 open import Data.List.Base using (List; []; _∷_; _++_; length; concatMap)
-open import Data.List.Properties using (++-assoc; ++-identityʳ; length-++)
+open import Data.List.Properties using (++-assoc; ++-identityʳ; length-++; ∷-injective)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe.Base using (just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
@@ -281,10 +281,10 @@ module _ (reg : regIn FS rF ≡ true) (ps : List Piece) (oks : All (Ok (code ps)
     ; plain   = plain
     ; on      = on
     ; lands   = lands
-    ; enters  = λ {e} {j} q → enters (find-entry-sound C e j q)
+    ; calls   = λ {e} {j} q → enters (find-entry-sound C e j q)
     ; entry   = λ {f} → entry f
     ; head    = λ {f} → Of.hd-in f
-    ; body    = λ f fs → FT.twin (Framed.words f) (own (FlatState.falloc fs)) C R _ (Framed.t f) M (Of.bd-C f) (Of.bd-R f)
+    ; body    = λ f A → FT.twin (Framed.words f) A C R _ (Framed.t f) M (Of.bd-C f) (Of.bd-R f)
                            (proj₁ (FT.body-ok (Framed.words f) (Framed.t f) (proj₁ (proj₂ (Of.okF f)))))
                            (proj₂ (FT.body-ok (Framed.words f) (Framed.t f) (proj₁ (proj₂ (Of.okF f)))))
                            (proj₂ (proj₂ (Of.okF f)))
@@ -332,3 +332,95 @@ module _ (reg : regIn FS rF ≡ true) (ps : List Piece) (oks : All (Ok (code ps)
             z = +-identityʳ b
             q = same-at b (plainP (fr (Framed.name f) (Framed.words f) (Framed.hd f) (Framed.t f))) 0 (at-C (Framed.place f)) refl (trans (cong (fetch C) z) e)
         in (Framed.name f , sym q) , trans (sym (cong (fetch R) z)) (trans (at-R (Framed.place f) 0 _ refl) (cong just q)) , 0 , s≤s z≤n , cong suc (sym z)
+
+  -- ★★ NO PC IS IN TWO PLACES
+  private
+    len-C : ∀ {p} (s : Spot p) d → d < length (plainP p) → base s + d < length C
+    len-C {p} s d l = let (x , g) = get (plainP p) d l in fetched C (base s + d) (at-C s d x g)
+
+    -- two stretches of the list sharing a place are one
+    one : ∀ pre pre′ {p p′ post post′ d d′} → pre ++ p ∷ post ≡ pre′ ++ p′ ∷ post′ → d < length (plainP p) → d′ < length (plainP p′)
+        → length (code pre) + d ≡ length (code pre′) + d′ → (pre ≡ pre′) × (p ≡ p′) × (post ≡ post′) × (d ≡ d′)
+    one []        []         refl l l′ e = refl , refl , refl , e
+    one []        (x ∷ pre′) refl l l′ e = ⊥-elim (clash (length-++ (plainP x)) e l)
+      where
+        clash : ∀ {a b c n d} → n ≡ a + b → d ≡ n + c → d < a → ⊥
+        clash {a} {b} {c} refl refl l = <-irrefl refl (≤-trans l (≤-trans (m≤m+n a b) (m≤m+n (a + b) c)))
+    one (x ∷ pre) []         refl l l′ e = ⊥-elim (clash (length-++ (plainP x)) (sym e) l′)
+      where
+        clash : ∀ {a b c n d} → n ≡ a + b → d ≡ n + c → d < a → ⊥
+        clash {a} {b} {c} refl refl l = <-irrefl refl (≤-trans l (≤-trans (m≤m+n a b) (m≤m+n (a + b) c)))
+    one (x ∷ pre) (x′ ∷ pre′) {d = d} {d′} q l l′ e =
+      let (q₁ , q₂) = ∷-injective q
+          (a , b , c , o) = one pre pre′ q₂ l l′
+            (+-cancelˡ-≡ (length (plainP x)) _ _
+              (trans (front x pre d) (trans e (trans (sym (front x′ pre′ d′)) (cong (λ z → length (plainP z) + (length (code pre′) + d′)) (sym q₁))))))
+      in cong₂ _∷_ q₁ a , b , c , o
+      where
+        front : ∀ x pre d → length (plainP x) + (length (code pre) + d) ≡ length (plainP x ++ code pre) + d
+        front x pre d = trans (sym (+-assoc (length (plainP x)) (length (code pre)) d)) (cong (_+ d) (sym (length-++ (plainP x))))
+
+    -- a framed function's `d`th place
+    At-of : Framed → ℕ → ℕ → Set
+    At-of (framed {n} {w} {hd} {t} s) d pc = (d < length (plainP (fr n w hd t))) × (base s + d ≡ pc)
+
+    here : ∀ f g {d d′ pc} → At-of f d pc → At-of g d′ pc → (f ≡ g) × (d ≡ d′)
+    here (framed (spot pre post e)) (framed (spot pre′ post′ e′)) {d} {d′} (l , q) (l′ , q′) =
+      by e e′ (one pre pre′ {d = d} {d′} (trans (sym e) e′) l l′ (trans q (sym q′)))
+      where
+        by : ∀ {pre pre′ post post′ n w hd t n′ w′ hd′ t′ d d′} (e : ps ≡ pre ++ fr n w hd t ∷ post) (e′ : ps ≡ pre′ ++ fr n′ w′ hd′ t′ ∷ post′)
+           → (pre ≡ pre′) × (fr n w hd t ≡ fr n′ w′ hd′ t′) × (post ≡ post′) × (d ≡ d′) → (framed (spot pre post e) ≡ framed (spot pre′ post′ e′)) × (d ≡ d′)
+        by e e′ (refl , refl , refl , q) = cong (λ z → framed (spot _ _ z)) (uip e e′) , q
+          where
+            uip : ∀ {A : Set} {x y : A} (a b : x ≡ y) → a ≡ b
+            uip refl refl = refl
+
+    bd-at : ∀ f {pc} → Bd f pc → Σ ℕ λ d → (suc (length (Framed.hd f)) < d) × At-of f d pc
+    bd-at (framed {hd = hd} {t} s) (j , l , refl) =
+      suc (suc (length hd)) + j , s≤s (s≤s (m≤m+n (length hd) j))
+      , s≤s (subst (suc (length hd) + j <_) (sym (trans (length-++ hd) (+-suc (length hd) (length t)))) (s≤s (+-monoʳ-< (length hd) l)))
+      , trans (+-suc (base s) _) (cong suc (trans (+-suc (base s) (length hd + j)) (cong suc (sym (+-assoc (base s) (length hd) j)))))
+
+    hd-at : ∀ f {pc} → Hd f pc → Σ ℕ λ d → (0 < d) × (d < suc (suc (length (Framed.hd f)))) × At-of f d pc
+    hd-at (framed {hd = hd} {t} s) (j , l , refl) =
+      suc j , s≤s z≤n , s≤s l
+      , s≤s (≤-trans l (subst (suc (length hd) ≤_) (sym (trans (length-++ hd) (+-suc (length hd) (length t)))) (s≤s (m≤m+n (length hd) (length t)))))
+      , +-suc (base s) j
+
+    in-C : ∀ f {d pc} → At-of f d pc → pc < length C
+    in-C (framed s) (l , refl) = len-C s _ l
+
+    pl-at : ∀ f {d pc} → At-of f d pc → Pl pc → ⊥
+    pl-at f o (inj₂ le) = <-irrefl refl (≤-trans (in-C f o) le)
+    pl-at (framed (spot pre post e)) {d} (l , q) (inj₁ (t , spot pre′ post′ e′ , j , l′ , q′)) =
+      no (proj₁ (proj₂ (one pre pre′ {d = d} {j} (trans (sym e) e′) l l′ (trans q q′))))
+      where
+        no : ∀ {n w hd t u} → fr n w hd t ≡ pl u → ⊥
+        no ()
+
+  -- ★ a body's pc, an entry code's: of one function, and of nothing else
+  bd-go : ∀ f {pc} → Bd f pc → Go pc → ⊥
+  bd-go f b (inj₁ p)       = pl-at f (proj₂ (proj₂ (bd-at f b))) p
+  bd-go f b (inj₂ (g , refl)) =
+    let (d , l , o) = bd-at f b
+        (_ , q)     = here f g o (s≤s z≤n , +-identityʳ (base (Framed.place g)))
+    in no l q
+    where
+      no : ∀ {n d} → suc n < d → d ≡ 0 → ⊥
+      no () refl
+
+  bd-hd : ∀ f g {pc} → Bd f pc → Hd g pc → ⊥
+  bd-hd f g b h =
+    let (d , l , o)          = bd-at f b
+        (d′ , z , l′ , o′) = hd-at g h
+        (q , q′)             = here f g o o′
+    in no q q′ l l′
+    where
+      no : ∀ {f g d d′} → f ≡ g → d ≡ d′ → suc (length (Framed.hd f)) < d → d′ < suc (suc (length (Framed.hd g))) → ⊥
+      no refl refl a b = <-irrefl refl (≤-trans b a)
+
+  bd-bd : ∀ f g {pc} → Bd f pc → Bd g pc → f ≡ g
+  bd-bd f g b b′ = proj₁ (here f g (proj₂ (proj₂ (bd-at f b))) (proj₂ (proj₂ (bd-at g b′))))
+
+  pl-hd : ∀ f {pc} → Pl pc → Hd f pc → ⊥
+  pl-hd f p h = pl-at f (proj₂ (proj₂ (proj₂ (hd-at f h)))) p

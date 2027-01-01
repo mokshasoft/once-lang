@@ -46,7 +46,7 @@ open Once.LinCore.VCode.Syntax fmt using (VFun; VCode; vpop; _⨾_; module Step;
 open import Once.LinCore.VCode.Compile.Alloc fmt using (none)
 open import Once.LinCore.VCode.Compile.Slot using (slot)
 open import Once.LinCore.VCode.Emit.Steady {FS} using (enters; in-++; in-one; steady-in)
-open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Seg; one)
+open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Seg; one; Anywhere)
 open import Once.LinCore.VCode.Emit.RegsKept {FS} using (Kept; above-write)
 open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
 import Once.LinCore.VCode.Emit.Placed
@@ -99,7 +99,7 @@ private
 
 -- ★★ THE STEP OF `vpop d`
 step-pop : ∀ d {c σ fs} (f : FLive σ fs) → Pushed (FLive.grown f) → VState.code (FLive.σ₀ f) ≡ vpop d ⨾ c → CFu.seqI (Live.P (FLive.live f)) (vpop d) c ≡ true
-         → Seg {FS} ldConst fr VP R FRel σ fs
+         → Seg {FS} ldConst fr VP R FRel (Anywhere {FS} ldConst fr) σ fs
 step-pop d (flive _ _ _ _ _ _ none _ _ _ _) () _ _
 step-pop d {c} (flive _ (vstate frm bl _ e m@(mem ms mal) st) fs₀ refl refl L (more {B} G) a ((v , vv , vf , nsv) , cl) S (q₀ , p)) _ refl sq = by (FunP.col P d <ᵇ k) refl
   where
@@ -124,9 +124,9 @@ step-pop d {c} (flive _ (vstate frm bl _ e m@(mem ms mal) st) fs₀ refl refl L 
     bounds : All (FunP.Bl P) (CE.insC P (vpop d))
     bounds = CJ.bel-hd P (CJ.Run.nx {P} Rn) (CJ.Run.lab {P} Rn) (vpop d) c sq (CJ.Run.bel {P} Rn)
     seg : ∀ {M fs₁} (ch : FlatSteps R M (onto (over B) fs₀) (onto B fs₁)) → enters ch ≡ 0 → FLive (vstate frm bl c (set e d v) (ontoM B (FJ.popM′ P v m)) st) (onto B fs₁)
-        → Seg {FS} ldConst fr VP R FRel σ (onto (over B) fs₀)
-    seg ch t F′ = one {FS} ldConst fr (_ , _ , ch , subst (λ τ → FRel τ _) (sym eqA) (inj₁ F′) , free-ctl {σ} refl , t , λ ())
-    by : ∀ b → (FunP.col P d <ᵇ k) ≡ b → Seg {FS} ldConst fr VP R FRel σ (onto (over B) fs₀)
+        → Seg {FS} ldConst fr VP R FRel (Anywhere {FS} ldConst fr) σ (onto (over B) fs₀)
+    seg ch t F′ = one {FS} ldConst fr (_ , _ , ch , subst (λ τ → FRel τ _) (sym eqA) (inj₁ F′) , free-ctl {σ} refl , t , _)
+    by : ∀ b → (FunP.col P d <ᵇ k) ≡ b → Seg {FS} ldConst fr VP R FRel (Anywhere {FS} ldConst fr) σ (onto (over B) fs₀)
     -- … into a register
     by true q = seg {1} {F₁} ch₁ (in-one ch₁ (proj₁ mv) refl)
                     (flive B (vstate frm bl c (set e d v) (FJ.popM′ P v m) st) F₁ refl refl

@@ -62,7 +62,7 @@ import Once.LinCore.VCode.Trace.Residue
 module Once.LinCore.VCode.Emit.StepResidue (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; module Step; module Machine; _⨾_; jmp; brt; ret; leave; vld; vlit; vop; vcallc)
-open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (one)
+open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (one; forget)
 open import Once.LinCore.VCode.Emit.StepSimulationWindowed fmt ans bw using (Fz; StepSimG)
 open import Once.LinCore.VCode.Emit.Assemble fmt using (module Assemble)
 open import Once.LinCore.VCode.Emit.AssembleWords fmt using (module AssembleOp)
@@ -77,7 +77,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
              (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool) (image : AbstractTrace)
              (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst fmt {FS} ro) where
   open Once.LinCore.VCode.Emit.Step.Steps fmt ans bw {FS} ldConst fr VP k ro H free image I using (stepLive; stepStop; obsRel)
-  open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro H image I using (HypI; HypV; hypV; hv-op; hv-call; hv-callt; hv-callc; hv-ld; hv-lit; hv-no)
+  open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro H image I using (ArmSeg; HypI; HypV; hypV; hv-op; hv-call; hv-callt; hv-callc; hv-ld; hv-lit; hv-no)
   open FlatMachine {FS} using (FlatState; module FlatState)
   open FlatStepsAPI {FS} using (FlatSteps)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; set; outOf; named; run; withI; faultM; stepI)
@@ -237,6 +237,11 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     obG {vstate frm bl (ret _) e m st} L r w = tt
     obG {vstate frm bl leave e m st} L r w = tt
 
+    -- ★ a related pair's step, its residue given: a segment, a call's ending at its callee's code
+    stepR : ∀ {σ fs} → Rel σ fs → VResR σ → (Fz {FS} ldConst fr σ → VResR (stepS VP σ)) → ArmSeg σ fs
+    stepR (inj₁ L) r w = stepLive lc L (hypOf L (obG L r w))
+    stepR (inj₂ S) r w = one {FS} ldConst fr (stepStop S)
+
     -- ★★ the windowed step simulation over the program: no residue assumed
     stepSimG : ∀ {v₀ fs₀ fs₁}
              → ending (FlatState.floc fs₀) ≡ (false , false) → LocState.ev-log (FlatState.floc fs₀) ≡ []
@@ -244,8 +249,4 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
              → StepSimG {FS} ldConst fr VP v₀ image fs₀
     stepSimG {fs₁ = fs₁} se sl fst ini = record
       { R = Rel ; start-ending = se ; start-log = sl ; fs₁ = fs₁ ; first = fst ; init = ini
-      ; obs = obsRel ; step = st }
-      where
-        st : ∀ {σ fs} → Rel σ fs → VResR σ → (Fz {FS} ldConst fr σ → VResR (stepS VP σ)) → _
-        st (inj₁ L) r w = stepLive lc L (hypOf L (obG L r w))
-        st (inj₂ S) r w = one {FS} ldConst fr (stepStop S)
+      ; obs = obsRel ; step = λ r v w → inj₁ (forget {FS} ldConst fr (stepR r v w)) }

@@ -323,10 +323,11 @@ module OR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
     { f-arg = a
     ; f-in  = lt (≤-trans (≤-trans (m≤m⊔n 1 (length ws + r)) (m≤m⊔n (1 ⊔ (length ws + r)) out)) nd)
     ; f-out = λ q → lt (≤-trans (subst (λ b → suc (length ws) ≤ (if b then suc (length ws) else 0)) (sym (mem-in (SigOpInfo.conB (Sig.info s)) q)) ≤-refl)
-                                (≤-trans (m≤n⊔m (1 ⊔ (length ws + r)) out) nd)) }
+                                (≤-trans (m≤n⊔m (1 ⊔ (length ws + r)) out) nd))
+    ; f-len = ≤-trans (≤-trans (m≤m+n (length ws) r) (m≤n⊔m 1 (length ws + r))) (≤-trans (m≤m⊔n (1 ⊔ (length ws + r)) out) nd) }
     where
       open import Data.Nat using (_⊔_; _+_; _<ᵇ_)
-      open import Data.Nat.Properties using (≤-trans; ≤-refl; m≤m⊔n; m≤n⊔m; <⇒<ᵇ)
+      open import Data.Nat.Properties using (≤-trans; ≤-refl; m≤m⊔n; m≤n⊔m; m≤m+n; <⇒<ᵇ)
       out = if inMem (SigOpInfo.conB (Sig.info s)) then suc (length ws) else 0
       T-true : ∀ {b} → Data.Bool.T b → b ≡ true
       T-true {true} _ = refl

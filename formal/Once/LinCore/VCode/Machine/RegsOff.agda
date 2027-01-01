@@ -223,6 +223,8 @@ module RO {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
       f-arg : ArgOK (kind (SigOpInfo.baseA (Sig.info σ))) ws
       f-in  : (0 <ᵇ AllocState.frame-slots al) ≡ true
       f-out : kind (SigOpInfo.conB (Sig.info σ)) ≡ k-mem → (length ws <ᵇ AllocState.frame-slots al) ≡ true
+      -- (4a, 3f) the argument's words are inside it
+      f-len : length ws Data.Nat.≤ AllocState.frame-slots al
 
   FitI : VIns ℕ → Env → AllocState {FS} → Set
   FitI (vop σ as rs) e al = ∀ {ws} → gets e as ≡ just ws → pureW σ ≡ false → Fit σ ws al

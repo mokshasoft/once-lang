@@ -146,10 +146,14 @@ module FusedBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abst
     le1 : vctrls {FS} ldConst fr VP 2 σ ≤ 1
     le1 = subst (_≤ 1) (sym (cong₂ _+_ (ite0 (LocState.halted (Mem.loc m))) (cong (λ z → vctrl {FS} ldConst fr z + 0) TA.s₁)))
             (le-h (LocState.halted (Mem.loc TA.m′)))
+    al1 : ∀ j → j < 1 → kindC (VState.code (stepsS VP (suc j) σ)) ≡ still
+    al1 zero    _ = subst (λ τ → kindC (VState.code τ) ≡ still) (sym TA.s₁) refl
+    al1 (suc j) (s≤s ())
     seg : ArmSeg σ fs
     seg = record { K = 1 ; M = proj₁ S ; fs′ = proj₁ (proj₂ S) ; ch = proj₁ (proj₂ (proj₂ S)) ; rel = proj₁ (proj₂ (proj₂ (proj₂ S)))
                  ; ctl = Data.Nat.Properties.≤-trans le1 (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ S)))))
                  ; mv = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ S)))) ; lnd = λ ()
+                 ; al = al1
                  ; qt = λ j lt → inj₁ (qt2 {σ} TA.s₁ (TA.s₂ Ar) refl j lt) }
 
   -- ★ (plan 0.165 C1) the comparison cased at once, one compare-and-branch, from any running state `L` of the
@@ -180,7 +184,7 @@ module FusedBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abst
     m₀₁ = sym (cong₂ _,_ (proj₁ (CmpOut.quiet O)) (cong₂ _,_ (proj₁ (proj₂ (CmpOut.quiet O))) (proj₂ (proj₂ (CmpOut.quiet O)))))
     seg : ArmSeg σ fs
     seg = seg3 {σ} {τ₁} {τ₂} (CmpOut.s₁ O) (CmpOut.s₂ O) (CmpOut.jumpM O A₀ A₁) m₁₂
-            (ite0 (LocState.halted (Mem.loc m))) (ite0 (LocState.halted (Mem.loc m₁))) (le-h (LocState.halted (Mem.loc m₂))) S refl
+            (ite0 (LocState.halted (Mem.loc m))) (ite0 (LocState.halted (Mem.loc m₁))) (le-h (LocState.halted (Mem.loc m₂))) S refl refl refl
     -- … after a literal's step to it (K = 3)
     segL : ∀ {σ₀} → stepS VP σ₀ ≡ σ → vctrl {FS} ldConst fr σ₀ ≡ 0 → kindC (VState.code σ₀) ≡ still → ArmSeg σ₀ fs
     segL {σ₀} s₀ z₀ k = consSeg {σ₀} {σ} s₀ z₀ seg (obs3 {σ} {τ₁} {τ₂} (CmpOut.s₁ O) (CmpOut.s₂ O) (CmpOut.jumpM O A₀ A₁) m₁₂) (obs0 {σ} {τ₁} {τ₂} (CmpOut.s₁ O) (CmpOut.s₂ O) (CmpOut.jumpM O A₀ A₁) m₁₂ m₀₁) k refl

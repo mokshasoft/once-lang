@@ -176,6 +176,9 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     o-start-log : LocState.ev-log (locOf {Mach} ldConst fr (Once.LinCore.VCode.Sim.Base.MainEnd.EB.vstart (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv m₀)) ≡ []
     o-start-log = Once.LinCore.VCode.Apex.OwedInstance.Start.o-start-log (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv entry-frame entry-regs image
 
+    o-start-nf : LocState.faulted (locOf {Mach} ldConst fr (Once.LinCore.VCode.Sim.Base.MainEnd.EB.vstart (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv m₀)) ≡ false
+    o-start-nf = Once.LinCore.VCode.Apex.OwedInstance.Start.o-start-nf (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv entry-frame entry-regs image
+
     -- (route 1) the emitted sizing covers every function's code (`VCode.Machine.FrameOf.fit-frOf`)
     o-fit : ∀ g → Once.LinCore.VCode.Machine.FrameCoversCode.F.FitF (fs-numerics Mach) bw {Mach} ldConst fr g
     o-fit g = Once.LinCore.VCode.Passes.SinkFn.fit-sink (fs-numerics Mach) bw {Mach} ldConst (λ v → wordOf (Once.LinCore.Core.Syntax.lit (fs-numerics Mach) v))

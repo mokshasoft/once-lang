@@ -161,8 +161,9 @@ module Segments {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractI
   hypV (vroom n)               = hv-no tt
 
   -- ★ (D649) a segment: from a state to a related state
+  open import Once.LinCore.VCode.Emit.Landing fmt {FS} ldConst fr k ro H using (Landed)
   ArmSeg : VState → FlatState → Set
-  ArmSeg σ fs = Seg {FS} ldConst fr VP image Rel σ fs
+  ArmSeg σ fs = Seg {FS} ldConst fr VP image Rel (Landed VP image) σ fs
 
   Hyp : ∀ {σ fs} → Live σ fs → Set
   Hyp {vstate frm bl (i ⨾ c) e m st} {fs} L = HypI (Live.P L) i c e m fs
@@ -258,11 +259,15 @@ module Segments {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractI
   seg2 : ∀ {σ τ₁ τ₂ : VState} {fs} → stepS VP σ ≡ τ₁ → stepS VP τ₁ ≡ τ₂
        → Obs {FS} ldConst fr (locOf {FS} ldConst fr τ₁) ≡ Obs {FS} ldConst fr (locOf {FS} ldConst fr τ₂)
        → vctrl {FS} ldConst fr σ ≡ 0 → vctrl {FS} ldConst fr τ₁ ≡ 0
-       → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → chain-ctrls ch ≡ 0 × Rel τ₂ fs′) → kindC (VState.code σ) ≡ still → ArmSeg σ fs
-  seg2 {σ} refl refl ob v0 v1 (M , fs′ , ch , z , r) k = record
+       → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → chain-ctrls ch ≡ 0 × Rel τ₂ fs′) → kindC (VState.code σ) ≡ still → kindC (VState.code τ₁) ≡ still → ArmSeg σ fs
+  seg2 {σ} refl refl ob v0 v1 (M , fs′ , ch , z , r) k k₁ = record
     { K = 1 ; M = M ; fs′ = fs′ ; ch = ch ; rel = r
     ; ctl = subst (_≤ chain-ctrls ch) (sym (cong₂ (λ u w → u + (w + 0)) v0 v1)) z≤n ; qt = λ j lt → inj₁ (qt2 {σ} refl refl ob j lt)
-    ; mv = steady-mv ch (kindC (VState.code σ)) (straight-steady ch z) ; lnd = not-into k }
+    ; mv = steady-mv ch (kindC (VState.code σ)) (straight-steady ch z) ; lnd = not-into k ; al = al1 }
+    where
+      al1 : ∀ j → j < 1 → kindC (VState.code (stepsS VP (suc j) σ)) ≡ still
+      al1 zero _ = k₁
+      al1 (suc j) (s≤s ())
 
   -- what is observed of a state
   obV : VState → Data.Bool.Bool × (Data.Bool.Bool × Data.Bool.Bool) × List SigOpEvent
@@ -290,11 +295,16 @@ module Segments {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractI
   seg3 : ∀ {σ τ₁ τ₂ : VState} {fs} → stepS VP σ ≡ τ₁ → stepS VP (stepS VP σ) ≡ τ₂ → VState.vmem (stepS VP τ₂) ≡ VState.vmem τ₂ → obV τ₁ ≡ obV τ₂
        → vctrl {FS} ldConst fr σ ≡ 0 → vctrl {FS} ldConst fr τ₁ ≡ 0 → vctrl {FS} ldConst fr τ₂ ≤ 1
        → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Rel (stepS VP (stepS VP (stepS VP σ))) fs′ × Turn ch)
-       → kindC (VState.code σ) ≡ still → ArmSeg σ fs
-  seg3 {σ} s₁ s₂ k o v0 v1 v2 (M , fs′ , ch , r , c) kd = record
+       → kindC (VState.code σ) ≡ still → kindC (VState.code τ₁) ≡ still → kindC (VState.code τ₂) ≡ still → ArmSeg σ fs
+  seg3 {σ} s₁ s₂ k o v0 v1 v2 (M , fs′ , ch , r , c) kd k₁ k₂ = record
     { K = 2 ; M = M ; fs′ = fs′ ; ch = ch ; rel = r
     ; ctl = Data.Nat.Properties.≤-trans (ctl3 {σ} s₁ s₂ v0 v1 v2) (proj₁ c) ; qt = λ j lt → inj₁ (obs3 {σ} s₁ s₂ k o j lt)
-    ; mv = steady-mv ch (kindC (VState.code σ)) (proj₂ c) ; lnd = not-into kd }
+    ; mv = steady-mv ch (kindC (VState.code σ)) (proj₂ c) ; lnd = not-into kd ; al = al2 }
+    where
+      al2 : ∀ j → j < 2 → kindC (VState.code (stepsS VP (suc j) σ)) ≡ still
+      al2 zero          _ = subst (λ τ → kindC (VState.code τ) ≡ still) (sym s₁) k₁
+      al2 (suc zero)    _ = subst (λ τ → kindC (VState.code τ) ≡ still) (sym s₂) k₂
+      al2 (suc (suc j)) (s≤s (s≤s ()))
 
   -- ★ a straight step before a segment whose states all show its end, observed as that end too
   consSeg : ∀ {σ₀ σ : VState} {fs} → stepS VP σ₀ ≡ σ → vctrl {FS} ldConst fr σ₀ ≡ 0 → (g : ArmSeg σ fs)
@@ -303,8 +313,11 @@ module Segments {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractI
   consSeg {σ₀} refl z₀ g qi o sy₀ sy = record
     { K = suc (Seg.K g) ; M = Seg.M g ; fs′ = Seg.fs′ g ; ch = Seg.ch g ; rel = Seg.rel g
     ; ctl = subst (λ u → u + vctrls {FS} ldConst fr VP (suc (Seg.K g)) (stepS VP σ₀) ≤ chain-ctrls (Seg.ch g)) (sym z₀) (Seg.ctl g)
-    ; qt = λ j lt → inj₁ (q j lt) ; mv = steady-mv (Seg.ch g) (kindC (VState.code σ₀)) (subst (λ u → Mv u (Seg.ch g)) sy (Seg.mv g)) ; lnd = not-into sy₀ }
+    ; qt = λ j lt → inj₁ (q j lt) ; mv = steady-mv (Seg.ch g) (kindC (VState.code σ₀)) (subst (λ u → Mv u (Seg.ch g)) sy (Seg.mv g)) ; lnd = not-into sy₀ ; al = al′ }
     where
+      al′ : ∀ j → j < suc (Seg.K g) → kindC (VState.code (stepsS VP (suc j) σ₀)) ≡ still
+      al′ zero    _        = sy
+      al′ (suc j) (s≤s lt) = Seg.al g j lt
       q : ∀ j → j < suc (Seg.K g) → obV (stepsS VP (suc j) σ₀) ≡ obV (stepsS VP (suc (suc (Seg.K g))) σ₀)
       q zero    _        = o
       q (suc j) (s≤s lt) = qi j lt
