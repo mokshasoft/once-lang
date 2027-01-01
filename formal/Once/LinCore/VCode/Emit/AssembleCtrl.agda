@@ -451,11 +451,11 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   -- (`FunP.pushFR`: a top call is a push instruction), the callee the function itself (`FunP.callTT`); the callee's
   -- pushed words the caller's (`PKept`), its frame of none clearing no cell
   step-vcallt : ∀ {fn as rs c frm bl e m st fs} (L : Live (vstate frm bl (vcallt fn as rs ⨾ c) e m st) fs)
-              → length as ≤ FunP.B (Live.P L)
+              → FunP.setr (Live.P L) ≡ false → length as ≤ FunP.B (Live.P L)
               → (∀ {ws} → gets e as ≡ just ws → CC.Callee (Live.P L) (e-fn fn) ws rs)
               → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
                 → Rel (stepS VP (vstate frm bl (vcallt fn as rs ⨾ c) e m st)) fs′ × 1 ≤ chain-ctrls ch
-  step-vcallt {fn} {as} {rs} {c} {frm} {bl} {e} {m} {st} {fs} L la ce =
+  step-vcallt {fn} {as} {rs} {c} {frm} {bl} {e} {m} {st} {fs} L sn la ce =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
     , inj₁ (subst (λ σ₀ → Live σ₀ (proj₁ (proj₂ J))) (sym (proj₁ R))
              record { P = Callee.P Ce ; run = proj₁ (proj₂ R) ; frames = proj₁ (proj₂ (proj₂ R)) ; frm = Callee.frF Ce
@@ -477,7 +477,7 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
       nv true  q = ⊥-elim (f≢t′ (Once.LinCore.VCode.Check.Soundness.allI-at fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) (FunP.fn P) (proj₂ (Live.place L)) q))
       nv false q = refl
       fr0 : FunP.FR P ≡ 0
-      fr0 = FunP.pushFR P (nv _ refl)
+      fr0 = FunP.pushFR P (nv _ refl) sn
       -- the callee: the function itself
       tt′ = FunP.callTT P (proj₂ (Live.place L))
       just-injF : ∀ {a b : VFun ℕ} → just a ≡ just b → a ≡ b
@@ -486,6 +486,7 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
       fnC = trans (Callee.fnF Ce) (just-injF (trans (sym (Callee.found Ce)) (proj₁ tt′)))
       fr0′ : FunP.FR (Callee.P Ce) ≡ 0
       fr0′ = FunP.pushFR (Callee.P Ce) (trans (cong (Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst)) fnC) (nv _ refl))
+               (trans (FunP.setE (Callee.P Ce)) (trans (cong (Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H) fnC) (trans (sym (FunP.setE P)) sn)))
       J = CC.joint-calltop P fn as rs c frm bl e m st fs Rn (Live.frames L) (proj₂ G) (Live.frm L) fr0 la
             (callPl {rs = rs} L {Data.Nat.Properties.m≤n⊔m (length as) (length rs)} (after P (just (vcallt fn as rs)) (λ _ _ _ → refl) c))
             (FunP.crossT P (proj₂ (Live.place L))) (Live.rok L) Ce fr0′

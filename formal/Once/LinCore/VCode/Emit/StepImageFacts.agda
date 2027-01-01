@@ -316,7 +316,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       ; blk = blockAtOf f ok h ; tgts = OfValid.targetsOK f ok
       ; labU = cntOf f
       ; h = boundE (VFun.name f)
-      ; setr = Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H f ; setk = two-regs f vf
+      ; setr = Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H f ; setE = refl ; setk = two-regs f vf
       ; offr = λ q → Once.LinCore.VCode.Check.FrameRegister.Col.off fmt ldConst k ro H f q (two-regs f vf q)
       ; crossC = OfValid.S.across f ok ; crossCc = OfValid.S.across f ok
       ; crossS = λ {s} {as} {rs} {c} p nq ab n q →
@@ -324,7 +324,8 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       ; callT = λ p → let r = Once.LinCore.VCode.Check.Soundness.call-at fmt VP f p cf
                       in proj₁ r , trans (Once.LinCore.VCode.Check.Soundness.lookupF-eq fmt {FS} Data.Nat._≟_ ldConst fr VP _) (proj₁ (proj₂ r)) , proj₂ (proj₂ r)
       ; callTT = topOf f h vf cf ; crossT = OfValid.S.across f ok
-      ; vopT = proj₁ vf ; pushFR = λ q → bare-fr f (proj₁ (proj₂ vf) q) ; usE = refl ; liE = refl ; pmE = refl }
+      ; vopT = proj₁ vf ; pushFR = λ q _ → bare-fr f (proj₁ (proj₂ vf) q)
+      ; pushN = λ q → Once.LinCore.VCode.Emit.NoPush.Covered.regFramed-cov fmt {FS} ldConst k ro H free f (proj₁ (proj₂ vf)) ; usE = refl ; liE = refl ; pmE = refl }
 
     ----------------------------------------------------------------------
     -- ★★ (D605) THE CALLEE of a direct call, from the program: found by `findFn`, its code where the call's scan lands

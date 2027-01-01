@@ -234,6 +234,15 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
           → (∀ d s → ¬ i ≡ vnz d s) → CFu.seqI (Live.P L) i c ≡ true → ctrlC {FS} ldConst fr (i ⨾ c) ≡ 0 → Out (vstate frm bl (i ⨾ c) e m st) fs
       syn {i} {c} L sy nnz sq z = let r = step-syn lc L sy nnz sq (AB.own-ins (Live.P L) i c sq) in wrap0 L z (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
 
+    -- a push instruction's function has no frame register (`FunP.pushN`)
+    unset : ∀ i {c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst i ≡ false
+          → FunP.setr (Live.P L) ≡ false
+    unset i L vi = FunP.pushN (Live.P L) (go _ refl)
+      where
+        go : ∀ b → Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) (FunP.fn (Live.P L)) ≡ b → b ≡ false
+        go true  q = moved vi (Once.LinCore.VCode.Check.Soundness.allI-at fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) (FunP.fn (Live.P L)) (proj₂ (Live.place L)) q)
+        go false q = refl
+
     -- (D652) an instruction whose code is its own
     stepIns : ∀ i {c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → Once.LinCore.VCode.Emit.Vop.VopShape.vopP fmt {FS} ldConst i ≡ true → HypI (Live.P L) i c e m fs
             → CFu.seqI (Live.P L) i c ≡ true → Out (vstate frm bl (i ⨾ c) e m st) fs
@@ -253,11 +262,11 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     stepIns (vcall fn as rs) L _ ce q = wrap1 L refl refl (step-vcall L (callB L as rs refl) (FunP.crossC (Live.P L) (proj₂ (Live.place L))) ce)
     stepIns (vcallc x w as rs) L _ (hl , ℓ , ex , w1 , cw , ib , ce) q =
       wrap1 L refl refl (step-vcallc L ex w1 cw ib (callB L as rs refl) (FunP.crossCc (Live.P L) {ℓ = ℓ} (proj₂ (Live.place L))) ce)
-    stepIns (vpush s) L _ _ q = let r = step-vpush L q in wrapP L refl refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
-    stepIns (vpop d) L _ _ q = let r = step-vpop L q in wrapP L refl refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
-    stepIns (vpushz p j) L _ _ q = let r = step-vpushz L q in wrapP L refl refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
-    stepIns (vkeep s) L _ _ q = let r = step-vkeep L q in wrapP L refl refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
-    stepIns (vcallt f as rs) L _ ce q = let r = step-vcallt L (callB L as rs refl) ce in wrapP L refl refl (proj₁ (proj₂ (proj₂ r))) (proj₁ (proj₂ (proj₂ (proj₂ r))))
+    stepIns (vpush s) L _ _ q = let r = step-vpush L (unset (vpush s) L refl) q in wrapP L refl refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
+    stepIns (vpop d) L _ _ q = let r = step-vpop L (unset (vpop d) L refl) q in wrapP L refl refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
+    stepIns (vpushz p j) L _ _ q = let r = step-vpushz L (unset (vpushz p j) L refl) q in wrapP L refl refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
+    stepIns (vkeep s) L _ _ q = let r = step-vkeep L (unset (vkeep s) L refl) q in wrapP L refl refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
+    stepIns (vcallt f as rs) L _ ce q = let r = step-vcallt L (unset (vcallt f as rs) L refl) (callB L as rs refl) ce in wrapP L refl refl (proj₁ (proj₂ (proj₂ r))) (proj₁ (proj₂ (proj₂ (proj₂ r))))
     stepIns (vtake _ _) L ()
     stepIns (vgive _ _) L ()
     stepIns (vbump _ _) L ()
