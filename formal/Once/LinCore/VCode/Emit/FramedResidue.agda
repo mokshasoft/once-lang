@@ -34,7 +34,7 @@ open Once.LinCore.VCode.Syntax fmt using (VCode; _⨾_; vop; module Step; module
 open import Once.LinCore.VCode.Machine.WordAnswer fmt {FS} ldConst using (word-mem)
 open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (Frames)
 open import Once.LinCore.VCode.Emit.FramedMem fmt {FS} ldConst
-  using (Framed; f-mov; f-ld; f-st; f-addr; f-alloc; f-freec; f-lit; f-tag; f-code; f-z; f-bumpt; f-room; f-fits; f-op; ontoM; ontoV)
+  using (Framed; f-mov; f-ld; f-st; f-addr; f-alloc; f-freec; f-lit; f-tag; f-code; f-z; f-nz; f-bumpt; f-room; f-fits; f-op; ontoM; ontoV)
 open import Once.LinCore.VCode.Emit.FramedBody fmt ans bw {FS} ldConst fr VP k ro H C owner using (FBody; b-ins; b-push; b-pushz; b-pop; b-jmp; b-brt; b-ret)
 import Once.LinCore.VCode.Trace.Residue
 open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr VP using (VResR; ResL; ResC; opx; module OpEx)
@@ -58,6 +58,7 @@ private
   load-on A p j (b-ins (f-tag _ _) _) e m _ = tt
   load-on A p j (b-ins (f-code _ _) _) e m _ = tt
   load-on A p j (b-ins (f-z _ _) _) e m _ = tt
+  load-on A p j (b-ins (f-nz _ _) _) e m _ = tt
   load-on A p j (b-ins (f-bumpt _ _) _) e m _ = tt
   load-on A p j (b-ins (f-room _) _) e m _ = tt
   load-on A p j (b-ins f-fits _) e m _ = tt
@@ -81,6 +82,7 @@ private
   peel A (b-ins (f-tag _ _) _)     e m _ = tt
   peel A (b-ins (f-code _ _) _)    e m _ = tt
   peel A (b-ins (f-z _ _) _)       e m _ = tt
+  peel A (b-ins (f-nz _ _) _)      e m _ = tt
   peel A (b-ins (f-bumpt _ _) _)   e m _ = tt
   peel A (b-ins (f-room _) _)      e m _ = tt
   peel A (b-ins f-fits _)          e m _ = tt

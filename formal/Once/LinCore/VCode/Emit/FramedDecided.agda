@@ -30,7 +30,7 @@ open import Once.LinCore.VCode.Compile.FramedForms fmt {FS} ldConst using (frame
 open import Once.LinCore.VCode.Emit.Placed fmt using (BlockIn; bhere; bthere)
 open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (NoFrame)
 open import Once.LinCore.VCode.Emit.FramedMem fmt {FS} ldConst
-  using (f-mov; f-ld; f-st; f-addr; f-alloc; f-freec; f-lit; f-tag; f-code; f-z; f-bumpt; f-room; f-fits; f-op)
+  using (f-mov; f-ld; f-st; f-addr; f-alloc; f-freec; f-lit; f-tag; f-code; f-z; f-nz; f-bumpt; f-room; f-fits; f-op)
 open import Once.LinCore.VCode.Emit.FramedBody fmt ans bw {FS} ldConst fr VP k ro H C owner using (FBody; b-ins; b-push; b-pushz; b-pop; b-jmp; b-brt; b-ret; FFun)
 
 private
@@ -53,6 +53,7 @@ module _ (nf : ∀ {b} (v : Lit b) → NoFrame (ldConst v)) where
   body-of (vtag d t ⨾ c) e = b-ins (f-tag d t) (body-of c e)
   body-of (vcode d ℓ ⨾ c) e = b-ins (f-code d ℓ) (body-of c e)
   body-of (vz d s ⨾ c) e = b-ins (f-z d s) (body-of c e)
+  body-of (vnz d s ⨾ c) e = b-ins (f-nz d s) (body-of c e)
   body-of (vbumpt d j ⨾ c) e = b-ins (f-bumpt d j) (body-of c e)
   body-of (vroom n ⨾ c) e = b-ins (f-room n) (body-of c e)
   body-of (vfits ⨾ c) e = b-ins f-fits (body-of c e)
@@ -64,7 +65,6 @@ module _ (nf : ∀ {b} (v : Lit b) → NoFrame (ldConst v)) where
   body-of (brt _ _ _ _ _) e = b-brt
   body-of (ret _) e = b-ret
   body-of (vfree _ _ ⨾ _) ()
-  body-of (vnz _ _ ⨾ _) ()
   body-of (vcall _ _ _ ⨾ _) ()
   body-of (vcallt _ _ _ ⨾ _) ()
   body-of (vcallc _ _ _ _ ⨾ _) ()

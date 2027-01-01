@@ -36,7 +36,7 @@ open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
 open import Once.LinCore.VCode.Emit.AssembleWords fmt {FS} using (module AssembleSt)
 open import Once.LinCore.VCode.Emit.AssembleCtrl fmt {FS} using (module AssembleBrt)
 open AssembleBrt ldConst fr VP k ro H image using (jump-k0)
-open import Once.LinCore.VCode.Emit.FramedMem fmt {FS} ldConst using (FramedC; c-ins; c-jump; c-brt; Framed; NSE; f-mov; f-ld; f-st; f-addr; f-alloc; f-freec; f-lit; f-tag; f-code; f-z; f-bumpt; f-room; f-fits; f-op)
+open import Once.LinCore.VCode.Emit.FramedMem fmt {FS} ldConst using (FramedC; c-ins; c-jump; c-brt; Framed; NSE; f-mov; f-ld; f-st; f-addr; f-alloc; f-freec; f-lit; f-tag; f-code; f-z; f-nz; f-bumpt; f-room; f-fits; f-op)
 open Assemble ldConst fr VP k ro H image using (LitC; lit-src; step-k0)
 open AssembleSt ldConst fr VP k ro H image using (vst-k0)
 open VStack ldConst
@@ -54,6 +54,7 @@ framed-k0 lc (f-lit d v _)    e m n = vlit-k0 d v e m (subst Free (sym (proj₂ 
 framed-k0 lc (f-tag d t)      e m n = vtag-k0 d t e m
 framed-k0 lc (f-code d ℓ)     e m n = vcode-k0 d ℓ e m
 framed-k0 lc (f-z d s)        e m n = vz-k0 d s e m
+framed-k0 lc (f-nz d s)       e m n = vnz-k0 d s e m
 framed-k0 lc (f-bumpt d j)    e m n = vbumpt-k0 d j e m
 framed-k0 lc (f-room j)       e m n = run-k0 (instr-list (l-room j)) m (λ _ _ → tt) (λ _ _ → tt)
 framed-k0 lc f-fits           e m n = run-k0 (instr-list l-fits) m (λ _ _ → tt) (λ _ _ → tt)
@@ -72,6 +73,7 @@ framed-step (f-lit d v q) frm bl c e m st = refl
 framed-step (f-tag d t) frm bl c e m st = refl
 framed-step (f-code d ℓ) frm bl c e m st = refl
 framed-step (f-z d s) frm bl c e m st = refl
+framed-step (f-nz d s) frm bl c e m st = refl
 framed-step (f-bumpt d j) frm bl c e m st = refl
 framed-step (f-room j) frm bl c e m st = refl
 framed-step f-fits frm bl c e m st = refl

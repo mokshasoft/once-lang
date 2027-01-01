@@ -33,7 +33,7 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Machine.LabelCount {FS} using (cnt; cnt-find)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (At)
 open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (Frames)
-open import Once.LinCore.VCode.Emit.FramedCode fmt {FS} ldConst k ro H FR using (One; o-get; o-put; o-reg; o-tag; o-const; o-code; o-addr; o-ld; o-st; o-alloc; o-bumpt; o-chain; o-z; o-bit; o-sig; o-slot₀; o-call; call-one; Move; m-push; m-keep; m-at; m-pop; m-ret; flows)
+open import Once.LinCore.VCode.Emit.FramedCode fmt {FS} ldConst k ro H FR using (One; o-get; o-put; o-reg; o-tag; o-const; o-code; o-addr; o-ld; o-st; o-alloc; o-bumpt; o-chain; o-z; o-fits; o-room; o-bit; o-sig; o-slot₀; o-call; call-one; Move; m-push; m-keep; m-at; m-pop; m-ret; flows)
 open import Once.LinCore.VCode.Emit.FramedCheck fmt {FS} ldConst k ro H FR using (oneB; one-ok; lowB; low)
 import Once.LinCore.VCode.Emit.FramedChain
 open import Once.LinCore.VCode.Compile.Emit fmt using (module EmitAt)
@@ -85,6 +85,8 @@ single (s-one (o-alloc r n _))     = _ , refl , refl , refl
 single (s-one (o-bumpt r n _))     = _ , refl , refl , refl
 single (s-one (o-chain n f l))     = _ , refl , refl , refl
 single (s-one o-z)                 = _ , refl , refl , refl
+single (s-one o-fits)              = _ , refl , refl , refl
+single (s-one (o-room n))          = _ , refl , refl , refl
 single (s-one (o-bit d _))         = _ , refl , refl , refl
 single (s-one (o-sig si as d _))   = _ , refl , refl , refl
 single (s-one (o-slot₀ r _ _))     = _ , refl , refl , refl
@@ -237,6 +239,8 @@ module _ (A : Frames) (P R : AbstractTrace) (a : ℕ) (t : AbstractTrace) where
           flow (o-bumpt r n _)   = refl
           flow (o-chain n f l)   = refl
           flow o-z               = refl
+          flow o-fits            = refl
+          flow (o-room n)        = refl
           flow (o-bit d _)       = refl
           flow (o-sig si as d _) = refl
           flow (o-slot₀ r _ _)   = refl

@@ -13,6 +13,7 @@ open import Data.Nat.Base using (ℕ; zero; suc; z≤n; s≤s)
 open import Data.List.Base using (List; length)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.Type using (fits-int; fits-float)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Label using (EntryId)
 open import Once.Spec.Name using (CanonicalName)
@@ -39,7 +40,7 @@ open import Once.LinCore.Core.Syntax fmt using (module Sig)
 open Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; module VBlock; _⨾_; jmp; brt; ret; vpop)
 open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
 open import Once.LinCore.VCode.Emit.FramedMem fmt {FS} ldConst
-  using (Framed; f-mov; f-ld; f-st; f-addr; f-alloc; f-freec; f-lit; f-tag; f-code; f-z; f-bumpt; f-room; f-fits; f-op; FramedC; c-ins; c-jump; c-brt)
+  using (Framed; f-mov; f-ld; f-st; f-addr; f-alloc; f-freec; f-lit; f-tag; f-code; f-z; f-nz; f-bumpt; f-room; f-fits; f-op; FramedC; c-ins; c-jump; c-brt)
 open import Once.LinCore.VCode.Emit.FramedKeep fmt {FS} ldConst fr VP k ro H image using (framed-step)
 open import Once.LinCore.VCode.Emit.FramedGood fmt {FS} ldConst fr VP k ro H image owner using (Along)
 open AbstractExec {FS} using (exec-abstract)
@@ -91,6 +92,13 @@ private
   if-flt true  m f = f
   if-flt false m f = broke m
 
+nz-flt : ∀ x m → Flt m → Flt (nzRun x m)
+nz-flt (SV-Lit fits-int v)   m f = run-flt (instr-reg-op out-nz) (withO (SV-Lit fits-int v) m) _ (out (SV-Lit fits-int v) m f)
+nz-flt (SV-Lit fits-float v) m f = broke m
+nz-flt (SV-Tag t)            m f = broke m
+nz-flt (SV-Ptr l)            m f = broke m
+nz-flt (SV-Code c)           m f = broke m
+
 -- ★ one instruction
 flt-ins : LitC → ∀ {i} → Framed i → ∀ e m → Flt m → Flt (proj₂ (stepI i e m))
 flt-ins lc (f-mov d s)     e m f = opd (e s) e m _ (λ x → f)
@@ -104,6 +112,7 @@ flt-ins lc (f-lit d v _)   e m f = run-flt (ldConst v) m (subst LogFree (sym (pr
 flt-ins lc (f-tag d t)     e m f = run-flt (instr-load-tag-lit t) m _ f
 flt-ins lc (f-code d ℓ)    e m f = run-flt (instr-load-code-addr ℓ) m _ f
 flt-ins lc (f-z d s)       e m f = opd (e s) e m _ (λ x → run-flt (instr-reg-op out-z) (withO x m) _ (out x m f))
+flt-ins lc (f-nz d s)      e m f = opd (e s) e m _ (λ x → nz-flt x m f)
 flt-ins lc (f-bumpt d j)   e m f = run-flt (instr-list (l-bumpt Output j)) m _ f
 flt-ins lc (f-room j)      e m f = run-flt (instr-list (l-room j)) m _ f
 flt-ins lc f-fits          e m f = run-flt (instr-list l-fits) m _ f

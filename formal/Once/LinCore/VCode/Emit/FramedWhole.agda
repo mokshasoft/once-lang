@@ -64,7 +64,7 @@ open import Once.LinCore.VCode.Emit.FramesAscend fmt {FS} using (AscF; asc-chain
 open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (Frames; onto; ontoA)
 open import Once.LinCore.VCode.Emit.FramedPush fmt {FS} using (own; over; Grown; none; more)
 open import Once.LinCore.VCode.Emit.FramedMem fmt {FS} ldConst
-  using (ontoV; ontoM; Framed; f-mov; f-ld; f-st; f-addr; f-alloc; f-freec; f-lit; f-tag; f-code; f-z; f-bumpt; f-room; f-fits; f-op)
+  using (ontoV; ontoM; Framed; f-mov; f-ld; f-st; f-addr; f-alloc; f-freec; f-lit; f-tag; f-code; f-z; f-nz; f-bumpt; f-room; f-fits; f-op)
 open import Once.LinCore.VCode.Emit.FramedGood fmt {FS} ldConst fr VP k ro H C owner using (step-onto)
 open import Once.LinCore.VCode.Emit.FramedBody fmt ans bw {FS} ldConst fr VP k ro H C owner
   using (FBody; b-ins; b-push; b-pushz; b-pop; b-jmp; b-brt; b-ret; FFun; body-at; still-code; along)
@@ -167,6 +167,7 @@ private
   framed-still (f-tag _ _) c = refl
   framed-still (f-code _ _) c = refl
   framed-still (f-z _ _) c = refl
+  framed-still (f-nz _ _) c = refl
   framed-still (f-bumpt _ _) c = refl
   framed-still (f-room _) c = refl
   framed-still f-fits c = refl

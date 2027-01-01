@@ -182,6 +182,9 @@ nf-bumpt r n A fs = any (instr-list (l-bumpt r n)) A fs refl (gate-ok (instr-lis
 nf-z : NoFrame (instr-reg-op out-z)
 nf-z A fs = any (instr-reg-op out-z) A fs refl (gate-ok (instr-reg-op out-z) (floc fs) (falloc fs))
 
+nf-nz : NoFrame (instr-reg-op out-nz)
+nf-nz A fs = any (instr-reg-op out-nz) A fs refl (gate-ok (instr-reg-op out-nz) (floc fs) (falloc fs))
+
 nf-bit : ∀ d → NoFrame (instr-reg-op (r-bit d))
 nf-bit d A fs = any (instr-reg-op (r-bit d)) A fs refl (gate-ok (instr-reg-op (r-bit d)) (floc fs) (falloc fs))
 

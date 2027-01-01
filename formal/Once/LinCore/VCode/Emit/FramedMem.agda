@@ -21,6 +21,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; 
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.SigOp.Info using (module SigOpInfo)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.Type using (fits-int; fits-float)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
@@ -91,6 +92,7 @@ data Framed : VIns ℕ → Set where
   f-tag   : ∀ d t → Framed (vtag d t)
   f-code  : ∀ d ℓ → Framed (vcode d ℓ)
   f-z     : ∀ d s → Framed (vz d s)
+  f-nz    : ∀ d s → Framed (vnz d s)
   f-bumpt : ∀ d j → Framed (vbumpt d j)
   f-room  : ∀ n → Framed (vroom n)
   f-fits  : Framed vfits
@@ -112,6 +114,14 @@ private
   nam : ∀ A d e m {m′} → m′ ≡ ontoM A m → named d e m′ ≡ OntoP A (named d e m)
   nam A d e m refl = refl
 
+-- (a tag's or a pointer's is refused alike)
+nz-onto : ∀ A x m → nzRun x (ontoM A m) ≡ ontoM A (nzRun x m)
+nz-onto A (SV-Lit fits-int v)   m = run-onto (instr-reg-op out-nz) A (withO (SV-Lit fits-int v) m) (nf-nz A (flat (withO (SV-Lit fits-int v) m)))
+nz-onto A (SV-Lit fits-float v) m = refl
+nz-onto A (SV-Tag t)            m = refl
+nz-onto A (SV-Ptr l)            m = refl
+nz-onto A (SV-Code c)           m = refl
+
 -- ★ one instruction
 stepI-onto : ∀ A {i} → Framed i → ∀ e m → NSE e → stepI i e (ontoM A m) ≡ OntoP A (stepI i e m)
 stepI-onto A (f-mov d s)     e m n = use-onto (OntoP A) (e s) (λ x q → refl) refl
@@ -129,6 +139,7 @@ stepI-onto A (f-tag d t)     e m n = nam A d e (run (instr-load-tag-lit t) m) (r
 stepI-onto A (f-code d ℓ)    e m n = nam A d e (run (instr-load-code-addr ℓ) m) (run-onto (instr-load-code-addr ℓ) A m (nf-code ℓ Output A (flat m)))
 stepI-onto A (f-z d s)       e m n =
   use-onto (OntoP A) (e s) (λ x q → nam A d e (run (instr-reg-op out-z) (withO x m)) (run-onto (instr-reg-op out-z) A (withO x m) (nf-z A (flat (withO x m))))) refl
+stepI-onto A (f-nz d s)      e m n = use-onto (OntoP A) (e s) (λ x q → nam A d e (nzRun x m) (nz-onto A x m)) refl
 stepI-onto A (f-bumpt d j)   e m n = nam A d e (run (instr-list (l-bumpt Output j)) m) (run-onto (instr-list (l-bumpt Output j)) A m (nf-bumpt Output j A (flat m)))
 stepI-onto A (f-room k)      e m n = cong (e ,_) (run-onto (instr-list (l-room k)) A m (nf-room k A (flat m)))
 stepI-onto A f-fits          e m n = cong (e ,_) (run-onto (instr-list l-fits) A m (nf-fits A (flat m)))
@@ -201,6 +212,7 @@ module _ (fr : VFun ℕ → ℕ) (P : List (VFun ℕ)) where
         at (f-tag _ _)     q = halt-onto A σ q
         at (f-code _ _)    q = halt-onto A σ q
         at (f-z _ _)       q = halt-onto A σ q
+        at (f-nz _ _)      q = halt-onto A σ q
         at (f-bumpt _ _)   q = halt-onto A σ q
         at (f-room _)      q = halt-onto A σ q
         at f-fits          q = halt-onto A σ q

@@ -33,7 +33,7 @@ open Once.LinCore.VCode.Syntax fmt using (VCode; _⨾_; jmp; brt; ret; VFun; mod
 open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (kindC)
 open import Once.LinCore.VCode.Emit.StepKind using (still)
 open import Once.LinCore.VCode.Emit.FramedMem fmt {FS} ldConst
-  using (Framed; f-mov; f-ld; f-st; f-addr; f-alloc; f-freec; f-lit; f-tag; f-code; f-z; f-bumpt; f-room; f-fits; f-op; FramedC; c-ins; c-jump; c-brt; ontoV)
+  using (Framed; f-mov; f-ld; f-st; f-addr; f-alloc; f-freec; f-lit; f-tag; f-code; f-z; f-nz; f-bumpt; f-room; f-fits; f-op; FramedC; c-ins; c-jump; c-brt; ontoV)
 open import Once.LinCore.VCode.Emit.FramedGood fmt {FS} ldConst fr VP k ro H C owner using (Along; GoodS; good-step; step-onto)
 open import Once.LinCore.VCode.Layers fmt ans bw using (vctrls)
 open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (Frames)
@@ -82,6 +82,7 @@ private
   ins-stays (f-tag _ _)     = tt
   ins-stays (f-code _ _)    = tt
   ins-stays (f-z _ _)       = tt
+  ins-stays (f-nz _ _)      = tt
   ins-stays (f-bumpt _ _)   = tt
   ins-stays (f-room _)      = tt
   ins-stays f-fits          = tt

@@ -67,6 +67,8 @@ data One : AbstractInstr → Set where
   o-bumpt : ∀ r n → Low r → One (instr-list (l-bumpt r n))
   o-chain : ∀ n f l → One (instr-free-chain n f l)
   o-z     : One (instr-reg-op out-z)
+  o-fits  : One (instr-list l-fits)
+  o-room  : ∀ n → One (instr-list (l-room n))
   o-bit   : ∀ d → Low d → One (instr-reg-op (r-bit d))
   o-sig   : ∀ {X Y} (si : SigOpInfo X Y) as d → Low d → One (instr-reg-op (r-sigop si as d))
   -- (a sigop by call: its argument's address the frame's first slot, its answer a word, the frame's register none of those it
@@ -93,6 +95,8 @@ one-below (o-alloc r n b)   = b
 one-below (o-bumpt r n b)   = b
 one-below (o-chain n f l)   = _
 one-below o-z               = _
+one-below o-fits            = _
+one-below (o-room n)        = _
 one-below (o-bit d b)       = b
 one-below (o-sig si as d b) = b
 one-below (o-slot₀ r _ b)   = b
@@ -112,6 +116,8 @@ one-keeps (o-alloc r n _)   = kp-alloc r n
 one-keeps (o-bumpt r n _)   = keeps-of (instr-list (l-bumpt r n)) (λ _ _ → refl) (λ _ _ → refl)
 one-keeps (o-chain n f l)   = kp-chain n f l
 one-keeps o-z               = keeps-of (instr-reg-op out-z) (λ _ _ → refl) (λ _ _ → refl)
+one-keeps o-fits            = keeps-of (instr-list l-fits) (λ _ _ → refl) (λ _ _ → refl)
+one-keeps (o-room n)        = keeps-of (instr-list (l-room n)) (λ _ _ → refl) (λ _ _ → refl)
 one-keeps (o-bit d _)       = keeps-of (instr-reg-op (r-bit d)) (λ _ _ → refl) (λ _ _ → refl)
 one-keeps (o-sig si as d _) = keeps-of (instr-reg-op (r-sigop si as d)) (λ _ _ → refl) (λ _ _ → refl)
 one-keeps (o-slot₀ r _ _)   = kp-load _ r
@@ -147,6 +153,8 @@ one-straight (o-alloc r n _)   = str (λ _ _ → refl) refl
 one-straight (o-bumpt r n _)   = str (λ _ _ → refl) refl
 one-straight (o-chain n f l)   = str (λ _ _ → refl) refl
 one-straight o-z               = str (λ _ _ → refl) refl
+one-straight o-fits            = str (λ _ _ → refl) refl
+one-straight (o-room n)        = str (λ _ _ → refl) refl
 one-straight (o-bit d _)       = str (λ _ _ → refl) refl
 one-straight (o-sig si as d _) = str (λ _ _ → refl) refl
 one-straight (o-slot₀ r _ _)   = str (λ _ _ → refl) refl
@@ -175,6 +183,8 @@ one {A} {fs} (o-alloc r n _)    up h sl b = via _ refl (str (λ _ _ → refl) re
 one {A} {fs} (o-bumpt r n _)    up h sl b = via _ refl (str (λ _ _ → refl) refl) (nf-bumpt r n A fs)
 one {A} {fs} (o-chain n f l)    up h sl b = via _ refl (str (λ _ _ → refl) refl) (nf-chain n f l A fs)
 one {A} {fs} o-z                up h sl b = via _ refl (str (λ _ _ → refl) refl) (nf-z A fs)
+one {A} {fs} o-fits             up h sl b = via _ refl (str (λ _ _ → refl) refl) (nf-fits A fs)
+one {A} {fs} (o-room n)         up h sl b = via _ refl (str (λ _ _ → refl) refl) (nf-room n A fs)
 one {A} {fs} (o-bit d _)        up h sl b = via _ refl (str (λ _ _ → refl) refl) (nf-bit d A fs)
 one {A} {fs} (o-sig si as d _)  up h sl b = via _ refl (str (λ _ _ → refl) refl) (sigop-up {A} {fs} si as d up h)
 one {A} {fs} (o-slot₀ r lt _)   up h sl b = via _ refl (str (λ _ _ → refl) refl) (addr-via b r (subst (λ n → (0 <ᵇ n) ≡ true) (sym sl) lt) refl refl)
@@ -195,6 +205,8 @@ as-one (o-alloc r n _)   = _ , refl
 as-one (o-bumpt r n _)   = _ , refl
 as-one (o-chain n f l)   = _ , refl
 as-one o-z               = _ , refl
+as-one o-fits            = _ , refl
+as-one (o-room n)        = _ , refl
 as-one (o-bit d _)       = _ , refl
 as-one (o-sig si as d _) = _ , refl
 as-one (o-slot₀ r _ _)   = _ , refl

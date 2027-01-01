@@ -56,6 +56,8 @@ private
   thru-one n (FC.o-bumpt _ _ _)   = same ∷ []
   thru-one n (FC.o-chain _ _ _)   = same ∷ []
   thru-one n FC.o-z               = same ∷ []
+  thru-one n FC.o-fits            = same ∷ []
+  thru-one n (FC.o-room _)        = same ∷ []
   thru-one n (FC.o-bit _ _)       = same ∷ []
   thru-one n (FC.o-sig _ _ _ _)   = same ∷ []
   thru-one n (FC.o-slot₀ r _ _)   = sw-ad₀ r ∷ []
