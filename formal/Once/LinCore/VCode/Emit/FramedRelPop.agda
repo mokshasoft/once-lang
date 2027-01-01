@@ -10,11 +10,11 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat.Base using (ℕ; zero; suc; _+_; _≤_; _<_; _<ᵇ_; z≤n)
+open import Data.Nat.Base using (ℕ; suc; _+_; _<ᵇ_)
 open import Data.List.Base using (List; []; _∷_; length; _++_)
-open import Data.Maybe.Base using (just; nothing)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
-open import Data.Bool.Base using (true; false; _∨_; _∧_; if_then_else_)
+open import Data.Maybe.Base using (just)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
+open import Data.Bool.Base using (true; false; _∧_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -36,48 +36,41 @@ module Once.LinCore.VCode.Emit.FramedRelPop (fmt : TargetNum) (ans : FFIAnswers)
 import Data.Nat
 import Data.Maybe.Base
 import Data.Nat.Properties
+open import Data.Sum.Base using (inj₁)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (_,_; proj₁; proj₂)
 open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥)
-open import Relation.Nullary using (Dec; yes; no)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
-open Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; vpop; _⨾_; module Step; module Machine)
-open import Once.LinCore.VCode.Layers fmt ans bw using (vctrl; ctrlC)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (defI; memN; minusN; none; module Walk)
+open Once.LinCore.VCode.Syntax fmt using (VFun; VCode; vpop; _⨾_; module Step; module Machine)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (none)
 open import Once.LinCore.VCode.Compile.Slot using (slot)
 open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Seg; one)
-open import Once.LinCore.VCode.Emit.Names fmt using (mem-unionˡ)
-open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS)
-open import Once.LinCore.VCode.Emit.RegsKept {FS} using (Kept; kept-refl; above-write)
+open import Once.LinCore.VCode.Emit.RegsKept {FS} using (Kept; above-write)
 open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
 import Once.LinCore.VCode.Emit.Placed
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
-open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (Frames; module Frames; onto; module Based; based)
-open import Once.LinCore.VCode.Emit.FramedPush fmt {FS} using (Grown; none; more; over; popped; low-asc)
+open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (onto)
+open import Once.LinCore.VCode.Emit.FramedPush fmt {FS} using (Grown; none; more; over)
 open import Once.LinCore.VCode.Emit.FramedCells fmt {FS} using (next; cells-keep; ≺-≢)
 open import Once.LinCore.VCode.Emit.FramedMove fmt {FS} ldConst using (pop-flat)
-open import Once.LinCore.VCode.Emit.FramedChain fmt {FS} ldConst k ro H FR using (At; module At; at-st; carry-one)
+open import Once.LinCore.VCode.Emit.FramedChain fmt {FS} ldConst k ro H FR using (At; module At; carry-one)
 open import Once.LinCore.VCode.Emit.FramedMem fmt {FS} ldConst using (ontoV; ontoM)
-open import Once.LinCore.VCode.Emit.FramedRel fmt ans bw {FS} ldConst fr VP k ro H C R owner F FR In tw using (FLive; module FLive; flive; at-past; free-ctl; moved-pop; put-FR; ite; itf)
+open import Once.LinCore.VCode.Emit.FramedRel fmt ans bw {FS} ldConst fr VP k ro H C R owner F FR In tw using (FRel; FLive; module FLive; flive; at-past; free-ctl; moved-pop; put-FR; ite; itf)
 open import Once.LinCore.VCode.Emit.FramedCode fmt {FS} ldConst k ro H FR using (Low)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (stack-frame)
 open import Once.LinCore.VCode.Emit.FramedLive fmt {FS} ldConst fr VP k ro H C using (module FJ; pop-live-reg; pop-live-slot)
 open import Once.LinCore.VCode.Compile.Emit fmt using (module EmitAt)
 open EmitAt ldConst k ro H using (rF)
-open import Once.LinCore.VCode.Emit.FramedCode fmt {FS} ldConst k ro H FR using (o-get)
-open import Once.CCC.Machine.Locations using (AtStack)
-open FrameSemantics FS using (Frame; _≟F_)
-open ExecFinal {FS} using (in-window; live-frames)
 open AbstractExec {FS} using (reg-rd)
 open MemOps {FS} using (writeLocToStack)
 open FlatStepsAPI {FS} using (FlatSteps; FlatSteps-++; []; _∷_)
 open FlatMachine {FS} using (FlatState; module FlatState; fetch; straight-at; flat-step-straight)
 open FlatState using (floc; falloc; fpc)
 open AllocState using (current-frame; frame-slots)
-open Assemble ldConst fr VP k ro H C using (Live; module Live; AtO; stays; after; def-use; module CJ; module CFu; module CE)
+open Assemble ldConst fr VP k ro H C using (Live; module Live; AtO; stays; after; module CJ; module CFu; module CE)
 open Calls ldConst fr VP k ro H C using (FunP; module FunP)
-open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; set; outOf)
+open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (mem; set; outOf)
 open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS)
 open Once.LinCore.VCode.Emit.Placed fmt using (pos-tail)
 module PL = Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP
@@ -105,7 +98,7 @@ private
 
 -- ★★ THE STEP OF `vpop d`
 step-pop : ∀ d {c σ fs} (f : FLive σ fs) → Pushed (FLive.grown f) → VState.code (FLive.σ₀ f) ≡ vpop d ⨾ c → CFu.seqI (Live.P (FLive.live f)) (vpop d) c ≡ true
-         → Seg {FS} ldConst fr VP R FLive σ fs
+         → Seg {FS} ldConst fr VP R FRel σ fs
 step-pop d (flive _ _ _ _ _ _ none _ _ _ _) () _ _
 step-pop d {c} (flive _ (vstate frm bl _ e m@(mem ms mal) st) fs₀ refl refl L (more {B} G) a ((v , vv , vf , nsv) , cl) S (q₀ , p)) _ refl sq = by (FunP.col P d <ᵇ k) refl
   where
@@ -130,9 +123,9 @@ step-pop d {c} (flive _ (vstate frm bl _ e m@(mem ms mal) st) fs₀ refl refl L 
     bounds : All (FunP.Bl P) (CE.insC P (vpop d))
     bounds = CJ.bel-hd P (CJ.Run.nx {P} Rn) (CJ.Run.lab {P} Rn) (vpop d) c sq (CJ.Run.bel {P} Rn)
     seg : ∀ {M fs₁} → FlatSteps R M (onto (over B) fs₀) (onto B fs₁) → FLive (vstate frm bl c (set e d v) (ontoM B (FJ.popM′ P v m)) st) (onto B fs₁)
-        → Seg {FS} ldConst fr VP R FLive σ (onto (over B) fs₀)
-    seg ch F′ = one {FS} ldConst fr (_ , _ , ch , subst (λ τ → FLive τ _) (sym eqA) F′ , free-ctl {σ} refl , λ ())
-    by : ∀ b → (FunP.col P d <ᵇ k) ≡ b → Seg {FS} ldConst fr VP R FLive σ (onto (over B) fs₀)
+        → Seg {FS} ldConst fr VP R FRel σ (onto (over B) fs₀)
+    seg ch F′ = one {FS} ldConst fr (_ , _ , ch , subst (λ τ → FRel τ _) (sym eqA) (inj₁ F′) , free-ctl {σ} refl , λ ())
+    by : ∀ b → (FunP.col P d <ᵇ k) ≡ b → Seg {FS} ldConst fr VP R FRel σ (onto (over B) fs₀)
     -- … into a register
     by true q = seg {1} {F₁} (subst (λ n → FlatSteps R 1 (onto (over B) fs₀) (onto B (FJ.popR P v cd n fs₀))) (sym (cong length ins)) ch)
                     (flive B (vstate frm bl c (set e d v) (FJ.popM′ P v m) st) F₁ refl refl

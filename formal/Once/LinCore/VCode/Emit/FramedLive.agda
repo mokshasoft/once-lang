@@ -86,6 +86,22 @@ push-live i x g r {c} {frm} {bl} {e} {m} {m₁} {st} {fs} L eq ow sq d lt gk kp 
                                  (trans (VStk.at (Live.vstk L) f p) (sym (stack-frame s₁ g 0 x f 0 (≺-≢ (off f p))))))
                   (λ f p w q → VStk.wns (Live.vstk L) f p w (trans (sym (stack-frame s₁ g 0 x f 0 (≺-≢ (off f p)))) q))
 
+-- ★ … nothing pushed
+skip-live : ∀ (i : VIns ℕ) r {c frm bl e m m₁ st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs)
+          → stepS VP (vstate frm bl (i ⨾ c) e m st) ≡ vstate frm bl c e m₁ st → AtO (Live.P L) st (stepS VP (vstate frm bl (i ⨾ c) e m st))
+          → CFu.seqI (Live.P L) i c ≡ true → defI i ≡ []
+          → FJ.GpKept (Live.P L) r (LocState.regs (floc fs)) → Kept k (FunP.h (Live.P L)) (LocState.regs (floc fs)) r
+          → Live (vstate frm bl c e m st) (record fs { floc = record (floc fs) { regs = r } ; fpc = FlatState.fpc fs Data.Nat.+ length (CE.insC (Live.P L) i) })
+skip-live i r {c} {frm} {bl} {e} {m} {m₁} {st} {fs} L eq ow sq d gk kp =
+  record { P = P ; run = FJ.skip-off P i c frm bl e m st fs r (Live.run L) sq d gk
+         ; frames = chain-keep {fs = fs} {record fs { floc = record (floc fs) { regs = r } ; fpc = FlatState.fpc fs Data.Nat.+ length (CE.insC P i) }} kp refl (λ _ _ _ → refl) (Live.frames L)
+         ; frm = Live.frm L ; place = proj₁ (proj₁ a) ; own = proj₂ a ; rok = Live.rok L
+         ; vstk = vstkC (VStk.at (Live.vstk L)) (VStk.wns (Live.vstk L)) }
+  where
+    P = Live.P L
+    a : AtO P st (vstate frm bl c e m₁ st)
+    a = subst (AtO P st) eq ow
+
 -- ★ THE POP, into a register
 pop-live-reg : ∀ (i : VIns ℕ) d v {c frm bl e m e₁ m₁ st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs)
              → stepS VP (vstate frm bl (i ⨾ c) e m st) ≡ vstate frm bl c e₁ m₁ st → AtO (Live.P L) st (stepS VP (vstate frm bl (i ⨾ c) e m st))

@@ -70,7 +70,7 @@ open FlatMachine {FS} using (FlatState; module FlatState; fetch)
 open FlatState using (floc; falloc; fpc)
 open AllocState using (current-frame; saved-frames; frame-slots)
 open Assemble ldConst fr VP k ro H C using (Live; module Live; Rel; LitC; module CJ)
-open Stopped ldConst using (module Stop)
+open Stopped ldConst using (Stop; module Stop)
 open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (module Mem)
 open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; module VState; stepS; stepsS)
 module PL = Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP
@@ -89,6 +89,10 @@ record FLive (σ : VState) (fs : FlatState) : Set where
     cells : Cells (locOf ldConst fr σ₀) (floc fs₀) grown
     at    : At A C R In fs₀
     place : PL.At F σ₀
+
+-- … or both machines stopped, alike
+FRel : VState → FlatState → Set
+FRel σ fs = FLive σ fs ⊎ Stop (VState.vmem σ) fs
 
 -- no name and no heap word a stack pointer
 live-good : ∀ {σ fs} → Live σ fs → GoodS σ
@@ -129,11 +133,11 @@ private
 -- ★ THE STEADY SEGMENT
 steady : LitC → ∀ {σ fs} (f : FLive σ fs) (g : Seg {FS} ldConst fr VP C Rel (FLive.σ₀ f) (FLive.fs₀ f))
        → Along (suc (Seg.K g)) (FLive.σ₀ f) → PL.At F (stepsS VP (suc (Seg.K g)) (FLive.σ₀ f))
-       → shifts (Seg.ch g) ≡ 0 → LocState.halted (floc (Seg.fs′ g)) ≡ false → Seg {FS} ldConst fr VP R FLive σ fs
+       → shifts (Seg.ch g) ≡ 0 → LocState.halted (floc (Seg.fs′ g)) ≡ false → Seg {FS} ldConst fr VP R FRel σ fs
 steady lc (flive A σ₀ fs₀ refl refl L G a c S p) g W p′ z h = record
   { K = K ; M = Seg.M g ; fs′ = onto A fs₁ ; ch = proj₁ X
-  ; rel = flive A σ₁ fs₁ (on (suc K) Data.Nat.Properties.≤-refl) refl (running (Seg.rel g) h) (grown-own e G) (asc-own {falloc fs₀} {falloc fs₁} e a) (cells-own e G cells′)
-                (proj₁ (proj₂ (proj₂ (proj₂ X)))) p′
+  ; rel = inj₁ (flive A σ₁ fs₁ (on (suc K) Data.Nat.Properties.≤-refl) refl (running (Seg.rel g) h) (grown-own e G) (asc-own {falloc fs₀} {falloc fs₁} e a) (cells-own e G cells′)
+                (proj₁ (proj₂ (proj₂ (proj₂ X)))) p′)
   ; ctl = subst₂ _≤_ (sym (vctrls-onto lc A (suc K) W good)) (sym (proj₁ (proj₂ X))) (Seg.ctl g)
   ; qt  = λ j l → quiet j l (Seg.qt g j l)
   ; mv  = λ _ → proj₁ (proj₂ (proj₂ X)) }
@@ -184,7 +188,7 @@ at-past {A} {B} {fs₀} lc p a G S w r n =
     up = above {falloc fs₀} {B} (low-asc (falloc fs₀) a) G
 
 -- what the twin says of an instruction at a pc of the body: a slot read is inside its frame
-in-FR : ∀ {A pc j} → Fit A C R In pc (load-from-slot j) → (j <ᵇ FR) ≡ true
+in-FR : ∀ {A pc j r} → Fit A C R In pc (instr-load (s-word (p-slot j)) r) → (j <ᵇ FR) ≡ true
 in-FR (f-one (o-get j r lt _) _ _ _) = lt
 in-FR (f-move () _ _)
 
@@ -193,6 +197,10 @@ moved : ∀ {A pc r} → Fit A C R In pc (instr-ctrl (c-push r))
       → (fetch R pc ≡ just (instr-ctrl (c-push r))) × In (suc pc)
 moved (f-one () _ _ _)
 moved (f-move _ f n) = f , n refl
+
+moved-at : ∀ {A pc r j} → Fit A C R In pc (instr-ctrl (c-push-at r j)) → (fetch R pc ≡ just (instr-ctrl (c-push-at r j))) × In (suc pc)
+moved-at (f-one () _ _ _)
+moved-at (f-move _ f n) = f , n refl
 
 -- … a pop too, its register below the frame's
 moved-pop : ∀ {A pc r} → Fit A C R In pc (instr-ctrl (c-pop r)) → (fetch R pc ≡ just (instr-ctrl (c-pop r))) × In (suc pc) × Low r

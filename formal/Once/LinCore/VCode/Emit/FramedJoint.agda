@@ -100,6 +100,31 @@ module FramedJoint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
       names′ : ∀ n → _ → ∀ w → e n ≡ just w → rdC fs′ (col n) ≡ just w
       names′ n mn w en = trans (rd-off g x r (length (insC i)) fs ne K (col n)) (Run.names Rn n (keep-live i c d n mn) w en)
 
+  -- ★ … nothing pushed (`vpushz` of a null)
+  skip-off : ∀ (i : VIns ℕ) c frm bl e m st fs r → Run (vstate frm bl (i ⨾ c) e m st) fs → seqI i c ≡ true → defI i ≡ []
+           → GpKept r (LocState.regs (floc fs))
+           → Run (vstate frm bl c e m st) (record fs { floc = record (floc fs) { regs = r } ; fpc = fpc fs + length (insC i) })
+  skip-off i c frm bl e m st fs r Rn q d K =
+    past i c frm bl e m st fs m fs′ Rn q d refl rel′ (Run.runs Rn) (slots-al refl (Run.slots Rn)) names′ (Run.hns Rn)
+    where
+      fs′ = record fs { floc = record (floc fs) { regs = r } ; fpc = fpc fs + length (insC i) }
+      R = Run.rel Rn
+      pub′ : ∀ l → Pub l → readLoc (Mem.loc m) l ≡ readLoc (floc fs′) l
+      pub′ (AtDynamic hl) p = MemRel.pub R (AtDynamic hl) p
+      rel′ : MemRel B m fs′
+      rel′ = record { al-eq = MemRel.al-eq R ; hlt-eq = MemRel.hlt-eq R ; flt-eq = MemRel.flt-eq R
+                    ; lft-eq = MemRel.lft-eq R ; log-eq = MemRel.log-eq R ; pub = pub′ }
+      same-rd : ∀ c′ → rdC fs′ c′ ≡ rdC fs c′
+      same-rd c′ = go (c′ <ᵇ k)
+        where
+          at = readLoc (floc fs) (AtStack (AllocState.current-frame (falloc fs)) (slot k B c′))
+          go : ∀ b → (if b then (if reg-ok r (Gp c′) then just (readReg r (Gp c′)) else nothing) else at)
+                   ≡ (if b then (if reg-ok (LocState.regs (floc fs)) (Gp c′) then just (readReg (LocState.regs (floc fs)) (Gp c′)) else nothing) else at)
+          go true  = K c′
+          go false = refl
+      names′ : ∀ n → _ → ∀ w → e n ≡ just w → rdC fs′ (col n) ≡ just w
+      names′ n mn w en = trans (same-rd (col n)) (Run.names Rn n (keep-live i c d n mn) w en)
+
   ----------------------------------------------------------------------
   -- ★ THE POP, its word `v` read on both sides
   ----------------------------------------------------------------------
