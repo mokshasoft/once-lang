@@ -59,27 +59,27 @@ framed-k0 lc (f-room j)       e m n = run-k0 (instr-list (l-room j)) m (λ _ _ �
 framed-k0 lc f-fits           e m n = run-k0 (instr-list l-fits) m (λ _ _ → tt) (λ _ _ → tt)
 framed-k0 lc (f-op s as rs q) e m n = vop-k0 s as rs e m q
 
-private
-  steps : ∀ {i} → Framed i → ∀ frm bl c e m st → stepS VP (vstate frm bl (i ⨾ c) e m st)
+-- each is a straight one
+framed-step : ∀ {i} → Framed i → ∀ frm bl c e m st → stepS VP (vstate frm bl (i ⨾ c) e m st)
         ≡ (if LocState.halted (Mem.loc m) then vstate frm bl (i ⨾ c) e m st else vstate frm bl c (proj₁ (stepI i e m)) (proj₂ (stepI i e m)) st)
-  steps (f-mov d s) frm bl c e m st = refl
-  steps (f-ld d p j) frm bl c e m st = refl
-  steps (f-st p j s) frm bl c e m st = refl
-  steps (f-addr d p j) frm bl c e m st = refl
-  steps (f-alloc d j) frm bl c e m st = refl
-  steps (f-freec f l j) frm bl c e m st = refl
-  steps (f-lit d v q) frm bl c e m st = refl
-  steps (f-tag d t) frm bl c e m st = refl
-  steps (f-code d ℓ) frm bl c e m st = refl
-  steps (f-z d s) frm bl c e m st = refl
-  steps (f-bumpt d j) frm bl c e m st = refl
-  steps (f-room j) frm bl c e m st = refl
-  steps f-fits frm bl c e m st = refl
-  steps (f-op s as rs q) frm bl c e m st = refl
+framed-step (f-mov d s) frm bl c e m st = refl
+framed-step (f-ld d p j) frm bl c e m st = refl
+framed-step (f-st p j s) frm bl c e m st = refl
+framed-step (f-addr d p j) frm bl c e m st = refl
+framed-step (f-alloc d j) frm bl c e m st = refl
+framed-step (f-freec f l j) frm bl c e m st = refl
+framed-step (f-lit d v q) frm bl c e m st = refl
+framed-step (f-tag d t) frm bl c e m st = refl
+framed-step (f-code d ℓ) frm bl c e m st = refl
+framed-step (f-z d s) frm bl c e m st = refl
+framed-step (f-bumpt d j) frm bl c e m st = refl
+framed-step (f-room j) frm bl c e m st = refl
+framed-step f-fits frm bl c e m st = refl
+framed-step (f-op s as rs q) frm bl c e m st = refl
 
 -- ★ a step
 step-framed : LitC → ∀ {σ} → FramedC fr VP (VState.code σ) → NSE (VState.env σ) → Keep0 (VState.vmem σ) (VState.vmem (stepS VP σ))
-step-framed lc {σ@(vstate frm bl (i ⨾ c) e m st)}               (c-ins F) n = step-k0 {σ} (steps F frm bl c e m st) (framed-k0 lc F e m n)
+step-framed lc {σ@(vstate frm bl (i ⨾ c) e m st)}               (c-ins F) n = step-k0 {σ} (framed-step F frm bl c e m st) (framed-k0 lc F e m n)
 step-framed lc {σ@(vstate frm bl (jmp l as) e m st)}            c-jump    n = step-k0 {σ} {jumpS σ l as} refl (jump-k0 σ l as)
 step-framed lc {σ@(vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st)}   c-brt     n = step-k0 {σ} {to (e t)} refl (kept (e t))
   where
