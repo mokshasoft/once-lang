@@ -24,11 +24,12 @@ open import Data.Bool.Base using (Bool; true; false; _∧_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Unit.Base using (tt)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
 open import Once.LinCore.VCode.Emit.Frames {FS} using (step-other; write-other)
-open import Once.LinCore.VCode.Emit.FramedCode fmt {FS} ldConst k ro H FR using (One; o-get; o-put; o-reg; o-tag; o-const; o-code; o-addr; o-ld; o-st; o-alloc; o-bumpt; o-chain; o-z; o-bit; o-sig)
+open import Once.LinCore.VCode.Emit.FramedCode fmt {FS} ldConst k ro H FR using (One; o-get; o-put; o-reg; o-tag; o-const; o-code; o-addr; o-ld; o-st; o-alloc; o-bumpt; o-chain; o-z; o-bit; o-sig; o-slot₀; o-call)
 open import Once.LinCore.VCode.Emit.FramedPush fmt {FS} using (Lowest; _≼_)
 open import Once.LinCore.VCode.Emit.FramedCells fmt {FS} using (≺-≢)
 open FrameSemantics FS using (Frame; _≺_; ≺-trans)
@@ -40,6 +41,9 @@ open LocState using (regs; stackMem)
 open AllocState using (current-frame)
 
 private
+  f≢t : false ≡ true → ⊥
+  f≢t ()
+
   off : ∀ {g h} → g ≺ h → h ≢ g
   off l refl = ≺-≢ l refl
 
@@ -82,6 +86,8 @@ step-below (o-chain n f c)   fs L g l j = step-other (instr-free-chain n f c) fs
 step-below o-z               fs L g l j = step-other (instr-reg-op out-z) fs tt g j (off l)
 step-below (o-bit d _)       fs L g l j = step-other (instr-reg-op (r-bit d)) fs tt g j (off l)
 step-below (o-sig si as d _) fs L g l j = step-other (instr-reg-op (r-sigop si as d)) fs tt g j (off l)
+step-below (o-slot₀ r _ _)   fs L g l j = step-other (instr-load (s-addr-slot 0) r) fs tt g j (off l)
+step-below (o-call si nm _ _) fs L g l j = step-other (instr-sigop si) fs (λ m → ⊥-elim (f≢t (trans (sym nm) m))) g j (off l)
 step-below (o-st r r′ n)     fs L g l j = guarded (reg-rd (floc fs) r ∧ reg-rd (floc fs) r′)
   where
     al = falloc fs

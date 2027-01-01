@@ -24,14 +24,14 @@ open import Data.List.Base using (List; []; _∷_; _++_; concatMap)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe.Base using (just)
 open import Data.Product.Base using (_,_; proj₁)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.VCode.Compile.Emit fmt using (module EmitAt)
 open import Once.LinCore.VCode.Emit.FramedMap fmt {FS} ldConst k ro H using (Piece; pl; fr; plainP; emitP; code; emit; Ok)
 import Once.LinCore.VCode.Emit.FramedTwin
 import Once.LinCore.VCode.Emit.FramedCode
 open EmitAt ldConst k ro H using (viaF; rF)
-open import Once.LinCore.VCode.Image.ThroughRegister {FS} rF using (Sw; same; sw-ld; sw-st; Via; []; _∷_; via-refl; via-++)
+open import Once.LinCore.VCode.Image.ThroughRegister {FS} rF using (Sw; same; sw-ld; sw-st; sw-ad₀; Via; []; _∷_; via-refl; via-++)
 open FlatMachine {FS} using (fetch)
 
 private
@@ -58,6 +58,8 @@ private
   thru-one n FC.o-z               = same ∷ []
   thru-one n (FC.o-bit _ _)       = same ∷ []
   thru-one n (FC.o-sig _ _ _ _)   = same ∷ []
+  thru-one n (FC.o-slot₀ r _ _)   = sw-ad₀ r ∷ []
+  thru-one n {i} (FC.o-call si _ _ q) = subst (Via (i ∷ [])) (sym (FC.call-one n si q)) (same ∷ [])
 
   thru-move : ∀ n {i} → FC.Move n i → Thru i
   thru-move n (FC.m-push _)  = same ∷ []

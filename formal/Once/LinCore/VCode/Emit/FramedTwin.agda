@@ -33,7 +33,7 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Machine.LabelCount {FS} using (cnt; cnt-find)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (At)
 open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (Frames)
-open import Once.LinCore.VCode.Emit.FramedCode fmt {FS} ldConst k ro H FR using (One; o-get; o-put; o-reg; o-tag; o-const; o-code; o-addr; o-ld; o-st; o-alloc; o-bumpt; o-chain; o-z; o-bit; o-sig; Move; m-push; m-keep; m-at; m-pop; m-ret; flows)
+open import Once.LinCore.VCode.Emit.FramedCode fmt {FS} ldConst k ro H FR using (One; o-get; o-put; o-reg; o-tag; o-const; o-code; o-addr; o-ld; o-st; o-alloc; o-bumpt; o-chain; o-z; o-bit; o-sig; o-slot₀; o-call; call-one; Move; m-push; m-keep; m-at; m-pop; m-ret; flows)
 open import Once.LinCore.VCode.Emit.FramedCheck fmt {FS} ldConst k ro H FR using (oneB; one-ok; lowB; low)
 import Once.LinCore.VCode.Emit.FramedChain
 open import Once.LinCore.VCode.Compile.Emit fmt using (module EmitAt)
@@ -87,6 +87,8 @@ single (s-one (o-chain n f l))     = _ , refl , refl , refl
 single (s-one o-z)                 = _ , refl , refl , refl
 single (s-one (o-bit d _))         = _ , refl , refl , refl
 single (s-one (o-sig si as d _))   = _ , refl , refl , refl
+single (s-one (o-slot₀ r _ _))     = _ , refl , refl , refl
+single (s-one (o-call si _ _ q))   = _ , call-one si q , refl , refl
 single (s-lab l)                   = _ , refl , refl , refl
 single (s-jmp l _)                 = _ , refl , refl , refl
 single (s-br c z l _)              = _ , refl , refl , refl
@@ -153,6 +155,7 @@ form-ok u (instr-alloc-heap r n)            e = s-one (one-ok _ e)
 form-ok u (instr-reg-op o)                  e = s-one (one-ok _ e)
 form-ok u (instr-free-chain n f l)          e = s-one (one-ok _ e)
 form-ok u (instr-list o)                    e = s-one (one-ok _ e)
+form-ok u (instr-sigop si)                  e = s-one (one-ok _ e)
 
 body-ok : ∀ t → bodyB t ≡ true → Forms t t × stops t ≡ true
 body-ok t e = at t (∧-l e) , ∧-r (all (formB t) t) e
@@ -236,6 +239,8 @@ module _ (A : Frames) (P R : AbstractTrace) (a : ℕ) (t : AbstractTrace) where
           flow o-z               = refl
           flow (o-bit d _)       = refl
           flow (o-sig si as d _) = refl
+          flow (o-slot₀ r _ _)   = refl
+          flow (o-call si _ _ _) = refl
       fit q (s-lab l)        = f-label (at-R q refl) (next q refl)
       fit q (s-jmp l h)      = f-jmp (at-R q refl) (find-eq m l) (lands l h)
       fit q (s-br c z l h)   = f-br (at-R q refl) (find-eq m l) (lands l h) (next q refl)

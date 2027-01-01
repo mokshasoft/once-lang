@@ -15,9 +15,9 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat.Base using (ℕ; _<ᵇ_; _∸_)
+open import Data.Nat.Base using (ℕ; _≤_; _<ᵇ_; _≤ᵇ_; _∸_)
 open import Data.Nat.Properties using (≤-refl)
-open import Data.Bool.Base using (Bool; false; true; _∧_)
+open import Data.Bool.Base using (Bool; false; true; _∧_; if_then_else_)
 open import Data.List.Base using ([]; _∷_)
 open import Data.Product.Base using (Σ; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
@@ -34,7 +34,7 @@ open import Once.LinCore.Core.FlatTypes using (Lit)
 module Once.LinCore.VCode.Emit.FramedCode (fmt : TargetNum) {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr)
                                           (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (FR : ℕ) where
 
-open import Once.LinCore.VCode.Emit.FramedGate fmt {FS} using (Above; load-up; store-up; sigop-up)
+open import Once.LinCore.VCode.Emit.FramedGate fmt {FS} using (Above; load-up; store-up; sigop-up; call-up)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatEventTrace {FS} using (ctrl-of)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (Straight)
@@ -69,6 +69,14 @@ data One : AbstractInstr → Set where
   o-z     : One (instr-reg-op out-z)
   o-bit   : ∀ d → Low d → One (instr-reg-op (r-bit d))
   o-sig   : ∀ {X Y} (si : SigOpInfo X Y) as d → Low d → One (instr-reg-op (r-sigop si as d))
+  -- (a sigop by call: its argument's address the frame's first slot, its answer a word, the frame's register none of those it
+  -- may write)
+  o-slot₀ : ∀ r → (0 <ᵇ FR) ≡ true → Low r → One (instr-load (s-addr-slot 0) r)
+  o-call  : ∀ {X Y} (si : SigOpInfo X Y) → in-memory? Y ≡ false → FrameSemantics.fs-sclob FS ≤ k ∸ 1 → (k ≤ᵇ RegOps.sig-clob ro) ≡ false → One (instr-sigop si)
+
+-- (so the register is not saved around it)
+call-one : ∀ {X Y} (si : SigOpInfo X Y) → (k ≤ᵇ RegOps.sig-clob ro) ≡ false → viaF (instr-sigop si) ≡ instr-sigop si ∷ []
+call-one si e = cong (λ b → if b then instr-ctrl (c-push rF) ∷ instr-sigop si ∷ instr-ctrl (c-pop rF) ∷ [] else instr-sigop si ∷ []) e
 
 -- (each writes below the register, and keeps the frame)
 one-below : ∀ {i} → One i → Below (k ∸ 1) i
@@ -87,6 +95,8 @@ one-below (o-chain n f l)   = _
 one-below o-z               = _
 one-below (o-bit d b)       = b
 one-below (o-sig si as d b) = b
+one-below (o-slot₀ r _ b)   = b
+one-below (o-call si _ b _) = b
 
 one-keeps : ∀ {i} → One i → Keeps i
 one-keeps (o-get j r _ _)   = kp-load _ r
@@ -104,6 +114,8 @@ one-keeps (o-chain n f l)   = kp-chain n f l
 one-keeps o-z               = keeps-of (instr-reg-op out-z) (λ _ _ → refl) (λ _ _ → refl)
 one-keeps (o-bit d _)       = keeps-of (instr-reg-op (r-bit d)) (λ _ _ → refl) (λ _ _ → refl)
 one-keeps (o-sig si as d _) = keeps-of (instr-reg-op (r-sigop si as d)) (λ _ _ → refl) (λ _ _ → refl)
+one-keeps (o-slot₀ r _ _)   = kp-load _ r
+one-keeps (o-call si _ _ _) = keeps-of (instr-sigop si) (λ _ _ → refl) (λ _ _ → refl)
 
 -- ★ the register stands over one
 based-step : ∀ {A fs i} → One i → Based rF A fs → Based rF A (flat-step-straight i fs)
@@ -137,6 +149,8 @@ one-straight (o-chain n f l)   = str (λ _ _ → refl) refl
 one-straight o-z               = str (λ _ _ → refl) refl
 one-straight (o-bit d _)       = str (λ _ _ → refl) refl
 one-straight (o-sig si as d _) = str (λ _ _ → refl) refl
+one-straight (o-slot₀ r _ _)   = str (λ _ _ → refl) refl
+one-straight (o-call si _ _ _) = str (λ _ _ → refl) refl
 
 -- ★ one instruction: `viaF`'s for it is one instruction, alike
 record Via (A : Frames) (fs : FlatState) (i : AbstractInstr) : Set where
@@ -163,6 +177,8 @@ one {A} {fs} (o-chain n f l)    up h sl b = via _ refl (str (λ _ _ → refl) re
 one {A} {fs} o-z                up h sl b = via _ refl (str (λ _ _ → refl) refl) (nf-z A fs)
 one {A} {fs} (o-bit d _)        up h sl b = via _ refl (str (λ _ _ → refl) refl) (nf-bit d A fs)
 one {A} {fs} (o-sig si as d _)  up h sl b = via _ refl (str (λ _ _ → refl) refl) (sigop-up {A} {fs} si as d up h)
+one {A} {fs} (o-slot₀ r lt _)   up h sl b = via _ refl (str (λ _ _ → refl) refl) (addr-via b r (subst (λ n → (0 <ᵇ n) ≡ true) (sym sl) lt) refl refl)
+one {A} {fs} (o-call si _ _ q)  up h sl b = via _ (call-one si q) (str (λ _ _ → refl) refl) (call-up {A} {fs} si up h)
 
 -- (the instruction `viaF` gives, whatever the state)
 as-one : ∀ {i} → One i → Σ AbstractInstr λ i′ → viaF i ≡ i′ ∷ []
@@ -181,6 +197,8 @@ as-one (o-chain n f l)   = _ , refl
 as-one o-z               = _ , refl
 as-one (o-bit d _)       = _ , refl
 as-one (o-sig si as d _) = _ , refl
+as-one (o-slot₀ r _ _)   = _ , refl
+as-one (o-call si _ _ q) = _ , call-one si q
 
 ----------------------------------------------------------------------
 -- a push, a pop, the return: no step of a chain carried (`FramedPush` steps them); a pop writes below the frame register

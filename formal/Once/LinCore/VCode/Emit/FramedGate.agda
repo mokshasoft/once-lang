@@ -13,8 +13,8 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat.Base using (ℕ; suc; _+_; _<ᵇ_)
-open import Data.Bool.Base using (Bool; false; true; _∧_)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _<ᵇ_)
+open import Data.Bool.Base using (Bool; false; true; _∧_; _∨_; not)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (_×_; _,_)
@@ -22,7 +22,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Nullary using (Dec; yes; no)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
-open import Once.SigOp.Info using (SigOpInfo)
+open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
@@ -32,9 +32,9 @@ module Once.LinCore.VCode.Emit.FramedGate (fmt : TargetNum) {FS : FrameSemantics
 
 open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (Frames; frames; module Frames; ontoA; onto; sigop-onto)
 open FrameSemantics FS using (Frame; _≟F_)
-open ExecFinal {FS} using (live-frames; in-window; stack-gate; frame-gate; exec-load-at-resolved; exec-store-at-resolved; live-size)
-open AbstractExec {FS} using (reg-guard; reg-rd; reg-in)
-open FlatMachine {FS} using (FlatState; module FlatState; opnds-fit; flat-step-straight; straight-at; gate-ok; opnds-gated; present; reg-test; tag-test)
+open ExecFinal {FS} using (live-frames; in-window; stack-gate; frame-gate; exec-load-at-resolved; exec-store-at-resolved; live-size; range-ok; ans-ok)
+open AbstractExec {FS} using (reg-guard; reg-rd; reg-in; sigop-gate; sigop-regs-ok; exec-sigop-halts; exec-sigop-faults; arg-words; ans-words)
+open FlatMachine {FS} using (FlatState; module FlatState; opnds-fit; flat-step-straight; straight-go; straight-at; gate-ok; opnds-gated; present; reg-test; tag-test)
 open FlatState using (floc; falloc; fpc)
 open LocState using (regs; halted)
 
@@ -133,6 +133,43 @@ sigop-up {A} {fs} si as d up h = sigop-onto A fs si as d (trans (gated-up {A} {f
   where
     g : opnds-gated (falloc fs) (floc fs) as ≡ true
     g = ∧-l (opnds-gated (falloc fs) (floc fs) as) (gate-run (instr-reg-op (r-sigop si as d)) fs h)
+
+-- ★ a sigop by call: its argument's window and its answer's buffer, live frames'
+private
+  range-up : ∀ {A al} → Above A al → ∀ n w → range-ok (live-frames al) n w ≡ true → range-ok (live-frames (ontoA A al)) n w ≡ true
+  range-up up zero    w                       e = refl
+  range-up up (suc n) (SV-Ptr (AtStack f j))  e = up f (n + j) e
+
+  ans-up : ∀ {A al} → Above A al → ∀ n w → ans-ok (live-frames al) n w ≡ true → ans-ok (live-frames (ontoA A al)) n w ≡ true
+  ans-up up zero    w                         e = refl
+  ans-up up (suc n) (SV-Ptr (AtStack f j))    e = up f (n + j) e
+
+  ∧-r : ∀ a {b} → a ∧ b ≡ true → b ≡ true
+  ∧-r true e = e
+
+  not-off : ∀ a {b} → a ∨ not b ≡ false → b ≡ true
+  not-off false {true}  _ = refl
+
+call-up : ∀ {A fs X Y} (si : SigOpInfo X Y) → Above A (falloc fs) → halted (floc (flat-step-straight (instr-sigop si) fs)) ≡ false
+        → flat-step-straight (instr-sigop si) (onto A fs) ≡ onto A (flat-step-straight (instr-sigop si) fs)
+call-up {A} {fs} {X} {Y} si up h = cong go (trans gate-A (sym g))
+  where
+    s  = floc fs
+    al = falloc fs
+    go : Bool → FlatState
+    go b = record (straight-go (instr-sigop si) fs)
+      { falloc = ontoA A al
+      ; floc = record (floc (straight-go (instr-sigop si) fs))
+          { halted = exec-sigop-halts si s ∨ not b ; faulted = exec-sigop-faults si s ∨ (not b ∨ LocState.faulted s) } }
+    g : sigop-gate al si s ≡ true
+    g = not-off (exec-sigop-halts si s) h
+    ro = range-ok (live-frames al) (arg-words (SigOpInfo.baseA si)) (readReg (regs s) Input1)
+    ao = ans-ok (live-frames al) (ans-words Y) (readReg (regs s) Output)
+    rest = ∧-r (sigop-regs-ok Y s) g
+    gate-A : sigop-gate (ontoA A al) si s ≡ true
+    gate-A = cong₂ _∧_ (∧-l (sigop-regs-ok Y s) g)
+               (cong₂ _∧_ (range-up {A} {al} up (arg-words (SigOpInfo.baseA si)) (readReg (regs s) Input1) (∧-l ro rest))
+                 (cong₂ _∧_ (ans-up {A} {al} up (ans-words Y) (readReg (regs s) Output) (∧-l ao (∧-r ro rest))) (∧-r ao (∧-r ro rest))))
 
 -- ★ a branch's test that has an answer
 test-up : ∀ {A al} → Above A al → ∀ l c {b} → reg-test al l c ≡ just b → reg-test (ontoA A al) l c ≡ just b

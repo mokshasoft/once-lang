@@ -9,9 +9,9 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat.Base using (ℕ; _<ᵇ_; _∸_)
-open import Data.Nat.Properties using (<ᵇ⇒<)
-open import Data.Bool.Base using (Bool; false; true; _∧_; T)
+open import Data.Nat.Base using (ℕ; zero; _<ᵇ_; _≤ᵇ_; _∸_)
+open import Data.Nat.Properties using (<ᵇ⇒<; ≤ᵇ⇒≤)
+open import Data.Bool.Base using (Bool; false; true; _∧_; not; T)
 open import Data.List.Base using ([]; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Unit.Base using (tt)
@@ -55,6 +55,8 @@ oneB (instr-free-chain n f l)             = true
 oneB (instr-reg-op out-z)                 = true
 oneB (instr-reg-op (r-bit d))             = lowB d
 oneB (instr-reg-op (r-sigop si as d))     = lowB d
+oneB (instr-load (s-addr-slot zero) r)    = (0 <ᵇ FR) ∧ lowB r
+oneB (instr-sigop {B = B} si)             = not (in-memory? B) ∧ (FrameSemantics.fs-sclob FS ≤ᵇ k ∸ 1) ∧ not (k ≤ᵇ RegOps.sig-clob ro)
 {-# CATCHALL #-}
 oneB i                                    = false
 
@@ -64,6 +66,9 @@ private
 
   ∧-r : ∀ a {b} → a ∧ b ≡ true → b ≡ true
   ∧-r true e = e
+
+  not-t : ∀ {b} → not b ≡ true → b ≡ false
+  not-t {false} _ = refl
 
 one-ok : ∀ i → oneB i ≡ true → One i
 one-ok (instr-load (s-word (p-slot j)) r)   e = o-get j r (∧-l (j <ᵇ FR) e) (low r (∧-r (j <ᵇ FR) e))
@@ -81,6 +86,10 @@ one-ok (instr-free-chain n f l)             e = o-chain n f l
 one-ok (instr-reg-op out-z)                 e = o-z
 one-ok (instr-reg-op (r-bit d))             e = o-bit d (low d e)
 one-ok (instr-reg-op (r-sigop si as d))     e = o-sig si as d (low d e)
+one-ok (instr-load (s-addr-slot zero) r)    e = o-slot₀ r (∧-l (0 <ᵇ FR) e) (low r (∧-r (0 <ᵇ FR) e))
+one-ok (instr-sigop {B = B} si)             e = o-call si (not-t (∧-l (not (in-memory? B)) e))
+                                                (≤ᵇ⇒≤ _ _ (subst T (sym (∧-l (FrameSemantics.fs-sclob FS ≤ᵇ k ∸ 1) (∧-r (not (in-memory? B)) e))) tt))
+                                                (not-t (∧-r (FrameSemantics.fs-sclob FS ≤ᵇ k ∸ 1) (∧-r (not (in-memory? B)) e)))
 -- (the forms refused: the check is false)
 one-ok (instr-store r (p-rec j))            ()
 
