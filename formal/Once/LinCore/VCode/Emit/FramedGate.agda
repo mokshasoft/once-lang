@@ -22,6 +22,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Nullary using (Dec; yes; no)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
+open import Once.SigOp.Info using (SigOpInfo)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
@@ -29,11 +30,11 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 
 module Once.LinCore.VCode.Emit.FramedGate (fmt : TargetNum) {FS : FrameSemantics} where
 
-open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (Frames; frames; module Frames; ontoA; onto)
+open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (Frames; frames; module Frames; ontoA; onto; sigop-onto)
 open FrameSemantics FS using (Frame; _≟F_)
 open ExecFinal {FS} using (live-frames; in-window; stack-gate; frame-gate; exec-load-at-resolved; exec-store-at-resolved; live-size)
 open AbstractExec {FS} using (reg-guard; reg-rd; reg-in)
-open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; opnds-gated; present)
+open FlatMachine {FS} using (FlatState; module FlatState; opnds-fit; flat-step-straight; straight-at; gate-ok; opnds-gated; present; reg-test; tag-test)
 open FlatState using (floc; falloc; fpc)
 open LocState using (regs; halted)
 
@@ -113,3 +114,42 @@ gated-up {A} {al} up l (ro-at r j ∷ os) e = at (frame-gate al j (sv-as-loc (re
                       (gated-up up l os (trans (sym (cong (λ g → present g ∧ opnds-gated al l os) q)) e))
     at nothing  q = ⊥-elim (t≢f (trans (sym e) (cong (λ g → present g ∧ opnds-gated al l os) q)))
 gated-up up l (ro-lit n ∷ os)   e = gated-up up l os e
+
+-- a straight step that did not halt passed its gate
+gate-run : ∀ i fs → halted (floc (flat-step-straight i fs)) ≡ false → gate-ok i (floc fs) (falloc fs) ≡ true
+gate-run i fs h = at (gate-ok i (floc fs) (falloc fs)) refl h
+  where
+    at : ∀ b → gate-ok i (floc fs) (falloc fs) ≡ b → halted (floc (straight-at b i fs)) ≡ false → gate-ok i (floc fs) (falloc fs) ≡ true
+    at true  e q = e
+    at false e q = ⊥-elim (t≢f q)
+
+∧-l : ∀ a {b} → a ∧ b ≡ true → a ≡ true
+∧-l true e = refl
+
+sigop-up : ∀ {A fs X Y} (si : SigOpInfo X Y) as d → Above A (falloc fs)
+         → halted (floc (flat-step-straight (instr-reg-op (r-sigop si as d)) fs)) ≡ false
+         → flat-step-straight (instr-reg-op (r-sigop si as d)) (onto A fs) ≡ onto A (flat-step-straight (instr-reg-op (r-sigop si as d)) fs)
+sigop-up {A} {fs} si as d up h = sigop-onto A fs si as d (trans (gated-up {A} {falloc fs} up (floc fs) as g) (sym g))
+  where
+    g : opnds-gated (falloc fs) (floc fs) as ≡ true
+    g = ∧-l (opnds-gated (falloc fs) (floc fs) as) (gate-run (instr-reg-op (r-sigop si as d)) fs h)
+
+-- ★ a branch's test that has an answer
+test-up : ∀ {A al} → Above A al → ∀ l c {b} → reg-test al l c ≡ just b → reg-test (ontoA A al) l c ≡ just b
+test-up up l (cd-tag r)     e = e
+test-up up l (cd-zf r)      e = e
+test-up {A} {al} up l (cd-cmp o r x) {b} e = at (opnds-gated al l (x ∷ [])) refl e
+  where
+    tst : Bool → Maybe Bool
+    tst g = ifRd (g ∧ opnds-fit (FrameSemantics.fs-memop FS) (FrameSemantics.fs-immop FS) (x ∷ []))
+                 (cmpTest o (ifRd (regRd l r) (just (readReg (regs l) r))) (opndWord l x))
+    at : ∀ g → opnds-gated al l (x ∷ []) ≡ g → tst g ≡ just b → tst (opnds-gated (ontoA A al) l (x ∷ [])) ≡ just b
+    at true  q e′ = trans (cong tst (gated-up {A} {al} up l (x ∷ []) q)) e′
+    at false q ()
+test-up {A} {al} up l (cd-mem r k) {b} e = at (opnds-gated al l (ro-at r k ∷ [])) refl e
+  where
+    tst : Bool → Maybe Bool
+    tst g = ifRd g (tag-test (opndWord l (ro-at r k)))
+    at : ∀ g → opnds-gated al l (ro-at r k ∷ []) ≡ g → tst g ≡ just b → tst (opnds-gated (ontoA A al) l (ro-at r k ∷ [])) ≡ just b
+    at true  q e′ = trans (cong tst (gated-up {A} {al} up l (ro-at r k ∷ []) q)) e′
+    at false q ()

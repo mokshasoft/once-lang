@@ -5,7 +5,6 @@
 -- Once.LinCore.VCode.Emit.FramedCheck — plan 0.159 step 4a (x86-32's tree walks): ★ THE CODE OF A FUNCTION THAT PUSHES AND
 -- HAS A FRAME, CHECKED ON THE CODE EMITTED (as `Emit.EmitAt.bareAt` checks a function that reaches no slot): `oneB` says an
 -- instruction is one of `FramedCode.One`, so a checked stretch is of them (`ones`) and runs as the plain code does.
--- Of the state, a stretch that reads and writes through no pointer asks nothing (`free-sides`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -15,22 +14,18 @@ open import Data.Nat.Properties using (<ᵇ⇒<)
 open import Data.Bool.Base using (Bool; false; true; _∧_; T)
 open import Data.List.Base using ([]; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Product.Base using (_,_)
-open import Data.Unit.Base using (⊤; tt)
-open import Data.Empty using (⊥)
+open import Data.Unit.Base using (tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
-open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 
 module Once.LinCore.VCode.Emit.FramedCheck (fmt : TargetNum) {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr)
                                            (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (FR : ℕ) where
 
 open import Once.LinCore.VCode.Emit.FramedCode fmt {FS} ldConst k ro H FR
-open FlatMachine {FS} using (FlatState; flat-step-straight)
 
 -- a register below the frame's, or a role
 lowB : AbstractReg → Bool
@@ -92,36 +87,3 @@ one-ok (instr-store r (p-rec j))            ()
 ones : ∀ {t} → All (λ i → oneB i ≡ true) t → All One t
 ones []       = []
 ones (e ∷ es) = one-ok _ e ∷ ones es
-
--- ★ through no pointer
-Off : ∀ {i} → One i → Set
-Off (o-ld _ _ _ _)  = ⊥
-Off (o-st _ _ _)    = ⊥
-Off (o-sig _ _ _ _) = ⊥
-{-# CATCHALL #-}
-Off o               = ⊤
-
-off-side : ∀ {i} (o : One i) → Off o → ∀ fs → Side o fs
-off-side (o-get _ _ _ _)   n fs = tt
-off-side (o-put _ _ _)     n fs = tt
-off-side (o-reg _ _ _)     n fs = tt
-off-side (o-tag _ _ _)     n fs = tt
-off-side (o-const _ _ _ _) n fs = tt
-off-side (o-code _ _ _)    n fs = tt
-off-side (o-addr _ _ _ _)  n fs = tt
-off-side (o-ld _ _ _ _)    () fs
-off-side (o-st _ _ _)      () fs
-off-side (o-alloc _ _ _)   n fs = tt
-off-side (o-bumpt _ _ _)   n fs = tt
-off-side (o-chain _ _ _)   n fs = tt
-off-side o-z               n fs = tt
-off-side (o-bit _ _)       n fs = tt
-off-side (o-sig _ _ _ _)   () fs
-
-data Offs : ∀ {t} → All One t → Set where
-  []  : Offs []
-  _∷_ : ∀ {i t} {o : One i} {os : All One t} → Off o → Offs os → Offs (o ∷ os)
-
-free-sides : ∀ {t} {os : All One t} → Offs os → ∀ fs → Sides os fs
-free-sides []                                 fs = tt
-free-sides (_∷_ {i} {t} {o} {os} n ns)        fs = λ _ → off-side o n fs , free-sides ns (flat-step-straight i fs)

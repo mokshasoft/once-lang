@@ -9,8 +9,9 @@
 -- `rF`, which holds its own frame's slot 0. `onto A fs` is `fs` with the frames of `A`: a pushed state is `onto A fs` of
 -- the state `fs` whose current frame is the function's. A slot's load, store and address through `rF` at `onto A fs` are
 -- those at the slot itself at `fs`, put back onto `A` (`load-via`, `store-via`, `addr-via`), where `A` has the
--- function's frame live (`Under`); every other straight instruction of such a function steps alike at both (`NoFrame`,
--- `load-heap`, `store-heap`), so a stretch of them does (`runS-onto`). So what is proved of the code without the register (`Joint`) is read at the peeled state.
+-- function's frame live (`Under`); an instruction that reads no frame steps alike at both (`NoFrame`); one
+-- through a pointer does when it did not fault without them (`FramedGate`). So what is proved of the code without the
+-- register is read at the peeled state (`FramedChain`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -29,15 +30,11 @@ open import Data.Bool.Base using (Bool; true; false; _∧_; if_then_else_)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.Maybe.Base using (just; nothing)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
-open import Data.Unit.Base using (⊤)
-open import Data.Empty using (⊥)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Locations using (AtStack)
 open import Once.CCC.Machine.Flat using (module FlatMachine; litsOf; rk-ok)
 open FrameSemantics FS using (Frame)
-open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS; gate-ns)
-open import Once.LinCore.VCode.Emit.Straight {FS} using (runS)
 open ExecFinal {FS} using (live-frames; in-window; stack-gate; frame-gate; exec-load-at-resolved; exec-store-at-resolved; exec-load-with-value; live-size)
 open MemOps {FS} using (readLoc; writeLoc)
 open AbstractExec {FS} using (reg-guard; reg-rd; reg-in; mv-rd; chainFree; chainStep; baseOk; sameBlock; heapRefOf; linkOf; freeBlock)
@@ -159,21 +156,6 @@ nf-next r h A fs = any (instr-list (l-next r h)) A fs refl (gate-ok (instr-list 
 nf-bump : ∀ r n → NoFrame (instr-list (l-bump r n))
 nf-bump r n A fs = any (instr-list (l-bump r n)) A fs refl (gate-ok (instr-list (l-bump r n)) (floc fs) (falloc fs))
 
--- ★ a word of a heap block, its pointer no stack address (`Stop.NS`: no name's word is one)
-load-heap : ∀ A fs r′ j r → NS (readReg (regs (floc fs)) r′)
-          → flat-step-straight (instr-load (s-word (p-at r′ j)) r) (onto A fs) ≡ onto A (flat-step-straight (instr-load (s-word (p-at r′ j)) r) fs)
-load-heap A fs r′ j r n =
-  cong (λ m → record fs { floc = reg-guard (reg-rd (floc fs) r′ ∧ reg-in r) (floc fs) (exec-load-at-resolved j r m (floc fs)) ; falloc = ontoA A (falloc fs) ; fpc = suc (fpc fs) })
-       (trans (gate-ns n (ontoA A (falloc fs)) j) (sym (gate-ns n (falloc fs) j)))
-
-store-heap : ∀ A fs r r′ j → NS (readReg (regs (floc fs)) r′)
-           → flat-step-straight (instr-store r (p-at r′ j)) (onto A fs) ≡ onto A (flat-step-straight (instr-store r (p-at r′ j)) fs)
-store-heap A fs r r′ j n =
-  cong (λ m → record fs { floc = reg-guard (reg-rd (floc fs) r ∧ reg-rd (floc fs) r′) (floc fs)
-                                   (exec-store-at-resolved (live-size (falloc fs)) j m (readReg (regs (floc fs)) r) (floc fs))
-                        ; falloc = ontoA A (falloc fs) ; fpc = suc (fpc fs) })
-       (trans (gate-ns n (ontoA A (falloc fs)) j) (sym (gate-ns n (falloc fs) j)))
-
 -- ★ a chain of blocks freed (D633): the walk reads no frame
 private
   Onto2 : Frames → LocState FS × AllocState {FS} → LocState FS × AllocState {FS}
@@ -209,48 +191,13 @@ nf-fits A fs = refl
 nf-room : ∀ n → NoFrame (instr-list (l-room n))
 nf-room n A fs = refl
 
--- ★ a sigop on registers, the words it reads in memory behind no stack address
-OpNS : LocState FS → List ROpnd → Set
-OpNS l []               = ⊤
-OpNS l (ro-reg r ∷ os)  = OpNS l os
-OpNS l (ro-at r j ∷ os) = NS (readReg (regs l) r) × OpNS l os
-OpNS l (ro-lit n ∷ os)  = OpNS l os
-
-private
-  gated-onto : ∀ A al l os → OpNS l os → opnds-gated (ontoA A al) l os ≡ opnds-gated al l os
-  gated-onto A al l []               n       = refl
-  gated-onto A al l (ro-reg r ∷ os)  n       = gated-onto A al l os n
-  gated-onto A al l (ro-at r j ∷ os) (n , m) =
-    cong₂ (λ g b → present g ∧ b) (trans (gate-ns n (ontoA A al) j) (sym (gate-ns n al j))) (gated-onto A al l os m)
-  gated-onto A al l (ro-lit n ∷ os)  m       = gated-onto A al l os m
-
-sigop-onto : ∀ A fs {X Y} (si : SigOpInfo X Y) as d → OpNS (floc fs) as
+-- ★ a sigop on registers, its words in memory passing the gate alike (`FramedGate.sigop-up`)
+sigop-onto : ∀ A fs {X Y} (si : SigOpInfo X Y) as d → opnds-gated (ontoA A (falloc fs)) (floc fs) as ≡ opnds-gated (falloc fs) (floc fs) as
            → flat-step-straight (instr-reg-op (r-sigop si as d)) (onto A fs) ≡ onto A (flat-step-straight (instr-reg-op (r-sigop si as d)) fs)
 sigop-onto A fs si as d n =
   trans (cong (λ g → straight-at (g ∧ present (decodeM (SigOpInfo.baseA si) (opndWords (floc fs) as)) ∧ regIn FS d
                                   ∧ (FrameSemantics.fs-rsig FS si (litsOf as)
                                      ∧ (ropnds-fit (FrameSemantics.fs-memop FS) (FrameSemantics.fs-immop FS) as
                                         ∧ rk-ok (FrameSemantics.fs-rkill FS si (litsOf as)) as d)))
-                                 (instr-reg-op (r-sigop si as d)) (onto A fs)) (gated-onto A (falloc fs) (floc fs) as n))
+                                 (instr-reg-op (r-sigop si as d)) (onto A fs)) n)
         (any (instr-reg-op (r-sigop si as d)) A fs refl (gate-ok (instr-reg-op (r-sigop si as d)) (floc fs) (falloc fs)))
-
--- ★★ A STRETCH: code `t′` run with the pushed frames on is `t` run without them, the frames put back, where each of its
--- instructions is (asked only where the run gets to it, the state there `t`'s own)
-Alike : Frames → AbstractTrace → AbstractTrace → FlatState → Set
-Alike A []      []        fs = ⊤
-Alike A (i ∷ t) (i′ ∷ t′) fs =
-  LocState.halted (floc fs) ≡ false
-  → (flat-step-straight i′ (onto A fs) ≡ onto A (flat-step-straight i fs)) × Alike A t t′ (flat-step-straight i fs)
-Alike A []      (_ ∷ _)   fs = ⊥
-Alike A (_ ∷ _) []        fs = ⊥
-
-runS-onto : ∀ A t t′ fs → Alike A t t′ fs → runS t′ (onto A fs) ≡ onto A (runS t fs)
-runS-onto A []      []        fs a = refl
-runS-onto A []      (_ ∷ _)   fs ()
-runS-onto A (_ ∷ _) []        fs ()
-runS-onto A (i ∷ t) (i′ ∷ t′) fs a = by (LocState.halted (floc fs)) refl
-  where
-    by : ∀ h → LocState.halted (floc fs) ≡ h
-       → (if h then onto A fs else runS t′ (flat-step-straight i′ (onto A fs))) ≡ onto A (if h then fs else runS t (flat-step-straight i fs))
-    by true  e = refl
-    by false e = trans (cong (runS t′) (proj₁ (a e))) (runS-onto A t t′ (flat-step-straight i fs) (proj₂ (a e)))
