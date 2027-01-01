@@ -183,8 +183,8 @@ out-step C (oz-out e) f fl nl op me = oz-out (trans (ZoneRules.z-fall (PushCert.
 out-step {prog} C {p} {i} {ms} {ms′} (oz-pro e bc) f fl nl op me = go (ZoneRules.z-pro-i (PushCert.rules C) p i f e) nl
   where
     go : ∀ {i′} → ProI prog (PushCert.zone C) (PushCert.cred C) p i′ → (∀ n → i′ ≡ instr-list (l-room n) → ⊥) → OutZ C (suc p) ms′
-    go (pro-entry _ z)   _   = oz-pro z (trans (cong by-call me) bc)
-    go (pro-room z)      _   = oz-pro z (trans (cong by-call me) bc)
+    go (pro-entry _ _ z _ _) _ = oz-pro z (trans (cong by-call me) bc)
+    go (pro-room z _)    _   = oz-pro z (trans (cong by-call me) bc)
     go (pro-lroom n _ _) nl′ = ⊥-elim (nl′ n refl)
     -- (the other tree walks W1: a walk's opening is the region's, `PushRegion.pb-open`)
     go (pro-open z _)    _   = ⊥-elim (op z)
@@ -198,7 +198,7 @@ entry-shut C (oz-out e) f zi = out≢ (trans (sym (trans (ZoneRules.z-fall (Push
 entry-shut {prog} C {p} {m} {b} (oz-pro e _) f zi = go (ZoneRules.z-pro-i (PushCert.rules C) p _ f e)
   where
     go : ProI prog (PushCert.zone C) (PushCert.cred C) p (instr-ctrl (c-entry m b)) → ⊥
-    go (pro-entry _ z) = pro≢ (trans (sym z) zi)
+    go (pro-entry _ _ z _ _) = pro≢ (trans (sym z) zi)
       where pro≢ : z-pro ≡ z-in → ⊥
             pro≢ ()
 
@@ -583,8 +583,8 @@ bg-call {hv} {prog} {fs} {fs′} {c} {j} {m} {b′} D r bg f bd ne cov fe le pc�
     bnd-falls k-top         _ = refl
     -- (a call is no prologue's instruction: not an entry, and a boundary)
     not-pro : ∀ {p} → ProI prog (PushCert.zone (bg-pc bg)) (PushCert.cred (bg-pc bg)) p c → ⊥
-    not-pro (pro-entry _ _)   = t≢f ne
-    not-pro (pro-room _)      = t≢f (sym bd)
+    not-pro (pro-entry _ _ _ _ _) = t≢f ne
+    not-pro (pro-room _ _)    = t≢f (sym bd)
     not-pro (pro-lroom _ _ _) = t≢f (sym bd)
     -- (the callee's entry: outside, or a prologue entered by this call)
     land-out : OutZ (bg-pc bg) j (AllocState.marks (falloc fs′))

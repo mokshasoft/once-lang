@@ -17,7 +17,7 @@
 -- checks exactly those (`fallC`, `jumpC`, `entryC`, `outC`, `proC`, `inC`, each with its soundness lemma).
 ------------------------------------------------------------------------
 
-open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 
 module Once.CCC.Codegen.PushCheck {FS : FrameSemantics} where
 
@@ -42,7 +42,7 @@ open import Data.Nat using (ℕ; zero; suc; _≤_; _≤ᵇ_; _⊔_; _∸_; _+_)
 open import Data.Nat.Properties using (≤ᵇ⇒≤; +-identityʳ; +-suc; n≤0⇒n≡0)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Once.CCC.Codegen.StackDepth
-  using (Kind; kind; falls-k; jumps-k; k-call; k-clo; k-sig; k-entry; k-label; k-jump; k-branch; k-ret; k-start
+  using (sigop-need; Kind; kind; falls-k; jumps-k; k-call; k-clo; k-sig; k-entry; k-label; k-jump; k-branch; k-ret; k-start
         ; k-none; k-top)
 open import Once.CCC.Codegen.PushZones {FS}
   using (Zone; z-out; z-pro; z-in; inPlain; pushOnly; ProI; pro-entry; pro-room; pro-lroom; pro-open; InI; OutI; ZoneRules
@@ -156,8 +156,7 @@ opens _                                 = true
 
 -- the zone of an instruction, given the zone falling into it (an entry starts its own)
 zoneHere : Zone → AbstractInstr → List AbstractInstr → Zone
-zoneHere _ (instr-ctrl (c-entry _ zero))    is = if proAhead is ∨ walkAhead is then z-pro else z-out
-zoneHere _ (instr-ctrl (c-entry _ (suc _))) _  = z-out
+zoneHere _ (instr-ctrl (c-entry _ _))       is = if proAhead is ∨ walkAhead is then z-pro else z-out
 {-# CATCHALL #-}
 zoneHere z _                                _  = z
 
@@ -193,6 +192,10 @@ credStep L n (instr-ctrl (c-jmp ℓ))                 = look L ℓ
 credStep L n (instr-ctrl (c-branch-tag-zero ℓ))     = look L ℓ ⊔ n
 credStep L n (instr-ctrl (c-branch-reg _ _ ℓ))      = look L ℓ ⊔ n
 credStep L n (instr-ctrl (c-ret _))                 = 0
+-- (plan 0.159 step 4a) an entry's: the frame it reserves; before a check none is owed; a SigOp's call needs its callee's
+credStep L n (instr-ctrl (c-entry _ b))             = b
+credStep L n (instr-list (l-room _))                = 0
+credStep L n (instr-sigop si)                       = sigop-need (FrameSemantics.fs-rooms FS) si ⊔ n
 {-# CATCHALL #-}
 credStep L n _                                      = n
 
@@ -329,8 +332,8 @@ module At (prog : AbstractTrace) where
 
   -- a prologue's instructions
   proI : ℕ → AbstractInstr → Bool
-  proI pc (instr-ctrl (c-entry _ zero))    = Z (suc pc) ==Z z-pro
-  proI pc (instr-room (room zero zero))    = (Z (suc pc) ==Z z-pro) ∨ ((Z (suc pc) ==Z z-in) ∧ (C (suc pc) ≤ᵇ 0))
+  proI pc (instr-ctrl (c-entry _ b))       = (Z (suc pc) ==Z z-pro) ∧ ((C (suc pc) ≤ᵇ 0) ∧ (b ≤ᵇ C pc))
+  proI pc (instr-room (room zero zero))    = ((Z (suc pc) ==Z z-pro) ∧ (C (suc pc) ≤ᵇ 0)) ∨ ((Z (suc pc) ==Z z-in) ∧ (C (suc pc) ≤ᵇ 0))
   proI pc (instr-list (l-room n))          = (Z (suc pc) ==Z z-in) ∧ (C (suc pc) ≤ᵇ n)
   {-# CATCHALL #-}
   proI pc _                                = false
@@ -347,7 +350,7 @@ module At (prog : AbstractTrace) where
   inI pc (instr-ctrl (c-pop _))              = C (suc pc) ≤ᵇ suc (C pc)
   inI pc (instr-ctrl (c-push _))             = C (suc pc) ≤ᵇ 0
   inI pc (instr-ctrl (c-push-at _ _))        = C (suc pc) ≤ᵇ 0
-  inI pc (instr-ctrl (c-call-top f))         = (1 ≤ᵇ C pc) ∧ (keepsC pc ∧ jt (find-fn prog f) z-pro)
+  inI pc (instr-ctrl (c-call-top f))         = (1 ≤ᵇ C pc) ∧ (keepsC pc ∧ (jt (find-fn prog f) z-pro ∧ cl (find-fn prog f) 0))
   inI pc (instr-ctrl (c-jmp ℓ))              = cl (find-label prog ℓ) (C pc)
   inI pc (instr-ctrl (c-branch-tag-zero ℓ))  = cl (find-label prog ℓ) (C pc) ∧ keepsC pc
   inI pc (instr-ctrl (c-branch-reg _ _ ℓ))   = cl (find-label prog ℓ) (C pc) ∧ keepsC pc
@@ -355,6 +358,8 @@ module At (prog : AbstractTrace) where
   inI pc (instr-room (room h s))             = isR0 h s ∧ keepsC pc
   inI pc (instr-list (l-bumpt _ _))          = C (suc pc) ≤ᵇ 0
   inI pc (instr-list l-fits)                 = keepsC pc
+  inI pc (instr-list (l-room n))             = C (suc pc) ≤ᵇ n
+  inI pc (instr-sigop si)                    = (sigop-need (FrameSemantics.fs-rooms FS) si ≤ᵇ C pc) ∧ keepsC pc
   {-# CATCHALL #-}
   inI pc i                                   = inPlain i ∧ keepsC pc
 
@@ -411,15 +416,15 @@ module At (prog : AbstractTrace) where
   jumpS pc k-top         _ ℓ t () _
 
   proS : ∀ pc i → proI pc i ≡ true → ProI prog Z C pc i
-  proS pc (instr-ctrl (c-entry e zero)) h = pro-entry e (==Z-ok _ _ h)
-  proS pc (instr-room (room zero zero)) h = or (Z (suc pc) ==Z z-pro) refl
+  proS pc (instr-ctrl (c-entry e b))    h =
+    pro-entry e b (==Z-ok _ _ (∧₁ h)) (n≤0⇒n≡0 (leb (∧₁ (∧₂ {Z (suc pc) ==Z z-pro} h)))) (leb (∧₂ {C (suc pc) ≤ᵇ 0} (∧₂ {Z (suc pc) ==Z z-pro} h)))
+  proS pc (instr-room (room zero zero)) h = or ((Z (suc pc) ==Z z-pro) ∧ (C (suc pc) ≤ᵇ 0)) refl
     where
-      or : ∀ b → (Z (suc pc) ==Z z-pro) ≡ b → ProI prog Z C pc (instr-room (room zero zero))
-      or true  e = pro-room (==Z-ok _ _ e)
+      or : ∀ b → ((Z (suc pc) ==Z z-pro) ∧ (C (suc pc) ≤ᵇ 0)) ≡ b → ProI prog Z C pc (instr-room (room zero zero))
+      or true  e = pro-room (==Z-ok _ _ (∧₁ e)) (n≤0⇒n≡0 (leb (∧₂ {Z (suc pc) ==Z z-pro} e)))
       or false e = pro-open (==Z-ok _ _ (∧₁ h′)) (n≤0⇒n≡0 (leb (∧₂ {Z (suc pc) ==Z z-in} h′)))
         where h′ = trans (sym (cong (_∨ ((Z (suc pc) ==Z z-in) ∧ (C (suc pc) ≤ᵇ 0))) e)) h
   proS pc (instr-list (l-room n))       h = pro-lroom n (==Z-ok _ _ (∧₁ h)) (leb (∧₂ {Z (suc pc) ==Z z-in} h))
-  proS pc (instr-ctrl (c-entry _ (suc _)))     ()
   proS pc (instr-room (room (suc _) _))        ()
   proS pc (instr-room (room zero (suc _)))     ()
   proS pc (instr-ctrl (c-label _))             ()
@@ -466,7 +471,8 @@ module At (prog : AbstractTrace) where
   inS pc (instr-ctrl (c-pop _))   h = leb h
   inS pc (instr-ctrl (c-call-top f)) h =
     leb (∧₁ h) , leb (∧₁ (∧₂ {1 ≤ᵇ C pc} h))
-    , λ j e → jt-ok (find-fn prog f) j z-pro e (∧₂ {keepsC pc} (∧₂ {1 ≤ᵇ C pc} h))
+    , λ j e → let both = ∧₂ {keepsC pc} (∧₂ {1 ≤ᵇ C pc} h) in
+        jt-ok (find-fn prog f) j z-pro e (∧₁ both) , n≤0⇒n≡0 (cl-ok (find-fn prog f) j 0 e (∧₂ {jt (find-fn prog f) z-pro} both))
   inS pc (instr-ctrl (c-jmp ℓ))   h = λ t e → cl-ok (find-label prog ℓ) t (C pc) e h
   inS pc (instr-ctrl (c-branch-tag-zero ℓ)) h =
     (λ t e → cl-ok (find-label prog ℓ) t (C pc) e (∧₁ h)) , leb (∧₂ {cl (find-label prog ℓ) (C pc)} h)
@@ -486,13 +492,13 @@ module At (prog : AbstractTrace) where
   inS pc (instr-list (l-take d k))       h = plain pc (instr-list (l-take d k)) h
   inS pc (instr-list (l-give d k))       h = plain pc (instr-list (l-give d k)) h
   inS pc (instr-list (l-bump d k))       h = plain pc (instr-list (l-bump d k)) h
-  inS pc (instr-list (l-room n))         h = plain pc (instr-list (l-room n)) h
+  inS pc (instr-list (l-room n))         h = leb h
   inS pc (instr-list (l-link r w))       h = plain pc (instr-list (l-link r w)) h
   inS pc (instr-list (l-next r w))       h = plain pc (instr-list (l-next r w)) h
   inS pc (instr-load s r)                h = plain pc (instr-load s r) h
   inS pc (instr-store r p)               h = plain pc (instr-store r p) h
   inS pc instr-call-closure              h = plain pc instr-call-closure h
-  inS pc (instr-sigop si)                h = plain pc (instr-sigop si) h
+  inS pc (instr-sigop si)                h = leb (∧₁ h) , leb (∧₂ {sigop-need (FrameSemantics.fs-rooms FS) si ≤ᵇ C pc} h)
   inS pc instr-save-closure-reg          h = plain pc instr-save-closure-reg h
   inS pc (instr-alloc-heap r n)          h = plain pc (instr-alloc-heap r n) h
   inS pc (instr-reg-op o)                h = plain pc (instr-reg-op o) h
