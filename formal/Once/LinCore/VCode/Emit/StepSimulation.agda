@@ -60,7 +60,7 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
   open FlatState using (floc)
   open FlatStepsAPI {FS} using (FlatSteps; FlatSteps-++; [])
   open FlatEventTrace {FS} using (chain-ctrls; chain-ctrls-++; ctrls-≤ʳ)
-  open import Once.LinCore.VCode.Emit.Steady {FS} using (shifts)
+  open import Once.LinCore.VCode.Emit.Steady {FS} using (Mv)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VProg; VState; module VState; stepS; stepsS)
 
   -- a state after `j + 1` of a segment's `K + 1` steps shows what the last shows, or what the first did, no control
@@ -80,12 +80,12 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       rel : R (stepsS P (suc K) σ) fs′
       ctl : vctrls ldConst fr P (suc K) σ ≤ chain-ctrls ch
       qt  : ∀ j → j < K → Quiet P K σ j
-      -- (plan 0.159 4a) no frame moved by code that moves none
-      mv  : unmoved (VState.code σ) ≡ true → shifts ch ≡ 0
+      -- (plan 0.159 4a) no frame moved by code that moves none; none pushed once in another function
+      mv  : Mv (unmoved (VState.code σ)) ch
 
   -- one VCode step: a segment
   one : ∀ {P image R σ fs} → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → R (stepS P σ) fs′ × vctrl ldConst fr σ ≤ chain-ctrls ch
-         × (unmoved (VState.code σ) ≡ true → shifts ch ≡ 0))
+         × Mv (unmoved (VState.code σ)) ch)
       → Seg P image R σ fs
   one {σ = σ} (M , fs′ , ch , r , c , z) = record
     { K = 0 ; M = M ; fs′ = fs′ ; ch = ch ; rel = r

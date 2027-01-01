@@ -210,5 +210,5 @@ carry tw (_∷_ {fs = fs} {k = n} {fs' = fs′} {i = i} (r , f) rest) z h S =
 
 -- ★ one step that moves no frame, its end given
 carry-one : Twin → ∀ {fs F i} → At fs → halted (floc fs) ≡ false → halted (floc F) ≡ false → fetch P (fpc fs) ≡ just i → shift-of i ≡ 0
-          → flat-exec-instr i P fs ≡ F → FlatSteps R 1 (onto A fs) (onto A F) × At F
-carry-one tw S h hF f z refl = let X = carry tw ((h , f) ∷ []) (cong₂ _+_ z refl) hF S in proj₁ X , proj₁ (proj₂ (proj₂ (proj₂ X)))
+          → flat-exec-instr i P fs ≡ F → Σ (FlatSteps R 1 (onto A fs) (onto A F)) λ ch′ → At F × shifts ch′ ≡ 0
+carry-one tw S h hF f z refl = let X = carry tw ((h , f) ∷ []) (cong₂ _+_ z refl) hF S in proj₁ X , proj₁ (proj₂ (proj₂ (proj₂ X))) , proj₁ (proj₂ (proj₂ X))

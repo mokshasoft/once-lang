@@ -45,6 +45,7 @@ open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open Once.LinCore.VCode.Syntax fmt using (VFun; VCode; vpop; _⨾_; module Step; module Machine)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (none)
 open import Once.LinCore.VCode.Compile.Slot using (slot)
+open import Once.LinCore.VCode.Emit.Steady {FS} using (Tame; tame-one; tame-one-then)
 open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Seg; one)
 open import Once.LinCore.VCode.Emit.RegsKept {FS} using (Kept; above-write)
 open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
@@ -122,12 +123,12 @@ step-pop d {c} (flive _ (vstate frm bl _ e m@(mem ms mal) st) fs₀ refl refl L 
     code j {i} = CJ.at-seq P (fpc fs₀) (CJ.Run.nx {P} Rn) (CJ.Run.lab {P} Rn) (vpop d) c sq (CJ.Run.at {P} Rn) j i
     bounds : All (FunP.Bl P) (CE.insC P (vpop d))
     bounds = CJ.bel-hd P (CJ.Run.nx {P} Rn) (CJ.Run.lab {P} Rn) (vpop d) c sq (CJ.Run.bel {P} Rn)
-    seg : ∀ {M fs₁} → FlatSteps R M (onto (over B) fs₀) (onto B fs₁) → FLive (vstate frm bl c (set e d v) (ontoM B (FJ.popM′ P v m)) st) (onto B fs₁)
+    seg : ∀ {M fs₁} (ch : FlatSteps R M (onto (over B) fs₀) (onto B fs₁)) → Tame ch → FLive (vstate frm bl c (set e d v) (ontoM B (FJ.popM′ P v m)) st) (onto B fs₁)
         → Seg {FS} ldConst fr VP R FRel σ (onto (over B) fs₀)
-    seg ch F′ = one {FS} ldConst fr (_ , _ , ch , subst (λ τ → FRel τ _) (sym eqA) (inj₁ F′) , free-ctl {σ} refl , λ ())
+    seg ch t F′ = one {FS} ldConst fr (_ , _ , ch , subst (λ τ → FRel τ _) (sym eqA) (inj₁ F′) , free-ctl {σ} refl , t)
     by : ∀ b → (FunP.col P d <ᵇ k) ≡ b → Seg {FS} ldConst fr VP R FRel σ (onto (over B) fs₀)
     -- … into a register
-    by true q = seg {1} {F₁} (subst (λ n → FlatSteps R 1 (onto (over B) fs₀) (onto B (FJ.popR P v cd n fs₀))) (sym (cong length ins)) ch)
+    by true q = seg {1} {F₁} ch₁ (tame-one ch₁)
                     (flive B (vstate frm bl c (set e d v) (FJ.popM′ P v m) st) F₁ refl refl
                            (pop-live-reg (vpop d) d v L st-eq ow sq refl refl q nsv kp) G a
                            (cells-keep {s = ms} {t = floc fs₀} G (λ _ _ → refl) (λ _ _ → refl) cl)
@@ -155,15 +156,22 @@ step-pop d {c} (flive _ (vstate frm bl _ e m@(mem ms mal) st) fs₀ refl refl L 
         ch = subst (λ z → FlatSteps R 1 (onto (over B) fs₀) (onto B (record fs₀ { floc = FlatMachine.pop-mem {FS} r (just v) (floc fs₀) ; fpc = z }))) (Data.Nat.Properties.+-comm 1 (fpc fs₀))
                    (subst (λ o → FlatSteps R 1 (onto (over B) fs₀) (onto B (record fs₀ { floc = FlatMachine.pop-mem {FS} r o (floc fs₀) ; fpc = suc (fpc fs₀) }))) vf
                           (pop-flat R B r fs₀ hf (proj₁ mv) (FunP.gpfit P d q)))
+        ch₁ : FlatSteps R 1 (onto (over B) fs₀) (onto B F₁)
+        ch₁ = subst (λ n → FlatSteps R 1 (onto (over B) fs₀) (onto B (FJ.popR P v cd n fs₀))) (sym (cong length ins)) ch
     -- … into a slot: the scratch register popped, then stored through the frame register (`carry-one`)
     by false q = seg {2} {F₂} (subst (λ n → FlatSteps R 2 (onto (over B) fs₀) (onto B (FJ.popS P v j n fs₀))) (sym (cong length ins)) (FlatSteps-++ ch (proj₁ X)))
+                     (tame-end (sym (cong length ins)) (FlatSteps-++ ch (proj₁ X)) (tame-one-then ch (proj₂ (proj₂ X))))
                      (flive B (vstate frm bl c (set e d v) (FJ.popM′ P v m) st) F₂ refl refl
                             (pop-live-slot (vpop d) d v L st-eq ow sq refl refl q nsv (λ _ → above-write rgs Output v tt)) G a
                             (cells-keep {s = ms} {t = floc fs₀} G (λ _ _ → refl) (λ g l → stack-frame s₁ cur j v g 0 (λ e′ → ≺-≢ l (sym e′))) cl)
-                            (at-past _ _ a G S refl refl (subst In pc′ (At.here (proj₂ X))))
+                            (at-past _ _ a G S refl refl (subst In pc′ (At.here (proj₁ (proj₂ X)))))
                             (q₀ , pos-tail {F = F} p))
       where
         j   = slot k (FunP.B P) (FunP.col P d)
+        -- a chain's end written otherwise
+        tame-end : ∀ {M m n} (eq : m ≡ n) (c : FlatSteps R M (onto (over B) fs₀) (onto B (FJ.popS P v j m fs₀))) → Tame c
+                 → Tame (subst (λ n → FlatSteps R M (onto (over B) fs₀) (onto B (FJ.popS P v j n fs₀))) eq c)
+        tame-end refl c t = t
         cur = current-frame al
         I₂  = instr-store Output (p-slot j)
         s₁  = FlatMachine.pop-mem {FS} Output (just v) (floc fs₀)

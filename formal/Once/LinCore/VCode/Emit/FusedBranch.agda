@@ -148,7 +148,7 @@ module FusedBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abst
     seg : ArmSeg σ fs
     seg = record { K = 1 ; M = proj₁ S ; fs′ = proj₁ (proj₂ S) ; ch = proj₁ (proj₂ (proj₂ S)) ; rel = proj₁ (proj₂ (proj₂ (proj₂ S)))
                  ; ctl = Data.Nat.Properties.≤-trans le1 (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ S)))))
-                 ; mv = λ _ → proj₂ (proj₂ (proj₂ (proj₂ (proj₂ S))))
+                 ; mv = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ S))))
                  ; qt = λ j lt → inj₁ (qt2 {σ} TA.s₁ (TA.s₂ Ar) refl j lt) }
 
   -- ★ (plan 0.165 C1) the comparison cased at once, one compare-and-branch, from any running state `L` of the

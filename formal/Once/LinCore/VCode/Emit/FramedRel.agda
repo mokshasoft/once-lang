@@ -47,8 +47,8 @@ open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open Once.LinCore.VCode.Syntax fmt using (VFun; module Step; module Machine)
 open import Once.LinCore.VCode.Layers fmt ans bw using (locOf; Obs; vctrl; vctrls; ctrlC)
-open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Seg; module Seg; Quiet)
-open import Once.LinCore.VCode.Emit.Steady {FS} using (shifts)
+open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Seg; module Seg; Quiet; unmoved)
+open import Once.LinCore.VCode.Emit.Steady {FS} using (shifts; steady-mv)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (module Stopped)
 open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
 import Once.LinCore.VCode.Emit.Placed
@@ -140,7 +140,7 @@ steady lc (flive A σ₀ fs₀ refl refl L G a c S p) g W p′ z h = record
                 (proj₁ (proj₂ (proj₂ (proj₂ X)))) p′)
   ; ctl = subst₂ _≤_ (sym (vctrls-onto lc A (suc K) W good)) (sym (proj₁ (proj₂ X))) (Seg.ctl g)
   ; qt  = λ j l → quiet j l (Seg.qt g j l)
-  ; mv  = λ _ → proj₁ (proj₂ (proj₂ X)) }
+  ; mv  = steady-mv (proj₁ X) (unmoved (VState.code (ontoV fr VP A σ₀))) (proj₁ (proj₂ (proj₂ X))) }
   where
     K    = Seg.K g
     fs₁  = Seg.fs′ g

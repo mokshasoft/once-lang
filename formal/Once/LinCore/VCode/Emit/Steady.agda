@@ -5,16 +5,19 @@
 -- Once.LinCore.VCode.Emit.Steady — plan 0.159 step 4a (3b) (x86-32's tree walks): ★ THE STEPS OF A CHAIN THAT MOVE THE
 -- FRAMES. A call, an entry, a return, a push, a pop change which frame is the current one; every other instruction keeps it.
 -- `shifts` counts them in a chain; it is at most the chain's control steps, so a straight run's has none (`straight-steady`).
+-- `pushes` counts the pushes and the pops alone: a call's and a return's chain has none (`Crossed`),
+-- any step's chain none once it went into another function (`Tame`).
 -- A jump's and a branch's chain takes a control step and moves no frame (`Turn`), put together of pieces that move none (`Still`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _≤_; z≤n; s≤s)
-open import Data.Nat.Properties using (+-assoc; +-mono-≤; n≤0⇒n≡0; ≤-trans; m≤n+m)
-open import Data.Bool.Base using (false)
+open import Data.Nat.Properties using (+-assoc; +-mono-≤; n≤0⇒n≡0; ≤-trans; m≤n+m; m≤m+n)
+open import Data.Bool.Base using (Bool; true; false; if_then_else_)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.Maybe.Base using (just)
-open import Data.Product.Base using (Σ; _×_; _,_; proj₁)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
@@ -109,3 +112,162 @@ Turn ch = (1 ≤ chain-ctrls ch) × (shifts ch ≡ 0)
 turn-++ : ∀ {prog n m a b c} (s : Still prog n a b) {ys : FlatSteps prog m b c} → Turn ys → Turn (FlatSteps-++ (proj₁ s) ys)
 turn-++ (xs , p) {ys} (le , q) =
   subst (1 ≤_) (sym (chain-ctrls-++ xs ys)) (≤-trans le (m≤n+m (chain-ctrls ys) (chain-ctrls xs))) , steady-++ xs ys p q
+
+----------------------------------------------------------------------
+-- ★ the pushes and the pops: what a call's and a return's chain has none of
+----------------------------------------------------------------------
+
+push-of : AbstractInstr → ℕ
+push-of (instr-ctrl (c-push _))      = 1
+push-of (instr-ctrl (c-pop _))       = 1
+push-of (instr-ctrl (c-push-at _ _)) = 1
+push-of (instr-ctrl (c-keep _))      = 1
+{-# CATCHALL #-}
+push-of _                            = 0
+
+pushes : ∀ {prog k fs fs′} → FlatSteps prog k fs fs′ → ℕ
+pushes []                   = 0
+pushes (_∷_ {i = i} _ rest) = push-of i + pushes rest
+
+pushes-++ : ∀ {prog k₁ k₂ fs₁ fs₂ fs₃} (xs : FlatSteps prog k₁ fs₁ fs₂) (ys : FlatSteps prog k₂ fs₂ fs₃)
+          → pushes (FlatSteps-++ xs ys) ≡ pushes xs + pushes ys
+pushes-++ []                   ys = refl
+pushes-++ (_∷_ {i = i} _ xs) ys =
+  trans (cong (push-of i +_) (pushes-++ xs ys)) (sym (+-assoc (push-of i) (pushes xs) (pushes ys)))
+
+push-≤ : ∀ i → push-of i ≤ ctrl-of i
+push-≤ (instr-ctrl (c-push _))              = s≤s z≤n
+push-≤ (instr-ctrl (c-pop _))               = s≤s z≤n
+push-≤ (instr-ctrl (c-push-at _ _))         = s≤s z≤n
+push-≤ (instr-ctrl (c-keep _))              = s≤s z≤n
+push-≤ (instr-load _ _)                     = z≤n
+push-≤ (instr-store _ _)                    = z≤n
+push-≤ instr-call-closure                   = z≤n
+push-≤ (instr-sigop _)                      = z≤n
+push-≤ instr-save-closure-reg               = z≤n
+push-≤ (instr-alloc-heap _ _)               = z≤n
+push-≤ (instr-reg-op _)                     = z≤n
+push-≤ (instr-free-heap _)                  = z≤n
+push-≤ (instr-free-chain _ _ _)             = z≤n
+push-≤ (instr-room _)                       = z≤n
+push-≤ (instr-list _)                       = z≤n
+push-≤ (instr-ctrl (c-label _))             = z≤n
+push-≤ (instr-ctrl (c-jmp _))               = z≤n
+push-≤ (instr-ctrl (c-branch-tag-zero _))   = z≤n
+push-≤ (instr-ctrl (c-branch-reg _ _ _))    = z≤n
+push-≤ (instr-ctrl (c-entry _ _))           = z≤n
+push-≤ (instr-ctrl (c-start _ _))           = z≤n
+push-≤ (instr-ctrl c-leave)                 = z≤n
+push-≤ (instr-ctrl (c-call-fn _))           = z≤n
+push-≤ (instr-ctrl (c-ret _))               = z≤n
+push-≤ (instr-ctrl (c-call-top _))          = z≤n
+
+pushes-≤ : ∀ {prog k fs fs′} (ch : FlatSteps prog k fs fs′) → pushes ch ≤ chain-ctrls ch
+pushes-≤ []                   = z≤n
+pushes-≤ (_∷_ {i = i} _ rest) = +-mono-≤ (push-≤ i) (pushes-≤ rest)
+
+straight-unpushed : ∀ {prog k fs fs′} (ch : FlatSteps prog k fs fs′) → chain-ctrls ch ≡ 0 → pushes ch ≡ 0
+straight-unpushed ch z = n≤0⇒n≡0 (subst (pushes ch ≤_) z (pushes-≤ ch))
+
+-- a chain moved to an equal start counts alike
+pushes-subst : ∀ {prog n x y z} (eq : x ≡ y) (c : FlatSteps prog n x z) → pushes (subst (λ w → FlatSteps prog n w z) eq c) ≡ pushes c
+pushes-subst refl c = refl
+
+-- ★ a call's chain, a return's, the leave: a control step taken, nothing pushed or popped
+Crossed : ∀ {prog n a b} → FlatSteps prog n a b → Set
+Crossed ch = (1 ≤ chain-ctrls ch) × (pushes ch ≡ 0)
+
+cross-after : ∀ {prog n m a b c} (xs : FlatSteps prog n a b) {ys : FlatSteps prog m b c} → chain-ctrls xs ≡ 0 → Crossed ys → Crossed (FlatSteps-++ xs ys)
+cross-after xs {ys} z (le , p) =
+  subst (1 ≤_) (sym (chain-ctrls-++ xs ys)) (≤-trans le (m≤n+m (chain-ctrls ys) (chain-ctrls xs)))
+  , trans (pushes-++ xs ys) (cong₂ _+_ (straight-unpushed xs z) p)
+
+cross-before : ∀ {prog n m a b c} (xs : FlatSteps prog n a b) {ys : FlatSteps prog m b c} → Crossed xs → chain-ctrls ys ≡ 0 → Crossed (FlatSteps-++ xs ys)
+cross-before xs {ys} (le , p) z =
+  subst (1 ≤_) (sym (chain-ctrls-++ xs ys)) (≤-trans le (m≤m+n (chain-ctrls xs) (chain-ctrls ys)))
+  , trans (pushes-++ xs ys) (cong₂ _+_ p (straight-unpushed ys z))
+
+-- ★ into another function: its entry (every call's next step)
+crosses : AbstractInstr → Bool
+crosses (instr-ctrl (c-entry _ _))    = true
+{-# CATCHALL #-}
+crosses _                             = false
+
+-- ★ no push or pop after one
+Tame : ∀ {prog n a b} → FlatSteps prog n a b → Set
+Tame []                   = ⊤
+Tame (_∷_ {i = i} _ rest) = if crosses i then pushes rest ≡ 0 else Tame rest
+
+-- … of no push at all, of one step, of steps that move no frame and then such a chain, or after one step
+private
+  tail-0 : ∀ {m n} → m + n ≡ 0 → n ≡ 0
+  tail-0 {zero} e = e
+
+  head-0 : ∀ {m n} → m + n ≡ 0 → m ≡ 0
+  head-0 {zero} e = refl
+
+  by-cross : ∀ {X Y : Set} b → X → Y → if b then X else Y
+  by-cross true  x y = x
+  by-cross false x y = y
+
+  -- an instruction that moves no frame is neither
+  push-shift : ∀ i → shift-of i ≡ 0 → (push-of i ≡ 0) × (crosses i ≡ false)
+  push-shift (instr-ctrl (c-push _))              ()
+  push-shift (instr-ctrl (c-pop _))               ()
+  push-shift (instr-ctrl (c-push-at _ _))         ()
+  push-shift (instr-ctrl (c-keep _))              ()
+  push-shift (instr-load _ _)                     z = refl , refl
+  push-shift (instr-store _ _)                    z = refl , refl
+  push-shift instr-call-closure                   z = refl , refl
+  push-shift (instr-sigop _)                      z = refl , refl
+  push-shift instr-save-closure-reg               z = refl , refl
+  push-shift (instr-alloc-heap _ _)               z = refl , refl
+  push-shift (instr-reg-op _)                     z = refl , refl
+  push-shift (instr-free-heap _)                  z = refl , refl
+  push-shift (instr-free-chain _ _ _)             z = refl , refl
+  push-shift (instr-room _)                       z = refl , refl
+  push-shift (instr-list _)                       z = refl , refl
+  push-shift (instr-ctrl (c-label _))             z = refl , refl
+  push-shift (instr-ctrl (c-jmp _))               z = refl , refl
+  push-shift (instr-ctrl (c-branch-tag-zero _))   z = refl , refl
+  push-shift (instr-ctrl (c-branch-reg _ _ _))    z = refl , refl
+  push-shift (instr-ctrl (c-entry _ _))           ()
+  push-shift (instr-ctrl (c-start _ _))           ()
+  push-shift (instr-ctrl c-leave)                 ()
+  push-shift (instr-ctrl (c-call-fn _))           ()
+  push-shift (instr-ctrl (c-ret _))               ()
+  push-shift (instr-ctrl (c-call-top _))          ()
+
+unpushed-tame : ∀ {prog n a b} (ch : FlatSteps prog n a b) → pushes ch ≡ 0 → Tame ch
+unpushed-tame []                   z = tt
+unpushed-tame (_∷_ {i = i} _ rest) z = by-cross (crosses i) (tail-0 {push-of i} z) (unpushed-tame rest (tail-0 {push-of i} z))
+
+steady-unpushed : ∀ {prog n a b} (ch : FlatSteps prog n a b) → shifts ch ≡ 0 → pushes ch ≡ 0
+steady-unpushed []                   z = refl
+steady-unpushed (_∷_ {i = i} _ rest) z = cong₂ _+_ (proj₁ (push-shift i (head-0 z))) (steady-unpushed rest (tail-0 {shift-of i} z))
+
+steady-tame : ∀ {prog n a b} (ch : FlatSteps prog n a b) → shifts ch ≡ 0 → Tame ch
+steady-tame ch z = unpushed-tame ch (steady-unpushed ch z)
+
+tame-one-then : ∀ {prog n a b c} (xs : FlatSteps prog 1 a b) {ys : FlatSteps prog n b c} → shifts ys ≡ 0 → Tame (FlatSteps-++ xs ys)
+tame-one-then (_∷_ {i = i} _ []) {ys} z = by-cross (crosses i) (steady-unpushed ys z) (steady-tame ys z)
+
+tame-one : ∀ {prog a b} (ch : FlatSteps prog 1 a b) → Tame ch
+tame-one (_∷_ {i = i} _ []) = by-cross (crosses i) refl tt
+
+tame-after : ∀ {prog n m a b c} (xs : FlatSteps prog n a b) {ys : FlatSteps prog m b c} → shifts xs ≡ 0 → Tame ys → Tame (FlatSteps-++ xs ys)
+tame-after []                   z t = t
+tame-after (_∷_ {i = i} _ rest) {ys} z t =
+  subst (λ b → if b then pushes (FlatSteps-++ rest ys) ≡ 0 else Tame (FlatSteps-++ rest ys)) (sym (proj₂ (push-shift i (head-0 z)))) (tame-after rest (tail-0 {shift-of i} z) t)
+
+-- ★ what a step's chain is, by whether its code moves a frame (`StepSimulation.unmoved`)
+Mv : ∀ {prog n a b} → Bool → FlatSteps prog n a b → Set
+Mv true  ch = shifts ch ≡ 0
+Mv false ch = Tame ch
+
+steady-mv : ∀ {prog n a b} (ch : FlatSteps prog n a b) u → shifts ch ≡ 0 → Mv u ch
+steady-mv ch true  z = z
+steady-mv ch false z = steady-tame ch z
+
+moved-mv : ∀ {prog n a b} {ch : FlatSteps prog n a b} {u} → u ≡ false → Tame ch → Mv u ch
+moved-mv refl t = t

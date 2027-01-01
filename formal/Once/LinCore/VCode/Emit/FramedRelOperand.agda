@@ -49,6 +49,7 @@ open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
 import Once.LinCore.VCode.Emit.Placed
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
 open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (Frames; module Frames; onto)
+open import Once.LinCore.VCode.Emit.Steady {FS} using (shifts)
 open import Once.LinCore.VCode.Emit.FramedChain fmt {FS} ldConst k ro H FR using (At; module At; carry-one)
 open import Once.LinCore.VCode.Emit.FramedRel fmt ans bw {FS} ldConst fr VP k ro H C R owner F FR In tw using (in-FR)
 open import Once.LinCore.VCode.Emit.FramedLive fmt {FS} ldConst fr VP k ro H C using (module FJ)
@@ -95,6 +96,7 @@ record Loaded (P : FunP) (A : Frames) (fs₀ : FlatState) (x : StoredValue FS) (
     left : Left P fs₀ rs
     ch   : FlatSteps R n (onto A fs₀) (onto A (rd-at rs n fs₀))
     at   : At A C R In (rd-at rs n fs₀)
+    still : shifts ch ≡ 0
     rdd  : regRd (record (floc fs₀) { regs = rs }) r ≡ true
     wrd  : readReg rs r ≡ x
 
@@ -163,10 +165,14 @@ ready i s {r₀} I x sc {c} {frm} {bl} {e} {m} {st} {A} {fs₀} L sq ins lv es S
     by true  q nm at = record { rs = rgs ; left = record { gpk = λ _ → refl ; kept = kept-refl (FunP.h P) rgs ; word = refl ; rd = refl }
       ; ch = subst (λ z → FlatSteps R 0 (onto A fs₀) (onto A (record fs₀ { fpc = z }))) pc₀ []
       ; at = subst (λ z → At A C R In (record fs₀ { fpc = z })) pc₀ S
+      ; still = stood pc₀
       ; rdd = trans (cong (λ b → b ∧ reg-ok rgs (Gp cs)) (FunP.gpfit P s q)) (proj₁ (ifRd-just (reg-ok rgs (Gp cs)) nm))
       ; wrd = proj₂ (ifRd-just (reg-ok rgs (Gp cs)) nm) }
-      where pc₀ = sym (Data.Nat.Properties.+-identityʳ (fpc fs₀))
-    by false q nm at = record { rs = writeReg rgs r₀ x ; left = proj₁ sc′ ; ch = proj₁ X ; at = proj₂ X ; rdd = proj₁ (proj₂ sc′) ; wrd = proj₂ (proj₂ sc′) }
+      where
+        pc₀ = sym (Data.Nat.Properties.+-identityʳ (fpc fs₀))
+        stood : ∀ {z} (eq : fpc fs₀ ≡ z) → shifts (subst (λ z → FlatSteps R 0 (onto A fs₀) (onto A (record fs₀ { fpc = z }))) eq []) ≡ 0
+        stood refl = refl
+    by false q nm at = record { rs = writeReg rgs r₀ x ; left = proj₁ sc′ ; ch = proj₁ X ; at = proj₁ (proj₂ X) ; still = proj₂ (proj₂ X) ; rdd = proj₁ (proj₂ sc′) ; wrd = proj₂ (proj₂ sc′) }
       where
         sc′ = scratch sc P fs₀ x
         f₀ = subst (λ z → fetch C z ≡ just (instr-load (s-word (p-slot js)) r₀)) (Data.Nat.Properties.+-identityʳ (fpc fs₀)) (at 0 refl)
