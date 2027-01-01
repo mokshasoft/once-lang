@@ -35,6 +35,9 @@ import Once.LinCore.Compile.ImageAndFile
 import Once.LinCore.Core.Syntax
 import Once.LinCore.CoreOpt.Pipeline
 import Once.LinCore.Image.Universe
+import Once.LinCore.Image.Machine
+import Once.LinCore.VCode.Compile.Lower
+import Data.Product.Base
 import Once.LinCore.VCode.Passes.Compiled
 import Once.LinCore.VCode.Shape.NoArm
 import Once.LinCore.VCode.Passes.NodeDecided
@@ -77,6 +80,29 @@ private
                (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One)
            → ℕ → RegOps → String
 
+private
+  -- (D923) the arm keys `Passes.OpsKept.mapArm?` refuses, by kind: the gaps `ops-kept-owed` covers
+  refused : ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
+              (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One) → String
+  refused ds f = go (Once.LinCore.Image.Universe.allK (fs-numerics FS) bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
+    where
+      on : Bool → String
+      on true  = " walk"
+      on false = ""
+      kind : ∀ {σ} → Once.LinCore.Image.Machine.Key (fs-numerics FS) bw σ → String
+      kind κ@(Once.LinCore.Image.Machine.kfold _ _ _)    = "fold" ++ on (Once.LinCore.VCode.Compile.Lower.walkOn (fs-numerics FS) bw κ)
+      kind κ@(Once.LinCore.Image.Machine.kbfold _ _ _ _) = "lent fold" ++ on (Once.LinCore.VCode.Compile.Lower.walkOn (fs-numerics FS) bw κ)
+      kind (Once.LinCore.Image.Machine.kcopy _)          = "copy"
+      kind (Once.LinCore.Image.Machine.kfree _)          = "free"
+      {-# CATCHALL #-}
+      kind _                                             = "other"
+      one : ∀ {σ} (κ : Once.LinCore.Image.Machine.Key (fs-numerics FS) bw σ) → Bool → String
+      one κ true  = ""
+      one κ false = kind κ ++ ";"
+      go : List (Data.Product.Base.Σ (Once.LinCore.Image.Machine.BSig (fs-numerics FS) bw) (Once.LinCore.Image.Machine.Key (fs-numerics FS) bw)) → String
+      go []             = ""
+      go (x ∷ ks) = one (Data.Product.Base.proj₂ x) (Data.Maybe.Base.is-just (Once.LinCore.VCode.Passes.OpsKept.mapArm? FS ds f (Data.Product.Base.proj₂ x))) ++ go ks
+
 -- ★ the decisions at a program (plan 0.159 arm 2: and the push mode's check) (`ds`, `f`), its register count `k` and ops `ro`
 decisions : ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
               (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One)
@@ -96,7 +122,7 @@ decisions ds f k ro =
                            (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
   -- (plan 0.159 arm 5 B2: every arm key a rec key or a covered map's, `Passes.Owed.ops-kept`'s narrowing; every list
   -- write's key read by the map's cover, `Shape.OwedArmLands.list-owed`'s)
-  ++ " mapArms " ++ (if Data.Maybe.Base.is-just (Once.LinCore.VCode.Passes.OpsKept.mapArms? FS ds f) then "yes" else "no")
+  ++ " mapArms " ++ (if Data.Maybe.Base.is-just (Once.LinCore.VCode.Passes.OpsKept.mapArms? FS ds f) then "yes" else "no (" ++ refused ds f ++ ")")
   ++ " listCov " ++ (if Once.LinCore.VCode.Arm.ListMap.CoverDec.CD.allCov (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst
                           (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f)
                           (Once.LinCore.Image.Universe.ProgramW.ncty (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
