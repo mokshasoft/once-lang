@@ -13,7 +13,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat.Base using (ℕ; zero; suc; _+_; _≤_; _<_; s≤s)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _≤_; _<_; _<ᵇ_; z≤n; s≤s)
 open import Data.List.Base using (List)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Name using (CanonicalName)
@@ -35,8 +35,10 @@ module Once.LinCore.VCode.Emit.FramedRel (fmt : TargetNum) (ans : FFIAnswers) (b
 
 import Data.Nat
 open import Data.Nat.Properties using (m<n⇒m<1+n)
-open import Data.Bool.Base using (true; false; if_then_else_)
+open import Data.Bool.Base using (true; false; _∨_; if_then_else_)
 open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Maybe.Base using (just)
+open import Relation.Nullary using (Dec; yes; no)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
@@ -50,17 +52,23 @@ open import Once.LinCore.VCode.Emit.Steady {FS} using (shifts)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (module Stopped)
 open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
 import Once.LinCore.VCode.Emit.Placed
-open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (Frames; module Frames; onto)
-open import Once.LinCore.VCode.Emit.FramedPush fmt {FS} using (own; Grown; none; more; Asc; low-asc)
+open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (Frames; module Frames; onto; module Based; based)
+open import Once.LinCore.VCode.Emit.FramedPush fmt {FS} using (own; Grown; none; more; Asc; low-asc; above)
 open import Once.LinCore.VCode.Emit.FramedCells fmt {FS} using (Cells; cells-keep)
-open import Once.LinCore.VCode.Emit.FramedChain fmt {FS} ldConst k ro H FR using (At; Same; module Same; carry)
+open import Once.LinCore.VCode.Emit.FramedChain fmt {FS} ldConst k ro H FR using (At; module At; at-st; Same; module Same; carry; Fit; f-one; f-move)
 open import Once.LinCore.VCode.Emit.FramedMem fmt {FS} ldConst using (ontoV)
 open import Once.LinCore.VCode.Emit.FramedGood fmt {FS} ldConst fr VP k ro H C owner using (Along; GoodS; good-step; step-onto; steps-onto; steps-k0)
+open import Once.LinCore.VCode.Emit.FramedCode fmt {FS} ldConst k ro H FR using (o-get; o-put; m-push; m-pop; Low)
+open import Once.LinCore.VCode.Compile.Emit fmt using (module EmitAt)
+open EmitAt ldConst k ro H using (rF)
+open FrameSemantics FS using (_≟F_)
+open ExecFinal {FS} using (in-window; live-frames)
+open AbstractExec {FS} using (reg-rd)
 open FlatStepsAPI {FS} using (FlatSteps)
 open FlatEventTrace {FS} using (chain-ctrls)
-open FlatMachine {FS} using (FlatState; module FlatState)
-open FlatState using (floc; falloc)
-open AllocState using (current-frame; saved-frames)
+open FlatMachine {FS} using (FlatState; module FlatState; fetch)
+open FlatState using (floc; falloc; fpc)
+open AllocState using (current-frame; saved-frames; frame-slots)
 open Assemble ldConst fr VP k ro H C using (Live; module Live; Rel; LitC; module CJ)
 open Stopped ldConst using (module Stop)
 open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (module Mem)
@@ -146,3 +154,57 @@ steady lc (flive A σ₀ fs₀ refl refl L G a c S p) g W p′ z h = record
     quiet : ∀ j → j < K → Quiet {FS} ldConst fr VP K σ₀ j → Quiet {FS} ldConst fr VP K (ontoV fr VP A σ₀) j
     quiet j l (inj₁ q)        = inj₁ (trans (obs-on (suc j) (m<n⇒m<1+n l)) (trans q (sym (obs-on (suc K) Data.Nat.Properties.≤-refl))))
     quiet j l (inj₂ (q , v)) = inj₂ (trans q (sym (obs-on (suc j) (m<n⇒m<1+n l))) , trans (vctrls-onto lc A (suc j) (along-≤ (m<n⇒m<1+n l) W) good) v)
+
+----------------------------------------------------------------------
+-- what its pushes and pops share
+----------------------------------------------------------------------
+
+-- a slot of the current frame is live
+own-in : ∀ (al : AllocState {FS}) j → (j <ᵇ frame-slots al) ≡ true → in-window (live-frames al) (current-frame al) j ≡ true
+own-in al j lt = at (current-frame al ≟F current-frame al)
+  where
+    at : ∀ (d : Dec (current-frame al ≡ current-frame al)) → win-pick d (j <ᵇ frame-slots al) (in-window (AllocState.saved-frames al) (current-frame al) j) ≡ true
+    at (yes refl) = cong (_∨ in-window (AllocState.saved-frames al) (current-frame al) j) lt
+    at (no ne)    = ⊥-elim (ne refl)
+
+free-ctl : ∀ {σ : VState} {n} → ctrlC {FS} ldConst fr (VState.code σ) ≡ 0 → vctrl {FS} ldConst fr σ ≤ n
+free-ctl {σ} z = subst (_≤ _) (sym (by σ z (LocState.halted (Mem.loc (VState.vmem σ))))) z≤n
+  where
+    by : ∀ τ → ctrlC {FS} ldConst fr (VState.code τ) ≡ 0 → ∀ b → (if b then 0 else ctrlC {FS} ldConst fr (VState.code τ)) ≡ 0
+    by τ z′ true  = refl
+    by τ z′ false = z′
+
+-- ★ the frame register after a step that leaves it as it was, whatever is pushed
+at-past : ∀ {A B fs₀} lc p → Asc (current-frame (falloc fs₀)) (saved-frames (falloc fs₀)) → Grown (falloc fs₀) B → At A C R In fs₀
+        → readReg (LocState.regs lc) rF ≡ readReg (LocState.regs (floc fs₀)) rF → reg-rd lc rF ≡ reg-rd (floc fs₀) rF → In p
+        → At B C R In (record fs₀ { floc = lc ; fpc = p })
+at-past {A} {B} {fs₀} lc p a G S w r n =
+  at-st (At.slots S) (based (trans w (Based.word (At.base S))) (trans r (Based.rd (At.base S))) (λ j lt → up (current-frame (falloc fs₀)) j (own-in (falloc fs₀) j lt))) up n
+  where
+    up = above {falloc fs₀} {B} (low-asc (falloc fs₀) a) G
+
+-- what the twin says of an instruction at a pc of the body: a slot read is inside its frame
+in-FR : ∀ {A pc j} → Fit A C R In pc (load-from-slot j) → (j <ᵇ FR) ≡ true
+in-FR (f-one (o-get j r lt _) _ _ _) = lt
+in-FR (f-move () _ _)
+
+-- a push is in the emitted program as it is, and the body runs on past it
+moved : ∀ {A pc r} → Fit A C R In pc (instr-ctrl (c-push r))
+      → (fetch R pc ≡ just (instr-ctrl (c-push r))) × In (suc pc)
+moved (f-one () _ _ _)
+moved (f-move _ f n) = f , n refl
+
+-- … a pop too, its register below the frame's
+moved-pop : ∀ {A pc r} → Fit A C R In pc (instr-ctrl (c-pop r)) → (fetch R pc ≡ just (instr-ctrl (c-pop r))) × In (suc pc) × Low r
+moved-pop (f-one () _ _ _)
+moved-pop (f-move (m-pop r l) f n) = f , n refl , l
+
+put-FR : ∀ {A pc j r} → Fit A C R In pc (instr-store r (p-slot j)) → (j <ᵇ FR) ≡ true
+put-FR (f-one (o-put r j lt) _ _ _) = lt
+put-FR (f-move () _ _)
+
+ite : ∀ {X : Set} {b} {x y : X} → b ≡ true → (if b then x else y) ≡ x
+ite refl = refl
+
+itf : ∀ {X : Set} {b} {x y : X} → b ≡ false → (if b then x else y) ≡ y
+itf refl = refl

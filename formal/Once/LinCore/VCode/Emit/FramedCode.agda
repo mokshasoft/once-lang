@@ -17,7 +17,7 @@
 
 open import Data.Nat.Base using (ℕ; _<ᵇ_; _∸_)
 open import Data.Nat.Properties using (≤-refl)
-open import Data.Bool.Base using (false; true; _∧_)
+open import Data.Bool.Base using (Bool; false; true; _∧_)
 open import Data.List.Base using ([]; _∷_)
 open import Data.Product.Base using (Σ; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
@@ -181,3 +181,19 @@ as-one (o-chain n f l)   = _ , refl
 as-one o-z               = _ , refl
 as-one (o-bit d _)       = _ , refl
 as-one (o-sig si as d _) = _ , refl
+
+----------------------------------------------------------------------
+-- a push, a pop, the return: no step of a chain carried (`FramedPush` steps them); a pop writes below the frame register
+data Move : AbstractInstr → Set where
+  m-push : ∀ r   → Move (instr-ctrl (c-push r))
+  m-keep : ∀ r   → Move (instr-ctrl (c-keep r))
+  m-at   : ∀ r j → Move (instr-ctrl (c-push-at r j))
+  m-pop  : ∀ r   → Low r → Move (instr-ctrl (c-pop r))
+  m-ret  : ∀ b   → Move (instr-ctrl (c-ret b))
+
+-- an instruction past which the next one runs
+flows : AbstractInstr → Bool
+flows (instr-ctrl (c-jmp _))       = false
+flows (instr-ctrl (c-ret _))       = false
+{-# CATCHALL #-}
+flows _                            = true

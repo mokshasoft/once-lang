@@ -33,8 +33,8 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Machine.LabelCount {FS} using (cnt; cnt-find)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (At)
 open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (Frames)
-open import Once.LinCore.VCode.Emit.FramedCode fmt {FS} ldConst k ro H FR using (One; o-get; o-put; o-reg; o-tag; o-const; o-code; o-addr; o-ld; o-st; o-alloc; o-bumpt; o-chain; o-z; o-bit; o-sig)
-open import Once.LinCore.VCode.Emit.FramedCheck fmt {FS} ldConst k ro H FR using (oneB; one-ok)
+open import Once.LinCore.VCode.Emit.FramedCode fmt {FS} ldConst k ro H FR using (One; o-get; o-put; o-reg; o-tag; o-const; o-code; o-addr; o-ld; o-st; o-alloc; o-bumpt; o-chain; o-z; o-bit; o-sig; Move; m-push; m-keep; m-at; m-pop; m-ret; flows)
+open import Once.LinCore.VCode.Emit.FramedCheck fmt {FS} ldConst k ro H FR using (oneB; one-ok; lowB; low)
 import Once.LinCore.VCode.Emit.FramedChain
 open import Once.LinCore.VCode.Compile.Emit fmt using (module EmitAt)
 open EmitAt ldConst k ro H using (viaF)
@@ -75,14 +75,6 @@ find-eq m l = scan-eq m l 0
 -- ★ the body's forms, decided on the code emitted
 ----------------------------------------------------------------------
 
--- a push, a pop, the return: no step of a chain carried (`FramedPush` steps them)
-data Move : AbstractInstr → Set where
-  m-push : ∀ r   → Move (instr-ctrl (c-push r))
-  m-keep : ∀ r   → Move (instr-ctrl (c-keep r))
-  m-at   : ∀ r j → Move (instr-ctrl (c-push-at r j))
-  m-pop  : ∀ r   → Move (instr-ctrl (c-pop r))
-  m-ret  : ∀ b   → Move (instr-ctrl (c-ret b))
-
 Has : AbstractTrace → LabelId → Set
 Has t l = Σ ℕ λ p → fetch t p ≡ just (instr-ctrl (c-label l))
 
@@ -92,13 +84,6 @@ data Form (t : AbstractTrace) : AbstractInstr → Set where
   s-jmp : ∀ l → Has t l → Form t (instr-ctrl (c-jmp l))
   s-br  : ∀ c z l → Has t l → Form t (instr-ctrl (c-branch-reg c z l))
   s-mv  : ∀ {i} → Move i → Form t i
-
--- an instruction past which the next one runs
-flows : AbstractInstr → Bool
-flows (instr-ctrl (c-jmp _))       = false
-flows (instr-ctrl (c-ret _))       = false
-{-# CATCHALL #-}
-flows _                            = true
 
 -- the body's last runs on to none
 stops : AbstractTrace → Bool
@@ -138,7 +123,7 @@ single (s-br c z l _)              = _ , refl , refl
 single (s-mv (m-push r))           = _ , refl , refl
 single (s-mv (m-keep r))           = _ , refl , refl
 single (s-mv (m-at r j))           = _ , refl , refl
-single (s-mv (m-pop r))            = _ , refl , refl
+single (s-mv (m-pop r _))          = _ , refl , refl
 single (s-mv (m-ret b))            = _ , refl , refl
 
 -- ★ a body of these forms, its jumps to labels of `u` (the whole body)
@@ -161,7 +146,7 @@ formB u (instr-ctrl (c-branch-reg c z l)) = hasB u l
 formB u (instr-ctrl (c-push r))           = true
 formB u (instr-ctrl (c-keep r))           = true
 formB u (instr-ctrl (c-push-at r j))      = true
-formB u (instr-ctrl (c-pop r))            = true
+formB u (instr-ctrl (c-pop r))            = lowB r
 formB u (instr-ctrl (c-ret b))            = true
 {-# CATCHALL #-}
 formB u i                                 = oneB i
@@ -190,7 +175,7 @@ form-ok u (instr-ctrl (c-branch-reg c z l)) e = s-br c z l (has-ok u l e)
 form-ok u (instr-ctrl (c-push r))           e = s-mv (m-push r)
 form-ok u (instr-ctrl (c-keep r))           e = s-mv (m-keep r)
 form-ok u (instr-ctrl (c-push-at r j))      e = s-mv (m-at r j)
-form-ok u (instr-ctrl (c-pop r))            e = s-mv (m-pop r)
+form-ok u (instr-ctrl (c-pop r))            e = s-mv (m-pop r (low r e))
 form-ok u (instr-ctrl (c-ret b))            e = s-mv (m-ret b)
 form-ok u (instr-load s r)                  e = s-one (one-ok _ e)
 form-ok u (instr-store r p)                 e = s-one (one-ok _ e)
@@ -284,37 +269,11 @@ module _ (A : Frames) (P R : AbstractTrace) (a : ℕ) (t : AbstractTrace) where
       fit q (s-lab l)        = f-label (at-R q refl) (next q refl)
       fit q (s-jmp l h)      = f-jmp (at-R q refl) (find-eq m l) (lands l h)
       fit q (s-br c z l h)   = f-br (at-R q refl) (find-eq m l) (lands l h) (next q refl)
-      fit q (s-mv (m-push r)) = f-move refl
-      fit q (s-mv (m-keep r)) = f-move refl
-      fit q (s-mv (m-at r j)) = f-move refl
-      fit q (s-mv (m-pop r))  = f-move refl
-      fit q (s-mv (m-ret b))  = f-move refl
+      fit q (s-mv (m-push r)) = f-move (m-push r) (at-R q refl) (λ _ → next q refl)
+      fit q (s-mv (m-keep r)) = f-move (m-keep r) (at-R q refl) (λ _ → next q refl)
+      fit q (s-mv (m-at r j)) = f-move (m-at r j) (at-R q refl) (λ _ → next q refl)
+      fit q (s-mv (m-pop r l)) = f-move (m-pop r l) (at-R q refl) (λ _ → next q refl)
+      fit q (s-mv (m-ret b))  = f-move (m-ret b) (at-R q refl) (λ ())
 
       by : Σ AbstractInstr (λ x → fetch t j ≡ just x) → Fit (a + j) i
       by (x , q) = subst (Fit (a + j)) (just-inj (trans (sym (p j x q)) e)) (fit q (F j q))
-
-  -- ★ a push, a pop, the return: in the emitted program as they are
-  twin-move : At P a t → At R a (concatMap viaF t) → Forms t t → ∀ {pc i} → In a (length t) pc → fetch P pc ≡ just i → Move i → fetch R pc ≡ just i
-  twin-move p r F {i = i} (j , j< , refl) e mv = r j _ (via-at t F j at-t (as-is mv))
-    where
-      as-is : ∀ {x} → Move x → viaF x ≡ x ∷ []
-      as-is (m-push r)  = refl
-      as-is (m-keep r)  = refl
-      as-is (m-at r j)  = refl
-      as-is (m-pop r)   = refl
-      as-is (m-ret b)   = refl
-      get : ∀ t′ j′ → j′ < length t′ → Σ AbstractInstr λ x → fetch t′ j′ ≡ just x
-      get (x ∷ t′) zero     _       = x , refl
-      get (x ∷ t′) (suc j′) (s≤s l) = get t′ j′ l
-      at-t : fetch t j ≡ just i
-      at-t = trans (proj₂ (get t j j<)) (trans (sym (p j _ (proj₂ (get t j j<)))) e)
-
-  -- past an instruction that runs on, the run is still in the body
-  twin-next : At P a t → stops t ≡ true → ∀ {pc i} → In a (length t) pc → fetch P pc ≡ just i → flows i ≡ true → In a (length t) (suc pc)
-  twin-next p s {i = i} (j , j< , refl) e fl = suc j , on t s j at-t fl , sym (+-suc a j)
-    where
-      get : ∀ t′ j′ → j′ < length t′ → Σ AbstractInstr λ x → fetch t′ j′ ≡ just x
-      get (x ∷ t′) zero     _       = x , refl
-      get (x ∷ t′) (suc j′) (s≤s l) = get t′ j′ l
-      at-t : fetch t j ≡ just i
-      at-t = trans (proj₂ (get t j j<)) (trans (sym (p j _ (proj₂ (get t j j<)))) e)

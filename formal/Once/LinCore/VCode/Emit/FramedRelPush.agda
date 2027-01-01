@@ -25,17 +25,13 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Base; Lit)
 import Once.LinCore.VCode.Syntax
 import Once.LinCore.VCode.Emit.FramedChain
-import Once.LinCore.VCode.Emit.FramedTwin
 
 module Once.LinCore.VCode.Emit.FramedRelPush (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) {FS : FrameSemantics}
   (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : Once.LinCore.VCode.Syntax.VFun fmt ℕ → ℕ) (VP : List (Once.LinCore.VCode.Syntax.VFun fmt ℕ))
   (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (C R : AbstractTrace) (owner : EntryId)
   -- the framed function that runs: itself, its frame, its body's pcs in both programs
   (F : Once.LinCore.VCode.Syntax.VFun fmt ℕ) (FR : ℕ) (In : ℕ → Set)
-  (tw : ∀ A → Once.LinCore.VCode.Emit.FramedChain.Twin fmt {FS} ldConst k ro H FR A C R In)
-  -- its moves in the emitted program, and the pc past each (`FramedTwin.twin-move`, `twin-next`)
-  (mv : ∀ {pc i} → In pc → FlatMachine.fetch {FS} C pc ≡ just i → Once.LinCore.VCode.Emit.FramedTwin.Move fmt {FS} ldConst k ro H FR i → FlatMachine.fetch {FS} R pc ≡ just i)
-  (nx : ∀ {pc i} → In pc → FlatMachine.fetch {FS} C pc ≡ just i → Once.LinCore.VCode.Emit.FramedTwin.flows fmt {FS} ldConst k ro H FR i ≡ true → In (suc pc)) where
+  (tw : ∀ A → Once.LinCore.VCode.Emit.FramedChain.Twin fmt {FS} ldConst k ro H FR A C R In) where
 
 import Data.Nat
 import Data.Maybe.Base
@@ -55,7 +51,6 @@ open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Seg; one)
 open import Once.LinCore.VCode.Emit.Names fmt using (mem-unionˡ)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS)
 open import Once.LinCore.VCode.Emit.RegsKept {FS} using (Kept; kept-refl; above-write)
-open import Once.LinCore.VCode.Emit.Steady {FS} using (shifts)
 open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
 import Once.LinCore.VCode.Emit.Placed
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
@@ -63,10 +58,9 @@ open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (Frames; module Fr
 open import Once.LinCore.VCode.Emit.FramedPush fmt {FS} using (Grown; more; over; pushed; above; low-asc)
 open import Once.LinCore.VCode.Emit.FramedCells fmt {FS} using (next; next-below; cells-push; cells-keep)
 open import Once.LinCore.VCode.Emit.FramedMove fmt {FS} ldConst using (push-flat)
-open import Once.LinCore.VCode.Emit.FramedTwin fmt {FS} ldConst k ro H FR using (Move; m-push)
-open import Once.LinCore.VCode.Emit.FramedChain fmt {FS} ldConst k ro H FR using (At; module At; at-st; Same; carry)
+open import Once.LinCore.VCode.Emit.FramedChain fmt {FS} ldConst k ro H FR using (At; module At; at-st; carry-one)
 open import Once.LinCore.VCode.Emit.FramedMem fmt {FS} ldConst using (ontoV; ontoM)
-open import Once.LinCore.VCode.Emit.FramedRel fmt ans bw {FS} ldConst fr VP k ro H C R owner F FR In tw using (FLive; module FLive; flive)
+open import Once.LinCore.VCode.Emit.FramedRel fmt ans bw {FS} ldConst fr VP k ro H C R owner F FR In tw using (FLive; module FLive; flive; at-past; free-ctl; in-FR; moved; ite; itf)
 open import Once.LinCore.VCode.Emit.FramedLive fmt {FS} ldConst fr VP k ro H C using (module FJ; push-live)
 open import Once.LinCore.VCode.Compile.Emit fmt using (module EmitAt)
 open EmitAt ldConst k ro H using (rF)
@@ -87,22 +81,6 @@ open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module 
 open Once.LinCore.VCode.Emit.Placed fmt using (pos-tail)
 module PL = Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP
 
-private
-  -- a slot of the current frame is live
-  own-in : ∀ (al : AllocState {FS}) j → (j <ᵇ frame-slots al) ≡ true → in-window (live-frames al) (current-frame al) j ≡ true
-  own-in al j lt = at (current-frame al ≟F current-frame al)
-    where
-      at : ∀ (d : Dec (current-frame al ≡ current-frame al)) → win-pick d (j <ᵇ frame-slots al) (in-window (AllocState.saved-frames al) (current-frame al) j) ≡ true
-      at (yes refl) = cong (_∨ in-window (AllocState.saved-frames al) (current-frame al) j) lt
-      at (no ne)    = ⊥-elim (ne refl)
-
-  free-ctl : ∀ {σ : VState} {n} → ctrlC {FS} ldConst fr (VState.code σ) ≡ 0 → vctrl {FS} ldConst fr σ ≤ n
-  free-ctl {σ} z = subst (_≤ _) (sym (by σ z (LocState.halted (Mem.loc (VState.vmem σ))))) z≤n
-    where
-      by : ∀ τ → ctrlC {FS} ldConst fr (VState.code τ) ≡ 0 → ∀ b → (if b then 0 else ctrlC {FS} ldConst fr (VState.code τ)) ≡ 0
-      by τ z′ true  = refl
-      by τ z′ false = z′
-
 -- the registers as the code before the push left them: the names' and the frame register's as they were
 record Left (P : FunP) (fs : FlatState) (r : Registers FS) : Set where
   field
@@ -121,32 +99,17 @@ push-rel : ∀ (i : VIns ℕ) x r {c frm bl e m m₁ st A fs₀} (L : Live (vsta
 push-rel i x r {c} {frm} {bl} {e} {m} {m₁} {st} {A} {fs₀} L G a cl S (q , p) eq ow sq d n lf w =
   flive (over A) (vstate frm bl c e (FJ.offM P (next A) x m) st) fs₁ refl refl
         (push-live i x (next A) r L eq ow sq d (next-below G) (Left.gpk lf) (Left.kept lf)) (more G) a (cells-push G x n (cells-keep {s = Mem.loc m} {t = floc fs₀} {s′ = Mem.loc m} {t′ = record (floc fs₀) { regs = r }} G (λ _ _ → refl) (λ _ _ → refl) cl))
-        (at-st (At.slots S) (based (trans (Left.word lf) (Based.word (At.base S))) (trans (Left.rd lf) (Based.rd (At.base S)))
-                                   (λ j lt → up (current-frame (falloc fs₀)) j (own-in (falloc fs₀) j lt)))
-               up w)
+        (at-past _ _ a (more G) S (Left.word lf) (Left.rd lf) w)
         (q , pos-tail {F = F} p)
   where
     P = Live.P L
     fs₁ = FJ.offF P (next A) x r (length (CE.insC P i)) fs₀
-    up = above {falloc fs₀} {over A} (low-asc (falloc fs₀) a) (more G)
-
-private
-  -- a slot the function's body reads is inside its frame (what the twin asks of a load)
-  in-FR : ∀ {A pc j} → Once.LinCore.VCode.Emit.FramedChain.Fit fmt {FS} ldConst k ro H FR A C R In pc (load-from-slot j) → (j <ᵇ FR) ≡ true
-  in-FR (Once.LinCore.VCode.Emit.FramedChain.f-one (o-get j r lt _) _ _ _) = lt
-  in-FR (Once.LinCore.VCode.Emit.FramedChain.f-move ())
 
 ----------------------------------------------------------------------
 -- ★★ THE STEP OF `vpush s`
 ----------------------------------------------------------------------
 
 private
-  ite : ∀ {X : Set} {b} {x y : X} → b ≡ true → (if b then x else y) ≡ x
-  ite refl = refl
-
-  itf : ∀ {X : Set} {b} {x y : X} → b ≡ false → (if b then x else y) ≡ y
-  itf refl = refl
-
   -- the VCode machine's push
   vpush-eq : ∀ s {c frm bl e m st x} → LocState.halted (Mem.loc m) ≡ false → e s ≡ just x
            → stepS VP (vstate frm bl (vpush s ⨾ c) e m st) ≡ vstate frm bl c e (pushM x m) st
@@ -198,7 +161,7 @@ step-push s {c} (flive A (vstate frm bl _ e m st) fs₀ refl refl L G a cl S p) 
     by : ∀ b → (FunP.col P s <ᵇ k) ≡ b → Seg {FS} ldConst fr VP R FLive σ (onto A fs₀)
     -- … in a register
     by true q = seg {1} {FJ.offF P (next A) x rgs (length (CE.insC P (vpush s))) fs₀} (subst (λ n → FlatSteps R 1 (onto A fs₀) (onto (over A) (FJ.offF P (next A) x rgs n fs₀))) (sym (cong length ins)) ch)
-                    (push-rel (vpush s) x rgs L G a cl S p (vpush-eq s hv es) ow sq refl nsx lf (subst In pc′ (nx (At.here S) f₀ refl)))
+                    (push-rel (vpush s) x rgs L G a cl S p (vpush-eq s hv es) ow sq refl nsx lf (subst In pc′ (proj₂ (moved (tw A (fpc fs₀) (At.here S) f₀)))))
       where
         r = Gp (FunP.col P s)
         ins : CE.insC P (vpush s) ≡ instr-ctrl (c-push r) ∷ []
@@ -212,12 +175,12 @@ step-push s {c} (flive A (vstate frm bl _ e m st) fs₀ refl refl L G a cl S p) 
                (trans (sym (ite q)) (CJ.Run.names {P} Rn s lv x es)) (floc fs₀) refl
         ch : FlatSteps R 1 (onto A fs₀) (onto (over A) (FJ.offF P (next A) x rgs 1 fs₀))
         ch = subst (λ z → FlatSteps R 1 (onto A fs₀) (onto (over A) (record (pushed A x fs₀) { fpc = z }))) (Data.Nat.Properties.+-comm 1 (fpc fs₀))
-                   (push-flat R A r x fs₀ hf (mv (At.here S) f₀ (m-push r)) w₀)
+                   (push-flat R A r x fs₀ hf (proj₁ (moved (tw A (fpc fs₀) (At.here S) f₀))) w₀)
         lf : Left P fs₀ rgs
         lf = record { gpk = λ _ → refl ; kept = kept-refl (FunP.h P) rgs ; word = refl ; rd = refl }
-    -- … in a slot: loaded into the scratch register, the emitted program through the frame register (`carry`)
+    -- … in a slot: loaded into the scratch register, the emitted program through the frame register (`carry-one`)
     by false q = seg {2} {FJ.offF P (next A) x rs (length (CE.insC P (vpush s))) fs₀} (subst (λ n → FlatSteps R 2 (onto A fs₀) (onto (over A) (FJ.offF P (next A) x rs n fs₀))) (sym (cong length ins)) (FlatSteps-++ (proj₁ X) ch))
-                     (push-rel (vpush s) x rs L G a cl S p (vpush-eq s hv es) ow sq refl nsx lf (subst In pc′ (nx (At.here S₁) f₁ refl)))
+                     (push-rel (vpush s) x rs L G a cl S p (vpush-eq s hv es) ow sq refl nsx lf (subst In pc′ (proj₂ (moved (tw A (suc (fpc fs₀)) (At.here S₁) f₁)))))
       where
         j = slot k (FunP.B P) (FunP.col P s)
         I₁ = load-from-slot j
@@ -237,14 +200,12 @@ step-push s {c} (flive A (vstate frm bl _ e m st) fs₀ refl refl L G a cl S p) 
         ex : flat-step-straight I₁ fs₀ ≡ F₁
         ex = trans (cong (λ b → straight-at b I₁ fs₀) in?)
                    (cong (λ o → record fs₀ { floc = ExecFinal.exec-load-with-value {FS} Output o (floc fs₀) ; fpc = suc (fpc fs₀) }) rd)
-        zero-sh : ∀ {y} (e′ : F₁ ≡ y) → shifts (subst (λ z → FlatSteps C 0 z F₁) e′ []) ≡ 0
-        zero-sh refl = refl
-        X = carry A C R In (tw A) ((hf , f₀) ∷ subst (λ z → FlatSteps C 0 z F₁) (sym ex) []) (zero-sh (sym ex)) hf S
-        S₁ = proj₁ (proj₂ (proj₂ (proj₂ X)))
+        X = carry-one A C R In (tw A) S hf hf f₀ refl ex
+        S₁ = proj₂ X
         pc′ : suc (suc (fpc fs₀)) ≡ fpc fs₀ + length (CE.insC P (vpush s))
         pc′ = trans (Data.Nat.Properties.+-comm 2 (fpc fs₀)) (cong (λ t → fpc fs₀ + length t) (sym ins))
         ch : FlatSteps R 1 (onto A F₁) (onto (over A) (FJ.offF P (next A) x rs 2 fs₀))
         ch = subst (λ z → FlatSteps R 1 (onto A F₁) (onto (over A) (record (pushed A x F₁) { fpc = z }))) (Data.Nat.Properties.+-comm 2 (fpc fs₀))
-                   (push-flat R A Output x F₁ hf (mv (At.here S₁) f₁ (m-push Output)) refl)
+                   (push-flat R A Output x F₁ hf (proj₁ (moved (tw A (suc (fpc fs₀)) (At.here S₁) f₁))) refl)
         lf : Left P fs₀ rs
         lf = record { gpk = λ _ → refl ; kept = λ _ → above-write rgs Output x tt ; word = refl ; rd = refl }

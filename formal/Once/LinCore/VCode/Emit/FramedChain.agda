@@ -65,7 +65,8 @@ data Fit (pc : ℕ) : AbstractInstr → Set where
   f-br    : ∀ {c z l} → fetch R pc ≡ just (instr-ctrl (c-branch-reg c z l)) → find-label R l ≡ find-label P l
           → (∀ p → find-label P l ≡ just p → In p) → In (suc pc) → Fit pc (instr-ctrl (c-branch-reg c z l))
   -- one that moves the frames: no step of the chains carried
-  f-move  : ∀ {i} → shift-of i ≡ 1 → Fit pc i
+  -- (`FramedPush` steps it): as it is, and where it runs on the body does
+  f-move  : ∀ {i} → Move i → fetch R pc ≡ just i → (flows i ≡ true → In (suc pc)) → Fit pc i
 
 Twin : Set
 Twin = ∀ pc {i} → In pc → fetch P pc ≡ just i → Fit pc i
@@ -179,9 +180,11 @@ private
   carry1 {fs} (f-jmp {l} f e t)      z S h = let J = jump {fs} {l} e t S h in lnk _ f (proj₁ J) refl refl (proj₁ (proj₂ J)) (proj₂ (proj₂ J))
   carry1 {fs} (f-br {c} {y} {l} f e t n) z S h =
     let J = branch {fs} {c} {y} {l} e t n S _ refl h in lnk _ f (proj₁ J) refl refl (proj₁ (proj₂ J)) (proj₂ (proj₂ J))
-  carry1 (f-move o)                  z S h = ⊥-elim (one≢0 (trans (sym o) z))
-    where one≢0 : 1 ≡ 0 → ⊥
-          one≢0 ()
+  carry1 (f-move (m-push r) _ _)     () S h
+  carry1 (f-move (m-keep r) _ _)     () S h
+  carry1 (f-move (m-at r j) _ _)     () S h
+  carry1 (f-move (m-pop r _) _ _)    () S h
+  carry1 (f-move (m-ret b) _ _)      () S h
 
   -- a chain that does not end halted starts so
   starts : ∀ {n a b} → FlatSteps P n a b → halted (floc b) ≡ false → halted (floc a) ≡ false
@@ -204,3 +207,8 @@ carry tw (_∷_ {fs = fs} {k = n} {fs' = fs′} {i = i} (r , f) rest) z h S =
    , cong₂ _+_ (Link.ctrl L) (trans (chain-ctrls-subst-start (sym (Link.run L)) ch) c)
    , cong₂ _+_ (Link.still L) (trans (shifts-subst-start (sym (Link.run L)) ch) z′)
    , S′ , same-trans (Link.kept L) o
+
+-- ★ one step that moves no frame, its end given
+carry-one : Twin → ∀ {fs F i} → At fs → halted (floc fs) ≡ false → halted (floc F) ≡ false → fetch P (fpc fs) ≡ just i → shift-of i ≡ 0
+          → flat-exec-instr i P fs ≡ F → FlatSteps R 1 (onto A fs) (onto A F) × At F
+carry-one tw S h hF f z refl = let X = carry tw ((h , f) ∷ []) (cong₂ _+_ z refl) hF S in proj₁ X , proj₁ (proj₂ (proj₂ (proj₂ X)))
