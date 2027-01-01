@@ -27,23 +27,16 @@ open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Type using (fits-int; fits-float)
-open import Once.CCC.Label using (LabelId; EntryId; e-fn)
+open import Once.CCC.Label using (EntryId; e-fn)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (pc-step)
 open import Once.LinCore.VCode.Emit.Frames {FS} using (step-fret)
+open import Once.LinCore.VCode.Emit.Mates {FS} using (goes)
 open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; flat-exec-instr; find-label; find-entry; do-jump; do-branch-test
                             ; do-call; do-call-at; do-call-sv; do-call-code; by-call; cp-fault; cp-enter; CallPost; callView; ret-land; do-ret; push-if; pop-at; do-nz
                             ; save-closure-at; reg-test; polar; tag-test; flat-read-tag; pop-ok)
 open FlatState using (floc; falloc; fpc; fret; fclosure)
 open LocState using (halted; regs; heapMem)
 open AllocState using (marks; frame-slots)
-
--- the label an instruction may jump to
-goes : AbstractInstr → Maybe LabelId
-goes (instr-ctrl (c-jmp l))             = just l
-goes (instr-ctrl (c-branch-tag-zero l)) = just l
-goes (instr-ctrl (c-branch-reg _ _ l))  = just l
-{-# CATCHALL #-}
-goes _                                  = nothing
 
 -- ★ where a step of `C` that did not halt went
 data Next (i : AbstractInstr) (fs fs′ : FlatState) : Set where

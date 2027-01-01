@@ -38,38 +38,8 @@ open import Once.LinCore.VCode.Emit.FramedCheck fmt {FS} ldConst k ro H FR using
 import Once.LinCore.VCode.Emit.FramedChain
 open import Once.LinCore.VCode.Compile.Emit fmt using (module EmitAt)
 open EmitAt ldConst k ro H using (viaF)
-open FlatMachine {FS} using (fetch; find-label; fl-go; fl-at; label-of?; lab-eq)
-
-----------------------------------------------------------------------
--- ★ the labels: where the two programs agree on them, instruction for instruction, a jump lands at the same pc
-----------------------------------------------------------------------
-
-data Mates : AbstractTrace → AbstractTrace → Set where
-  []  : Mates [] []
-  _∷_ : ∀ {i i′ P R} → label-of? i′ ≡ label-of? i → Mates P R → Mates (i ∷ P) (i′ ∷ R)
-
-mates-refl : ∀ t → Mates t t
-mates-refl []      = []
-mates-refl (i ∷ t) = refl ∷ mates-refl t
-
-mates-++ : ∀ {P R Q S} → Mates P R → Mates Q S → Mates (P ++ Q) (R ++ S)
-mates-++ []       n = n
-mates-++ (e ∷ m) n = e ∷ mates-++ m n
-
-scan-eq : ∀ {P R} → Mates P R → ∀ l n → fl-go R l n ≡ fl-go P l n
-scan-eq []                          l n = refl
-scan-eq (_∷_ {i} {i′} {P} {R} e m) l n = trans (cong (λ x → fl-at x R l n) e) (at (label-of? i))
-  where
-    at : ∀ x → fl-at x R l n ≡ fl-at x P l n
-    at (just h) = match (h ≡ᵇᴵ l)
-      where
-        match : ∀ b → FlatMachine.fl-label-match {FS} b R l n ≡ FlatMachine.fl-label-match {FS} b P l n
-        match true  = refl
-        match false = scan-eq m l (suc n)
-    at nothing  = scan-eq m l (suc n)
-
-find-eq : ∀ {P R} → Mates P R → ∀ l → find-label R l ≡ find-label P l
-find-eq m l = scan-eq m l 0
+open import Once.LinCore.VCode.Emit.Mates {FS} using (Mates; []; _∷_; find-eq)
+open FlatMachine {FS} using (fetch; find-label; label-of?; lab-eq; entry-of?)
 
 ----------------------------------------------------------------------
 -- ★ the body's forms, decided on the code emitted
@@ -85,9 +55,9 @@ data Form (t : AbstractTrace) : AbstractInstr → Set where
   s-br  : ∀ c z l → Has t l → Form t (instr-ctrl (c-branch-reg c z l))
   s-mv  : ∀ {i} → Move i → Form t i
 
--- the body's last runs on to none
+-- the body's last runs on to none (a body has one)
 stops : AbstractTrace → Bool
-stops []          = true
+stops []          = false
 stops (i ∷ [])    = not (flows i)
 stops (i ∷ j ∷ t) = stops (j ∷ t)
 
@@ -100,31 +70,31 @@ on (i ∷ [])    s (suc j) ()   f
 on (i ∷ x ∷ t) s zero    e    f = s≤s (s≤s z≤n)
 on (i ∷ x ∷ t) s (suc j) e    f = s≤s (on (x ∷ t) s j e f)
 
--- each form is one instruction emitted, its label kept
-single : ∀ {t i} → Form t i → Σ AbstractInstr λ i′ → (viaF i ≡ i′ ∷ []) × (label-of? i′ ≡ label-of? i)
-single (s-one (o-get j r _ _))     = _ , refl , refl
-single (s-one (o-put r j _))       = _ , refl , refl
-single (s-one (o-reg r′ r _))      = _ , refl , refl
-single (s-one (o-tag n r _))       = _ , refl , refl
-single (s-one (o-const p v r _))   = _ , refl , refl
-single (s-one (o-code ℓ r _))      = _ , refl , refl
-single (s-one (o-addr r′ j r _))   = _ , refl , refl
-single (s-one (o-ld r′ j r _))     = _ , refl , refl
-single (s-one (o-st r r′ j))       = _ , refl , refl
-single (s-one (o-alloc r n _))     = _ , refl , refl
-single (s-one (o-bumpt r n _))     = _ , refl , refl
-single (s-one (o-chain n f l))     = _ , refl , refl
-single (s-one o-z)                 = _ , refl , refl
-single (s-one (o-bit d _))         = _ , refl , refl
-single (s-one (o-sig si as d _))   = _ , refl , refl
-single (s-lab l)                   = _ , refl , refl
-single (s-jmp l _)                 = _ , refl , refl
-single (s-br c z l _)              = _ , refl , refl
-single (s-mv (m-push r))           = _ , refl , refl
-single (s-mv (m-keep r))           = _ , refl , refl
-single (s-mv (m-at r j))           = _ , refl , refl
-single (s-mv (m-pop r _))          = _ , refl , refl
-single (s-mv (m-ret b))            = _ , refl , refl
+-- each form is one instruction emitted, its label kept (none is an entry)
+single : ∀ {t i} → Form t i → Σ AbstractInstr λ i′ → (viaF i ≡ i′ ∷ []) × (label-of? i′ ≡ label-of? i) × (entry-of? i′ ≡ entry-of? i)
+single (s-one (o-get j r _ _))     = _ , refl , refl , refl
+single (s-one (o-put r j _))       = _ , refl , refl , refl
+single (s-one (o-reg r′ r _))      = _ , refl , refl , refl
+single (s-one (o-tag n r _))       = _ , refl , refl , refl
+single (s-one (o-const p v r _))   = _ , refl , refl , refl
+single (s-one (o-code ℓ r _))      = _ , refl , refl , refl
+single (s-one (o-addr r′ j r _))   = _ , refl , refl , refl
+single (s-one (o-ld r′ j r _))     = _ , refl , refl , refl
+single (s-one (o-st r r′ j))       = _ , refl , refl , refl
+single (s-one (o-alloc r n _))     = _ , refl , refl , refl
+single (s-one (o-bumpt r n _))     = _ , refl , refl , refl
+single (s-one (o-chain n f l))     = _ , refl , refl , refl
+single (s-one o-z)                 = _ , refl , refl , refl
+single (s-one (o-bit d _))         = _ , refl , refl , refl
+single (s-one (o-sig si as d _))   = _ , refl , refl , refl
+single (s-lab l)                   = _ , refl , refl , refl
+single (s-jmp l _)                 = _ , refl , refl , refl
+single (s-br c z l _)              = _ , refl , refl , refl
+single (s-mv (m-push r))           = _ , refl , refl , refl
+single (s-mv (m-keep r))           = _ , refl , refl , refl
+single (s-mv (m-at r j))           = _ , refl , refl , refl
+single (s-mv (m-pop r _))          = _ , refl , refl , refl
+single (s-mv (m-ret b))            = _ , refl , refl , refl
 
 -- ★ a body of these forms, its jumps to labels of `u` (the whole body)
 Forms : AbstractTrace → AbstractTrace → Set

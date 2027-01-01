@@ -39,9 +39,10 @@ open import Once.LinCore.VCode.Emit.Straight {FS} using (Straight; module Straig
 open import Once.LinCore.VCode.Emit.Frames {FS} using (step-fret)
 open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (Keeps; module Keeps)
 open import Once.LinCore.VCode.Emit.Steady {FS} using (shift-of; shifts; shift-≤; push-of; pushes; crosses; Tame; unpushed-tame; push-shift)
-open import Once.LinCore.VCode.Emit.Lockstep {FS} C R using (goes; Next; n-on; n-lab; n-in; n-back; Alike; module Alike; step-alike; ret-back; jump-fret; branch-fret)
+open import Once.LinCore.VCode.Emit.Lockstep {FS} C R using (Next; n-on; n-lab; n-in; n-back; Alike; module Alike; step-alike; ret-back; jump-fret; branch-fret)
 open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (onto; based)
 open import Once.LinCore.VCode.Emit.FramedPush fmt {FS} using (own; own-in)
+open import Once.LinCore.VCode.Emit.Mates {FS} using (goes)
 import Once.LinCore.VCode.Emit.FramedCode
 import Once.LinCore.VCode.Emit.FramedChain
 open import Once.LinCore.VCode.Compile.Emit fmt using (module EmitAt)
