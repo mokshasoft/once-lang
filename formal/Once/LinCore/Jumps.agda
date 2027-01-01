@@ -43,19 +43,12 @@ module Once.LinCore.Jumps
   (bw : Base → ℕ)
   where
 
+open import Once.LinCore.Machine.JumpOf using (jump-of)
 open import Once.LinCore.LabelsC fmt ans bw using (module LabsC)
 
 ------------------------------------------------------------------------
--- 1. THE LABEL A JUMP NAMES.
+-- 1. THE LABELS THE JUMPS NAME (`Machine.JumpOf`).
 ------------------------------------------------------------------------
-
-jump-of : AbstractInstr → Maybe LabelId
-jump-of (instr-ctrl (c-jmp l))             = just l
-jump-of (instr-ctrl (c-branch-tag-zero l)) = just l
--- (D629: the register branch's target too)
-jump-of (instr-ctrl (c-branch-reg _ _ l))  = just l
-{-# CATCHALL #-}
-jump-of _                                  = nothing
 
 jmp : Maybe LabelId → List LabelId → List LabelId
 jmp (just l) r = l ∷ r

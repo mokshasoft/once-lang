@@ -61,7 +61,8 @@ open import Once.LinCore.VCode.Compile.Emit fmt using (labOf)
 open import Once.LinCore.Lower fmt bw using (nameOf; jl; tl; nameF; fam-b; EntName)
 open import Once.LinCore.LabelsI fmt ans bw using (ImgLab; i-jl; i-tr)
 open import Once.LinCore.LabelsC fmt ans bw using (module LabsC)
-open import Once.LinCore.Jumps fmt ans bw using (jump-of; Jmps; Jmps-++; NoJ; Jmps-nj; module Closed)
+open import Once.LinCore.Machine.JumpOf using (jump-of)
+open import Once.LinCore.Jumps fmt ans bw using (Jmps; Jmps-++; NoJ; Jmps-nj; module Closed)
 open import Once.LinCore.Machine.LabelCount {FS} using (cnt; labN; bit)
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Compile.Alloc

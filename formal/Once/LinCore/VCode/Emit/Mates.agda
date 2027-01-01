@@ -16,21 +16,13 @@ module Once.LinCore.VCode.Emit.Mates {FS : FrameSemantics} where
 open import Data.Nat.Base using (suc)
 open import Data.Bool.Base using (true; false)
 open import Data.List.Base using ([]; _∷_; _++_; length)
-open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Maybe.Base using (just; nothing)
 open import Data.Product.Base using (_×_; _,_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong)
-open import Once.CCC.Label using (LabelId; _≡ᵇᴵ_; _≡ᵇᴱ_)
-open import Once.CCC.Machine.SMCore using (AbstractTrace; AbstractInstr; instr-ctrl; c-jmp; c-branch-tag-zero; c-branch-reg)
+open import Once.CCC.Label using (_≡ᵇᴵ_; _≡ᵇᴱ_)
+open import Once.CCC.Machine.SMCore using (AbstractTrace)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (find-label; fl-go; fl-at; label-of?; find-entry; ft-go; ft-at; entry-of?)
-
--- the label an instruction may jump to
-goes : AbstractInstr → Maybe LabelId
-goes (instr-ctrl (c-jmp l))             = just l
-goes (instr-ctrl (c-branch-tag-zero l)) = just l
-goes (instr-ctrl (c-branch-reg _ _ l))  = just l
-{-# CATCHALL #-}
-goes _                                  = nothing
 
 data Mates : AbstractTrace → AbstractTrace → Set where
   []  : Mates [] []

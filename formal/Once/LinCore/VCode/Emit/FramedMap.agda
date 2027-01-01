@@ -35,7 +35,8 @@ open import Once.CCC.Label using (LabelId; EntryId)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Machine.LabelCount {FS} using (cnt; cnt-find)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (At; At-++ˡ; At-++ʳ; At-∷; fetch-++ˡ; fetch-++ʳ; module Straight)
-open import Once.LinCore.VCode.Emit.Mates {FS} using (Mates; []; _∷_; mates-refl; mates-++; mates-len; find-eq; entry-eq; goes)
+open import Once.LinCore.VCode.Emit.Mates {FS} using (Mates; []; _∷_; mates-refl; mates-++; mates-len; find-eq; entry-eq)
+open import Once.LinCore.Machine.JumpOf using (jump-of)
 open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (Frames)
 open import Once.LinCore.VCode.Emit.FramedPush fmt {FS} using (own)
 import Once.LinCore.VCode.Emit.FramedTwin
@@ -72,7 +73,7 @@ Has t l = Σ ℕ λ p → fetch t p ≡ just (instr-ctrl (c-label l))
 
 -- ★ what is asked of a piece of the program `C`
 Ok : AbstractTrace → Piece → Set
-Ok C (pl t)        = ∀ j {i l} → fetch t j ≡ just i → goes i ≡ just l → Has t l × cnt l C ≤ 1
+Ok C (pl t)        = ∀ j {i l} → fetch t j ≡ just i → jump-of i ≡ just l → Has t l × cnt l C ≤ 1
 Ok C (fr e n hd t) = All (FL.Head C C) hd × (FT.bodyB n t ≡ true) × (∀ l → Has t l → cnt l C ≤ 1)
 
 private
@@ -302,10 +303,10 @@ module _ (reg : regIn FS rF ≡ true) (ps : List Piece) (oks : All (Ok (code ps)
           by (inj₂ (suc d , q)) = ⊥-elim (<-irrefl refl (≤-trans (≤-trans (s≤s (m≤m+n (length t) d)) (≤-reflexive (trans (sym (+-suc (length t) d)) (sym q)))) l))
       on (inj₂ le) = inj₁ (inj₂ (≤-trans le (n≤1+n _)))
 
-      lands : ∀ {pc i l q} → Pl pc → fetch C pc ≡ just i → goes i ≡ just l → find-label C l ≡ just q → Go q
+      lands : ∀ {pc i l q} → Pl pc → fetch C pc ≡ just i → jump-of i ≡ just l → find-label C l ≡ just q → Go q
       lands {l = l} {q} (inj₁ (t , s , j , lt , refl)) e g w =
         let (x , f)       = get t j lt
-            ((p , h) , c) = ok s j f (trans (cong goes (same-at (base s) t j (at-C s) f e)) g)
+            ((p , h) , c) = ok s j f (trans (cong jump-of (same-at (base s) t j (at-C s) f e)) g)
         in inj₁ (inj₁ (t , s , p , fetched t p h , inj (trans (sym w) (cnt-find l C 0 (base s + p) c (at-C s p _ h)))))
       lands (inj₂ le) e g w = ⊥-elim (beyond C le e)
 

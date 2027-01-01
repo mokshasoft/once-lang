@@ -89,7 +89,8 @@ open Univ using (ops)
 open import Once.LinCore.Lower fmt bw
 open import Once.LinCore.LabelsC fmt ans bw using (module LabsC)
 open import Once.LinCore.LabelsI fmt ans bw using (ImgLab; i-jl; i-tr; img-owner)
-open import Once.LinCore.Jumps fmt ans bw using (jump-of; jmp; Jmps)
+open import Once.LinCore.Machine.JumpOf using (jump-of)
+open import Once.LinCore.Jumps fmt ans bw using (jmp; Jmps)
 import Once.CCC.Codegen.AllocOutline
 
 import Once.CCC.Codegen.AllocExpand

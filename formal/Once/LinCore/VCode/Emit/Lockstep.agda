@@ -30,7 +30,7 @@ open import Once.Type using (fits-int; fits-float)
 open import Once.CCC.Label using (EntryId; e-fn)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (pc-step)
 open import Once.LinCore.VCode.Emit.Frames {FS} using (step-fret)
-open import Once.LinCore.VCode.Emit.Mates {FS} using (goes)
+open import Once.LinCore.Machine.JumpOf using (jump-of)
 open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; flat-exec-instr; find-label; find-entry; do-jump; do-branch-test
                             ; do-call; do-call-at; do-call-sv; do-call-code; by-call; cp-fault; cp-enter; CallPost; callView; ret-land; do-ret; push-if; pop-at; do-nz
                             ; save-closure-at; reg-test; polar; tag-test; flat-read-tag; pop-ok)
@@ -41,7 +41,7 @@ open AllocState using (marks; frame-slots)
 -- ★ where a step of `C` that did not halt went
 data Next (i : AbstractInstr) (fs fs′ : FlatState) : Set where
   n-on   : fpc fs′ ≡ suc (fpc fs) → fret fs′ ≡ fret fs → Next i fs fs′
-  n-lab  : ∀ l q → goes i ≡ just l → find-label C l ≡ just q → fpc fs′ ≡ q → fret fs′ ≡ fret fs → Next i fs fs′
+  n-lab  : ∀ l q → jump-of i ≡ just l → find-label C l ≡ just q → fpc fs′ ≡ q → fret fs′ ≡ fret fs → Next i fs fs′
   n-in   : ∀ e j → find-entry C e ≡ just j → fpc fs′ ≡ j → fret fs′ ≡ suc (fpc fs) ∷ fret fs → Next i fs fs′
   n-back : fret fs ≡ fpc fs′ ∷ fret fs′ → Next i fs fs′
 
@@ -84,11 +84,11 @@ module _ (labels : ∀ l → find-label R l ≡ find-label C l) (entries : ∀ e
     str {i} fs e = alike (trans (e R) (sym (e C)))
       (λ h → subst (Next i fs) (sym (e C)) (n-on (pc-step i fs (subst (λ x → halted (floc x) ≡ false) (e C) h)) (step-fret i fs)))
 
-    jump : ∀ {i} fs l m → goes i ≡ just l → find-label C l ≡ m → halted (floc (do-jump m fs)) ≡ false → Next i fs (do-jump m fs)
+    jump : ∀ {i} fs l m → jump-of i ≡ just l → find-label C l ≡ m → halted (floc (do-jump m fs)) ≡ false → Next i fs (do-jump m fs)
     jump fs l (just q) g e h = n-lab l q g e refl refl
     jump fs l nothing  g e h = ⊥-elim (t≢f h)
 
-    branch : ∀ {i} fs l t → goes i ≡ just l → halted (floc (do-branch-test t l C fs)) ≡ false → Next i fs (do-branch-test t l C fs)
+    branch : ∀ {i} fs l t → jump-of i ≡ just l → halted (floc (do-branch-test t l C fs)) ≡ false → Next i fs (do-branch-test t l C fs)
     branch fs l (just true)  g h = jump fs l (find-label C l) g refl h
     branch fs l (just false) g h = n-on refl refl
     branch fs l nothing      g h = ⊥-elim (t≢f h)

@@ -42,7 +42,7 @@ open import Once.LinCore.VCode.Emit.Steady {FS} using (shift-of; shifts; shift-�
 open import Once.LinCore.VCode.Emit.Lockstep {FS} C R using (Next; n-on; n-lab; n-in; n-back; Alike; module Alike; step-alike; ret-back; jump-fret; branch-fret)
 open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (onto; based)
 open import Once.LinCore.VCode.Emit.FramedPush fmt {FS} using (own; own-in)
-open import Once.LinCore.VCode.Emit.Mates {FS} using (goes)
+open import Once.LinCore.Machine.JumpOf using (jump-of)
 import Once.LinCore.VCode.Emit.FramedCode
 import Once.LinCore.VCode.Emit.FramedChain
 open import Once.LinCore.VCode.Compile.Emit fmt using (module EmitAt)
@@ -76,7 +76,7 @@ module _ {I : Set} (FRs : I → ℕ) (Pl : ℕ → Set) (En Hd Bd : I → ℕ �
       entries : ∀ e → find-entry R e ≡ find-entry C e
       plain   : ∀ {pc i} → Pl pc → fetch C pc ≡ just i → fetch R pc ≡ just i
       on      : ∀ {pc} → Pl pc → Go (suc pc)
-      lands   : ∀ {pc i l q} → Pl pc → fetch C pc ≡ just i → goes i ≡ just l → find-label C l ≡ just q → Go q
+      lands   : ∀ {pc i l q} → Pl pc → fetch C pc ≡ just i → jump-of i ≡ just l → find-label C l ≡ just q → Go q
       enters  : ∀ {e j} → find-entry C e ≡ just j → Go j
       entry   : ∀ {f pc i} → En f pc → fetch C pc ≡ just i
               → (Σ _ λ e → i ≡ instr-ctrl (c-entry e (FRs f))) × (fetch R pc ≡ just i) × Hd f (suc pc)
