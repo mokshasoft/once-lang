@@ -223,8 +223,6 @@ entry-view cprog = record
   ; hstarted   = false
   ; dom-above  = rec-above
   ; base-front = m<m+n RS.heap-base (s≤s z≤n)
-  ; front-lim  = λ ()
-  ; lim-lo     = λ ()
   ; front-slotted = 65 , refl
   ; dom-slotted   = λ {hl} _ → suc (heap-offset hl) , refl
   }
@@ -265,7 +263,7 @@ entry-corr : ∀ (prog : AbstractTrace)
 entry-corr prog = record
   { dataCorr = record
       { gp-eq = λ _ _ () ; in1-eq = λ () ; out-eq = λ ()
-      ; clos-eq = refl
+      ; clos-eq = λ _ → refl
       ; halt-eq = refl
       -- initState's `sp` IS the entry frame's base — TRUE only since the model
       -- fix (plan 0.65 G3): it used to be 0, and no frame is based at 0.
@@ -275,12 +273,13 @@ entry-corr prog = record
       ; dom-fresh = λ d → subst (_< 1) (sym (proj₁ d)) (s≤s z≤n)
       ; dom-written = λ _ ()        -- …and the entry heap is empty
       ; dom-sized = λ _ ()          -- …and no block has a size
-      ; heap-eq = λ _ ()
+      ; heap-eq = λ _ _ ()
+      ; head-eq = λ ()            -- D818: no record word in a register
       ; lo-le = ≤-refl              -- initState's `sp` IS `stack-top` (the entry mark)
       ; stack-eq = ≤-reflexive (sym entry-frame-base) , (λ _ _ _ ()) , tt
       -- D488: the limit is not set before the start
       ; lim-eq = λ ()
-      ; rdead-def = λ _ ()
+      ; rdead-def = λ _ _ ()
       }
   ; pc-off = refl
   -- NOTHING IS OWED AT ENTRY (D093): the ghost return stack starts empty.

@@ -149,6 +149,8 @@ open import Data.Nat using (ℕ; suc; _+_)
 open import Data.Bool using (true; false)
 import Data.Bool
 import Data.Unit
+import Data.Sum
+import Once.Target.SymbolFresh
 import Data.Nat
 import Data.Nat.Base
 import Once.Spec.Numerics
@@ -459,7 +461,7 @@ module EE = Engine o FS slot-size word-eq Reg riscv64-roles R.W.modulus
   using ( FlatInv; room-same; mkFlatInv; flat-inv-step; block-run-exec
         ; events-running-end; sigop-concrete-fetch; sigop-run-arith
         ; sigop-run-external; event-of-pure; StuckAt; StuckSteps
-        ; stuck-result; Supply; CPushStepField; CPushAtStepField
+        ; stuck-result; Supply; PushAt; pa-null; pa-word; Exhausts; exh-call
         ; module CFC; module RT; module FlatComposition; module RunContext′ )
 
 open EE using (StuckAt; StuckSteps)
@@ -504,6 +506,9 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.FlatComposition FS Instr
 --
 -- Stated at exactly the field's type, so `Supply`'s `bs-lea-slot` is this.
 ------------------------------------------------------------------------
+import Once.Adequacy.ArchCorrectness.RiscV64.PushAlloc
+module PushAlloc = Once.Adequacy.ArchCorrectness.RiscV64.PushAlloc o FS word-eq fmt-eq
+  using (cpush-step-riscv64; cpush-at-null-riscv64; cpush-at-word-riscv64; bumpt-step-riscv64; fits-step-riscv64)
 import Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation
 module FlatSimulation = Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation o FS word-eq fmt-eq using
   (block-step-lea-slot; w-lit; cmp-lit-step; block-step-link; block-step-next; block-step-r-bit; block-step-call-top; block-step-keep; block-step-pop; room-step-riscv64; zroom-step-riscv64; lroom-step-riscv64; start-step-riscv64; w-zf
@@ -1090,28 +1095,37 @@ arith-sigop-contract {hv} env prog fs s si r t int cc ftq rm h =
 ------------------------------------------------------------------------
 -- …AND THE WHOLE SUPPLY, which is what opens the dispatch.
 ------------------------------------------------------------------------
--- ★ OWED (the other tree walks W4): a walk's checked pushes on riscv64 (`push-room`'s compare and branch, then the
--- push; the cell's load and its test first). x86-64's are theorems (`X86-64.FlatSimulation.cpush-step-x86`,
--- `cpush-at-null-x86`, `cpush-at-word-x86`); riscv64's follow them, off the x86-64 root's path.
-module CheckedPushOwed where
-  postulate
-    cpush-step-riscv64 : EE.CPushStepField
-    cpush-at-step-riscv64 : EE.CPushAtStepField
+-- a check that fails reaches the call of the host's `once_exhausted`; the engine reads the call from the state
+-- (`EventEngine.Exhausts`: x86-64's conditional jump is one too), riscv64's is always the call itself
+to-exh : ∀ {ℓ} {A : Set ℓ} prog {s : RS.State}
+  → A Data.Sum.⊎ Σ ℕ (λ c → Σ RS.State (λ s' → (RS.exec c (compile-trace prog) s ≡ just s') × RS.State.halted s' ≡ false
+                       × RS.fetch (compile-trace prog) (RS.State.pc s') ≡ just (call-sym Once.Target.SymbolFresh.host-exhausted-symbol)))
+  → A Data.Sum.⊎ Σ ℕ (λ c → Σ RS.State (λ s' → (RS.exec c (compile-trace prog) s ≡ just s') × RS.State.halted s' ≡ false
+                       × EE.Exhausts (compile-trace prog) s'))
+to-exh prog = Data.Sum.map₂ (λ { (c , s' , ex , hs , f) → c , s' , ex , hs , EE.exh-call {compile-trace prog} {s'} f })
 
 riscv64-supply : EE.Supply
 riscv64-supply = record
   { bss = riscv64-block-steps ; sts = riscv64-stuck-steps
-  ; room-step = λ prog fs s k run cc st ls h ft → room-step-riscv64 prog fs s k cc st ls h ft
-      (InS.sp-range (dataCorr cc))
+  ; room-step = λ prog fs s k run cc st ls fl h ft → to-exh prog (room-step-riscv64 prog fs s k cc st ls fl h ft
+      (InS.sp-range (dataCorr cc)))
   ; zroom-step = zroom-step-riscv64
-  ; cpush-step = CheckedPushOwed.cpush-step-riscv64
-  ; cpush-at-step = CheckedPushOwed.cpush-at-step-riscv64
-  ; lroom-step = λ prog fs s n cc h ft → lroom-step-riscv64 prog fs s n cc h ft (InS.sp-range (dataCorr cc))
-  ; start-step = λ prog fs s b rsv run cc h ft _ nf nst loq → start-step-riscv64 prog fs s b rsv cc h ft
-      (InS.sp-range (dataCorr cc)) nf nst loq
+  ; cpush-step = λ prog fs s r cc h ft rr er sl ln → to-exh prog (PushAlloc.cpush-step-riscv64 prog fs s r cc h ft rr er sl ln (InS.sp-range (dataCorr cc)))
+  ; cpush-at-step = λ { prog fs s r k (EE.pa-null om e) cc h ft sl ln →
+                          Data.Sum.inj₁ (_ , refl , refl , refl , Data.Unit.tt , PushAlloc.cpush-at-null-riscv64 prog fs s r k cc h ft om e)
+                      ; prog fs s r k (EE.pa-word v om nz e) cc h ft sl ln →
+                          to-exh prog (PushAlloc.cpush-at-word-riscv64 prog fs s r k v cc h ft om nz e sl ln (InS.sp-range (dataCorr cc))) }
+  ; bumpt-step = λ prog fs s r n cc h _ ft gk rr w1 w2 w3 w4 w5 fr sf →
+      to-exh prog (PushAlloc.bumpt-step-riscv64 prog fs s r n cc h ft gk rr w1 w2 w3 w4 w5 fr sf)
+  ; fits-step = λ prog fs s cc h st ft → to-exh prog (PushAlloc.fits-step-riscv64 prog fs s cc h st ft)
+  ; lroom-step = λ prog fs s n cc h _ ft → to-exh prog (lroom-step-riscv64 prog fs s n cc h ft (InS.sp-range (dataCorr cc)))
+  ; start-step = λ prog fs s b rsv run cc h ft _ nf nst loq → to-exh prog (start-step-riscv64 prog fs s b rsv cc h ft
+      (InS.sp-range (dataCorr cc)) nf nst loq)
   ; frame-range = frame-range ; mod-eq = cong (λ n → 2 Data.Nat.Base.^ Once.Spec.Numerics.TargetNum.int-bits n) num-eq
   ; tag-fits = tag-fits ; lit-fits = lit-fits ; float-fits = float-fits
   ; arith-sigop-contract = arith-sigop-contract
+  -- (D924: the closure has a register of its own)
+  ; move-keeps = λ () ; save-sets = λ ()
   ; regs-real = λ { Input1 _ → Data.Unit.tt ; Output _ → Data.Unit.tt
                 ; (Gp i) e → Data.Nat.Properties.<ᵇ⇒< i (Once.Target.GpOrder.size Once.Target.RiscV64.PhysReg.gp-order) (subst Data.Bool.T (sym (trans (cong (i Data.Nat.<ᵇ_) (sym gp-eq)) e)) Data.Unit.tt) }
   ; external-sigop-contract = external-sigop-contract

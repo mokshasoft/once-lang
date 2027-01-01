@@ -434,7 +434,7 @@ compile-abstract (instr-ctrl (c-branch-reg (cd-tag r) false n)) = test (reg (reg
 -- (plan 0.165 C1) a comparison's branch: `cmpl x, r` then the jump on its condition (`true`: when the
 -- comparison is false)
 compile-abstract (instr-ctrl (c-branch-reg (cd-cmp o r x) z n)) = cmp (reg (reg-for r)) (ropnd-of x) ∷ jcc (ccOf o z) (once n) ∷ []
--- (decision B) for now the compare with 0 made again, `test` (x86-64's lone `jcc` once its flags fact is shared)
+-- (decision B) the compare with 0 right after the arithmetic that set the zero flag: the lone jump on it
 compile-abstract (instr-ctrl (c-branch-reg (cd-zf r) true n))   = jne (once n) ∷ []
 compile-abstract (instr-ctrl (c-branch-reg (cd-zf r) false n))  = je (once n) ∷ []
 

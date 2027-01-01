@@ -192,14 +192,14 @@ module _ (val : XInstr → State → Reg → Word) where
     sub-esi = refl
     sub-ecx : readReg (regs s′) ecx ≡ readReg (regs s) ecx
     sub-ecx = block-keep val {ecx} (∉-by tt) blk s₁
-    -- D636: the allocatable registers: edi the epilogue restores, ebp no block writes
+    -- D636: the allocatable registers: edi and ebx the epilogue restores, ebp no block writes
     sub-edi : readReg (regs s′) edi ≡ readReg (regs s) edi
     sub-edi = refl
     sub-ebp : readReg (regs s′) ebp ≡ readReg (regs s) ebp
     sub-ebp = block-keep val {ebp} (∉-by tt) blk s₁
     -- the kept allocatable registers, in `PhysReg.gp-order`'s order (D791)
     sub-kept : Once.Target.GpOrder.Kept (λ r → readReg (regs s′) r ≡ readReg (regs s) r) gp-order
-    sub-kept = kept-by sub-edi (sub-ebp ∷ [])
+    sub-kept = kept-by sub-edi (sub-ebp ∷ sub-ebx ∷ [])
 
     sub-halt : halted s′ ≡ halted s
     sub-halt = block-halt val blk s₁

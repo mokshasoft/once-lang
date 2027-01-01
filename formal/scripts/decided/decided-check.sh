@@ -18,7 +18,7 @@
 # (`compiler/dist-decided`), runs `--report` on each program, and restores the tree (the patch, MAlonzo, the cabal
 # file). It needs a clean Driver.agda, Driver.hs and once.cabal.
 #
-# Usage (from formal/):  scripts/decided/decided-check.sh TARGET PROGRAM.once...   (TARGET: x86_64 | x86_32 | riscv64)
+# Usage (from formal/):  scripts/decided/decided-check.sh TARGET PROGRAM.once...   (TARGET: x86_64 | x86_32 | riscv64, or several: x86_32,riscv64)
 #         scripts/decided/decided-check.sh --judge REPORT      (judge a saved report's lines)
 set -uo pipefail
 # judge: read report lines, name each refusal on the root's path; exit 1 where there is one, or no line at all
@@ -35,7 +35,7 @@ judge() {
 HERE="$(cd "$(dirname "$0")" && pwd)"
 FORMAL="$(cd "$HERE/../.." && pwd)"
 ROOT="$(cd "$FORMAL/.." && pwd)"
-target=$1; shift
+IFS=, read -ra targets <<< "$1"; shift
 progs=(); for f in "$@"; do progs+=("$(realpath "$f")"); done
 cd "$ROOT" || exit 2
 git diff --quiet -- formal/Once/LinCore/Compile/Driver.agda compiler/once.cabal compiler/src/MAlonzo \
@@ -62,12 +62,15 @@ printf '%s\n' $new | sed 's/^/      /' | sed -i "${last}r /dev/stdin" compiler/o
 once=$(cd compiler && cabal list-bin --builddir=dist-decided once)
 work=$(mktemp -d "${TMPDIR:-/tmp}/decided.XXXXXX")
 rc=0; : > "$work/lines"
-for f in "${progs[@]}"; do
+for target in "${targets[@]}"; do
+  # (riscv64 is assembled by the cross tools, as `tests/run-exit-tests-riscv64.sh`)
+  if [ "$target" = riscv64 ]; then x=riscv64-unknown-linux-gnu; export AS=$x-as LD=$x-ld OBJCOPY=$x-objcopy; else unset AS LD OBJCOPY; fi
+  for f in "${progs[@]}"; do
   for inl in "" --inline; do
     (cd "$work" && "$once" build --target "$target" --vcode --report $inl --strata "$ROOT/Strata" "$f" -o prog > log 2>&1) \
-      || { echo "$f$inl: build failed"; rc=1; continue; }
-    sed "s|^|$(basename "$f")${inl:+ $inl}: |" "$work/prog.report" | grep decided | tee -a "$work/lines"
+      || { echo "$target $f$inl: build failed"; rc=1; continue; }
+    sed "s|^|$target $(basename "$f")${inl:+ $inl}: |" "$work/prog.report" | grep decided | tee -a "$work/lines"
   done
-done
+done; done
 judge "$work/lines" || rc=1
 exit $rc

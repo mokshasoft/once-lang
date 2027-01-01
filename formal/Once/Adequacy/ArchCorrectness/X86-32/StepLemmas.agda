@@ -54,7 +54,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans
 
 open import Once.CCC.Label using (thunk)
 open import Once.CCC.Target.X86-32.Syntax
-open import Once.Target.X86-32.PhysReg using (esp)
+open import Once.Target.X86-32.PhysReg using (esp; esi)
 open import Once.CCC.Target.X86-32.Semantics
 import Data.Nat.DivMod
 import Data.Nat.Properties
@@ -329,6 +329,14 @@ exec-cmp : ∀ {prog s a b x y} → readOperand s a ≡ just x → readOperand s
          → execInstr prog s (cmp a b) ≡ just (record s { pc = pc s + 1 ; flags = mkflags (x ≡ᵇ y) (x <ᵇ y) (x W.<ˢ y) })
 exec-cmp {prog} {s} ra rb = cong₂ (cmp-on s) ra rb
 
+-- cmp reg, mem — the frontier's check against the limit's word
+step-cmp-rm : ∀ {prog s r m v}
+            → fetch prog (pc s) ≡ just (cmp (reg r) (mem m))
+            → readMem (memory s) (effectiveAddr s m) ≡ just v
+            → step-not-halted prog s
+              ≡ just (record s { flags = mkflags (readReg (regs s) r ≡ᵇ v) (readReg (regs s) r <ᵇ v) (readReg (regs s) r W.<ˢ v) ; pc = pc s + 1 })
+step-cmp-rm {prog} {s} {r} {m} ft rd = trans (fetch-exec {prog} ft) (exec-cmp {prog} {s} {reg r} {mem m} refl rd)
+
 -- cmp [mem], imm (reads memory — needs the read value). This is the tag branch.
 step-cmp-mi : ∀ {prog s m n v}
             → fetch prog (pc s) ≡ just (cmp (mem m) (imm n))
@@ -513,6 +521,21 @@ step-local-2 : ∀ {prog s}
              → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
 step-local-2 {prog} ft = fetch-exec {prog} ft
 
+-- (the other tree walks W4) a checked push's branch (`push-room`): below on the carry
+step-jb2-taken : ∀ {prog s tgt}
+               → fetch prog (pc s) ≡ just jb-fwd2
+               → cf (flags s) ≡ true
+               → find-local-2 prog (pc s + 1) ≡ just tgt
+               → step-not-halted prog s ≡ just (record s { pc = tgt })
+step-jb2-taken {prog} {s} ft be fl = trans (fetch-exec {prog} ft) (cong₂ (jump-fwd s) be fl)
+
+step-jb2-not : ∀ {prog s}
+             → fetch prog (pc s) ≡ just jb-fwd2
+             → cf (flags s) ≡ false
+             → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
+step-jb2-not {prog} {s} ft be = trans (fetch-exec {prog} ft) (cong (λ b → jump-fwd s b (find-local-2 prog (pc s + 1))) be)
+
+
 -- a scan at a fetched instruction: it looks at that instruction first
 fl1-at : ∀ {prog i x} → fetch prog i ≡ just x → find-local-1 prog i ≡ find-local-1-go (x ∷ drop (suc i) prog) i
 fl1-at {prog} {i} f = cong (λ l → find-local-1-go l i) (drop-fetch {prog} {i} f)
@@ -526,6 +549,43 @@ skip2 {prog} {i} f n = trans (fl2-at f) (cong (λ b → l2-or b i (find-local-2 
 
 hit2 : ∀ {prog i} → fetch prog i ≡ just local-2 → find-local-2 prog i ≡ just i
 hit2 f = fl2-at f
+
+-- (the other tree walks W4) a cell's push skipped at a null: past the checked push, the next `3:`
+fl3-at : ∀ {prog i x} → fetch prog i ≡ just x → find-local-3 prog i ≡ find-local-3-go (x ∷ drop (suc i) prog) i
+fl3-at {prog} {i} f = cong (λ l → find-local-3-go l i) (drop-fetch {prog} {i} f)
+
+find-local-3-past-push : ∀ {prog i nm r}
+  → fetch prog i ≡ just (cmp (reg esi) (reg esp)) → fetch prog (1 + i) ≡ just jb-fwd2
+  → fetch prog (2 + i) ≡ just (call-sym nm) → fetch prog (3 + i) ≡ just local-2
+  → fetch prog (4 + i) ≡ just (push (reg r)) → fetch prog (5 + i) ≡ just local-3
+  → find-local-3 prog i ≡ just (5 + i)
+find-local-3-past-push {prog} {i} f0 f1 f2 f3 f4 f5 =
+  trans (fl3-at {prog} {i} f0) (trans (fl3-at {prog} {1 + i} f1) (trans (fl3-at {prog} {2 + i} f2)
+    (trans (fl3-at {prog} {3 + i} f3) (trans (fl3-at {prog} {4 + i} f4) (fl3-at {prog} {5 + i} f5)))))
+
+step-je3-taken : ∀ {prog s tgt}
+               → fetch prog (pc s) ≡ just je-fwd3
+               → zf (flags s) ≡ true
+               → find-local-3 prog (pc s + 1) ≡ just tgt
+               → step-not-halted prog s ≡ just (record s { pc = tgt })
+step-je3-taken {prog} {s} ft be fl = trans (fetch-exec {prog} ft) (cong₂ (jump-fwd s) be fl)
+
+step-je3-not : ∀ {prog s}
+             → fetch prog (pc s) ≡ just je-fwd3
+             → zf (flags s) ≡ false
+             → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
+step-je3-not {prog} {s} ft be = trans (fetch-exec {prog} ft) (cong (λ b → jump-fwd s b (find-local-3 prog (pc s + 1))) be)
+
+step-local-3 : ∀ {prog s}
+             → fetch prog (pc s) ≡ just local-3
+             → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
+step-local-3 {prog} ft = fetch-exec {prog} ft
+
+-- (the other tree walks W4) the checked push's skip: past the call, the next `2:`
+find-local-2-past-call : ∀ {prog i nm}
+  → fetch prog i ≡ just (call-sym nm) → fetch prog (suc i) ≡ just local-2
+  → find-local-2 prog i ≡ just (suc i)
+find-local-2-past-call {prog} {i} f1 f2 = trans (fl2-at {prog} {i} f1) (fl2-at {prog} {suc i} f2)
 
 -- D491: past the limit's store (`mov %esp, r ; sub $n, r ; mov r, m`)
 find-local-1-past-lower : ∀ {prog i r n m}

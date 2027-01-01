@@ -34079,3 +34079,29 @@ programs, the list-sum rows, `ana-capture` and `nu-ana-build`/`-deep`/`-force`, 
 
 Next: the other archs' roots, each with its B programs at `decided-check` exit 0; the dead-code pass; `Certified` and the
 merge gates. No Spec change.
+
+### D924 — D916 (b)'s form: the saved closure is in its register from the save to the call, a fact of the run (plan 0.159, the other archs, 2026-12-31)
+
+D916 decided (b), the closure register holding the closure from `instr-save-closure-reg` to the call. The form, with no
+change of the flat machine:
+
+- **A role an arch may not keep** (D818's pattern, `hd-on`): `RegRoles.clos-on`. True on x86-64 and riscv64, whose
+  closure register holds the flat `fclosure` at every step (`FlatCorr.clos-eq`, as before). False on x86-32: `role-clos`
+  is unrealised there, so `ebx` is the allocator's alone and `edx` no role's, as the emitted code has it.
+- **The claim at x86-32 is the run's**, carried by the engine's induction beside the zero flag's (`EventEngine.ClosAt`):
+  where a walk of the image (`ClosureMoves.known-at`: the save puts the closure in the register, a load or a store keeps
+  it, past anything else nothing is known) says it is known, `edx` holds the flat `fclosure`. Nothing is claimed where
+  `clos-on`. The state correspondence claims nothing there.
+- **What the target proves** (`EventEngine.Supply`): a load or a store writes no closure register (`move-keeps`) and the
+  save sets it (`save-sets`); x86-32's in `X86-32.ClosureKept` (each is one instruction, none writes `edx`). A jump lands
+  on a label, past which nothing is known, so a step that falls through is the only way in (`ZfArrive.clos-arrive`).
+- **That each call is reached with it known** is decided on the image (`ClosureMoves.closOK?`), as the push tables are.
+  An image it refuses is owed: `ZfArrive.ClosOwed.low-clos-owed`, one postulate, reached only where `clos-on` is false
+  (as `RunLow.PushCertOwed`, D819). TO TIGHTEN: `closOK?` proved of every emitted image (`insC (vcallc …)` puts only
+  `callPass`'s register and stack moves between the save and the call), and reported by the decided check meanwhile.
+- **The limit's record is written where a push region checks its room**: the engine's `lroom-step` and `bumpt-step` ask
+  `hstarted` (the budgets have it), because x86-32's check, its need no word, reads the record on its way to
+  `once_exhausted`.
+
+Against a liveness flag, or the call clearing `fclosure`: both change the flat machine, so every simulation over it is
+re-proved, and a flag would make the generic machine know x86-32's scratch register. No Spec change; no codegen change.

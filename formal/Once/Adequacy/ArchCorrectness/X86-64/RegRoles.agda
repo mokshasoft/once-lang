@@ -39,6 +39,6 @@ x86-64-reg-of role-hd     = r14
 
 x86-64-roles : RegRoles Reg
 x86-64-roles = record { reg-of = x86-64-reg-of ; gp-k = Once.Target.GpOrder.size gp-order
-               ; hd-on = true ; hd-word = head-reg-word }
+               ; hd-on = true ; hd-word = head-reg-word ; clos-on = true }
 
 module RegRoles′ = RegRoles x86-64-roles

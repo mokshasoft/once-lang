@@ -41,7 +41,7 @@ open import Once.CCC.Machine.FlatStoreWF FS using (opnd-below; svm-below)
 import Once.Spec.Word as OnceWord
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit.Base using (⊤)
-open import Data.Nat.Properties using (+-identityʳ; +-assoc; 1+n≢n)
+open import Data.Nat.Properties using (+-identityʳ; +-assoc)
 open import Data.Bool using (Bool; true; false; _∧_; not; if_then_else_)
 open import Data.List.Base using (List; []; _∷_; _++_; drop; length; map)
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -49,10 +49,7 @@ open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (tt)
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.Type using (fits-int; fits-in-reg?)
-open import Once.Target.X86-32.PhysReg using (Reg; edx; eax; ecx; gp-order)
-open import Once.Target.GpOrder using (at-all; kept-by)
-open import Data.List.Relation.Unary.All using ([]; _∷_)
-open import Data.Empty using (⊥-elim)
+open import Once.Target.X86-32.PhysReg using (Reg; edx; eax; ecx)
 import Once.CCC.Target.X86-32.Semantics as X
 open X.State using (memory; pc) renaming (regs to xregs; halted to xhalted)
 open import Once.CCC.Target.X86-32.Syntax using (Program)
@@ -65,6 +62,7 @@ open FlatState using (floc; falloc; fpc; flink; fret)
 open import Once.Arith.Machine.Chain using (Chain; chain; chainSem; safeL; safeDiv; divL; divides; cadd; csub; cmul; cdiv; crem; ccmp)
 import Once.Arith.Machine.Chain as Chain
 import Once.Arith.Machine.ChainLits as ChainLits
+import Once.Arith.Machine.ZeroWalk
 open import Once.Arith.Machine.ChainSem using (chainW; ChainOK; chainOK-map)
 open import Once.CCC.Machine.RSigopChain using (LitAt; rsig-leavesL; rsig-chainL; lits-words; opAt; words-at; wordAt)
 open import Once.Arith.Machine.TwoAddrRun using (module Regs)
@@ -73,13 +71,13 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
 open import Once.Adequacy.ArchCorrectness.X86-32.RegRoles using (x86-32-roles)
 open RegRoles x86-32-roles using (reg-of; Realised)
 import Once.Adequacy.ArchCorrectness.X86-32.RSigopRun as RR
-open RR using (AtPC; rw; Stable)
-open import Once.Adequacy.ArchCorrectness.X86-32.RegFacts using (module OR; module RX; no-role-edx; no-role-≢)
+open RR using (AtPC; Stable)
+import Once.Adequacy.ArchCorrectness.X86-32.RegFacts as XF
 import Once.Adequacy.ArchCorrectness.X86-32.StepLemmas as SL
 open import Once.Adequacy.ArchCorrectness.X86-32.FlatComposition FS using (module FlatComposition)
 open FlatComposition using (blk-off; blk-off-suc; fetch-block-nth)
 import Once.Adequacy.ArchCorrectness.X86-32.FlatSimulation as FSim
-open FSim o FS word-eq fmt-eq using (xrreg; module C; module CompiledCorrespondence)
+open FSim o FS word-eq fmt-eq using (ZeroFlag; xrreg; module C; module CompiledCorrespondence)
 open CompiledCorrespondence using (RSigopStep; CompiledCorr; module CompiledCorr)
 open C.FlatCorrespondence using (HeapView; FlatCorr; enc-sv; RetAddrs; frames-of; module FlatCorr)
 import Once.Adequacy.ArchCorrectness.FlatCore.RSigopCorr
@@ -95,6 +93,10 @@ private
   present-just (just y) _ = y , refl
   present-just nothing  ()
 
+  isChain-just : ∀ (m : Maybe Chain) → TwoAddr.isChain arch m ≡ true → Σ Chain (λ c → m ≡ just c)
+  isChain-just (just c) _ = c , refl
+  isChain-just nothing  ()
+
   decodeM-just : ∀ {A} b (m : Maybe (List (StoredValue FS))) {y} → decodeM {FS} {A} b m ≡ just y
                → Σ (List (StoredValue FS)) (λ ws → (m ≡ just ws) × (decodeWs b ws ≡ just y))
   decodeM-just b (just ws) e = ws , refl , e
@@ -106,37 +108,24 @@ private
   nth-map (q ∷ qs) zero    refl = refl
   nth-map (q ∷ qs) (suc i) e    = nth-map qs i e
 
-  -- no register of the flat machine's, and no role's, is `edx` (the spare)
-  no-edx : ∀ r → eqR (reg-for r) edx ≡ false
-  no-edx Input1         = refl
-  no-edx Output         = refl
-  no-edx (Gp i)         = at-all {P = λ q → eqR q edx ≡ false} gp-order [] (kept-by refl (refl ∷ [])) i
-
-  reads-edx : ∀ q → readsO (ropnd-of q) edx ≡ false
-  reads-edx (ro-reg r)  = no-edx r
-  reads-edx (ro-at r k) = no-edx r
-  reads-edx (ro-lit n)  = refl
-
-  -- two registers apart are `eqR`-apart: a write to one would show in the other (`RegFacts.write-miss`)
-  ne-eqR-go : ∀ a b → ¬ (a ≡ b) → ∀ c → eqR a b ≡ c → eqR a b ≡ false
-  ne-eqR-go a b ne false e = e
-  ne-eqR-go a b ne true  e =
-    ⊥-elim (1+n≢n (subst (λ c → (if c then suc (X.readReg X.emptyRegFile a) else X.readReg X.emptyRegFile a) ≡ X.readReg X.emptyRegFile a) e
-      (trans (sym (rw X.emptyRegFile b (suc (X.readReg X.emptyRegFile a)) a))
-             (RX.write-miss X.emptyRegFile b a (suc (X.readReg X.emptyRegFile a)) ne))))
-
-  ne-eqR : ∀ a b → ¬ (a ≡ b) → eqR a b ≡ false
-  ne-eqR a b ne = ne-eqR-go a b ne (eqR a b) refl
-
-  -- no realised role is `edx` (`RegFacts.no-role-edx`)
+  -- no realised role's register is `edx` (the spare): computed (`RegFacts`), not enumerated
   role-edx : ∀ ρ → Realised ρ → eqR (reg-of ρ) edx ≡ false
-  role-edx ρ re = ne-eqR (reg-of ρ) edx (no-role-≢ edx no-role-edx ρ re)
+  role-edx ρ re = RR.eqR-false (reg-of ρ) edx (XF.no-role-≢ edx XF.no-role-edx ρ re)
+
+  -- nor is a realised register of the flat machine's
+  no-edx : ∀ r → Realised (role-of r) → eqR (reg-for r) edx ≡ false
+  no-edx r re = trans (cong (λ x → eqR x edx) (C.reg-for-areg r)) (role-edx (role-of r) re)
 
   -- an operand's register is realised (a literal reads none)
   OpRe : ROpnd → Set
   OpRe (ro-reg r)  = Realised (role-of r)
   OpRe (ro-at r k) = Realised (role-of r)
   OpRe (ro-lit n)  = ⊤
+
+  reads-edx : ∀ q → OpRe q → readsO (ropnd-of q) edx ≡ false
+  reads-edx (ro-reg r)  re = no-edx r re
+  reads-edx (ro-at r k) re = no-edx r re
+  reads-edx (ro-lit n)  re = refl
 
   -- an operand with a word passed the register check (`regRd`)
   rd-in : ∀ b c {X : Set} {m : Maybe X} {w} → ifRd (b ∧ c) m ≡ just w → b ≡ true
@@ -150,7 +139,7 @@ private
 
   -- two realised roles apart are two registers apart (`RegFacts.reg-of-inj`)
   off-eqR : ∀ ρ′ ρ → Realised ρ′ → Realised ρ → ¬ (ρ′ ≡ ρ) → eqR (reg-of ρ′) (reg-of ρ) ≡ false
-  off-eqR ρ′ ρ re′ re ne = ne-eqR (reg-of ρ′) (reg-of ρ) (λ e → ne (OR.reg-of-inj ρ′ ρ re′ re e))
+  off-eqR ρ′ ρ re′ re ne = RR.eqR-false (reg-of ρ′) (reg-of ρ) (λ e → ne (XF.OR.reg-of-inj ρ′ ρ re′ re e))
 
   -- an operand's literal word, as x86-32 reads the operand (a literal: its word at the target's width)
   opnd-lv : ∀ {hv} s q x → RC.OpndAt hv s q (SV-Lit fits-int x) → Stable (ropnd-of q) × (X.readOperand s (ropnd-of q) ≡ just x)
@@ -247,10 +236,10 @@ private
 
   op-free : ∀ prog q t os → OpRe q → (divL os ≡ true → ioOpnd q ≡ false) → OpFree q (RR.x86-32-chain.clobs prog t os)
   op-free prog (ro-reg r)  t os re h =
-    clobs-free prog (reg-for r) t os (no-edx r)
+    clobs-free prog (reg-for r) t os (no-edx r re)
       (λ dv → let ir = io-roles r (h dv) in subst Out3 (sym (C.reg-for-areg r)) (out3-role (role-of r) re (proj₁ ir) (proj₂ ir)))
   op-free prog (ro-at r k) t os re h =
-    clobs-free prog (reg-for r) t os (no-edx r)
+    clobs-free prog (reg-for r) t os (no-edx r re)
       (λ dv → let ir = io-roles r (h dv) in subst Out3 (sym (C.reg-for-areg r)) (out3-role (role-of r) re (proj₁ ir) (proj₂ ir)))
   op-free prog (ro-lit n)  t os re h = tt
 
@@ -260,6 +249,7 @@ private
   spared-io role-clos   _ = (λ ()) , (λ ())
   spared-io role-heap   _ = (λ ()) , (λ ())
   spared-io (role-gp i) _ = (λ ()) , (λ ())
+  spared-io role-hd     _ = (λ ()) , (λ ())
   spared-io role-out    ()
   spared-io role-in1    ()
 
@@ -274,9 +264,17 @@ private
     trans (cong (X.fetch cp) (sym (+-identityʳ p))) (h zero)
     , at-code cp (p + 1) is R (λ n → trans (cong (X.fetch cp) (+-assoc p 1 n)) (h (suc n)))
 
--- ★ the block step
-block-step-r-sigop : RSigopStep
-block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rl rr gk = go
+-- ★ the block step; and where the body's root writes the flags (`SMCore.zfRoot`), the zero flag past it is the
+-- answer's zero test (`RSigopRun.chain-zero`)
+block-step-zero : ∀ {hv : HeapView} prog fs s {A B} (si : SigOpInfo A B) as d → CompiledCorr hv prog fs s
+  → LocState.halted (floc fs) ≡ false
+  → FlatMachine.fetch {FS} prog (fpc fs) ≡ just (instr-reg-op (r-sigop si as d))
+  → Once.Adequacy.ArchCorrectness.FlatCore.RunLow.RunLow o FS slot-size word-eq prog fs
+  → RC.FC.RegsReal
+  → FlatMachine.gate-ok {FS} (instr-reg-op (r-sigop si as d)) (floc fs) (falloc fs) ≡ true
+  → Σ (CompiledCorrespondence.BlockStep hv prog fs s (instr-reg-op (r-sigop si as d)))
+      (λ b → zfRoot (SigOpInfo.sem si) (litsOf as) ≡ true → RR.ZeroOf (proj₁ b) (reg-for d))
+block-step-zero {hv} prog fs s {A} {B} si as d cc h ft rl rr gk = go , zero-at
   where
     i = instr-reg-op (r-sigop si as d)
     b = SigOpInfo.baseA si
@@ -338,7 +336,7 @@ block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rl rr gk = go
     -- the kill (decision b): exactly where the chain divides
     module K = RR.x86-32-chain cp
     os = Chain.rest (TwoAddr.swap arch rs d′ c)
-    t = K.tgt rs d′ os
+    t = K.tgt rs d′ (Chain.first (TwoAddr.swap arch rs d′ c)) os
     kq : k ≡ divL os
     kq = trans (rkill-eq si ls) (trans (cong divides ext) (trans (cong divides ec) (sym (K.swap-div rs d′ c))))
     kd : divL os ≡ true → (offIO as ≡ true) × (isIn1 d ≡ false)
@@ -359,12 +357,12 @@ block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rl rr gk = go
     lvOK j L =
       let w = words-at (floc fs) as j ew L
           op = subst (λ q → Stable q × (X.readOperand s q ≡ just (lv j))) (sym (nth-map as j (proj₁ (proj₂ w))))
-                 (opnd-lv s (proj₁ w) (lv j) (RC.opnd-at dc rr as j (proj₁ w) _ gT (proj₁ (proj₂ w)) (proj₂ (proj₂ w))))
+                 (opnd-lv s (proj₁ w) (lv j) (RC.opnd-at dc rr (C.FlatCorrespondence.regs-off dc (Once.Adequacy.ArchCorrectness.FlatCore.RunLow.run-ptr-bounds o FS slot-size word-eq prog fs rl)) as j (proj₁ w) _ gT (proj₁ (proj₂ w)) (proj₂ (proj₂ w))))
       in proj₁ op , proj₂ op , lvB j L
     nsOK : ∀ j → LitAt ws j → K.NoSpare rs j
     nsOK j L =
       let w = words-at (floc fs) as j ew L
-      in trans (cong (λ q → readsO q edx) (nth-map as j (proj₁ (proj₂ w)))) (reads-edx (proj₁ w))
+      in trans (cong (λ q → readsO q edx) (nth-map as j (proj₁ (proj₂ w)))) (reads-edx (proj₁ w) (opnd-re rr (floc fs) (proj₁ w) (proj₂ (proj₂ w))))
     ncOK : ∀ j → LitAt ws j → K.NoClob rs (K.clobC rs d′ c) j
     ncOK j L =
       let w = words-at (floc fs) as j ew L
@@ -380,7 +378,7 @@ block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rl rr gk = go
     kept = proj₁ (proj₂ (proj₂ (proj₂ run)))
     same : memory s′ ≡ memory s
     same = proj₂ (proj₂ (proj₂ (proj₂ run)))
-    st = proj₁ (proj₂ run) halt-s atpc
+    st = proj₁ (proj₁ (proj₂ run)) halt-s atpc
     -- the answer
     v = rSigopVal si (effect si) (fits-in-reg? B) (decodeM (SigOpInfo.baseA si) (opndWords (floc fs) as))
     vEq : v ≡ SV-Lit fits-int (chainW (8 * frame-word FS) lv c)
@@ -395,8 +393,7 @@ block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rl rr gk = go
       kept (reg-of ρ′) (subst (λ q → eqR (reg-of ρ′) q ≡ false) (sym (C.reg-for-areg d)) (off-eqR ρ′ (role-of d) re′ reD ne))
            (role-edx ρ′ re′)
            (clobs-free cp (reg-of ρ′) t os (role-edx ρ′ re′)
-              (λ dv → let io = spared-io ρ′ (subst (λ q → RC.FC.Spared q ρ′) (trans kq dv) sp)
-                      in out3-role ρ′ re′ (proj₁ io) (proj₂ io)))
+              (λ dv → let io = spared-io ρ′ (subst (λ q → RC.FC.Spared q ρ′) (trans kq dv) sp) in out3-role ρ′ re′ (proj₁ io) (proj₂ io)))
     sr : RC.FC.SetsRoleK k s s′ (role-of d) (chainW 32 lv c)
     sr = record
       { k-at = trans (cong (X.readReg (xregs s′)) (sym (C.reg-for-areg d))) got
@@ -419,3 +416,21 @@ block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rl rr gk = go
                    (sym same) (CompiledCorr.ret-eq cc)
       ; code-eq = CompiledCorr.code-eq cc }
     go = s′ , exe , subst (λ f → CompiledCorr hv prog f s′) (sym (straight-pass i fs gk)) cc′
+    zero-at : zfRoot (SigOpInfo.sem si) ls ≡ true → RR.ZeroOf s′ d′
+    zero-at z =
+      subst (λ m → RR.ZeroM m s′)
+            (RR.chain-zero cp rs d′ c (Once.Arith.Machine.ZeroWalk.root-last imm32-bound ls (SigOpInfo.sem si) z (trans ext ec) sf))
+            (proj₂ (proj₁ (proj₂ run)) nothing tt)
+
+block-step-r-sigop : RSigopStep
+block-step-r-sigop prog fs s si as d cc h ft rl rr gk = proj₁ (block-step-zero prog fs s si as d cc h ft rl rr gk)
+
+-- ★ what the engine's flags fact asks (`CompiledCorrespondence.RSigopZf`)
+block-step-r-sigop-zf : CompiledCorrespondence.RSigopZf ZeroFlag
+block-step-r-sigop-zf prog fs s w r (zw si as g z) cc h ft rl rr gk s′ ex =
+  subst (ZeroFlag s′) (C.reg-for-areg (Gp g))
+    (subst (λ q → RR.ZeroOf q (reg-for (Gp g))) (just-inj (trans (sym (proj₁ (proj₂ (proj₁ b)))) ex)) (proj₂ b z))
+  where
+    b = block-step-zero prog fs s si as (Gp g) cc h ft rl rr gk
+    just-inj : ∀ {a c : X.State} → just a ≡ just c → a ≡ c
+    just-inj refl = refl

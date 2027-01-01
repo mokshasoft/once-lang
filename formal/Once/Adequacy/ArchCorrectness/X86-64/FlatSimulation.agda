@@ -876,6 +876,7 @@ block-step-call : ∀ {hv : HeapView} prog fs s hl ℓ j → CompiledCorr hv pro
   → halted (floc fs) ≡ false
   → fetch prog (fpc fs) ≡ just instr-call-closure
   → fclosure fs ≡ SV-Ptr (AtDynamic hl)
+  → X.readReg (xregs s) r12 ≡ C.FlatCorrespondence.enc-sv hv (fclosure fs)   -- D924: the closure's register holds it
   → heapMem (floc fs) (sucHL hl) ≡ just (SV-Code ℓ)
   → HDom hv (sucHL hl)                       -- the code cell is live
   → C.FlatCorrespondence.InMem (sucHL hl)     -- …in memory (D818: not the record's head cell)
@@ -890,7 +891,7 @@ block-step-call : ∀ {hv : HeapView} prog fs s hl ℓ j → CompiledCorr hv pro
   -- carries across. The engine derives it from `run-link-at-thunk`.
   → flink fs ≡ nothing
   → BlockStepAt hv (C.FlatCorrespondence.descend-view hv lo' lo'≤lo front-lo') prog fs s instr-call-closure
-block-step-call {hv} prog fs s hl ℓ j cc h ft ceq heq live im fteq lo' lo'≤lo front-lo' lo'≤rsp fits rsp<mod no-link =
+block-step-call {hv} prog fs s hl ℓ j cc h ft ceq cl heq live im fteq lo' lo'≤lo front-lo' lo'≤rsp fits rsp<mod no-link =
   post , exec-eq , record { dataCorr = dataPost ; pc-off = pco' ; ret-eq = retPost
                           ; code-eq = code-eq cc }
   where
@@ -904,7 +905,7 @@ block-step-call {hv} prog fs s hl ℓ j cc h ft ceq heq live im fteq lo' lo'≤l
     -- THE TARGET: `%r12` is the closure pointer, its second cell is the code
     -- address, and that address is the body's index.
     r12-val : X.readReg (xregs s) r12 ≡ haddr hv hl
-    r12-val = trans (C.FlatCorrespondence.FlatCorr.clos-eq dc) (cong (C.FlatCorrespondence.enc-sv hv) ceq)
+    r12-val = trans cl (cong (C.FlatCorrespondence.enc-sv hv) ceq)
     cell-addr : X.readReg (xregs s) r12 + slot-size ≡ haddr hv (sucHL hl)
     cell-addr = trans (cong (_+ slot-size) r12-val) (sym (C.FlatCorrespondence.HeapView.haddr-suc hv hl))
     conc-res : X.find-label (compile-trace prog) (thunk ℓ) ≡ just (blk-off prog j)

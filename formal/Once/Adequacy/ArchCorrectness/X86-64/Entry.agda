@@ -201,7 +201,7 @@ entry-corr prog = record
       { gp-eq = λ _ _ () ; in1-eq  = λ ()
       -- D097: the entry `%r12` is 0 and the entry `fclosure` is the D074 tag
       -- filler, which encodes to 0 — the same match the other registers make.
-      ; clos-eq  = refl
+      ; clos-eq  = λ _ → refl
       ; out-eq  = λ ()
       ; halt-eq = refl
       ; sp-eq  = sym entry-frame-base   -- initState's %rsp IS the entry frame's base

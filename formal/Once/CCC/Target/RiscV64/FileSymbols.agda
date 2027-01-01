@@ -282,9 +282,9 @@ defs-step (instr-list (l-next _ _)) r = refl
         by (inj₁ a) = Data.List.Membership.Propositional.Properties.∈-++⁺ˡ a
         by (inj₂ b) = Data.List.Membership.Propositional.Properties.∈-++⁺ʳ zs (h b)
 
--- (decision c) at an image whose compares fit (`SMCore.CmpFit`, riscv64 reads no word in memory): the
+-- (decision c) at an image whose compares fit (`SMCore.CmpFit`, riscv64 reads no word in memory, but literals: D917): the
 -- compare-and-branch is the branch, not the trap
-refs-step : ∀ (i : AbstractInstr) (r : Program) → CmpFit false i
+refs-step : ∀ (i : AbstractInstr) (r : Program) → CmpFit false true i
           → refs (compile-abstract i ++ r) ⊆ instr-refs i ++ refs r
 refs-step (instr-load (s-reg _) _) r _ = λ m → m
 refs-step (instr-load (s-word (p-slot _)) _) r _ = λ m → m
@@ -317,7 +317,8 @@ refs-step (instr-ctrl (c-branch-reg (cd-zf _) true n)) r _ = λ m → m
 refs-step (instr-ctrl (c-branch-reg (cd-zf _) false n)) r _ = λ m → m
 refs-step (instr-ctrl (c-branch-reg (cd-cmp o a (ro-reg b)) z n)) r f = ≡⇒⊆ (cmpBr-refs o z (reg-for a) (reg-for b) (Once.CCC.Label.once n) r)
 refs-step (instr-ctrl (c-branch-reg (cd-cmp o a (ro-at b k)) z n)) r ()
-refs-step (instr-ctrl (c-branch-reg (cd-cmp o a (ro-lit k)) z n)) r ()
+refs-step (instr-ctrl (c-branch-reg (cd-cmp o a (ro-lit Data.Nat.zero)) z n)) r f = ≡⇒⊆ (cmpBr-refs o z (reg-for a) Once.Target.RiscV64.PhysReg.zero (Once.CCC.Label.once n) r)
+refs-step (instr-ctrl (c-branch-reg (cd-cmp o a (ro-lit (Data.Nat.suc k))) z n)) r f = ≡⇒⊆ (cmpBr-refs o z (reg-for a) Once.Target.RiscV64.PhysReg.t3 (Once.CCC.Label.once n) r)
 refs-step (instr-ctrl (c-label n)) r _ = λ m → m
 refs-step (instr-ctrl (c-jmp n)) r _ = λ m → m
 refs-step (instr-ctrl (c-branch-tag-zero n)) r _ = λ m → m
@@ -347,6 +348,6 @@ defs-lower []       = refl
 defs-lower (i ∷ is) = trans (defs-step i (compile-trace is)) (cong (instr-defs i ++_) (defs-lower is))
 
 -- (D813, as x86-64's) the code's names a sublist of the image's: a room no word count fits loads the record too
-refs-lower : ∀ (t : AbstractTrace) → All (CmpFit false) t → refs (compile-trace t) ⊆ arefs t
+refs-lower : ∀ (t : AbstractTrace) → All (CmpFit false true) t → refs (compile-trace t) ⊆ arefs t
 refs-lower []       []       = λ m → m
 refs-lower (i ∷ is) (f ∷ fs) = λ m → ++-mono-r (instr-refs i) (refs-lower is fs) (refs-step i (compile-trace is) f m)

@@ -31,14 +31,15 @@ module Once.Adequacy.ArchCorrectness.RiscV64.StepLemmas where
 
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _≡ᵇ_; _<ᵇ_)
 open import Data.List.Base using ([]; _∷_; drop)
-open import Data.Bool using (true; false; if_then_else_)
+open import Data.Bool using (true; false; if_then_else_; not)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Integer.Base using (ℤ)
+import Data.Integer.Base
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong; cong₂)
 
 open import Once.CCC.Label using (thunk)
 open import Once.CCC.Target.RiscV64.Syntax
-open import Once.Target.RiscV64.PhysReg using (ra; zero)
+open import Once.Target.RiscV64.PhysReg using (ra; zero; s2; sp)
 open import Once.CCC.Target.RiscV64.Semantics
 
 open State using (regs; memory; pc; halted)
@@ -363,6 +364,52 @@ skip2 {prog} {i} f n = trans (fl2-at {prog} {i} f) (cong (λ b → l2-or b i (fi
 
 hit2 : ∀ {prog i} → fetch prog i ≡ just local-2 → find-local-2 prog i ≡ just i
 hit2 {prog} {i} f = fl2-at {prog} {i} f
+
+-- (plan 0.159 W4) a checked push's skip, `bltu rs1, rs2, 2f`: taken when the first is below the second
+step-bltu2-taken : ∀ {prog s rs1 rs2 tgt}
+                 → fetch prog (pc s) ≡ just (bltu-fwd2 rs1 rs2)
+                 → (readReg (regs s) rs1 <ᵇ readReg (regs s) rs2) ≡ true
+                 → find-local-2 prog (pc s + 1) ≡ just tgt
+                 → step-not-halted prog s ≡ just (record s { pc = tgt })
+step-bltu2-taken {prog} {s} ft lt fl = trans (fetch-exec {prog} ft) (cong₂ (skip-fwd s) (cong not lt) fl)
+
+step-bltu2-not : ∀ {prog s rs1 rs2}
+               → fetch prog (pc s) ≡ just (bltu-fwd2 rs1 rs2)
+               → (readReg (regs s) rs1 <ᵇ readReg (regs s) rs2) ≡ false
+               → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
+step-bltu2-not {prog} {s} ft lt = trans (fetch-exec {prog} ft) (cong (λ b → skip-fwd s (not b) (find-local-2 prog (pc s + 1))) lt)
+
+-- …and a cell's push skipped at a null, `beqz rs, 3f`
+step-beqz3-taken : ∀ {prog s rs tgt}
+                 → fetch prog (pc s) ≡ just (beqz-fwd3 rs)
+                 → (0 <ᵇ readReg (regs s) rs) ≡ false
+                 → find-local-3 prog (pc s + 1) ≡ just tgt
+                 → step-not-halted prog s ≡ just (record s { pc = tgt })
+step-beqz3-taken {prog} {s} ft z fl = trans (fetch-exec {prog} ft) (cong₂ (skip-fwd s) z fl)
+
+step-beqz3-not : ∀ {prog s rs}
+               → fetch prog (pc s) ≡ just (beqz-fwd3 rs)
+               → (0 <ᵇ readReg (regs s) rs) ≡ true
+               → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
+step-beqz3-not {prog} {s} ft z = trans (fetch-exec {prog} ft) (cong (λ b → skip-fwd s b (find-local-3 prog (pc s + 1))) z)
+
+step-local-3 : ∀ {prog s}
+             → fetch prog (pc s) ≡ just local-3
+             → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
+step-local-3 {prog} ft = fetch-exec {prog} ft
+
+fl3-at : ∀ {prog i x} → fetch prog i ≡ just x → find-local-3 prog i ≡ find-local-3-go (x ∷ drop (suc i) prog) i
+fl3-at {prog} {i} f = cong (λ l → find-local-3-go l i) (drop-fetch {prog} {i} f)
+
+-- past the checked push (`bltu ; call ; 2: ; addi ; sd`), the next `3:`
+find-local-3-past-push : ∀ {prog i nm r}
+  → fetch prog i ≡ just (bltu-fwd2 s2 sp) → fetch prog (1 + i) ≡ just (call-sym nm)
+  → fetch prog (2 + i) ≡ just local-2 → fetch prog (3 + i) ≡ just (addi sp sp (Data.Integer.Base.-_ (Data.Integer.Base.+ slot-size)))
+  → fetch prog (4 + i) ≡ just (sd r sp 0) → fetch prog (5 + i) ≡ just local-3
+  → find-local-3 prog i ≡ just (5 + i)
+find-local-3-past-push {prog} {i} f0 f1 f2 f3 f4 f5 =
+  trans (fl3-at {prog} {i} f0) (trans (fl3-at {prog} {1 + i} f1) (trans (fl3-at {prog} {2 + i} f2)
+    (trans (fl3-at {prog} {3 + i} f3) (trans (fl3-at {prog} {4 + i} f4) (fl3-at {prog} {5 + i} f5)))))
 
 -- D491: past the limit's store (`li r, n ; sub r, x, r ; lla-sym r′, m ; sd r, r′, 0`)
 find-local-1-past-lower : ∀ {prog i r r′ x n m o}

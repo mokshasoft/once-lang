@@ -66,6 +66,7 @@ open import Data.List.Base using ([]; _∷_)
 open import Data.Maybe.Base using (nothing)
 import Once.CCC.Codegen.RoomChecks
 import Once.CCC.Machine.SMCore
+import Once.CCC.Machine.ClosureMoves
 import Once.Target.Backend
 import Once.Spec.Name
 
@@ -186,7 +187,9 @@ private
   pushLn B rooms k tl pm a inl s =
     "decided push " ++ s ++ ": "
     ++ pushYN (Once.CCC.Codegen.PushCheck.pushOK? {FS} (pushIm B rooms k tl pm a inl))
-              (Once.CCC.Codegen.PushCheck.pushWhy {FS} (pushIm B rooms k tl pm a inl)) ++ "\n"
+              (Once.CCC.Codegen.PushCheck.pushWhy {FS} (pushIm B rooms k tl pm a inl))
+    -- (D924) the saved closure still in its register at every closure call: what `FlatCore.ZfArrive.low-clos` reads
+    ++ " clos " ++ pushYN (Once.CCC.Machine.ClosureMoves.closOK? (pushIm B rooms k tl pm a inl)) "a call past the save's moves" ++ "\n"
 
 pushText : Once.Target.Backend.Backend → (Once.Spec.Name.CanonicalName → ℕ) → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → String
 pushText B rooms k tl pm =

@@ -127,6 +127,9 @@ record RegRoles (Reg : Set) : Set where
     -- D818: whether the arch keeps a word of the allocator record in a register (`reg-of role-hd`), and which
     hd-on   : Bool
     hd-word : ℕ
+    -- D924: whether the arch keeps the flat closure in a register of its own at every step (`reg-of role-clos`); if not,
+    -- the closure pointer lives in a scratch register from its save to the call only (`CompiledCorr.clos-at`)
+    clos-on : Bool
 
   sp-reg      = reg-of role-sp
   clos-reg    = reg-of role-clos
@@ -135,11 +138,11 @@ record RegRoles (Reg : Set) : Set where
   in1-reg     = reg-of role-in1
   hd-reg      = reg-of role-hd
 
-  -- a role the arch realises: every fixed role, and `Gp i` below `gp-k`
+  -- a role the arch realises: every fixed role (the closure's when `clos-on`), and `Gp i` below `gp-k`
   Realised : Role → Set
   Realised (role-gp i) = i < gp-k
   Realised role-sp     = ⊤
-  Realised role-clos   = ⊤
+  Realised role-clos   = T clos-on
   Realised role-heap   = ⊤
   Realised role-out    = ⊤
   Realised role-in1    = ⊤

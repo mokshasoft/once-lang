@@ -121,6 +121,8 @@ ref-syms (mov (reg _) (mem (abs-sym s _))) = s ∷ []
 ref-syms (mov (mem (abs-sym s _)) _)       = s ∷ []
 -- D488 (a3): the cells' check subtracts the limit's word
 ref-syms (sub (reg _) (mem (abs-sym s _))) = s ∷ []
+-- (plan 0.159) the frontier's check where a walk ends compares with it (`fits-code`)
+ref-syms (cmp (reg _) (mem (abs-sym s _))) = s ∷ []
 {-# CATCHALL #-}
 ref-syms _                   = []
 

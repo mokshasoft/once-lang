@@ -100,7 +100,7 @@ open import Once.CCC.Machine.FlatLog using (LogFree)
 open import Once.CCC.Machine.FlatLeft using (LeftFree)
 import Once.CCC.Machine.FlatLeft
 import Once.CCC.Machine.FlatLog
-open import Once.Adequacy.ArchCorrectness.FlatCore.ZfArrive o FS slot-size word-eq using (at-branch; rd-br; rd-keep)
+open import Once.Adequacy.ArchCorrectness.FlatCore.ZfArrive o FS slot-size word-eq using (at-branch; low-clos; rd-br; rd-keep)
 open import Once.CCC.Machine.SMCore using (LocState)
 import Once.CCC.Machine.SMCore
 import Once.CCC.FrameSemantics
@@ -301,13 +301,13 @@ module Dispatch (sup : Supply) where
   InvIH : (HeapView → AbstractTrace → FlatMachine.FlatState {FS} → Set) → ℕ → Set₁
   InvIH Inv n = ∀ {hv : HeapView} (ev : RT.EvExtractor) (env : RT.ArithEnv) prog fs s
              → CompiledCorr hv prog fs s → Inv hv prog fs → FlatInv ev env prog fs
-             → FlagsAt prog fs s
+             → RegsAt hv prog fs s
              → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s) (flat-events n prog fs) (flat-ctrls n prog fs) M)
 
   EventsIH : ℕ → Set₁
   EventsIH n = ∀ {hv : HeapView} (ev : RT.EvExtractor) (env : RT.ArithEnv) prog fs s
              → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs
-             → FlagsAt prog fs s
+             → RegsAt hv prog fs s
              → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s) (flat-events n prog fs) (flat-ctrls n prog fs) M)
 
   -- ★ (plan 0.159 C3) THE PUSH REGION'S RUN: outside a region a push function's own steps do not run (`Budget.bg-out`,
@@ -339,6 +339,8 @@ module Dispatch (sup : Supply) where
                          × CompiledCorr hv' prog (flat-exec-instr i prog fs) s'))
               -- (decision B) what the flags owe past it (`ZfPost`: `⊤`, solved by eta, but past a SigOp)
               → {zp : ZfPost prog fs i (proj₁ bs)}
+              -- (D924) …and the saved closure (`ClosPost`: `⊤` but past the save, a load or a store)
+              → {cp : ClosPost hv' prog fs i (proj₁ bs)}
               -- plan 0.123 A.4 step 5: the budget past the step, given where it
               -- landed (most steps ignore the post-correspondence; a landing
               -- right before a check reads the layout separation off it)
@@ -357,12 +359,12 @@ module Dispatch (sup : Supply) where
               → halted (floc (flat-exec-instr i prog fs)) ≡ false
               → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                     (event-of i fs ▹ flat-events n prog (flat-exec-instr i prog fs)) (ctrl-of i + flat-ctrls n prog (flat-exec-instr i prog fs)) M)
-  ccc-step-c n IH ev env prog fs s i c cle bs {zp} bgf wf ftq h ev[] lf lfl hpost = (c + proj₁ rec) , result
+  ccc-step-c {hv'} n IH ev env prog fs s i c cle bs {zp} {cp} bgf wf ftq h ev[] lf lfl hpost = (c + proj₁ rec) , result
     where -- the post-state invariant comes from the FLAT-MACHINE theorem, once,
           -- for every instruction (`FlatStoreWF.flat-wf-step`).
           rec = IH ev env prog (flat-exec-instr i prog fs) (proj₁ bs)
                              (proj₂ (proj₂ bs)) (bgf (proj₂ (proj₂ bs))) (flat-inv-step i prog fs ftq h lfl wf)
-                             (flags-post prog fs i (proj₁ bs) (inv-run wf) ftq zp)
+                             (regs-post {hv'} prog fs i (proj₁ bs) (inv-run wf) ftq zp cp)
           log≡ : LocState.ev-log (floc (flat-exec-instr i prog fs)) ≡ LocState.ev-log (floc fs)
           log≡ = LP.flat-exec-instr-log i lf prog fs
           -- the block, then the run from its post-state
@@ -380,8 +382,10 @@ module Dispatch (sup : Supply) where
                            (ctrl-of i + flat-ctrls n prog (flat-exec-instr i prog fs)) (c + proj₁ rec)
           result rewrite ev[] = agree-pre [] pre-eq bound (proj₂ rec)
 
+  module CS = ClosStep move-keeps save-sets
+
   ccc-step-bs : ∀ {hv' : HeapView} {Inv : HeapView → AbstractTrace → FlatMachine.FlatState {FS} → Set} n → InvIH Inv n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv)
-                  prog fs s i → (bs : BlockStep hv' prog fs s i) → {zp : ZfPost prog fs i (proj₁ bs)}
+                  prog fs s i → (bs : BlockStep hv' prog fs s i) → {zp : ZfPost prog fs i (proj₁ bs)} → {cp : ClosPre hv' prog fs i s}
               → (∀ {s' : State} → CompiledCorr hv' prog (flat-exec-instr i prog fs) s'
                                 → Inv hv' prog (flat-exec-instr i prog fs))
               → FlatInv ev env prog fs
@@ -397,19 +401,21 @@ module Dispatch (sup : Supply) where
               → halted (floc (flat-exec-instr i prog fs)) ≡ false
               → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                     (event-of i fs ▹ flat-events n prog (flat-exec-instr i prog fs)) (ctrl-of i + flat-ctrls n prog (flat-exec-instr i prog fs)) M)
-  ccc-step-bs n IH ev env prog fs s i bs {zp} = ccc-step-c n IH ev env prog fs s i (blk-len i) (ctrl-le i) bs {zp}
+  ccc-step-bs {hv'} n IH ev env prog fs s i bs {zp} {cp} bgf wf ftq h =
+    ccc-step-c n IH ev env prog fs s i (blk-len i) (ctrl-le i) bs {zp}
+      {CS.clos-step {hv'} prog fs s i (proj₁ bs) h ftq (proj₁ (proj₂ bs)) cp} bgf wf ftq h
 
   -- (plan 0.159 C3) A PUSH REGION'S CHECK (`l-room k`), at any invariant: its check passed, the invariant past it
   -- (given the frontier plus its words below the frame); or, as a room check's, the run out of room
   lroom-run : ∀ {Inv : HeapView → AbstractTrace → FlatMachine.FlatState {FS} → Set} {hv : HeapView} n → InvIH Inv n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv) prog fs s k
-            → CompiledCorr hv prog fs s → FlatInv ev env prog fs → halted (floc fs) ≡ false
+            → CompiledCorr hv prog fs s → FlatInv ev env prog fs → halted (floc fs) ≡ false → CFC.HeapView.hstarted hv ≡ true
             → fetch prog (fpc fs) ≡ just (instr-list (l-room k))
             → (CFC.HeapView.hfront hv + slots k ≤ FrameSemantics.frame-base FS (current-frame (falloc fs))
                  → Inv hv prog (flat-exec-instr (instr-list (l-room k)) prog fs))
             → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                   (event-of (instr-list (l-room k)) fs ▹ flat-events n prog (flat-exec-instr (instr-list (l-room k)) prog fs))
                   (ctrl-of (instr-list (l-room k)) + flat-ctrls n prog (flat-exec-instr (instr-list (l-room k)) prog fs)) M)
-  lroom-run {hv = hv} n IH ev env prog fs s k cc wf h ftq post = go (lroom-step prog fs s k cc h ftq)
+  lroom-run {hv = hv} n IH ev env prog fs s k cc wf h st ftq post = go (lroom-step prog fs s k cc h st ftq)
     where
       go : LRoomStep hv prog fs s k
          → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
@@ -599,13 +605,17 @@ module Dispatch (sup : Supply) where
   call-step : ∀ {hv : HeapView} n → EventsIH n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv)
                 prog fs s → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs
             → halted (floc fs) ≡ false
-            → fetch prog (fpc fs) ≡ just instr-call-closure
+            → fetch prog (fpc fs) ≡ just instr-call-closure → RegsAt hv prog fs s
             → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                   (event-of instr-call-closure fs
                     ▹ flat-events n prog (flat-exec-instr instr-call-closure prog fs)) (ctrl-of instr-call-closure + flat-ctrls n prog (flat-exec-instr instr-call-closure prog fs)) M)
-  call-step {hv} n IH ev env prog fs s cc bg wf h ftq =
+  call-step {hv} n IH ev env prog fs s cc bg wf h ftq fl =
     go (call-site-shape prog fs (inv-run wf) h ftq)
     where
+      -- D924: the closure is in its register: always, or by the run up to here
+      clos-is : ∀ b → RegRoles.clos-on roles ≡ b → ClosIs hv fs s
+      clos-is true  e = CFC.FlatCorr.clos-eq (dataCorr cc) (subst Data.Bool.Base.T (sym e) tt)
+      clos-is false e = proj₂ fl (subst (λ b → Data.Bool.Base.T (not b)) (sym e) tt) h _ ftq refl (low-clos (inv-run wf) ftq)
       go : Σ HeapLocation (λ hl → Σ LabelId (λ ℓ → Σ ℕ (λ j →
              (fclosure fs ≡ SV-Ptr (AtDynamic hl))
              × (heapMem (floc fs) (sucHL hl) ≡ just (SV-Code ℓ))
@@ -615,7 +625,7 @@ module Dispatch (sup : Supply) where
                  ▹ flat-events n prog (flat-exec-instr instr-call-closure prog fs)) (ctrl-of instr-call-closure + flat-ctrls n prog (flat-exec-instr instr-call-closure prog fs)) M)
       go (hl , ℓ , j , ceq , heq , fteq) =
         ccc-step-bs n IH ev env prog fs s instr-call-closure
-          (bs-call bss prog fs s hl ℓ j cc h ftq ceq heq
+          (bs-call bss prog fs s hl ℓ j cc h ftq ceq (clos-is (RegRoles.clos-on roles) refl) heq
              (CFC.FlatCorr.dom-written (dataCorr cc) (sucHL hl) heq)
              (CFC.ptr-inmem-suc (dataCorr cc) hl (subst (PtrB (block-size (falloc fs))) ceq (inv-clb wf)))
              fteq lo' lo'≤lo front-lo' lo'≤rsp fits
@@ -1145,7 +1155,7 @@ module Dispatch (sup : Supply) where
   -- taken to a missing label, both halt (`st-c-branch-reg`).
   reg-branch-step : ∀ {Inv : HeapView → AbstractTrace → FlatMachine.FlatState {FS} → Set} (O : InvOps Inv) {hv : HeapView} n → InvIH Inv n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv)
                       prog fs s c z m → CompiledCorr hv prog fs s → Inv hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
-                  → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg c z m)) → FlagsAt prog fs s
+                  → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg c z m)) → RegsAt hv prog fs s
                   → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                         (event-of (instr-ctrl (c-branch-reg c z m)) fs
                           ▹ flat-events n prog (flat-exec-instr (instr-ctrl (c-branch-reg c z m)) prog fs)) (ctrl-of (instr-ctrl (c-branch-reg c z m)) + flat-ctrls n prog (flat-exec-instr (instr-ctrl (c-branch-reg c z m)) prog fs)) M)
@@ -1161,7 +1171,7 @@ module Dispatch (sup : Supply) where
                       (event-of I fs ▹ flat-events n prog (flat-exec-instr I prog fs)) (ctrl-of I + flat-ctrls n prog (flat-exec-instr I prog fs)) M)
       on-answer true ae we (just j) fl =
         ccc-step-bs {hv} n IH ev env prog fs s I
-          (bs-c-branch-reg bss prog fs s c z m true cc h ftq ae we (cond-words prog fs s c z m cc (inv-run wf) (inv-wf wf) h ftq) (cond-flags prog fs s c z m (inv-run wf) zfl h ftq) (λ _ → j , fl))
+          (bs-c-branch-reg bss prog fs s c z m true cc h ftq ae we (cond-words prog fs s c z m cc (inv-run wf) (inv-wf wf) h ftq) (cond-flags prog fs s c z m (inv-run wf) (proj₁ zfl) h ftq) (λ _ → j , fl))
           (λ cc′ → InvOps.o-label O bg (inv-run wf) ftq refl fl (λ _ _ _ x → proj₁ x j fl) refl refl refl (cong fpc post) (cong (λ f → FrameSemantics.frame-base FS (current-frame (falloc f))) post)
                      (cong fret post) (cong (λ f → saved-frames (falloc f)) post) (cong (λ f → AllocState.marks (falloc f)) post))
           wf ftq h refl tt tt (subst (λ f → halted (floc f) ≡ false) (sym post) h)
@@ -1169,7 +1179,7 @@ module Dispatch (sup : Supply) where
               post = trans (cong (λ q → FlatMachine.do-branch-test {FS} q m prog fs) ae) (cong (λ q → FlatMachine.do-jump {FS} q fs) fl)
       on-answer false ae we mj fl =
         ccc-step-bs {hv} n IH ev env prog fs s I
-          (bs-c-branch-reg bss prog fs s c z m false cc h ftq ae we (cond-words prog fs s c z m cc (inv-run wf) (inv-wf wf) h ftq) (cond-flags prog fs s c z m (inv-run wf) zfl h ftq) (λ ()))
+          (bs-c-branch-reg bss prog fs s c z m false cc h ftq ae we (cond-words prog fs s c z m cc (inv-run wf) (inv-wf wf) h ftq) (cond-flags prog fs s c z m (inv-run wf) (proj₁ zfl) h ftq) (λ ()))
           (λ _ → InvOps.o-plain O bg ftq refl refl refl (λ _ _ _ → proj₂) refl (cong fpc post) (cong (λ f → FrameSemantics.frame-base FS (current-frame (falloc f))) post)
                    (cong fret post) (cong (λ f → saved-frames (falloc f)) post) (cong (λ f → AllocState.marks (falloc f)) post))
           wf ftq h refl tt tt (subst (λ f → halted (floc f) ≡ false) (sym post) h)
@@ -1177,7 +1187,7 @@ module Dispatch (sup : Supply) where
               post = cong (λ q → FlatMachine.do-branch-test {FS} q m prog fs) ae
       on-answer true ae we nothing fl =
         agree-eq (stuck-result ev env (LocState.ev-log (floc fs)) n prog fs s I hpost (left-post I prog fs tt wf) refl
-          (st-c-branch-reg sts ev env prog fs s c z m cc h ftq we (cond-words prog fs s c z m cc (inv-run wf) (inv-wf wf) h ftq) (cond-flags prog fs s c z m (inv-run wf) zfl h ftq) fl))
+          (st-c-branch-reg sts ev env prog fs s c z m cc h ftq we (cond-words prog fs s c z m cc (inv-run wf) (inv-wf wf) h ftq) (cond-flags prog fs s c z m (inv-run wf) (proj₁ zfl) h ftq) fl))
         where hpost : halted (floc (flat-exec-instr I prog fs)) ≡ true
               hpost = cong (λ f → halted (floc f)) (trans (cong (λ q → FlatMachine.do-branch-test {FS} q m prog fs) ae) (cong (λ q → FlatMachine.do-jump {FS} q fs) fl))
 
@@ -1229,17 +1239,17 @@ module Dispatch (sup : Supply) where
   -- `just w` ⇒ the PROVEN `bs-load-slot` ⇒ ccc-step-bs; an empty slot is unreachable.
   load-slot-step : ∀ {hv : HeapView} n → EventsIH n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv)
                           prog fs s (r : AbstractReg) slot → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
-                      → fetch prog (fpc fs) ≡ just (instr-load (s-word (p-slot slot)) r)
+                      → fetch prog (fpc fs) ≡ just (instr-load (s-word (p-slot slot)) r) → RegsAt hv prog fs s
                       → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                             (event-of (instr-load (s-word (p-slot slot)) r) fs ▹ flat-events n prog (flat-exec-instr (instr-load (s-word (p-slot slot)) r) prog fs)) (ctrl-of (instr-load (s-word (p-slot slot)) r) + flat-ctrls n prog (flat-exec-instr (instr-load (s-word (p-slot slot)) r) prog fs)) M)
-  load-slot-step {hv} n IH ev env prog fs s r slot cc bg wf h ftq =
+  load-slot-step {hv} n IH ev env prog fs s r slot cc bg wf h ftq fl =
     go-mem (stackMem (floc fs) (current-frame (falloc fs)) slot) refl
     where go-mem : ∀ (mw : Maybe (StoredValue FS)) → stackMem (floc fs) (current-frame (falloc fs)) slot ≡ mw
                  → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                        (event-of (instr-load (s-word (p-slot slot)) r) fs ▹ flat-events n prog (flat-exec-instr (instr-load (s-word (p-slot slot)) r) prog fs)) (ctrl-of (instr-load (s-word (p-slot slot)) r) + flat-ctrls n prog (flat-exec-instr (instr-load (s-word (p-slot slot)) r) prog fs)) M)
           go-mem (just w) st-eq =
             ccc-step-bs {hv} n IH ev env prog fs s (instr-load (s-word (p-slot slot)) r)
-              (bs-load-slot bss prog fs s r slot w cc h ftq (slot-read-in-frame prog fs slot _ (inv-run wf) h ftq refl) st-eq regs-real ok)
+              (bs-load-slot bss prog fs s r slot w cc h ftq (slot-read-in-frame prog fs slot _ (inv-run wf) h ftq refl) st-eq regs-real ok) {cp = cc , proj₂ fl}
               (λ _ → bg-str _ bg ftq refl refl refl refl) wf ftq h refl tt tt hpost
             where sg = slot-go (instr-load (s-word (p-slot slot)) r) prog fs refl (slot-read-in-frame prog fs slot _ (inv-run wf) h ftq refl)
                   ok = load-regs prog fs (s-word (p-slot slot)) r (inv-run wf) h ftq sg
@@ -1269,10 +1279,10 @@ module Dispatch (sup : Supply) where
   -- cell (`heap-load-at-written`), so a mapped one (`dom-written`).
   load-at-step : ∀ {Inv : HeapView → AbstractTrace → FlatMachine.FlatState {FS} → Set} (O : InvOps Inv) {hv : HeapView} n → InvIH Inv n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv)
                    prog fs s (r′ r : AbstractReg) (k : ℕ) → CompiledCorr hv prog fs s → Inv hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
-               → fetch prog (fpc fs) ≡ just (instr-load (s-word (p-at r′ k)) r)
+               → fetch prog (fpc fs) ≡ just (instr-load (s-word (p-at r′ k)) r) → RegsAt hv prog fs s
                → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                      (event-of (instr-load (s-word (p-at r′ k)) r) fs ▹ flat-events n prog (flat-exec-instr (instr-load (s-word (p-at r′ k)) r) prog fs)) (ctrl-of (instr-load (s-word (p-at r′ k)) r) + flat-ctrls n prog (flat-exec-instr (instr-load (s-word (p-at r′ k)) r) prog fs)) M)
-  load-at-step O {hv} n IH ev env prog fs s r′ r k cc bg wf h ftq =
+  load-at-step O {hv} n IH ev env prog fs s r′ r k cc bg wf h ftq fl =
     go-loc (proj₁ wits) (proj₂ wits)
     where wits = load-at-target-ptr prog fs r′ r k (inv-run wf) h ftq
           ok = load-regs prog fs (s-word (p-at r′ k)) r (inv-run wf) h ftq refl
@@ -1284,7 +1294,7 @@ module Dispatch (sup : Supply) where
             ccc-step-bs {hv} n IH ev env prog fs s (instr-load (s-word (p-at r′ k)) r)
               (bs-load-at bss prog fs s r′ r k hl w cc h ftq i-eq
                  (CFC.FlatCorr.dom-written (dataCorr cc) (offsetHL hl k) h-eq)
-                 (CFC.regs-off (dataCorr cc) (run-ptr-bounds prog fs (inv-run wf)) r′ hl i-eq k) h-eq regs-real ok)
+                 (CFC.regs-off (dataCorr cc) (run-ptr-bounds prog fs (inv-run wf)) r′ hl i-eq k) h-eq regs-real ok) {cp = cc , proj₂ fl}
               (λ _ → InvOps.o-str O _ bg ftq refl refl refl refl (λ _ _ _ → proj₂) refl) wf ftq h refl tt tt hpost
             where hp′ : halted (AbstractExec.load-src {FS} (s-word (p-at r′ k)) r (floc fs) (falloc fs)) ≡ false
                   hp′ rewrite i-eq | h-eq = h
@@ -1306,7 +1316,7 @@ module Dispatch (sup : Supply) where
                                                (LocState.stackMem (floc fs) f (k + j)) refl
           go-stk f j i-eq g (just w) h-eq =
             ccc-step-bs {hv} n IH ev env prog fs s (instr-load (s-word (p-at r′ k)) r)
-              (bs-load-at-stack bss prog fs s r′ r k f j w cc h ftq i-eq g h-eq regs-real ok)
+              (bs-load-at-stack bss prog fs s r′ r k f j w cc h ftq i-eq g h-eq regs-real ok) {cp = cc , proj₂ fl}
               (λ _ → InvOps.o-str O _ bg ftq refl refl refl refl (λ _ _ _ → proj₂) refl) wf ftq h refl tt tt hpost
             where hp′ : halted (AbstractExec.load-src {FS} (s-word (p-at r′ k)) r (floc fs) (falloc fs)) ≡ false
                   hp′ rewrite i-eq | ExecFinal.stack-gate-true {FS} _ (AtStack f j) g | h-eq = h
@@ -1319,10 +1329,10 @@ module Dispatch (sup : Supply) where
   -- a mapped one (`dom-sized`); the arch writes it to the Output role.
   addr-at-step : ∀ {Inv : HeapView → AbstractTrace → FlatMachine.FlatState {FS} → Set} (O : InvOps Inv) {hv : HeapView} n → InvIH Inv n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv)
                    prog fs s (r′ r : AbstractReg) (k : ℕ) → CompiledCorr hv prog fs s → Inv hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
-               → fetch prog (fpc fs) ≡ just (instr-load (s-addr-at r′ k) r)
+               → fetch prog (fpc fs) ≡ just (instr-load (s-addr-at r′ k) r) → RegsAt hv prog fs s
                → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                      (event-of (instr-load (s-addr-at r′ k) r) fs ▹ flat-events n prog (flat-exec-instr (instr-load (s-addr-at r′ k) r) prog fs)) (ctrl-of (instr-load (s-addr-at r′ k) r) + flat-ctrls n prog (flat-exec-instr (instr-load (s-addr-at r′ k) r) prog fs)) M)
-  addr-at-step O {hv} n IH ev env prog fs s r′ r k cc bg wf h ftq =
+  addr-at-step O {hv} n IH ev env prog fs s r′ r k cc bg wf h ftq fl =
     go-loc (proj₁ wits) (proj₂ wits)
     where wits = addr-at-target-ptr prog fs r′ r k (inv-run wf) h ftq
           ok = load-regs prog fs (s-addr-at r′ k) r (inv-run wf) h ftq refl
@@ -1333,7 +1343,7 @@ module Dispatch (sup : Supply) where
             ccc-step-bs {hv} n IH ev env prog fs s (instr-load (s-addr-at r′ k) r)
               (bs-addr-at bss prog fs s r′ r k hl cc h ftq i-eq
                  (CFC.FlatCorr.dom-sized (dataCorr cc) (offsetHL hl k) (addr-at-inbounds prog fs r′ r k hl (inv-run wf) h ftq i-eq))
-                 ib (inv-run wf) regs-real ok)
+                 ib (inv-run wf) regs-real ok) {cp = cc , proj₂ fl}
               (λ _ → InvOps.o-str O _ bg ftq refl refl refl refl (λ _ _ _ → proj₂) refl) wf ftq h refl tt tt hpost
             where ib = addr-at-in-block prog fs r′ r k hl (inv-run wf) h ftq i-eq
                   hp′ : halted (AbstractExec.load-src {FS} (s-addr-at r′ k) r (floc fs) (falloc fs)) ≡ false
@@ -1348,7 +1358,7 @@ module Dispatch (sup : Supply) where
   -- BLOCK (D385: anything else faults), so mapped (`dom-sized`).
   store-at-step : ∀ {Inv : HeapView → AbstractTrace → FlatMachine.FlatState {FS} → Set} (O : InvOps Inv) {hv : HeapView} n → InvIH Inv n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv)
                     prog fs s (r′ r : AbstractReg) (k : ℕ) → CompiledCorr hv prog fs s → Inv hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
-                → fetch prog (fpc fs) ≡ just (instr-store r (p-at r′ k)) → FlagsAt prog fs s
+                → fetch prog (fpc fs) ≡ just (instr-store r (p-at r′ k)) → RegsAt hv prog fs s
                 → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                       (event-of (instr-store r (p-at r′ k)) fs ▹ flat-events n prog (flat-exec-instr (instr-store r (p-at r′ k)) prog fs)) (ctrl-of (instr-store r (p-at r′ k)) + flat-ctrls n prog (flat-exec-instr (instr-store r (p-at r′ k)) prog fs)) M)
   store-at-step O {hv} n IH ev env prog fs s r′ r k cc bg wf h ftq fl =
@@ -1360,8 +1370,8 @@ module Dispatch (sup : Supply) where
                        (event-of (instr-store r (p-at r′ k)) fs ▹ flat-events n prog (flat-exec-instr (instr-store r (p-at r′ k)) prog fs)) (ctrl-of (instr-store r (p-at r′ k)) + flat-ctrls n prog (flat-exec-instr (instr-store r (p-at r′ k)) prog fs)) M)
           go-loc (AtDynamic hl) i-eq =
             ccc-step-bs {hv} n IH ev env prog fs s (instr-store r (p-at r′ k)) B
-              {λ gz qz kz → let z = fl h _ gz ftq (rd-keep qz) kz
-                     in proj₁ z , bs-store-zf bss prog fs s r (p-at r′ k) gz cc h ftq (proj₁ B) (proj₁ (proj₂ B)) (proj₂ z)}
+              {λ gz qz kz → let z = proj₁ fl h _ gz ftq (rd-keep qz) kz
+                     in proj₁ z , bs-store-zf bss prog fs s r (p-at r′ k) gz cc h ftq (proj₁ B) (proj₁ (proj₂ B)) (proj₂ z)} {cp = cc , proj₂ fl}
               (λ _ → InvOps.o-str O _ bg ftq refl refl refl refl (λ _ _ _ → proj₂) refl) wf ftq h refl tt tt hpost
             where ib = store-at-in-block prog fs r′ r k hl (inv-run wf) h ftq i-eq
                   B  = bs-store-at bss prog fs s r r′ k hl cc h ftq i-eq
@@ -1375,8 +1385,8 @@ module Dispatch (sup : Supply) where
           -- D454: a STACK pointer — the slot of a live window
           go-loc (AtStack f j)  i-eq =
             ccc-step-bs {hv} n IH ev env prog fs s (instr-store r (p-at r′ k)) B
-              {λ gz qz kz → let z = fl h _ gz ftq (rd-keep qz) kz
-                     in proj₁ z , bs-store-zf bss prog fs s r (p-at r′ k) gz cc h ftq (proj₁ B) (proj₁ (proj₂ B)) (proj₂ z)}
+              {λ gz qz kz → let z = proj₁ fl h _ gz ftq (rd-keep qz) kz
+                     in proj₁ z , bs-store-zf bss prog fs s r (p-at r′ k) gz cc h ftq (proj₁ B) (proj₁ (proj₂ B)) (proj₂ z)} {cp = cc , proj₂ fl}
               (λ _ → InvOps.o-str O _ bg ftq refl refl refl refl (λ _ _ _ → proj₂) refl) wf ftq h refl tt tt hpost
             where gt = store-at-gate prog fs r′ r k (AtStack f j) (inv-run wf) h ftq i-eq
                   B  = bs-store-at-stack bss prog fs s r r′ k f j cc h ftq i-eq gt regs-real ok
@@ -1409,7 +1419,7 @@ module Dispatch (sup : Supply) where
                                      (flat-events n prog fs′) (flat-ctrls n prog fs′) M)
           after (just s′) (Data.Maybe.Relation.Unary.All.just cc′) =
             IH ev env prog fs′ s′ cc′ (bg-spent-str _ bg ftq refl refl refl) (flat-inv-step (instr-sigop si) prog fs ftq h tt wf)
-               (flags-post prog fs (instr-sigop si) s′ (inv-run wf) ftq tt)
+               (regs-post {hv} prog fs (instr-sigop si) s′ (inv-run wf) ftq tt tt)
           after nothing _ = zero , inj₂ (refl , proj₁ (flat-events n prog fs′) , refl)
           rec = after (ret-call (LocState.ev-log (floc fs)) lbl s₁) (proj₂ (proj₂ contract))
           M′ = length (ext-setup si) + suc (proj₁ rec)
@@ -1458,7 +1468,7 @@ module Dispatch (sup : Supply) where
                           (dispatchArith pl s) (proj₂ (proj₂ contract))
                           (bg-spent-str _ bg ftq refl refl refl)
                           (flat-inv-step (instr-sigop si) prog fs ftq h tt wf)
-                          (flags-post prog fs (instr-sigop si) (dispatchArith pl s) (inv-run wf) ftq tt)
+                          (regs-post {hv} prog fs (instr-sigop si) (dispatchArith pl s) (inv-run wf) ftq tt tt)
                   goal : AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) (suc (proj₁ rec)) (compile-trace prog) s)
                                  (event-of (instr-sigop si) fs ▹ flat-events n prog (flat-exec-instr (instr-sigop si) prog fs))
                                  (ctrl-of (instr-sigop si) + flat-ctrls n prog (flat-exec-instr (instr-sigop si) prog fs)) (suc (proj₁ rec))
@@ -1545,14 +1555,14 @@ module Dispatch (sup : Supply) where
 
   shared-step : ∀ {Inv : HeapView → AbstractTrace → FlatMachine.FlatState {FS} → Set} (O : InvOps Inv) {hv : HeapView} n → InvIH Inv n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv) prog fs s i
               → SharedI i → CompiledCorr hv prog fs s → Inv hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
-              → fetch prog (fpc fs) ≡ just i → FlagsAt prog fs s
+              → fetch prog (fpc fs) ≡ just i → RegsAt hv prog fs s
               → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                     (event-of i fs ▹ flat-events n prog (flat-exec-instr i prog fs)) (ctrl-of i + flat-ctrls n prog (flat-exec-instr i prog fs)) M)
   shared-step O {hv} n IH ev env prog fs s _ (sh-reg r′ r) cc bg wf h ftq fl = ccc-step-bs n IH ev env prog fs s (instr-load (s-reg r′) r) (bs-load-reg bss prog fs s r′ r cc h ftq regs-real (load-regs prog fs (s-reg r′) r (inv-run wf) h ftq refl))
        {let B = bs-load-reg bss prog fs s r′ r cc h ftq regs-real (load-regs prog fs (s-reg r′) r (inv-run wf) h ftq refl)
             ok = load-regs prog fs (s-reg r′) r (inv-run wf) h ftq refl
-        in λ g q k → let z = fl h _ g ftq (rd-keep q) k
-                     in proj₁ z , bs-load-reg-zf bss prog fs s r′ r g q cc h ftq regs-real ok (proj₁ z) (proj₁ B) (proj₁ (proj₂ B)) (proj₂ z)}
+        in λ g q k → let z = proj₁ fl h _ g ftq (rd-keep q) k
+                     in proj₁ z , bs-load-reg-zf bss prog fs s r′ r g q cc h ftq regs-real ok (proj₁ z) (proj₁ B) (proj₁ (proj₂ B)) (proj₂ z)} {cp = cc , proj₂ fl}
        (λ _ → InvOps.o-str O _ bg ftq refl refl refl refl (λ _ _ _ → proj₂) refl) wf ftq h refl tt tt
        (load-halt (s-reg r′) r fs (load-regs prog fs (s-reg r′) r (inv-run wf) h ftq refl) h)
   shared-step O {hv} n IH ev env prog fs s _ (sh-nz) cc bg wf h ftq fl = out-nz-step O n IH ev env prog fs s cc bg wf h ftq
@@ -1573,8 +1583,8 @@ module Dispatch (sup : Supply) where
   -- (the allocator record's word stored: a free's list head, D769)
   shared-step O {hv} n IH ev env prog fs s _ (sh-rec r k) cc bg wf h ftq fl =
       ccc-step-bs {hv} n IH ev env prog fs s (instr-store r (p-rec k)) B
-        {λ gz qz kz → let z = fl h _ gz ftq (rd-keep qz) kz
-                     in proj₁ z , bs-store-zf bss prog fs s r (p-rec k) gz cc h ftq (proj₁ B) (proj₁ (proj₂ B)) (proj₂ z)}
+        {λ gz qz kz → let z = proj₁ fl h _ gz ftq (rd-keep qz) kz
+                     in proj₁ z , bs-store-zf bss prog fs s r (p-rec k) gz cc h ftq (proj₁ B) (proj₁ (proj₂ B)) (proj₂ z)} {cp = cc , proj₂ fl}
         (λ _ → InvOps.o-str O _ bg ftq refl refl refl refl (λ _ _ _ → proj₂) refl) wf ftq h refl tt tt
         (store-halt r (p-rec k) fs ok
           (trans (cong (λ m → halted (ExecFinal.rec-store {FS} k m (reg-ok (regs (floc fs)) r) (readReg (regs (floc fs)) r) (floc fs))) (CFC.rec-gate-open hv (dataCorr cc) k))
@@ -1596,7 +1606,7 @@ module Dispatch (sup : Supply) where
                (event-of (instr-load (s-word (p-rec k)) r) fs ▹ flat-events n prog (flat-exec-instr (instr-load (s-word (p-rec k)) r) prog fs)) (ctrl-of (instr-load (s-word (p-rec k)) r) + flat-ctrls n prog (flat-exec-instr (instr-load (s-word (p-rec k)) r) prog fs)) M)
       go (just w) h-eq =
         ccc-step-bs {hv} n IH ev env prog fs s (instr-load (s-word (p-rec k)) r)
-          (bs-load-rec bss prog fs s r k w cc h ftq h-eq regs-real ok)
+          (bs-load-rec bss prog fs s r k w cc h ftq h-eq regs-real ok) {cp = cc , proj₂ fl}
           (λ _ → InvOps.o-str O _ bg ftq refl refl refl refl (λ _ _ _ → proj₂) refl) wf ftq h refl tt tt
           (load-halt (s-word (p-rec k)) r fs ok
             (trans (cong (λ m → halted (ExecFinal.rec-load {FS} r k m (floc fs))) gate)
@@ -1611,7 +1621,7 @@ module Dispatch (sup : Supply) where
                    (event-of (instr-load (s-word (p-rec k)) r) fs ▹ flat-events n prog (flat-exec-instr (instr-load (s-word (p-rec k)) r) prog fs)) (ctrl-of (instr-load (s-word (p-rec k)) r) + flat-ctrls n prog (flat-exec-instr (instr-load (s-word (p-rec k)) r) prog fs)) M)
           dead true d-eq =
             ccc-step-bs {hv} n IH ev env prog fs s (instr-load (s-word (p-rec k)) r)
-              (bs-load-rec-dead bss prog fs s r k cc h ftq h-eq d-eq regs-real ok)
+              (bs-load-rec-dead bss prog fs s r k cc h ftq h-eq d-eq regs-real ok) {cp = cc , proj₂ fl}
               (λ _ → InvOps.o-str O _ bg ftq refl refl refl refl (λ _ _ _ → proj₂) refl) wf ftq h refl tt tt
               (load-halt (s-word (p-rec k)) r fs ok
                 (trans (cong (λ m → halted (ExecFinal.rec-load {FS} r k m (floc fs))) gate)
@@ -1675,24 +1685,24 @@ module Dispatch (sup : Supply) where
           hpost : halted (floc (flat-exec-instr (instr-reg-op (r-sigop si as d)) prog fs)) ≡ false
           hpost = subst (λ t → halted (floc t) ≡ false) (sym (FlatMachine.straight-pass {FS} (instr-reg-op (r-sigop si as d)) fs gk)) h
   shared-step O {hv} n IH ev env prog fs s _ (sh-at r′ k r) cc bg wf h ftq fl =
-    load-at-step O n IH ev env prog fs s r′ r k cc bg wf h ftq
+    load-at-step O n IH ev env prog fs s r′ r k cc bg wf h ftq fl
   shared-step O {hv} n IH ev env prog fs s _ (sh-st r r′ k) cc bg wf h ftq fl =
     store-at-step O n IH ev env prog fs s r′ r k cc bg wf h ftq fl
   shared-step O {hv} n IH ev env prog fs s _ (sh-addr r′ k r) cc bg wf h ftq fl =
-    addr-at-step O n IH ev env prog fs s r′ r k cc bg wf h ftq
+    addr-at-step O n IH ev env prog fs s r′ r k cc bg wf h ftq fl
   shared-step O {hv} n IH ev env prog fs s _ (sh-int v r) cc bg wf h ftq fl =
     ccc-step-bs {hv} n IH ev env prog fs s (instr-load (s-const fits-int v) r)
       (bs-load-const bss prog fs s r v cc h ftq
-         (lit-fits prog fs s v r (inv-run wf) cc ftq) regs-real ok) (λ _ → InvOps.o-str O _ bg ftq refl refl refl refl (λ _ _ _ → proj₂) refl) wf ftq h refl tt tt
+         (lit-fits prog fs s v r (inv-run wf) cc ftq) regs-real ok) {cp = cc , proj₂ fl} (λ _ → InvOps.o-str O _ bg ftq refl refl refl refl (λ _ _ _ → proj₂) refl) wf ftq h refl tt tt
       (load-halt (s-const fits-int v) r fs ok h)
     where ok = load-regs prog fs (s-const fits-int v) r (inv-run wf) h ftq refl
   shared-step O {hv} n IH ev env prog fs s _ (sh-flt v r) cc bg wf h ftq fl =
     ccc-step-bs {hv} n IH ev env prog fs s (instr-load (s-const fits-float v) r)
       (bs-load-const-float bss prog fs s r v cc h ftq
-         (float-fits prog fs s v r (inv-run wf) cc ftq) regs-real ok) (λ _ → InvOps.o-str O _ bg ftq refl refl refl refl (λ _ _ _ → proj₂) refl) wf ftq h refl tt tt
+         (float-fits prog fs s v r (inv-run wf) cc ftq) regs-real ok) {cp = cc , proj₂ fl} (λ _ → InvOps.o-str O _ bg ftq refl refl refl refl (λ _ _ _ → proj₂) refl) wf ftq h refl tt tt
       (load-halt (s-const fits-float v) r fs ok h)
     where ok = load-regs prog fs (s-const fits-float v) r (inv-run wf) h ftq refl
-  shared-step O {hv} n IH ev env prog fs s _ (sh-tag k r) cc bg wf h ftq fl = ccc-step-bs n IH ev env prog fs s (instr-load (s-tag k) r) (bs-load-tag bss prog fs s r k cc h ftq (tag-fits prog fs s k r (inv-run wf) cc ftq) regs-real (load-regs prog fs (s-tag k) r (inv-run wf) h ftq refl)) (λ _ → InvOps.o-str O _ bg ftq refl refl refl refl (λ _ _ _ → proj₂) refl) wf ftq h refl tt tt
+  shared-step O {hv} n IH ev env prog fs s _ (sh-tag k r) cc bg wf h ftq fl = ccc-step-bs n IH ev env prog fs s (instr-load (s-tag k) r) (bs-load-tag bss prog fs s r k cc h ftq (tag-fits prog fs s k r (inv-run wf) cc ftq) regs-real (load-regs prog fs (s-tag k) r (inv-run wf) h ftq refl)) {cp = cc , proj₂ fl} (λ _ → InvOps.o-str O _ bg ftq refl refl refl refl (λ _ _ _ → proj₂) refl) wf ftq h refl tt tt
        (load-halt (s-tag k) r fs (load-regs prog fs (s-tag k) r (inv-run wf) h ftq refl) h)
   shared-step O {hv} n IH ev env prog fs s _ (sh-label m) cc bg wf h ftq fl = ccc-step-bs n IH ev env prog fs s (instr-ctrl (c-label m)) (bs-c-label bss prog fs s m cc h ftq) (λ _ → InvOps.o-plain O bg ftq refl refl refl (λ _ _ _ → proj₂) refl refl refl refl refl refl) wf ftq h refl tt tt h
   shared-step O {hv} n IH ev env prog fs s _ (sh-jmp m) cc bg wf h ftq fl = cjmp-step O n IH ev env prog fs s m cc bg wf h ftq
@@ -1784,6 +1794,9 @@ module Dispatch (sup : Supply) where
       cp-zp : ∀ {i′} s′ → CheckedPush i′ → ZfPost prog fs i′ s′
       cp-zp s′ cp-push = tt
       cp-zp s′ cp-at   = tt
+      cp-cw : ∀ {i′} hv′ s′ → CheckedPush i′ → ClosPost hv′ prog fs i′ s′
+      cp-cw hv′ s′ cp-push = tt
+      cp-cw hv′ s′ cp-at   = tt
       cp-ev : ∀ {i′} → CheckedPush i′ → event-of i′ fs ≡ []
       cp-ev cp-push = refl
       cp-ev cp-at   = refl
@@ -1797,13 +1810,13 @@ module Dispatch (sup : Supply) where
          → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                (event-of i fs ▹ flat-events n prog (flat-exec-instr i prog fs)) (ctrl-of i + flat-ctrls n prog (flat-exec-instr i prog fs)) M)
       go p (inj₁ (hv′ , hf , hl , hs , rm , c , s′ , ex , cc′)) =
-        ccc-step-c n IH ev env prog fs s i (suc c) (cp-ctrl c ci) (s′ , ex , cc′) {cp-zp s′ ci} (λ _ → post p rm hf hl hs) wf ftq h
+        ccc-step-c n IH ev env prog fs s i (suc c) (cp-ctrl c ci) (s′ , ex , cc′) {cp-zp s′ ci} {cp-cw hv′ s′ ci} (λ _ → post p rm hf hl hs) wf ftq h
           (cp-ev ci) (cp-log ci) (cp-left ci) (hpost p)
       go p (inj₂ (c , s' , ex , hs' , ft')) = cp-out ci c s' ex hs' ft'
 
   mutual
     events-agree : ∀ {hv : HeapView} N (ev : RT.EvExtractor) (env : RT.ArithEnv)
-                     prog fs s → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs → FlagsAt prog fs s
+                     prog fs s → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs → RegsAt hv prog fs s
                  → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s) (flat-events N prog fs) (flat-ctrls N prog fs) M)
     events-agree {hv} zero    ev env prog fs s cc bg wf fl = 0 , inj₁ (refl , z≤n)
     events-agree {hv} (suc n) ev env prog fs s cc bg wf fl = go-h (halted (floc fs)) refl
@@ -1821,7 +1834,7 @@ module Dispatch (sup : Supply) where
     -- Running step: `flat-events (suc n)` (halted false) reduces to the abstract
     -- fetch-dispatch; case the fetch via a J-style `go` bridge and route.
     events-running : ∀ {hv : HeapView} n (ev : RT.EvExtractor) (env : RT.ArithEnv)
-                       prog fs s → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs → FlagsAt prog fs s → halted (floc fs) ≡ false
+                       prog fs s → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs → RegsAt hv prog fs s → halted (floc fs) ≡ false
                    → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                                 (flat-events-fetch (fetch prog (fpc fs)) n prog fs) (flat-ctrls-fetch (fetch prog (fpc fs)) n prog fs) M)
     events-running {hv} n ev env prog fs s cc bg wf fl h = go (fetch prog (fpc fs)) refl
@@ -1836,7 +1849,7 @@ module Dispatch (sup : Supply) where
 
     -- ★ (plan 0.159 C3) THE PUSH REGION'S ENGINE: as `events-agree`, under `PushRegion.PBudget`
     region-agree : ∀ {hv : HeapView} N (ev : RT.EvExtractor) (env : RT.ArithEnv)
-                     prog fs s → CompiledCorr hv prog fs s → PBudget hv prog fs → FlatInv ev env prog fs → FlagsAt prog fs s
+                     prog fs s → CompiledCorr hv prog fs s → PBudget hv prog fs → FlatInv ev env prog fs → RegsAt hv prog fs s
                  → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s) (flat-events N prog fs) (flat-ctrls N prog fs) M)
     region-agree {hv} zero    ev env prog fs s cc pb wf fl = 0 , inj₁ (refl , z≤n)
     region-agree {hv} (suc n) ev env prog fs s cc pb wf fl = go-h (halted (floc fs)) refl
@@ -1850,7 +1863,7 @@ module Dispatch (sup : Supply) where
             go-h false eqh = region-running n ev env prog fs s cc pb wf fl eqh
 
     region-running : ∀ {hv : HeapView} n (ev : RT.EvExtractor) (env : RT.ArithEnv)
-                       prog fs s → CompiledCorr hv prog fs s → PBudget hv prog fs → FlatInv ev env prog fs → FlagsAt prog fs s → halted (floc fs) ≡ false
+                       prog fs s → CompiledCorr hv prog fs s → PBudget hv prog fs → FlatInv ev env prog fs → RegsAt hv prog fs s → halted (floc fs) ≡ false
                    → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                                 (flat-events-fetch (fetch prog (fpc fs)) n prog fs) (flat-ctrls-fetch (fetch prog (fpc fs)) n prog fs) M)
     region-running {hv} n ev env prog fs s cc pb wf fl h = go (fetch prog (fpc fs)) refl
@@ -1871,7 +1884,7 @@ module Dispatch (sup : Supply) where
     -- the region's dispatch: a shared step at the region's invariant, one of its own, or none (`InI` refutes it)
     region-fetch : ∀ {hv : HeapView} n (ev : RT.EvExtractor) (env : RT.ArithEnv)
                      prog fs s i → CompiledCorr hv prog fs s → PBudget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
-                 → fetch prog (fpc fs) ≡ just i → FlagsAt prog fs s
+                 → fetch prog (fpc fs) ≡ just i → RegsAt hv prog fs s
                  → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                        (event-of i fs ▹ flat-events n prog (flat-exec-instr i prog fs)) (ctrl-of i + flat-ctrls n prog (flat-exec-instr i prog fs)) M)
     region-fetch n ev env prog fs s (instr-load (s-reg r′) r) cc pb wf h ftq fl = shared-step region-ops n (region-agree n) ev env prog fs s _ (sh-reg r′ r) cc pb wf h ftq fl
@@ -2019,7 +2032,7 @@ module Dispatch (sup : Supply) where
               where z = zroom-step prog fs s cc f
     -- a callee's prologue's check (`PushRegion.pb-arm`): its credit armed
     region-fetch n ev env prog fs s (instr-list (l-room k)) cc pb wf h ftq fl =
-      lroom-run n (region-agree n) ev env prog fs s k cc wf h ftq
+      lroom-run n (region-agree n) ev env prog fs s k cc wf h (PBudget.pb-started pb) ftq
         (λ chk → pb-arm pb ftq (pb-lroom-pro pb ftq) refl refl refl chk refl refl refl refl refl)
     -- a prologue's bare entry (`PushRegion.pb-entry-pro`): the main engine's entry, its room the region's credit
     region-fetch {hv} n ev env prog fs s (instr-ctrl (c-entry e b)) cc pb wf h ftq fl = go (pb-entry-pro pb ftq)
@@ -2068,7 +2081,7 @@ module Dispatch (sup : Supply) where
     -- ★ (D833 option a) A PUSH FUNCTION'S ALLOCATION UNDER THE STACK POINTER: the arch's check and bump (`bumpt-step`),
     -- the region past it at the extended view, no credit, the frontier owed (`PushRegion.pb-bump`); or out of room
     region-fetch {hv} n ev env prog fs s (instr-list (l-bumpt d k)) cc pb wf h ftq fl =
-      go (bumpt-step prog fs s d k cc h ftq gk regs-real
+      go (bumpt-step prog fs s d k cc h (PBudget.pb-started pb) ftq gk regs-real
             (wf-regs (inv-wf wf) Input1) (inv-closure wf) (λ i → wf-regs (inv-wf wf) (Gp i))
             (λ hl _ → wf-heap (inv-wf wf) hl) (wf-stack (inv-wf wf))
             (λ hl eq → wf-fresh (inv-wf wf) hl (≤-reflexive (sym eq)))
@@ -2160,7 +2173,7 @@ module Dispatch (sup : Supply) where
     -- h). All other `i` route to the residual for now.
     events-running-fetch : ∀ {hv : HeapView} n (ev : RT.EvExtractor) (env : RT.ArithEnv)
                              prog fs s i → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
-                         → fetch prog (fpc fs) ≡ just i → FlagsAt prog fs s
+                         → fetch prog (fpc fs) ≡ just i → RegsAt hv prog fs s
                          → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                                (event-of i fs ▹ flat-events n prog (flat-exec-instr i prog fs)) (ctrl-of i + flat-ctrls n prog (flat-exec-instr i prog fs)) M)
     -- The straight-line CCC cases: register moves / reg-ops / tag loads / c-label all
@@ -2188,7 +2201,7 @@ module Dispatch (sup : Supply) where
     -- (plan 0.159 arm 2) the push mode's: owed (`FlatCore.PushOwed`)
     -- ★ (plan 0.159 C3) a push region entered: its check passed, its invariant (`PushRegion.pb-enter`)
     events-running-fetch {hv} n ev env prog fs s (instr-list (l-room k)) cc bg wf h ftq fl =
-      lroom-run n (region-agree n) ev env prog fs s k cc wf h ftq
+      lroom-run n (region-agree n) ev env prog fs s k cc wf h (Budget.bg-started bg) ftq
         (λ chk → pb-enter bg ftq refl refl refl chk refl refl refl refl refl)
     -- (the other tree walks W5) a checked push: in a region only (its steps `cpush-run`'s)
     events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-push r)) cc bg wf h ftq fl =
@@ -2202,11 +2215,11 @@ module Dispatch (sup : Supply) where
     events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-call-top f)) cc bg wf h ftq fl =
       ⊥-elim (PZR.out-push (Budget.bg-pc bg) (fpc fs) _ ftq refl (outZ-in (Budget.bg-out bg)))
     events-running-fetch {hv} n ev env prog fs s (instr-reg-op (r-dead d)) cc bg wf h ftq fl = shared-step budget-ops n (events-agree n) ev env prog fs s _ (sh-dead d) cc bg wf h ftq fl
-    events-running-fetch {hv} n ev env prog fs s (instr-load (s-word (p-slot slot)) r) cc bg wf h ftq fl = load-slot-step n (events-agree n) ev env prog fs s r slot cc bg wf h ftq
+    events-running-fetch {hv} n ev env prog fs s (instr-load (s-word (p-slot slot)) r) cc bg wf h ftq fl = load-slot-step n (events-agree n) ev env prog fs s r slot cc bg wf h ftq fl
     events-running-fetch {hv} n ev env prog fs s (instr-store r (p-slot slot)) cc bg wf h ftq fl =
       ccc-step-bs {hv} n (events-agree n) ev env prog fs s (instr-store r (p-slot slot)) B
-        {λ gz qz kz → let z = fl h _ gz ftq (rd-keep qz) kz
-                     in proj₁ z , bs-store-zf bss prog fs s r (p-slot slot) gz cc h ftq (proj₁ B) (proj₁ (proj₂ B)) (proj₂ z)}
+        {λ gz qz kz → let z = proj₁ fl h _ gz ftq (rd-keep qz) kz
+                     in proj₁ z , bs-store-zf bss prog fs s r (p-slot slot) gz cc h ftq (proj₁ B) (proj₁ (proj₂ B)) (proj₂ z)} {cp = cc , proj₂ fl}
         (λ _ → bg-str _ bg ftq refl refl refl refl) wf ftq h refl tt tt
         (subst (λ t → halted (floc t) ≡ false) (sym sg) (store-halt r (p-slot slot) fs ok h))
       where sg = slot-go (instr-store r (p-slot slot)) prog fs refl (slot-read-in-frame prog fs slot (instr-store r (p-slot slot)) (inv-run wf) h ftq refl)
@@ -2296,7 +2309,7 @@ module Dispatch (sup : Supply) where
     -- plan 0.61: a stack POINTER now has an address, so lea-slot routes.
     events-running-fetch {hv} n ev env prog fs s (instr-load (s-addr-slot slot) r) cc bg wf h ftq fl =
       ccc-step-bs {hv} n (events-agree n) ev env prog fs s (instr-load (s-addr-slot slot) r)
-        (bs-lea-slot bss prog fs s r slot cc h ftq (slot-read-in-frame prog fs slot (instr-load (s-addr-slot slot) r) (inv-run wf) h ftq refl) (inv-run wf) regs-real ok) (λ _ → bg-str _ bg ftq refl refl refl refl) wf ftq h refl tt tt
+        (bs-lea-slot bss prog fs s r slot cc h ftq (slot-read-in-frame prog fs slot (instr-load (s-addr-slot slot) r) (inv-run wf) h ftq refl) (inv-run wf) regs-real ok) {cp = cc , proj₂ fl} (λ _ → bg-str _ bg ftq refl refl refl refl) wf ftq h refl tt tt
         (subst (λ t → halted (floc t) ≡ false) (sym sg) (load-halt (s-addr-slot slot) r fs ok h))
       where sg = slot-go (instr-load (s-addr-slot slot) r) prog fs refl (slot-read-in-frame prog fs slot (instr-load (s-addr-slot slot) r) (inv-run wf) h ftq refl)
             ok = load-regs prog fs (s-addr-slot slot) r (inv-run wf) h ftq sg
@@ -2315,7 +2328,7 @@ module Dispatch (sup : Supply) where
           ccc-step-bs {hv} n (events-agree n) ev env prog fs s (instr-load (s-code k) r)
             (bs-load-code-addr bss prog fs s r k (blk-off prog j) cc h ftq
                (trans (find-label-def (compile-trace prog) (thunk k))
-                      (find-thunk-corr prog (e-thunk k) 0 j fteq)) regs-real ok)
+                      (find-thunk-corr prog (e-thunk k) 0 j fteq)) regs-real ok) {cp = cc , proj₂ fl}
             (λ _ → bg-str _ bg ftq refl refl refl refl) wf ftq h refl tt tt (load-halt (s-code k) r fs ok h)
           where ok = load-regs prog fs (s-code k) r (inv-run wf) h ftq refl
         go nothing fteq = ⊥-elim (no-body (proj₂ (has-body)))
@@ -2328,7 +2341,7 @@ module Dispatch (sup : Supply) where
                     nj ()
     -- (D769: past `Input1`'s check, the plain save)
     events-running-fetch {hv} n ev env prog fs s instr-save-closure-reg cc bg wf h ftq fl =
-      ccc-step-bs {hv} n (events-agree n) ev env prog fs s instr-save-closure-reg (bs-save-closure-reg bss prog fs s cc h ftq io)
+      ccc-step-bs {hv} n (events-agree n) ev env prog fs s instr-save-closure-reg (bs-save-closure-reg bss prog fs s cc h ftq io) {cp = cc , io}
         (λ _ → bg-plain bg ftq refl refl refl (cong fpc se) (cong (λ t → FrameSemantics.frame-base FS (current-frame (falloc t))) se) (cong fret se) (cong (λ t → saved-frames (falloc t)) se))
         wf ftq h refl tt tt (trans (cong (λ t → halted (floc t)) se) h)
       where io = save-closure-in1-ok prog fs (inv-run wf) h ftq
@@ -2371,7 +2384,7 @@ module Dispatch (sup : Supply) where
     -- `call *0x8(%r12)` transfers control. Closing it needs the abstract machine to
     -- model the call, not more proof effort here.
     events-running-fetch {hv} n ev env prog fs s instr-call-closure cc bg wf h ftq fl =
-      call-step n (events-agree n) ev env prog fs s cc bg wf h ftq
+      call-step n (events-agree n) ev env prog fs s cc bg wf h ftq fl
 
 
   -- Plan 0.107, D488: THE START, THEN THE RUN. The correspondence's induction
@@ -2421,7 +2434,7 @@ module Dispatch (sup : Supply) where
       -- the start is a boundary: its check comes next, where nothing is owed
       bg₁ : Budget hv′ prog fs₁
       bg₁ = bg-start run ftq st′ fl′ refl (dataCorr cc′) lim′ nf
-      rec = events-agree N ev env prog fs₁ s′ cc′ bg₁ inv₁ (flags-post prog fs i s′ run ftq tt)
+      rec = events-agree N ev env prog fs₁ s′ cc′ bg₁ inv₁ (regs-post {hv′} prog fs i s′ run ftq tt tt)
       pre-eq : RT.run-events ev env (LocState.ev-log (floc fs)) (suc c + proj₁ rec) (compile-trace prog) s
              ≡ RT.run-events ev env (LocState.ev-log (floc fs₁)) (proj₁ rec) (compile-trace prog) s′
       pre-eq = block-run-exec ev env (LocState.ev-log (floc fs)) (suc c) (proj₁ rec) (compile-trace prog) s ex
