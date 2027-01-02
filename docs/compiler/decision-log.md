@@ -34241,5 +34241,9 @@ program runs has the name of one of its universe's. It is no decision: an op hol
 extracted code keeps no value of them). A refused program stopped early and hid it; `tree-write`, accepted since D929, ran over 19
 minutes. The tables are now an argument (`Tables`, `tablesOf`), computed once; the certificate holds of any tables that pass.
 
+MEASURED (162 programs of `compiler/test`, three targets): `pushOK?` refuses none, so `low-push-owed` is on no test program's path;
+`opNames` yes for all; `segmented` no for five on x86-32 (a function that calls itself in its body and keeps a frame is emitted several
+instructions for one), none on the others. 29 programs rest on some postulate, 131 on none, the same on each target.
+
 `decided-check.sh` listed every generated Haskell file it found, so files left by earlier extractions, of modules no longer imported,
 were compiled and failed on stale names. It now lists what the extraction's root imports (`scripts/decided/reached.py`).
