@@ -39,7 +39,7 @@ showReg edi = "%edi"
 showReg ebp = "%ebp"
 showReg esp = "%esp"
 
--- (plan 0.165 step 1 PROTOTYPE) a register's low byte (`setcc`'s destination: only eax–edx have one; the
+-- (plan 0.165 step 1) a register's low byte (`setcc`'s destination: only eax–edx have one; the
 -- emitter sets the spare, `edx`)
 showReg8 : Reg → String
 showReg8 eax = "%al"

@@ -45,10 +45,10 @@ open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; 
 data Verdict : Set where
   forward-monoid : MonoidFold → Verdict
   general        : Reason → Verdict
-  -- (prototype, plan 0.159 SA stage 1) a map of a list of words into one of the same shape: in place
+  -- (plan 0.159 SA stage 1) a map of a list of words into one of the same shape: in place
   store-map      : StoreMap → Verdict
 
--- (prototype) the monoid arm first; a store arm where no monoid arm was read
+-- the monoid arm first; a store arm where no monoid arm was read
 storeOr : Maybe StoreMap → Verdict → Verdict
 storeOr (just m) (general r) = store-map m
 {-# CATCHALL #-}

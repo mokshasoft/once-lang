@@ -13,10 +13,9 @@
 --     `0` / `4` (4-byte i386 words).
 --   - The Int result is returned in `%eax` (Output); `%eax` also doubles as
 --     the path-walk scratch.
---   - The 4 abstract arith registers (`AbsReg 0..3`) map to `%edx`, `%edi`,
---     `%ebx`, `%esi`. `%ebx` (closure) and `%esi` (heap) are GLOBAL in the
---     wider codegen, so the block saves/restores them (push/pop). `%edx` and
---     `%edi` are free (Scratch / Count, dead across a SigOp call).
+--   - The two abstract arith registers (`XR0`, `XR1`) map to `%edx` and `%edi`; `%ebx` is a second scratch (the divisor,
+--     a float comparison's second key: D927). `%edi` and `%ebx` may hold a caller's value, so the block saves and
+--     restores what it borrows (push/pop).
 --   - Scratch stack slots live at `4*slot(%esp)` within a reserved frame.
 --     The block is a leaf (no calls), so it needs no return-address save
 --     beyond what `ret` already handles.
@@ -55,7 +54,7 @@ open import Once.Target.RegConvention using (ccc)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 
 -- ia32 is register-POOR: CCC live-uses all 8 GPRs, so there are NO CCC-free
--- registers. The arith block BORROWS edx/edi/ebx/esi (all `ccc`-owned) from the
+-- registers. The arith block BORROWS edx/edi/ebx (all `ccc`-owned) from the
 -- single shared `Once.Target.X86-32.PhysReg` and PRESERVES them by save/restore
 -- (the push/pop in the block framing below). So — unlike x86-64/riscv — the
 -- honest fact is `arith-borrows : owner (arith-reg x) ≡ ccc`, marking that

@@ -2,9 +2,9 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VCode.Image.StackCompiled — plan 0.159 T4e (D515's route on the register path):
+-- Once.LinCore.VCode.Image.StackCompiled — plan 0.159 T4e (D515's route):
 -- ★ THE STACK OF THE `--vcode` IMAGE THE COMPILER EMITS NEVER SLOWLY GROWS, as plain facts;
--- `Once.Certified` packs them into `Implementation.BoundedStackAt` (as `StackApex` for the slot path).
+-- `Once.Certified` packs them into `Implementation.BoundedStackAt`.
 --
 --   * `G`: at a variable program `ds`/`f` (D701), the image `Compile.ImageAndFile.imageV` is the emission of the program
 --     `Passes.Compiled.compiled` gives (D807: no VCode pass); where that program is `Check.Segmented.Segmented`

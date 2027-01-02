@@ -360,7 +360,7 @@ imul-on s r (just v) =
                     ; pc    = pc s + 1
                     ; flags = updateFlags result d })
 
--- PROTOTYPE (plan 0.165 step 3): the dividend's sign into rdx; the signed divide of rax (sign-extended into rdx)
+-- Plan 0.165 step 3: the dividend's sign into rdx; the signed divide of rax (sign-extended into rdx)
 -- by a word, a zero divisor or `intMin / −1` a fault
 sign-on : State → State
 sign-on s = record s { regs = writeReg (regs s) rdx (if readReg (regs s) rax W.<ˢ 0 then W.negOne else 0) ; pc = pc s + 1 }

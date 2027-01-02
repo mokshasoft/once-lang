@@ -5,8 +5,7 @@
 -- Once.CCC.Target.RiscV64.RegSigop — D638 (plan 0.159 T4): a register-operand SigOp (`SMCore.r-sigop
 -- si as d`) on riscv64: the three-address machine's chain (`Arith.Machine.ThreeAddr`) at riscv64's
 -- registers, `addi`'s 12-bit immediate, and its spare `t2` (the lowering's scratch: no operand names
--- it). D763: `*` is `mul`; a literal no instruction takes is formed in `t3` (no operand's or role's, not the spare). No operand in memory (a load/store machine). OUTSIDE THE PROOF until T3 (`--vcode` alone emits
--- it).
+-- it). D763: `*` is `mul`; a literal no instruction takes is formed in `t3` (no operand's or role's, not the spare). No operand in memory (a load/store machine).
 ------------------------------------------------------------------------
 
 module Once.CCC.Target.RiscV64.RegSigop where
@@ -35,7 +34,7 @@ imm12-bound = 2048
 eqR : Reg → Reg → Bool
 eqR a b = Data.String._==_ (showReg a) (showReg b)
 
--- PROTOTYPE (plan 0.165 step 1): `t := (a o b)` as a 0/1 word
+-- Plan 0.165 step 1: `t := (a o b)` as a 0/1 word
 cmpR : CmpOp → Reg → Reg → Reg → List Instr
 cmpR c-lt t a b = slt t a b ∷ []
 cmpR c-gt t a b = slt t b a ∷ []

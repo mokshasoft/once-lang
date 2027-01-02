@@ -10,7 +10,7 @@
 -- `T`: its first instruction combines the first two leaves (`add T, a, b`: a two-leaf chain is one
 -- instruction), each further leaf one more (a `*` by a literal two: `slli L, a, k; add T, L, a` where `n = 2^k + 1`, else `li L, n; mul T, a, L`). `T` is the answer's register `d`, or the spare when an
 -- instruction after the first reads `d` (then `mv d, spare`). riscv64 instantiates it
--- (`Target/RiscV64/RegSigop`). OUTSIDE THE PROOF until T3.
+-- (`Target/RiscV64/RegSigop`).
 ------------------------------------------------------------------------
 
 module Once.Arith.Machine.ThreeAddr where
@@ -37,10 +37,10 @@ record ThreeAddrArch : Set₁ where
     mulR      : Reg → Reg → Reg → Ins
     -- (plan 0.159 C11) `d := a << k`
     shlN      : Reg → Reg → ℕ → Ins
-    -- PROTOTYPE (plan 0.165 step 3): `div d a b`, `rem d a b` (riscv's: total, D055's results)
+    -- Plan 0.165 step 3: `div d a b`, `rem d a b` (riscv's: total, D055's results)
     divR remR : Reg → Reg → Reg → Ins
     liN       : Reg → ℕ → Ins
-    -- PROTOTYPE (plan 0.165 step 1): `t := (a o b)` as a 0/1 word (riscv: `slt`, `sltiu`, `xori`, `sub`)
+    -- Plan 0.165 step 1: `t := (a o b)` as a 0/1 word (riscv: `slt`, `sltiu`, `xori`, `sub`)
     cmpR      : CmpOp → Reg → Reg → Reg → List Ins
     mvR       : Reg → Reg → Ins
     -- no code: the emitter gives no other body (`inline?`)

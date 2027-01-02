@@ -100,7 +100,7 @@ module Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim (o : CanonicalName)
   -- PLAN 0.70 PHASE C: the machine is finite. Spelled out against this
   -- module's own `FS`, as the bounds below are — the `…X86-64.ResourceBounds`
   -- copies pin `x86-64-frame-semantics` and are the types the APEX threads.
-  -- D766: `reg-range` (every register, REFUTED: `RegRangeRefuted`) and
+  -- D766: `reg-range` (every register, REFUTED) and
   -- `ret-no-wrap` stood here. What they gave — `%rsp`, `%r15` and a return's
   -- caller base in range — are frame bases by the correspondence
   -- (`CompiledCorrespondence.InSpace`), so this is all that is taken: a frame

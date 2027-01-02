@@ -2,7 +2,7 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VCode.Compile.Sink — PROTOTYPE (plan 0.159, the build loop): a pure instruction sunk to
+-- Once.LinCore.VCode.Compile.Sink — (plan 0.159, the build loop): a pure instruction sunk to
 -- just before its first use.
 --
 -- Within a block's straight-line code, a pure instruction (a word sigop, a literal, a tag, a code word)
@@ -119,7 +119,7 @@ hops ks i j j′ = (trades ks i ∨ not (Data.List.null (constI i))) ∧ anyIn (
 -- `i` placed down `c`, before the first instruction it may not pass (or the jump)
 place   : List ℕ → VIns ℕ → VCode ℕ → VCode ℕ
 placeIf : List ℕ → Bool → VIns ℕ → VIns ℕ → VCode ℕ → VCode ℕ
--- (prototype) a constant (`constI`) already sits at its use, placed so by the walk: nothing sinks between
+-- a constant (`constI`) already sits at its use, placed so by the walk: nothing sinks between
 -- them (the literal stays the next sigop's immediate, the tag the next branch's)
 place ks i (j ⨾ (j′ ⨾ c)) =
   if hops ks i j j′ then j ⨾ (j′ ⨾ place ks i c)

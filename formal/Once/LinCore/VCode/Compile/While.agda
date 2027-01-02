@@ -2,7 +2,7 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VCode.Compile.While — PROTOTYPE (plan 0.159, ana Part B, G2): a loop's round read as a WHILE, by the
+-- Once.LinCore.VCode.Compile.While — (plan 0.159, ana Part B, G2): a loop's round read as a WHILE, by the
 -- lowering (`Lower.lowI`'s loop), as the cata arms read a fold's block where it is lowered.
 --
 -- A round is a straight test prefix `p` (to a sum), then a `case`; each arm a straight prefix, then the injection

@@ -702,8 +702,7 @@ loopL? ((H ⊗f K) ⊕f G) = nothing
 foldPick : (F : LF) → Maybe (LoopL F)
 foldPick F = loopL? F
 
--- ★ D514: which copies compile to the copy loop (`Image.Machine.lcopy`, its flat code `CopyLoop`, proved
--- by `CopyLoopAll.copy-all`, wired in `LocalStep.lcopy-step`): a list's layer
+-- ★ D514: which copies compile to the copy loop (`Image.Machine.lcopy`; its proof `VCode.Sim.ListCopy.Loop`): a list's layer
 copyPick : (F : LF) → Maybe (LoopL F)
 copyPick F = loopL? F
 

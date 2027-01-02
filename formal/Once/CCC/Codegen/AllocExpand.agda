@@ -10,7 +10,7 @@
 -- free lists in the abstract heap, so no allocator is written or proved per arch:
 --
 --   * the RECORD (the reserved ref 0, `load-rec`/`store-rec`): word 0 the
---     frontier (per arch; the flat bump is `next-heap-ref`), words 1 and 2
+--     arch's (D488: the stack limit; the frontier is a register), words 1 and 2
 --     scratch, word `3 + c` the head of class `c`'s list;
 --   * a list ends in null (`SV-Tag 0`), an empty one is null: emptiness is a test of the head's register
 --     (plan 0.159 C3, as the hand code's; a sentinel block before); a free block's first word links the next;
@@ -19,9 +19,8 @@
 --   * the start (after `c-start`) makes every head null;
 --   * a loop may hold a head itself (`instr-list`, plan 0.159 C3): taken, given back, and its fresh blocks bumped.
 --
--- Every expansion keeps the registers the primitive keeps (alloc writes Output
--- only, free nothing): Output and Input1 are saved in the scratch words and put
--- back, so the simulation (3c3) relates the registers exactly.
+-- An alloc writes its block's register, and the scratch words may not be read after it (`r-dead`); a free writes no
+-- register but its own two, put back from the scratch words.
 --
 -- Two allocators are two choices of `Classes` (D470 amended): `--alloc=slab`
 -- (one class per node size, each its exact size) and `--alloc=pool` (one class,
@@ -67,7 +66,7 @@ w-s2 = 2
 head-word : ℕ → ℕ
 head-word c = 3 + c
 
--- the record's size: frontier, two scratch words, one head per list
+-- the record's size: the stack limit, two scratch words, one head per list
 rec-words : Classes → ℕ
 rec-words C = 3 + count C
 
@@ -148,7 +147,7 @@ module _ (C : Classes) where
   -- ★ D634: a chain of size-`k` blocks freed whole (Output := its first, Input1 := its last; both
   -- kept): its last block's link := the head, the head := its first. The chain already links at
   -- `free-link`, its list's word, so the blocks between are not touched (the hand code's `SPLICE2`).
-  -- D814 (PROTOTYPE): the first and the last in registers `f`, `l` (operands), the head where the arch keeps the
+  -- D814: the first and the last in registers `f`, `l` (operands), the head where the arch keeps the
   -- record's word (x86-64: `%r14`): two moves, the hand's `SPLICE2`; no register but the head written
   chain-code : ℕ → AbstractReg → AbstractReg → AbstractTrace
   chain-code k f l =

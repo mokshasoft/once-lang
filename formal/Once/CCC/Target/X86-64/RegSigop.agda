@@ -6,8 +6,7 @@
 -- as d`) on x86-64. Its argument's words are the operands `as` (D636: a register, or a word in memory,
 -- `k(r)`: an ALU instruction's source), its answer goes to `d`; every other register keeps its word.
 -- D637: the two-address machine's chain (`Arith.Machine.TwoAddr`) at x86-64's registers, its
--- immediates and its spare (`rdx`, which its multiply and divide write, no role's). OUTSIDE THE PROOF until T3
--- (`--vcode` alone emits it).
+-- immediates and its spare (`rdx`, which its multiply and divide write, no role's).
 ------------------------------------------------------------------------
 
 module Once.CCC.Target.X86-64.RegSigop where
@@ -98,7 +97,7 @@ ccOf c-ge true  = cc-l
 ccOf c-gt true  = cc-le
 ccOf c-le true  = cc-g
 
--- PROTOTYPE (plan 0.165 step 1): `t := (t o src)` as a 0/1 word, the condition set in the spare's low byte
+-- Plan 0.165 step 1: `t := (t o src)` as a 0/1 word, the condition set in the spare's low byte
 cmpI : CmpOp → Reg → Operand → Program
 cmpI o t src = cmp (reg t) src ∷ setcc (ccOf o false) rdx ∷ movzb t rdx ∷ []
 

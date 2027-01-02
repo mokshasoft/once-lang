@@ -14,7 +14,7 @@
 -- along the image equation (`VCode.Apex.Image.file-route`, `file-route-ex`).
 --
 -- What it reads beyond the record: the image's `Owed` (`Apex.Arch.Image.Core.Owed`: its
--- externals miss its table, as the slot path's `Top.file★` takes it).
+-- externals miss its table).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

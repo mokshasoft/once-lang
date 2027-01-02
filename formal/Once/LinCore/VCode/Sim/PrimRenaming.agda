@@ -6,9 +6,6 @@
 -- VLower lowers ρ, λ, α (and inverses), a swap, a distribution, a drop and a
 -- closure's tag to a renaming (`renP g ns ≡ ren r`): the moved value's words
 -- are at the renamed names, and those stay below the counter.
---
--- (The word lemmas `ρ-W`…`tag-W` are `StepPrim.PrimW`'s, restated here so
--- the register path does not load the slot path, which is to be removed.)
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

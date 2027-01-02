@@ -127,11 +127,11 @@ data Instr : Set where
   -- (D813, arm 1 list-sum A) `xorl r32, r32`: r := 0, the flags of a zero result (the hand's zeroing, 2 bytes where
   -- `movq $0, r` is 7)
   clr    : Reg → Instr
-  -- PROTOTYPE (plan 0.165 step 3): `cqto` (rdx := rax's sign) and `idiv src` (rax := rdx:rax / src, rdx := the
+  -- Plan 0.165 step 3: `cqto` (rdx := rax's sign) and `idiv src` (rax := rdx:rax / src, rdx := the
   -- remainder; a zero divisor or an overflowing quotient faults)
   cqto   : Instr
   idiv   : Operand → Instr
-  -- PROTOTYPE (plan 0.165 step 1): `set<cc> r8` (the low byte of `r` := the flags' condition) and `movzbq r8, d`
+  -- Plan 0.165 step 1: `set<cc> r8` (the low byte of `r` := the flags' condition) and `movzbq r8, d`
   setcc  : Cc → Reg → Instr
   movzb  : Reg → Reg → Instr
 

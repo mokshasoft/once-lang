@@ -947,7 +947,7 @@ module In (U : Univ) where
            → CIn (bfoldᴵ ds F pa p alg)
   bfold-in F mk ca = tt , tt , travB-in F _ mk (tt , ca (tt , tt , tt , tt , tt , tt))
 
-  -- (prototype, tree T1) an inlined copy is inside when the copies it still calls are
+  -- (tree T1) an inlined copy is inside when the copies it still calls are
   cpyK-in : ∀ A {Es S T} {k : Codeᴵ (A ∷ Es ∣ A ∷ S) T} → A ∈ tys U → CIn k → CIn (cpyK A k)
   cpyK-in One          m ck = ck
   cpyK-in Zero         m ck = tt , ck
@@ -990,7 +990,7 @@ module In (U : Univ) where
     tt , inF (tys-cl U m (here refl)) , tt , tt , peel-in H t (tys-cl U m (there (here refl))) ck
   peel-in (G ⊕f H) (t-sum a b)  m ck = peel-in G a (tys-cl U m (here refl)) ck , peel-in H b (tys-cl U m (there (here refl))) ck
 
-  -- (prototype, tree T2) an inlined free is inside when the frees it still calls are
+  -- (tree T2) an inlined free is inside when the frees it still calls are
   frK-in : ∀ A {Es S T} {k : Codeᴵ (Es ∣ One ∷ S) T} → A ∈ tys U → CIn k → CIn (frK A k)
   frK-in One          m ck = ck
   frK-in Zero         m ck = tt , ck

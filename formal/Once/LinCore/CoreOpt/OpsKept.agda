@@ -563,7 +563,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     liftK-ok _ q (cv f g) ht hq = liftCaseK-ok f g q (sd? q) (sd-ok q hq) (l⊆ ht) (r⊆ {xs = P ds f} ht) hq
     liftK-ok t q ncv ht hq      = ⊆++ ht hq
 
-  -- ★ (plan 0.159 M-Acc, prototype) A LEAF'S CLOSURE KEEPS ITS TERM'S OPS. A closure built just now has its
+  -- ★ (plan 0.159 M-Acc) A LEAF'S CLOSURE KEEPS ITS TERM'S OPS. A closure built just now has its
   -- body in its term; the accumulator loop's (`kc-loop c b`, `CoreOpt.AccLoop.ac?`) is built from the fold's
   -- algebra by the search, so its ops are the term's by that search (`accLeaf-ok`). A leaf finder whose results
   -- are so (`LeafOk`) finds only such closures (`fdW?-ok`, `evW-ok`).
@@ -632,7 +632,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     lv-ok lv-id t h  = h
     lv-ok lv-one t h = h
 
-  -- ★ (plan 0.159 M-Acc, prototype) THE ACCUMULATOR LOOP KEEPS ITS FOLD'S OPS: the loop (`AccLoop.loopF`) is
+  -- ★ (plan 0.159 M-Acc) THE ACCUMULATOR LOOP KEEPS ITS FOLD'S OPS: the loop (`AccLoop.loopF`) is
   -- built from the algebra's arms, each a closure's call found by the search (`fd? at-acc`) or its tail call
   -- taken away (`tailE`/`tailO`), and structural maps
   private

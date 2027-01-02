@@ -2,7 +2,7 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VCode.Emit.Z — plan 0.159 (the bool L1 prototype's `vz`): ★ `vz d s`, A TAG FLIPPED.
+-- Once.LinCore.VCode.Emit.Z — plan 0.159 (bool L1's `vz`): ★ `vz d s`, A TAG FLIPPED.
 --
 -- The emission loads `s`'s word into `Output`, runs `out-z`, then `put d`. Unlike `out-nz` (`do-nz`),
 -- `out-z` is a straight step: its gate is `Output` written and in `out-z`'s domain (`Flat.z-dom`: a tag

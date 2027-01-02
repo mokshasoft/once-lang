@@ -262,7 +262,7 @@ ropnd-of (ro-at r k) = place-of (p-at r k)
 ropnd-of (ro-lit n)  = imm n
 
 
--- (cata roadmap PROTOTYPE) a frame of no words adjusts nothing: `sub/add $0` elided (the allocator's routines)
+-- (cata roadmap) a frame of no words adjusts nothing: `sub/add $0` elided (the allocator's routines)
 spAdj : (ℕ → Instr) → ℕ → Program
 spAdj f zero    = []
 spAdj f (suc n) = f (suc n) ∷ []
@@ -338,7 +338,7 @@ compile-abstract (instr-free-chain n _ _) = []
 compile-abstract (instr-list (l-bumpt r n)) = top-code n ++ mov (reg (reg-for r)) (reg esi) ∷ add (reg esi) (imm (slots n)) ∷ []
 compile-abstract (instr-list l-fits)        = fits-code
 compile-abstract (instr-list (l-room n))    = top-code n
--- D814 (PROTOTYPE): a block linked to a list, the head read into the scratch `edx`
+-- D814: a block linked to a list, the head read into the scratch `edx`
 compile-abstract (instr-list (l-link r h))  = mov (reg edx) (place-of (p-rec h)) ∷ mov (place-of (p-at r free-link)) (reg edx) ∷ []
 compile-abstract (instr-list (l-next r h))  = mov (reg edx) (place-of (p-at r free-link)) ∷ mov (place-of (p-rec h)) (reg edx) ∷ []
 {-# CATCHALL #-}

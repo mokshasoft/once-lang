@@ -59,8 +59,7 @@ module Once.LinCore.VCode.Top.Route {o : CanonicalName} {B : Backend} (A : ArchS
        (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics (ArchSim.FS A)) (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) tbl ir)
        (k : ℕ) (inl : Bool) (al : Once.CCC.Codegen.AllocExpandClasses.Alloc) where
 
--- ★ WHAT THE COMPILER'S IMAGE OWES THE ARCH LAYER: its external ops miss its file's arith table (the
--- slot path's `CoreOwed.ext-miss`, here of the `--vcode` image)
+-- ★ WHAT THE COMPILER'S IMAGE OWES THE ARCH LAYER: its external ops miss its file's arith table
 ExtMissV : Set
 ExtMissV = ExtMiss (ArchSim.FS A) (ArchSim.block-env A (file-table (Backend.payload B) (bsV A tbl ir bf))) (Rooms.room-checks (FrameSemantics.fs-rooms (ArchSim.FS A)) (imageV A tbl ir bf k inl al))
 

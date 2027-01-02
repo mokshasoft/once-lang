@@ -14,7 +14,7 @@
 --
 -- So `Wd` (the pointwise predicate `wordAt`, `Core.Values.PwAt`'s word condition) holds of what a run gives
 -- (`worded`), and of every configuration and saved frame, step by step (`wd-stepI`), as `Image.Sized` does for sizes.
--- `Image.HoldsImage.InvI` carries it, so a fold's tree is a tree of words (`Shape.OwedArmLands`, once `worded-owed`).
+-- `Image.HoldsImage.InvI` carries it, so a fold's tree is a tree of words (`Shape.OwedArmLands`).
 ------------------------------------------------------------------------
 
 open import Once.Spec.Numerics using (TargetNum)

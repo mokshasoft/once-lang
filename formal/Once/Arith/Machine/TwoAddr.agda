@@ -9,7 +9,6 @@
 -- `mov` and the operation are one three-address `lea` or `imul`), `T` the answer's register `d`, or the spare when a later
 -- operand reads `d` (then `mov spare, d`). A two-operand `+` or `*` whose second operand is in `d` is
 -- swapped (`y + x`, `y * x`: one instruction). Each x86 instantiates it (`Target/X86-64/RegSigop`, `X86-32/RegSigop`).
--- OUTSIDE THE PROOF until T3.
 ------------------------------------------------------------------------
 
 module Once.Arith.Machine.TwoAddr where
@@ -33,7 +32,7 @@ record TwoAddrArch : Set₁ where
     immO      : ℕ → Opnd
     -- an operand's register, if it is one; does it read register `d` (a word in memory: its base)
     regOf     : Opnd → Maybe Reg
-    -- an operand's literal, if it is one (prototype: a literal operand a literal leaf)
+    -- an operand's literal, if it is one (a literal operand a literal leaf)
     immOf     : Opnd → Maybe ℕ
     readsO    : Opnd → Reg → Bool
     -- `ins dst src`
@@ -51,7 +50,7 @@ record TwoAddrArch : Set₁ where
     scaleN3   : Reg → Reg → ℕ → ℕ → Ins
     -- (plan 0.159 P1) `t := a + b + k`: a sum and the literal added to it, one instruction (x86's `lea k(a,b)`)
     addRK3    : Reg → Reg → Reg → ℕ → Ins
-    -- PROTOTYPE (plan 0.165 step 1): `t := (t o src)` as a 0/1 word (x86: `cmp; setcc` into the spare's low
+    -- Plan 0.165 step 1: `t := (t o src)` as a 0/1 word (x86: `cmp; setcc` into the spare's low
     -- byte, `movzx`)
     cmpI      : CmpOp → Reg → Opnd → List Ins
     -- no code: the emitter gives no other body (`inline?`)
@@ -199,7 +198,7 @@ module TwoAddr (A : TwoAddrArch) where
   inline? : ∀ {A B} → SigOpInfo A B → Bool
   inline? si = safeDiv (chainSem imm-bound (SigOpInfo.sem si))
 
-  -- (prototype) at the operands known to be literals
+  -- at the operands known to be literals
   inlineL : ∀ {A B} → SigOpInfo A B → (ℕ → Maybe ℕ) → Bool
   inlineL si ls = safeDiv (chainSemL imm-bound ls (SigOpInfo.sem si))
 

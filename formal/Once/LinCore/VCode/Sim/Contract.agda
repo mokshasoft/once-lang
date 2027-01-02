@@ -16,9 +16,8 @@
 --
 -- `VR.vlowered : VStepSim P v₀ → VLowered ds f Wι []`: the whole run, by
 -- induction on the image's run, with the world's agreement along it
--- (`agrees-allV`: `AgreeRun`'s, over any relation that knows a prim is
--- the program's, `PrimAt`). The slot path's `AgreeRun.AR` is the same over
--- its `Related`; it goes with the slot path at R5.
+-- (`agrees-allV`, over any relation that knows a prim is
+-- the program's, `PrimAt`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

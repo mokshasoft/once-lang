@@ -19,7 +19,7 @@
 --     room checks (`Passes.SinkFn.passFn`) alone stand between (`Passes.SinkSim`), the lowering run at each function's emitted size; the postulate
 --     `pass-sim-owed` covers only the programs a loop form is taken in. `follows` (a covered program follows the
 --     source) is proved from it (`Follow.follow`).
--- Each pass's proof discharges its part; the module goes with the last, before the branch lands on master.
+-- Each pass's proof discharges its part, and the module goes with the last.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

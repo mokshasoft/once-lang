@@ -56,8 +56,8 @@
 -- `out-nz` checks its word).
 -- D766 continued: `LitFits.tag-fits` (×3) is discharged — `Emitted` bounds a tag
 -- (`em-tags`: a coproduct injection's, 0 or 1, `CCC.Machine.TagBound`), proved at
--- every image the compiler writes (slot path, outlined, expanded, `--vcode`
--- through the VCode's own tag fact) — and riscv64's `SlotAddrNoWrap` too: a slot
+-- every image the compiler writes (through the
+-- VCode's own tag fact) — and riscv64's `SlotAddrNoWrap` too: a slot
 -- of a frame lies below the frame's end, which is the next frame's base or, for
 -- the outermost frame, the frame base it was reserved below (a run invariant
 -- of the flat machine, `FlatCore.OuterFrame`; the floor case is excluded by the
@@ -174,9 +174,7 @@ record CertifiedBuild : Set₁ where
 -- in (0 at an entry, which reserves), and every flat instruction keeps the frames
 -- at `F` or halts (`LinCore.Resources.StackBound`); the emitted image has segments: jumps
 -- stay in their block, nothing falls into an entry, no frame moves
--- (D515 on the slot path: the slot image's proof, across the room checks `LinCore.StackTag`; D776: the
--- slot lowering is no checked path, so that proof left the apex, and plan 0.159 T4b deleted it.)
--- Plan 0.159 T4e — ON `--vcode`, PROVED by D515's route: the register path's image is the
+-- PROVED by D515's route (plan 0.159 T4e): the image is the
 -- start and main's body, then each function under its entry, one static frame per function
 -- (`VCode.Compile.Emit.frOf`); nothing inside a function opens a frame, and whatever a function's code
 -- names is its own label (its names apart from every other function's, its targets checked), so the
@@ -252,94 +250,9 @@ once-certified = record
 once-no-leak : Set₁
 once-no-leak = NoLeak
 
--- Plan 0.157 S2 steps 3–4 (D6, D501, D502) — `NoCopy` UP TO THE WORD LAYER,
--- PROVED: a program `once check` gives no "not linear (a copy here)" warning has
--- a core table and a `main` that name no copy of cells (the slot path's `NoCopyCore`,
--- by its `linear-cf` clause for clause the bridge, deleted with it in plan 0.159 T4b), and along any
--- run of its image no step calls a copy at a type with cells or copies a closure
--- or a ν (the slot image's proof of this, by its copy loop's invariant, went with
--- the slot case: plan 0.159 T4b). Owed: the
--- flat run's form, `Implementation.NoCopy` beside `NoLeak` (D502 route (3),
--- plan 0.157 S2 step 8): a named statement, not a premise, as `once-no-leak`;
--- T4e: at every checked setting, its cases owed (`ResourceObligations.no-copy-vcode`;
--- D776: no slot case).
-
+-- `NoCopy`, STATED AND OWED (D502): in a program `once check` gives no "not linear (a copy here)" warning, no step of
+-- the run enters the code that copies a value with cells. NOT PROVED: no theorem says that no warning means no copy. The
+-- earlier lowering's proof went with it (plan 0.159 T4b). A named statement, not a premise, as `once-no-leak`, at every
+-- checked setting (`ResourceObligations.no-copy-vcode`); its proof comes after plan 0.159 is merged.
 once-no-copy : Set₁
 once-no-copy = NoCopy
-
--- Plan 0.159 R1–R4 (D525) — THE REGISTER LOWERING, UNDER CONSTRUCTION: its layers
--- are checked with the artefact on every run until R5 gives `LinCore.Apex.Lowered`
--- from them and the apex switches to it (code over named words: `LinCore.VCode.Syntax`;
--- the image to it, plumbing as renaming: `LinCore.VCode.Compile.Lower`).
-import Once.LinCore.VCode.Syntax
-import Once.LinCore.VCode.Compile.Lower
-import Once.LinCore.VCode.Compile.Alloc
--- RT (D537): the layers' contracts (`VLowered`, `EmitSim`) and their joint into `Lowered`
-import Once.LinCore.VCode.Layers
--- R4 (D541): the emission's simulation from a step simulation (`EmitStep.emitSim`)
-import Once.LinCore.VCode.Emit.StepSimulation
--- R4 (f) (D543): the flat reader and the sigop step are local
-import Once.LinCore.Machine.ReadLocal
--- R4 (d) (D544): the names in their locations, a definition's step on the walk
-import Once.LinCore.VCode.Emit.Names
--- R4 (g) (D545): a straight-line stretch of the image runs as its instructions say
-import Once.LinCore.VCode.Emit.Straight
--- R4 (a)+(g) spike (D546): the memory relation, and `vlit`'s step against its code
-import Once.LinCore.VCode.Emit.Lit
--- R4 (g) (D547): `vmov`'s step against its code (four copies, or none at one location)
--- R4 (g) (D548): what a straight-line step leaves (shared), and the constants' steps
-import Once.LinCore.VCode.Emit.StraightPost
-import Once.LinCore.VCode.Emit.Mov
-import Once.LinCore.VCode.Emit.Into
--- R4 (g) (D549): an `Output` instruction then `put d` (`valloc`)
-import Once.LinCore.VCode.Emit.Output
--- R4 (D550): the straight-line step's joint — the relation in one frame, the VCode step against its code's flat run
-import Once.LinCore.VCode.Emit.Joint
--- R4 (e)+(g) (D552): no name holds a stack pointer; a fault stops both alike; `vld`'s step
-import Once.LinCore.VCode.Emit.Stop
-import Once.LinCore.VCode.Emit.Load
--- R4 (g) (D554): `vst`'s step — the same heap write, or both stopped
-import Once.LinCore.VCode.Emit.Store
--- R4 (g) (D555): `into d` of a load both machines see alike; `vaddr`'s step
-import Once.LinCore.VCode.Emit.LoadSameWord
-import Once.LinCore.VCode.Emit.Addr
--- R4 (g) (D556): `vfree` and `vnz` steps
-import Once.LinCore.VCode.Emit.Free
-import Once.LinCore.VCode.Emit.Nz
--- R4 (g) (D561): the buffer — `toSlot`/`toBuf` against `bufIn`, related and agreeing on its window
-import Once.LinCore.VCode.Emit.Buffer
--- R4 (g) (D563): vop's middle — the arguments, the sigop on both machines, a structured answer's window
-import Once.LinCore.VCode.Emit.Op
--- Plan 0.159 R4 (g) D566: a vop step end to end (`vop-step`), and in the joint (`joint-vop`).
-import Once.LinCore.VCode.Emit.Vop
--- Plan 0.159 R4 (g) D567: a jump — the parallel move through the buffer (`par`), and in the joint (`joint-jmp`).
-import Once.LinCore.VCode.Emit.Jump
--- Plan 0.159 R4 (g) D568: a branch on a tag word — the tag read where the flat branch reads it (`tag-in`), in the joint (`joint-brt`).
-import Once.LinCore.VCode.Emit.Branch
--- Plan 0.159 R4 (g) D570: a straight flat step keeps every frame but the current one, its pointer store or sigop answer in it or off the stack.
-import Once.LinCore.VCode.Emit.Frames
--- Plan 0.159 R4 (g) D573: the suspended callers (SavedAt, Chain, Frames), kept by a body's straight run.
-import Once.LinCore.VCode.Emit.SuspendedCallers
--- Plan 0.159 R4 (g) D574: ret in the joint — the results through the caller's area, the frame left, the caller's Run and its frames.
-import Once.LinCore.VCode.Emit.Return
--- Plan 0.159 R4 (g) D575: vcall in the joint — the arguments out, the call, the callee's entry and parameters in; the callee's Run and the caller suspended (SavedAt, Frames one deeper). D576: vcallc (a closure's call) too, over the shared call-tail/enter-core.
-import Once.LinCore.VCode.Emit.Enter
--- Plan 0.159 R4 (g) D577: the joints assembled, part 1 — a straight trace keeps the suspended frames (frames-run); most instructions' code by its forms (SynI, syn-free, syn-freeB).
--- Plan 0.159 R4 (g) D578: the relation (Live: FunP, Run, Frames, frame; Rel = Live ⊎ Stop) and a straight step of the forms related through its joint (step-syn, gets-total, def-use).
--- Plan 0.159 R4 (g) D579: vnz (frames-nz: out-nz keeps the frames, faulting or not; step-vnz) and vst (StoreOk.vst-both: a store through a name's word keeps the other frames and slot B; AssembleSt.step-vst) in the relation.
--- Plan 0.159 R4 (g) D580: vop in the relation (EmitFrames: a sigop's Ok/OkB only when its answer is in memory; VopOk.core: arguments below B, the answer at the buffer's slot a, a + tsize ≤ B; AssembleOp.step-vop) — every straight step related.
--- Plan 0.159 R4 (g) D581: jmp and brt in the relation (AssembleJmp.step-jmp; EmitBranch.Kept: joint-brt returns any property a straight free run, a pc move and a fault keep; AssembleBrt.step-brt with the frames as that property).
--- Plan 0.159 R4 (g) D582: leave, ret and the calls in the relation (FunP.fbfr; step-leave, AssembleRet.step-ret, AssembleCall.step-vcall/step-vcallc) — every VCode step related.
-import Once.LinCore.VCode.Emit.Assemble
--- Plan 0.159 R4 (g) D583: the step assembled — every related state (Live ⊎ Stop) steps, each case's assumptions one type over the running state (Hyp); stepRel.
-import Once.LinCore.VCode.Emit.Step
-import Once.LinCore.VCode.Emit.StepImageFacts
--- Plan 0.159 R4 (g) D587: where the VCode machine is — every state's code inside one function, and every caller's; kept by every step.
-import Once.LinCore.VCode.Emit.Placed
--- Plan 0.159 R3b D589: the checker's soundness — the entry's conflicts apart, parameters distinct, names defined; Cross at every call.
-import Once.LinCore.VCode.Check.Soundness
--- Plan 0.159 R4 (g) D592–D594: the image's facts — no entry inside a body, the call's scan finds a function where findFn does, a code's labels only its stubs.
-import Once.LinCore.VCode.Emit.ImageFacts
--- Plan 0.159 R4 (g) D602/D603: labels counted (a label once is where the scan lands).
-import Once.LinCore.Machine.LabelCount
-import Once.LinCore.VCode.Sim.Contract

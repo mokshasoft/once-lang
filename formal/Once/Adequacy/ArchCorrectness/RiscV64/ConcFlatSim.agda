@@ -105,7 +105,7 @@ module Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim
   -- (it is what keeps this file reachable from the four clusters), so naming
   -- its types here is a cycle. x86-64 does the same, and its apex is where the
   -- two meet.
-  -- D766: `reg-range` (every register, REFUTED: `RegRangeRefuted`) and
+  -- D766: `reg-range` (every register, REFUTED) and
   -- `ret-no-wrap` stood here. What they gave — `sp`, `s2` and a return's
   -- caller base in range — are frame bases by the correspondence
   -- (`CompiledCorrespondence.InSpace`), so this is all that is taken: a frame

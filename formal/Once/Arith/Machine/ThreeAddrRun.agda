@@ -8,7 +8,7 @@
 -- riscv64's `zero` ignores one), a run of a list of instructions (`Steps`), what a run keeps besides
 -- the registers (`Same`), and one lemma per instruction. ★ `chain-run`: from a state whose operands
 -- (registers, or literals: plan 0.159 C11) hold the chain's words, the code leaves the chain in `d`. It keeps every register but
--- `d`, the spare and the literal register `spareL` (D763: a `*`, and (prototype) a `/`, `%` or compare, by a
+-- `d`, the spare and the literal register `spareL` (D763: a `*`, and a `/`, `%` or compare, by a
 -- literal is formed there): riscv's ops write no other register, so no per-op clobber set.
 -- riscv64 instantiates it.
 ------------------------------------------------------------------------
@@ -67,7 +67,7 @@ record ThreeAddrSem (A : ThreeAddrArch) : Set₁ where
     shlN-step : ∀ s t a k → Dst t → Σ S (λ s′ → Steps s (shlN t a k ∷ []) s′
                 × (get s′ t ≡ OnceWord.Width._⊗_ bits (get s a) (OnceWord.Width.fromℤ bits (+ (2 ^ k))))
                 × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
-    -- (prototype, plan 0.165) `div`, `rem` (total: D055's `/ˢ`, `%ˢ`) and the compare's sequence, into `t`
+    -- (plan 0.165) `div`, `rem` (total: D055's `/ˢ`, `%ˢ`) and the compare's sequence, into `t`
     divR-step : ∀ s t a b → Dst t → Σ S (λ s′ → Steps s (divR t a b ∷ []) s′
                 × (get s′ t ≡ OnceWord.Width._/ˢ_ bits (get s a) (get s b)) × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
     remR-step : ∀ s t a b → Dst t → Σ S (λ s′ → Steps s (remR t a b ∷ []) s′

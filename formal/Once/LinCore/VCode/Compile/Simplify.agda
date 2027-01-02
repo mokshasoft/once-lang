@@ -2,8 +2,8 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VCode.Compile.Simplify — PROTOTYPE (plan 0.159, the build loop): a function's VCode
--- simplified before its allocation.
+-- Once.LinCore.VCode.Compile.Simplify — (plan 0.159, the build loop): a function's VCode simplified.
+-- Used where the lowering reads an algebra's step for an owned list's map (`Lower.algAt`), not as a pass over a program (D807).
 --
 --   1. A branch on a tag just written (its one use) is a jump to the arm the tag picks (L1 at VCode,
 --      so the allocator sees the edge that runs; a jump keeps the environment, hence `once`).
@@ -236,7 +236,7 @@ roundR : ℕ → VCode ℕ → List (VBlock ℕ) → List ℕ → VCode ℕ × L
 roundR M e bs r = roundRs M e bs r (refsAll e bs r)
 
 ------------------------------------------------------------------------
--- 2b. Known tags threaded (PROTOTYPE, cata roadmap step 3, M-Tag): a name's zero-ness known from a
+-- 2b. Known tags threaded (cata roadmap step 3, M-Tag): a name's zero-ness known from a
 -- `vtag` or a move of a known name, or from the edge a branch took (its first label: the tag 0), carried
 -- into a block with ONE reference (the edge's facts, its parameters bound to the edge's arguments); a
 -- branch on a known name is a jump to the arm it picks. (A jump keeps the environment, so a fact on a name
@@ -340,7 +340,7 @@ rounds M (suc n) eb = next (thrEB (roundR M (proj₁ eb) (proj₂ eb) (reach (pr
     next eb′ = if eqL (targets eb) (targets eb′) then eb′ else rounds M n eb′
 
 ------------------------------------------------------------------------
--- 2b′. Edges specialised (PROTOTYPE, M-Tag across a join): an edge whose facts decide the test that ends
+-- 2b′. Edges specialised (M-Tag across a join): an edge whose facts decide the test that ends
 -- its target (a block of a few pure instructions, loads and moves, then a branch) goes to a copy of the
 -- target whose branch is the jump it picks. The copy keeps the target's names (a jump keeps the
 -- environment: a name is a variable, its successors read it by name), so the copy is the target on that
@@ -431,7 +431,7 @@ specEB : VCode ℕ × List (VBlock ℕ) → VCode ℕ × List (VBlock ℕ)
 specEB (e , bs) = specEB2 (specK bs [] e ([] , length bs)) bs
 
 ------------------------------------------------------------------------
--- 2c. Copies coalesced (PROTOTYPE): an instruction's one result `d`, read once, by a move `x := d` with
+-- 2c. Copies coalesced: an instruction's one result `d`, read once, by a move `x := d` with
 -- `x` neither read nor written between: the instruction writes `x`, the move goes (an op reads its
 -- operands before it writes, so `x := op(x, …)` is the in-place form)
 ------------------------------------------------------------------------
@@ -567,7 +567,7 @@ simpG f = simpH f (simpEB (rounds (suc (maxF f)) (suc (length (VFun.blocks f)))
             (specEB (simpEB (rounds (suc (maxF f)) (suc (length (VFun.blocks f))) (VFun.entry f , VFun.blocks f))))))
 
 ------------------------------------------------------------------------
--- ★ (prototype, M-Reuse) A FREED CELL REUSED: `vfree p k` and, later in the same code, `valloc d k` of the
+-- ★ (M-Reuse) A FREED CELL REUSED: `vfree p k` and, later in the same code, `valloc d k` of the
 -- same size become `d := p` (no free, no allocation). Only plain instructions that do not name `p` lie
 -- between (loads, stores, literals, moves, pure ops); anything else, a call, another heap event, a branch,
 -- keeps both. Run after Sink (`Dead.deadC`), which brings a free and an allocation together. The heap's events change (a free and an allocation become nothing): a user decision before
@@ -641,7 +641,7 @@ reuseF1 n p k c (just c′) = reuseN n c′
 reuseF1 n p k c nothing   = vfree p k ⨾ reuseN n c
 
 ------------------------------------------------------------------------
--- (plan 0.159 bool L1 PROTOTYPE) A FLIPPED TAG READ THROUGH: `z (nz a) = z a` (a word's truth flipped is
+-- (plan 0.159 bool L1) A FLIPPED TAG READ THROUGH: `z (nz a) = z a` (a word's truth flipped is
 -- its zero test), and a branch on a flipped tag is the branch on the tag with its targets swapped. The
 -- flip itself stays (`Dead` drops it when nothing else reads it).
 ------------------------------------------------------------------------

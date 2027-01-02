@@ -5,7 +5,7 @@
 -- Once.CCC.Target.X86-32.RegSigop — D637 (plan 0.159 T4): a register-operand SigOp (`SMCore.r-sigop
 -- si as d`) on x86-32: the two-address machine's chain (`Arith.Machine.TwoAddr`) at x86-32's
 -- registers, its immediates, an operand in a register or in memory (`k(r)`), and its spare `edx` (the
--- lowering's scratch: no operand names it). OUTSIDE THE PROOF until T3 (`--vcode` alone emits it).
+-- lowering's scratch: no operand names it).
 ------------------------------------------------------------------------
 
 module Once.CCC.Target.X86-32.RegSigop where
@@ -96,7 +96,7 @@ ccOf c-ge true  = cc-l
 ccOf c-gt true  = cc-le
 ccOf c-le true  = cc-g
 
--- PROTOTYPE (plan 0.165 step 1): `t := (t o src)` as a 0/1 word, the condition set in the spare's low byte
+-- Plan 0.165 step 1: `t := (t o src)` as a 0/1 word, the condition set in the spare's low byte
 cmpI : CmpOp → Reg → Operand → Program
 cmpI o t src = cmp (reg t) src ∷ setcc (ccOf o false) edx ∷ movzb t edx ∷ []
 

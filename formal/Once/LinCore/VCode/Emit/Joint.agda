@@ -1568,7 +1568,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
         ; g-hns  = λ nsE H → subst (λ r → HeapNS (Mem.loc (proj₂ r))) (sym st-eq) (nz-hns x m H) }
 
   ----------------------------------------------------------------------
-  -- ★★ (plan 0.159, the bool prototype's `vz`) `vz d s` — the load, `out-z`, then `put d`: straight, the
+  -- ★★ (plan 0.159, bool L1's `vz`) `vz d s` — the load, `out-z`, then `put d`: straight, the
   -- domain in `out-z`'s gate (`VCode.Emit.Z`)
   ----------------------------------------------------------------------
 

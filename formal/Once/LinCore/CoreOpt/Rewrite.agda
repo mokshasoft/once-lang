@@ -179,7 +179,7 @@ data KEnv {Γ : Cx} : LTy → LTy → Set where
   kω  : ∀ {g X A B} → Tm Γ X A B → KEnv (Fn many g A B) X
   kωᶜ : ∀ {g X A B} → LTm Γ (X ⊗t A) B → KEnv (Fn many g A B) X
   k⊗  : ∀ {Y₁ Y₂ X₁ X₂} → KEnv {Γ} Y₁ X₁ → KEnv {Γ} Y₂ X₂ → KEnv (Y₁ ⊗t Y₂) (X₁ ⊗t X₂)
-  -- (plan 0.159 M-Acc prototype, `CoreOpt.AccLoop`) a part the term must not read: gone
+  -- (plan 0.159 M-Acc, `CoreOpt.AccLoop`) a part the term must not read: gone
   kno : ∀ {Y} → KEnv Y One
 
 -- every lent call of a known closure replaced by its body; `nothing` where the environment is used

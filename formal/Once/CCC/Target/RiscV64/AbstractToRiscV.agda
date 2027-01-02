@@ -400,7 +400,7 @@ compile-abstract instr-call-closure =
 compile-abstract (instr-free-heap n) = []
 -- (D634: the chain free is the allocator's: `AllocExpand.chain-code`, expanded before)
 compile-abstract (instr-free-chain n _ _) = []
--- D814 (PROTOTYPE): a block linked to a list, the head read into the scratch `t2`
+-- D814: a block linked to a list, the head read into the scratch `t2`
 compile-abstract (instr-list (l-link r h)) =
   place-setup (p-rec h) ++ ld t2 (place-base (p-rec h)) (place-off (p-rec h)) ∷ sd t2 (reg-for r) (slot-to-disp free-link) ∷ []
 -- (the hand-gap sweep S3) a list's head moved on, the link read into the scratch `t2`

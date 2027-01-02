@@ -27,10 +27,10 @@ open import Once.SigOp.Info using (SigOpSem; blockV)
 -- D763: `*` (the low word of the product, wrapping as `Once.Spec.Word`'s `⊗`)
 data COp : Set where
   cadd csub cmul : COp
-  -- PROTOTYPE (cata roadmap step 4, plan 0.165 step 3): `/`, `%` by a literal divisor ≥ 1 (D055's guard cases,
+  -- Plan 0.165 step 3: `/`, `%` by a literal divisor ≥ 1 (D055's guard cases,
   -- 0 and −1, cannot arise: the arch's sequence is a bare divide)
   cdiv crem : COp
-  -- PROTOTYPE (cata roadmap step 4, plan 0.165 step 1): the compare's 0/1 word (`acmp`), in registers (x86
+  -- Plan 0.165 step 1: the compare's 0/1 word (`acmp`), in registers (x86
   -- `cmp; setcc; movzx`, riscv `slt`/`sltiu`/`xori`)
   ccmp : CmpOp → COp
 
@@ -46,7 +46,7 @@ record Chain : Set where
     first : Leaf
     rest  : List (COp × Leaf)
 
--- (prototype: `ls` the operands known to be literals, by input word; a literal operand is a literal leaf)
+-- (`ls` the operands known to be literals, by input word; a literal operand is a literal leaf)
 leafOf : ∀ {sh} → ℕ → (ℕ → Maybe ℕ) → MArithIR sh NInt → Maybe Leaf
 leafIn : ℕ → ℕ → Maybe ℕ → Maybe Leaf
 leafOf lim ls (ainput p)    = leafIn lim (flat-off p) (ls (flat-off p))

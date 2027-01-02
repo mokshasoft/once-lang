@@ -125,7 +125,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   wordB []       = true
   wordB (b ∷ bs) = wordC (VBlock.body b) ∧ wordB bs
 
-  -- (prototype, plan 0.165 step 3) at the operands known to be literals (by input word): a divide by one is inline
+  -- (plan 0.165 step 3) at the operands known to be literals (by input word): a divide by one is inline
   regSigL : Sig → (ℕ → Maybe ℕ) → Bool
   regSigL s ls = (inlOp (Sig.info s) Data.Bool.∨ RegOps.inlineL ro (Sig.info s) ls) ∧ pureE (effect (Sig.info s))
                  ∧ wordsB (SigOpInfo.baseA (Sig.info s)) ∧ regK (kind (SigOpInfo.conB (Sig.info s)))
@@ -382,7 +382,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     get : AbstractReg → ℕ → AbstractInstr
     get r n = if inReg n then instr-load (s-reg (gp n)) r else instr-load (s-word (p-slot (sl n))) r
 
-    -- D814 (PROTOTYPE): a name as an operand register: its own, or the role register `r` it is loaded into
+    -- D814: a name as an operand register: its own, or the role register `r` it is loaded into
     regOr : AbstractReg → ℕ → AbstractReg
     regOr r n = if inReg n then gp n else r
 
@@ -569,7 +569,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     -- (`mf`: an operand whose word is in memory, at word `k` of the block register `r` points at:
     -- D636/D638's fused load. On an arch whose operands may be in memory the operand itself, else
     -- loaded into a free register, as a name in a slot is)
-    -- (prototype: a KNOWN operand, a word in memory or a literal (`ro-lit`), the arch's flag saying whether
+    -- (a KNOWN operand, a word in memory or a literal (`ro-lit`), the arch's flag saying whether
     -- it may stand as the operand itself)
     Mem′ : Set
     Mem′ = Maybe ROpnd
@@ -778,7 +778,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
           (consT (insC (vop s as (a ∷ []))) (codeC ps nx m c₀))
     seqC ps nx m (vop s as (a ∷ [])) c₀@(vz t a′ ⨾ c) =
       orC (tagM ps nx m noMem as t c (tagS true s a t a′)) (consT (insC (vop s as (a ∷ []))) (codeC ps nx m c₀))
-    -- (prototype) a literal whose one use is the register sigop next: the sigop's immediate, no load
+    -- a literal whose one use is the register sigop next: the sigop's immediate, no load
     seqC ps nx m (vlit {int} d (Data.Integer.+ n)) c₀@(vop s as rs ⨾ c) =
       orC (if once d ∧ memN d as ∧ (n <ᵇ 2147483648) then litM ps nx m (atH d (ro-lit n)) s as rs c else nothing)
           (consT (insC (vlit d (Data.Integer.+ n))) (codeC ps nx m c₀))

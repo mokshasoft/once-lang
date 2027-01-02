@@ -9,7 +9,7 @@
 -- A call of a key whose block is its own loop (`VCode.Sim.Base.WhichCall.ArmKey`: a store map, a tree's walk) lands
 -- (`VCode.Sim.Base.Assembly.BB.ArmLands`), at the apex's instance (`VCode.Apex.Instance`): the lowering's program and
 -- sizing, never an arbitrary one. Each shape's proof (one invariant per walk) discharges its keys; the module goes with
--- the last, before the branch lands on master.
+-- the last.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

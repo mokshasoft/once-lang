@@ -633,7 +633,7 @@ data Rd {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A �
   -- end, nothing copied out
   rd-fold  : ∀ {Ψ₁ Ψ₂ A B} {f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)} {x : Expr Γ Ψ₂ A}
            → FDC f → FA x → Rd (app {q = G.Many} f x)
-  -- (prototype, plan 0.159 M-Bridge (a)) a named definition applied to a read: rd-app with the
+  -- (plan 0.159 M-Bridge (a)) a named definition applied to a read: rd-app with the
   -- definition's label in place of the path's closure (its share is empty: nothing lent to it)
   rd-call  : ∀ {Ψ₁ Ψ₂ A B} {f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)} {x : Expr Γ Ψ₂ A}
            → CL f → Rd x → Rd (app {q = G.Many} f x)
@@ -1112,7 +1112,7 @@ mutual
                → {f : Expr Γ Ψ X} → ImF f → ImF (coerce c f)
     imf-copair : ∀ {n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B C π} {f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many π ] C)}
                    {g : Expr Γ Ψ₂ (B ⇒[ G.mk-kind G.Many π ] C)} → ImF f → ImF g → ImF (copair' f g)
-    -- (prototype, M-Bridge (a)) a named definition at a pure arrow: its purity is its type's, so its
+    -- (M-Bridge (a)) a named definition at a pure arrow: its purity is its type's, so its
     -- call commutes with any computation (D250) as a lambda's does; no closure built (D523)
     -- a named definition at a pure arrow whose argument type is `Total` (`ClT`)
     imf-cl     : ∀ {n} {Γ : Ctx m n} {Ψ : Usage n} {A B} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)} (c : CL f) → ClT c → ImF f
@@ -1520,7 +1520,7 @@ module _ {L : Cx} (rs : Rs L) where
       (k-∘ (k-lend (k-cata (k-snd (k-cast (sym (shapeL n (ty A))) refl (k-cast (layerEq F wf A) refl k-bev)))))
            (k-∘ k-ρ⁻ (k-lift (k-atEmpty (pu alg) (Lq-blk alg))))))
 
-  -- (prototype, M-Bridge (a)) a named definition's call, as `appC` makes it, on its argument
+  -- (M-Bridge (a)) a named definition's call, as `appC` makes it, on its argument
   callL : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)} → CL f → LTm L (ty A) (ty B)
   callL {A = A} {B} (cl-def name) = callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure))
   callL {A = A} {B} (cl-poly name _) = callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure))

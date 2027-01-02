@@ -283,7 +283,7 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   opCode-ok s p nothing  e ns n = (s , p , sym (cong (opSig s) e)) ∷ []
   opCode-ok s p (just o) e ns n = (s , p , sym (cong (opSig s) e)) ∷ tt ∷ []
 
-  -- (the bool prototype) the braiding of `Bool`: its one `vz`, or nothing
+  -- (bool L1) the braiding of `Bool`: its one `vz`, or nothing
   swapL-ok : ∀ {Γ A B C} (f : LTm Γ A C) (g : LTm Γ B C) ns n v → All RI (proj₁ (swapL f g ns n v))
   swapL-ok f g ns n (sw _ _) = tt ∷ []
   swapL-ok f g ns n nsw = []
@@ -500,7 +500,7 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   callK-ok : ∀ (i : Nm → VIns ℕ) w kk σ → (∀ rs → RI (i rs)) → KN kk → Gs σ → Ok (callK i w kk σ)
   callK-ok i w kk σ ri kn g = (ri _ , proj₁ (kn _ _ g)) , proj₂ (kn _ _ g)
 
-  -- (the cata prototype) a call skipped at a null pointer: the branch, its two blocks and the join
+  -- a call skipped at a null pointer: the branch, its two blocks and the join
   nullC-ok : ∀ x nullRes (mk : Nm → VIns ℕ) w kk σ → (∀ rs → RI (mk rs)) → KN kk → Gs σ → Ok (nullC x nullRes mk w kk σ)
   nullC-ok x nullRes mk w kk σ ri kn g =
     branchJ-ok x w (nullZ nullRes) (λ J σ₁ → nullNZ mk J (freshN w σ₁)) kk σ

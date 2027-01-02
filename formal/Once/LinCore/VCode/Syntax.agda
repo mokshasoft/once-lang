@@ -74,7 +74,7 @@ data VIns (N : Set) : Set where
   vop    : (s : Sig) (as rs : List N) → VIns N
   -- d := an `Int` word's truth as a tag (a compare's answer: the flat machine's `out-nz`)
   vnz    : (d s : N) → VIns N
-  -- (plan 0.159 bool L1 PROTOTYPE) d := a tag flipped (`out-z`: the braiding of `Bool`)
+  -- (plan 0.159 bool L1) d := a tag flipped (`out-z`: the braiding of `Bool`)
   vz     : (d s : N) → VIns N
   -- a call of a block by name, or through a cell's code word `w`: argument words in, result words out
   vcall  : CanonicalName → (as rs : List N) → VIns N

@@ -2,7 +2,7 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VCode.Show — a function's VCode as text (debug: `--report`, plan 0.159 prototype)
+-- Once.LinCore.VCode.Show — a function's VCode as text (debug: `--report`, plan 0.159)
 ------------------------------------------------------------------------
 
 open import Once.Spec.Numerics using (TargetNum)

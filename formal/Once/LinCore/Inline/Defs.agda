@@ -83,7 +83,7 @@ uses f (SS.cata w alg)         = uses f alg
 uses f (SS.ana w coalg)        = uses f coalg
 uses f (SS.loop round)         = uses f round
 
--- PROTOTYPE (0.159, bool L2): a body's size, a call or an operation counted past any small bound
+-- (plan 0.159, bool L2): a body's size, a call or an operation counted past any small bound
 -- (a body no bigger than a call: literals, injections, the structural maps)
 big : ℕ
 big = 100

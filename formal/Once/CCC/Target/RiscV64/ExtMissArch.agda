@@ -4,9 +4,8 @@
 ------------------------------------------------------------------------
 -- Once.CCC.Target.RiscV64.ExtMissArch — plan 0.159 (D753): ★ THE ARCH'S
 -- SIMULATION READS ONLY ITS TABLE'S KEYS (`ExtMissG.BlockEnvSound`), from
--- `CPU.RiscV64.block-env-sound`. With `VExtMiss.ext-missV`, the `--vcode`
--- image's `ExtMissV` at this arch; with `SlotExtMiss.ext-miss-slot`, the
--- slot image's (`CoreOwed`).
+-- `CPU.RiscV64.block-env-sound`. With `VExtMiss.ext-missV`, the
+-- emitted image's `ExtMissV` at this arch.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

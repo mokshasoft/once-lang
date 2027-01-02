@@ -3,8 +3,8 @@
 
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Sim.Words (was `VWords`, T4b) — plan 0.159 R2b (D670): ★ A VALUE'S WORDS ON THE
--- VCODE MACHINE, AT VLOWER'S CELL LAYOUT (D622, D634). `Words.VW` is the
--- slot path's layout: every μ node a cell of its layer's words, tag first.
+-- VCODE MACHINE, AT VLOWER'S CELL LAYOUT (D622, D634). `Words.VW` is a
+-- layout with no null: every μ node a cell of its layer's words, tag first.
 -- VLower lays a μ type out by `muLay`:
 --
 --   * `lay-cell` (any layer but `1 + G`): as `VW`, a cell of the layer's

@@ -7,8 +7,7 @@
 -- the arch).
 --
 -- The simulation is `ArchCorrectness.X86-64.Sim.x86-64-sim`, typed at the
--- compiler's spelling of the backend (`Backends.backend x86-64`, as
--- `CoreOwed` types its `A`); its first cata's theorem is
+-- compiler's spelling of the backend (`Backends.backend x86-64`); its first cata's theorem is
 -- `VCodeCorrect.X86-64.File.At`'s, stated at the arch's own spelling and met at
 -- the compiler's by the equation of the two (backend, simulation) pairs,
 -- `refl`, both ends given (`VCodeCorrect.BackendSpelling`, D701). Its

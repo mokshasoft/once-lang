@@ -48,7 +48,7 @@ open import Once.LinCore.Core.BoolSwap fmt using (swapV; isSwap)
 data Kc {Γ : Cx} {E : LTy} : ∀ {X Y} → Tm Γ E X Y → Set where
   kc-c : ∀ {X g A B} (b₀ : Tm Γ One (X ⊗t A) B) (γ : Gd g b₀) → Kc (llamωᶜ {E = E} b₀ γ)
   kc-l : ∀ {X g A B} (t : Tm Γ X A B) (γ : Gd g t) → Kc (llamω {E = E} t γ)
-  -- (plan 0.159 M-Acc prototype, `CoreOpt.AccLoop`: a term whose value is a closure, with its call as an
+  -- (plan 0.159 M-Acc, `CoreOpt.AccLoop`: a term whose value is a closure, with its call as an
   -- owned body: a fold into an exponential, its call a loop)
   kc-loop : ∀ {X g A B} (c : Tm Γ E X (Fn many g A B)) (b : LTm Γ (X ⊗t A) B) → Kc c
   -- (plan 0.159 arm 3, foldl) the same, its call's body at the term's environment: a LENT fold's (the list in the

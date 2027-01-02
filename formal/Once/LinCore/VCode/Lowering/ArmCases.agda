@@ -2,7 +2,7 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VCode.Lowering.ArmCases — plan 0.159 (prototype store arms): ★ AN OWNED FOLD'S ARM IS ITS
+-- Once.LinCore.VCode.Lowering.ArmCases — plan 0.159 (the store arms): ★ AN OWNED FOLD'S ARM IS ITS
 -- FALLBACK OR A FUNCTION NAMED BY ITS BLOCK. `Compile.Lower.armOr` picks, by the fold's verdict, the monoid
 -- arm, the walk back (`backCode`: its function where the expressions lower to a word each, else the fallback) or the
 -- image's code (`lowBlock`). Every schema is

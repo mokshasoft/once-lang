@@ -57,11 +57,11 @@ data SV : Set where
   sv-lamω  : ∀ {Γ X A B} → Defs Γ → Tm Γ X A B → SV → SV           -- `llamω`: many-use, its body lent
   sv-lamωᶜ : ∀ {Γ X A B} → Defs Γ → LTm Γ (X ⊗t A) B → SV → SV     -- `llamωᶜ`: many-use, its body owned (D480)
   sv-ct    : SV → SV                                               -- a label's (`lclo Idf`)
-  sv-in    : SV → SV                                               -- (prototype, SA) a node built (`lIn`)
-  sv-cond  : SV → SV → SV → SV                                     -- (prototype, SA) a case on a test `c`: its inl's, its inr's
+  sv-in    : SV → SV                                               -- (SA) a node built (`lIn`)
+  sv-cond  : SV → SV → SV → SV                                     -- (SA) a case on a test `c`: its inl's, its inr's
   sv-app   : ℕ → SV → SV                                           -- (plan 0.159 C7) a symbol that is a function, called
 
--- (prototype, SA) a distribution over a sum's value: its sides, a conditional's each
+-- (SA) a distribution over a sum's value: its sides, a conditional's each
 distV : SV → SV → Maybe SV
 distM : SV → Maybe SV → Maybe SV → Maybe SV
 distV x (sv-inl a)      = just (sv-inl (sv-pair x a))
@@ -143,7 +143,7 @@ mutual
   nf zero    ds t e x = unread
   nf (suc d) ds t e x = tick (stepC d ds t e x)
 
-  -- (prototype, SA) a term on a conditional value: the conditional of the term on each side
+  -- (SA) a term on a conditional value: the conditional of the term on each side
   stepC : ℕ → ∀ {Γ E A B} → Defs Γ → Tm Γ E A B → SV → SV → Fuelled SV
   stepC d ds t e (sv-cond c a b) = bindF (nf d ds t e a) λ a′ → bindF (nf d ds t e b) λ b′ → give (sv-cond c a′ b′)
   {-# CATCHALL #-}
@@ -170,7 +170,7 @@ mutual
   step d ds (lcase f g) e (sv-inr b) = nf d ds g e b
   step d ds ldist e (sv-pair x (sv-inl a)) = give (sv-inl (sv-pair x a))
   step d ds ldist e (sv-pair x (sv-inr b)) = give (sv-inr (sv-pair x b))
-  -- (prototype, SA) a test's sides, its payload hidden; a conditional's sides distributed each
+  -- (SA) a test's sides, its payload hidden; a conditional's sides distributed each
   step d ds ldist e (sv-pair x (sv-op s v)) = give (sv-cond (sv-op s v) (sv-inl (sv-pair x sv-hidden)) (sv-inr (sv-pair x sv-hidden)))
   step d ds ldist e (sv-pair x (sv-cond c a b)) = maybeF (distV x (sv-cond c a b))
   step d ds (lcase f g) e (sv-op s v) =

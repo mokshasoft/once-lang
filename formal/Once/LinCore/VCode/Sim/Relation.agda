@@ -3,8 +3,7 @@
 
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Sim.Relation (was `VRel`, T4b) — plan 0.159 R2b (D613): ★ THE RELATION BETWEEN THE
--- IMAGE AND THE VCODE MACHINE (VLower's simulation's `R`; the slot path's
--- `Relate.Related`, one layer up).
+-- IMAGE AND THE VCODE MACHINE (VLower's simulation's `R`).
 --
 --   * names (`EnvN`/`StkN`/`CfgN`): each environment entry's and operand's
 --     names hold its value's words (`VCode.Sim.Words.VV`, over the machine's heap);

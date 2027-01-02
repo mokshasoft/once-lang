@@ -86,12 +86,12 @@ data Instr : Set where
   sub    : Reg → Reg → Reg → Instr    -- sub rd, rs1, rs2
   -- D763: RV64M `mul`, the low 64 bits of the product
   mul    : Reg → Reg → Reg → Instr    -- mul rd, rs1, rs2
-  -- PROTOTYPE (plan 0.165 step 3): RV64M `div`, `rem` (signed; total: D055's results)
+  -- Plan 0.165 step 3: RV64M `div`, `rem` (signed; total: D055's results)
   divr   : Reg → Reg → Reg → Instr    -- div rd, rs1, rs2
   remr   : Reg → Reg → Reg → Instr    -- rem rd, rs1, rs2
   -- plan 0.108: set-less-than-unsigned; `sltu rd, zero, rs` is `snez rd, rs`.
   sltu   : Reg → Reg → Reg → Instr    -- sltu rd, rs1, rs2
-  -- PROTOTYPE (plan 0.165 step 1): signed set-less-than, `sltiu rd, rs, 1` (`seqz`), `xori rd, rs, 1`
+  -- Plan 0.165 step 1: signed set-less-than, `sltiu rd, rs, 1` (`seqz`), `xori rd, rs, 1`
   slt    : Reg → Reg → Reg → Instr    -- slt rd, rs1, rs2
   seqz   : Reg → Reg → Instr          -- sltiu rd, rs, 1
   xori1  : Reg → Reg → Instr          -- xori rd, rs, 1

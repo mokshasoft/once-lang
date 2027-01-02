@@ -157,7 +157,7 @@ sigop-code-ext : ∀ {A B} {σ : SigOpSem A B} → External σ → ∀ d sym
                → sigop-code (sigop-owner σ) d sym ≡ ext-move d ++ call-sym sym ∷ []
 sigop-code-ext = SigOpLower.sigop-code-ext
 
--- D814 (PROTOTYPE, plan 0.159 arm 1 lever 4): the record's word `head-reg-word` (the first list's head,
+-- D814: the record's word `head-reg-word` (the first list's head,
 -- `AllocExpand.head-word 0`; the pool's only one) lives in `%r14` for the whole program, as the frontier in
 -- `%r15` (the hand's `%r14`); `%r14` is out of `gp-order`, so no name is coloured there
 head-reg-word : ℕ
@@ -195,7 +195,7 @@ ropnd-of (ro-at r k) = place-of (p-at r k)
 ropnd-of (ro-lit n)  = imm n
 
 
--- (cata roadmap PROTOTYPE) a frame of no words adjusts nothing: `sub/add $0` elided (the allocator's routines)
+-- (cata roadmap) a frame of no words adjusts nothing: `sub/add $0` elided (the allocator's routines)
 spAdj : (ℕ → Once.CCC.Target.X86-64.Syntax.Instr) → ℕ → Program
 spAdj f zero    = []
 spAdj f (suc n) = f (suc n) ∷ []
@@ -268,7 +268,7 @@ compile-abstract instr-call-closure =
 compile-abstract (instr-free-heap n) = []
 -- (D634: the chain free is the allocator's: `AllocExpand.chain-code`, expanded before)
 compile-abstract (instr-free-chain n _ _) = []
--- D814 (PROTOTYPE): a block linked to a list: one move where the head is in `%r14` (the hand's `SPLICE2`, its
+-- D814: a block linked to a list: one move where the head is in `%r14` (the hand's `SPLICE2`, its
 -- first half), else through the scratch `%r11`
 compile-abstract (instr-list (l-link r h))  = linkCode (place-of (p-rec h)) (place-of (p-at r free-link))
 -- (the hand-gap sweep S3) a list's head moved on: one load where the head is in `%r14` (the hand's `movq 8(dst), %r14`)

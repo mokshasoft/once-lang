@@ -924,8 +924,8 @@ record Supply : Set₁ where
     -- budget the checks re-arm (`FlatCore.Budget`) is what gives each spending
     -- instruction its room, `Budget.room-of`.)
     -- THE MACHINE IS FINITE, and the emitted `add` sites do not wrap (plan 0.70).
-    -- D766: `reg-range` (every register of every related state, REFUTED:
-    -- `…RegRangeRefuted`) and `ret-no-wrap` stood here. The stack pointer, the
+    -- D766: `reg-range` (every register of every related state, REFUTED)
+    -- and `ret-no-wrap` stood here. The stack pointer, the
     -- heap frontier and the caller's frame base at a return are frame bases by
     -- the correspondence (`CompiledCorrespondence.InSpace`), so the arch owes
     -- only that a frame base is a word — a stack address, in the platform's

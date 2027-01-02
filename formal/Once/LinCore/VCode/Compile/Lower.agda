@@ -442,7 +442,7 @@ module Lowering (U : Univ)
   opCode s ns σ (just o) = let r = freshV 2 σ ; a = hd (proj₁ r) ; t = hd (Data.List.drop 1 (proj₁ r))
                            in vop (opSig s (just o)) ns (a ∷ []) ∷ vnz t a ∷ [] , t ∷ [] , proj₂ r
 
-  -- (plan 0.159 bool L1 PROTOTYPE) the braiding of `Bool`: its tag flipped (`Core.BoolSwap`)
+  -- (plan 0.159 bool L1) the braiding of `Bool`: its tag flipped (`Core.BoolSwap`)
   swapL : ∀ {Γ A B C} (f : LTm Γ A C) (g : LTm Γ B C) → Nm → ℕ → SwapV f g → List (VIns ℕ) × Nm × ℕ
   swapL _ _ ns σ (sw _ _) = let r = freshV 1 σ ; t = hd (proj₁ r) in vz t (hd ns) ∷ [] , t ∷ [] , proj₂ r
   swapL f g ns σ nsw = [] , ns , σ
@@ -759,7 +759,7 @@ module Lowering (U : Univ)
   -- ★ G1: a direct call of block `j` by its key's flatness (`flatK?`): a flat free is no names, a flat copy the
   -- view's names; else the call, by name (the top view's words, then the argument's). (Top level, so a proof
   -- names it.)
-  -- (prototype, plan 0.159 tree T4) a null-nil μ's copy or free tested at its call: a null child's
+  -- (plan 0.159 tree T4) a null-nil μ's copy or free tested at its call: a null child's
   -- copy is itself (the null word), its free nothing; else the call; both arms join at a block
   nullK : ∀ {σ′} → Key σ′ → Bool
   nullK (kcopy (μt F)) = nullL (muLay F)

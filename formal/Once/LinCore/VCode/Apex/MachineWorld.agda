@@ -5,8 +5,7 @@
 -- Once.LinCore.VCode.Apex.MachineWorld (was `VApexW`, T4b) — plan 0.159 (D744 item 1): ★ THE APEX AT THE
 -- MACHINE'S OWN WORLD. `VCode.Apex.BaseSimulation.Apex` with the world the machine runs against
 -- (`ι = fs-interp Mach`) and the ops' contracts dispatched
--- (`Machine.Op.OM.Dispatch.o-op`/`o-opend`, as the slot path does:
--- `FlatTop.Top`'s `ARo`), at the empty image: the instance's image parameter is read only by main's
+-- (`Machine.Op.OM.Dispatch.o-op`/`o-opend`), at the empty image: the instance's image parameter is read only by main's
 -- `c-start`, which reads no image (`Flat.flat-exec-instr-prog-irrelevant`). The emitted image is related to this
 -- run by the passes' `VCode.Passes.Follow.PassSim` and the emission's own simulation.
 --

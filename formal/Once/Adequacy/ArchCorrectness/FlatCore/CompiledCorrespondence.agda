@@ -998,7 +998,7 @@ record BlockSteps (zf-ok : State → Reg → Set) : Set₁ where
 -- THE ADDRESS SPACE, as theorems of the correspondence.
 --
 -- `RegRange` bounded EVERY register of EVERY model state the correspondence
--- relates, which a free register set to `modulus` refutes (`…RegRangeRefuted`).
+-- relates, which a free register set to `modulus` refutes (D766).
 -- What the engine read off it was only ever three registers: the stack
 -- pointer, the heap frontier, and (at a return) the caller's frame base. All
 -- three are pinned by the correspondence to a FRAME BASE, and a frame base is a

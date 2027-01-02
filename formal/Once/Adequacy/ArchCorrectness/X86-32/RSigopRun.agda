@@ -257,7 +257,7 @@ immOf-just {reg _} ()
 immOf-just {mem _} ()
 
 ------------------------------------------------------------------------
--- (plan 0.165, prototype) the divide's and the compare's sequences, over the registers as a model
+-- (plan 0.165) the divide's and the compare's sequences, over the registers as a model
 -- (`Arith.Machine.RegModel`): each instruction a write, the answer and the kept registers facts about
 -- `upd` chains
 

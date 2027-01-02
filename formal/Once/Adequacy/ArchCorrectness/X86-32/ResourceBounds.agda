@@ -77,7 +77,7 @@ x86-32-frame-semantics = x86-32-frame-semantics-at ι rooms
 --
 -- (1) A FRAME BASE IS A WORD — a THEOREM. `RegRange` used to bound EVERY
 -- register of EVERY model state the correspondence relates, and that is
--- REFUTABLE (`RegRangeRefuted`: a free register set to `modulus` keeps every
+-- REFUTABLE (D766: a free register set to `modulus` keeps every
 -- premise), so `Certified` was vacuous through it. What the engine read off it
 -- was the stack pointer, the heap frontier and (with `AddrNoWrap.ret-no-wrap`,
 -- which stood below) a return's caller base; all three are frame bases by the

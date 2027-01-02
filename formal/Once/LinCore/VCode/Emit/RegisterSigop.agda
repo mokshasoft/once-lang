@@ -296,7 +296,7 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
                  (trans (cong (λ v → ExecFinal.exec-load-at-resolved {FS} kk r (ExecFinal.frame-gate {FS} al kk (sv-as-loc v)) s₀) rr)
                         (cong (λ mv → ExecFinal.exec-load-with-value {FS} r mv s₀) hm))
 
-  -- (prototype) a literal loaded into `r`
+  -- a literal loaded into `r`
   ldc-eq : ∀ r n w fs T → reg-in r ≡ true → LocState.halted (floc fs) ≡ false → w ≡ SV-Lit fits-int (lit-value fits-int (Data.Integer.+ n))
          → runS (instr-load (s-const fits-int (Data.Integer.+ n)) r ∷ T) fs
            ≡ runS T (record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) r w } ; fpc = suc (fpc fs) })

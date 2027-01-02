@@ -4,30 +4,19 @@
 ------------------------------------------------------------------------
 -- Once.CCC.Codegen.RoomChecks — the room checks, a late pass (D377).
 --
--- Plan 0.123 A.4 step 5. `room-checks` takes the finished abstract image and
--- puts `instr-room k` (an abstract no-op; per arch, `frontier + k words ≤ stack
--- pointer`, else a call of the Host's `once_exhausted`) at every point control
--- reaches other than by falling through within a stretch:
+-- `room-checks` takes the finished abstract image and puts `instr-room r` (an abstract no-op; per arch, a test that the
+-- stretch's cells fit under the stack limit and its stack words above it, else a call of the Host's `once_exhausted`) at
+-- every point control reaches other than by falling through within a stretch: right after the program's `c-start`
+-- (D488: the start checks its own frame, reserves the stack and sets the limit), after every `c-label`, after every
+-- `c-entry`, and after every call (the return lands one past it).
 --
---   * right after the program's `c-start` (D488: the start checks its own
---     frame and the stack it reserves, and sets the stack limit, so nothing
---     comes before it);
---   * right after every `c-label` (a jump lands on the label);
---   * right after every `c-entry` (a call lands ON the entry, which reserves
---     the callee's frame before anything else runs);
---   * right after every call (the return lands one past it).
+-- A check's need is what its STRETCH spends, the instructions up to and including the next of those points (`spend`):
+-- an allocation its cells; a CHECKED call (`StackDepth.chk`: one that may close a cycle, D491) its return word and the
+-- callee's whole static depth; a closure call the same over every closure body; a SigOp its block's words, where the
+-- depth table says so. Any other call, and an entry, spend nothing: their stack is in their function's static depth.
 --
--- Each check's `k` is what its STRETCH spends — the instructions after it up to
--- and including the next of those boundary instructions. Spending, in words:
--- an allocation its `n` (the frontier goes up), a frame reservation its `b`
--- (the stack pointer goes down), a call one return-address word plus `E`, the
--- largest frame any entry reserves — the callee's `c-entry` reserves before the
--- callee's own check runs, and a closure call's callee is not known here.
--- Everything else spends nothing (`c-ret` only gives room back).
---
--- Placement is C.2's (plan 0.123 Part C); tightening it toward C.1 changes this
--- module and the budget proof only. IRToTrace, linking and the IR-level proofs
--- never see a check.
+-- The depth table is computed by unproved code and used only where its certificate holds of the output (`consistent?`);
+-- otherwise every call is checked.
 ------------------------------------------------------------------------
 
 module Once.CCC.Codegen.RoomChecks where

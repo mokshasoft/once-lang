@@ -67,7 +67,7 @@ module S (U : Univ) (kin : ∀ {κ} → κ ∈ allK U → In.BIn U κ) where
              → (lct (Fn many g A B) ≡ true → BIn (_ , kbodyω ds (cin b) (cin-gd b γ))) → BIn (_ , kbody1 ds b γ)
              → OkV c X → OkV (sv-lamωᶜ ds b c) (Fn many g A B)
     ok-ct    : ∀ {l X c} → OkV c X → OkV (sv-ct c) (Ct l X)
-    -- (prototype, SA) a node built; a conditional (its test at any type)
+    -- (SA) a node built; a conditional (its test at any type)
     ok-in    : ∀ {F x} → OkV x (LF∙ F (μt F)) → OkV (sv-in x) (μt F)
     ok-cond  : ∀ {c a b A C} → OkV c C → OkV a A → OkV b A → OkV (sv-cond c a b) A
 
@@ -97,7 +97,7 @@ module S (U : Univ) (kin : ∀ {κ} → κ ∈ allK U → In.BIn U κ) where
     if-ok true  j m o = ok-op refl m o
     if-ok false j m o = tt
 
-    -- (prototype, SA) a distribution's result: absent, or at the distributed type
+    -- (SA) a distribution's result: absent, or at the distributed type
     MOk : Maybe SV → LTy → Set
     MOk nothing  A = ⊤
     MOk (just y) A = OkV y A
@@ -120,7 +120,7 @@ module S (U : Univ) (kin : ∀ {κ} → κ ∈ allK U → In.BIn U κ) where
     distV-ok ox (ok-app _) = tt
     distV-ok ox (ok-op _ _ _) = tt
 
-  -- ★ (prototype, SA) a term on a conditional: the term on each side (`stepC`), else its step
+  -- ★ (SA) a term on a conditional: the term on each side (`stepC`), else its step
   stepC-ok : ∀ d {Γ} (ds : Defs Γ) {E A B} (t : Tm Γ E A B) {e x} j → OkV x A
            → (∀ {y} i → OkV y A → RunOK (nf d ds t e y i) B) → RunOK (step d ds t e x j) B → RunOK (stepC d ds t e x j) B
   stepC-ok d ds t {e} j (ok-cond {a = a} {b} oc oa ob) h s =
@@ -417,7 +417,7 @@ module S (U : Univ) (kin : ∀ {κ} → κ ∈ allK U → In.BIn U κ) where
   step-ops d ds (liter f φ) c j oe ox = tt
 
   -- (plan 0.159 bool L1) the braiding: its arms injections; else each arm's code; a test's sides each on its
-  -- hidden payload (prototype, SA)
+  -- hidden payload (SA)
   case-ops d ds f g (sw hf hg) c j oe (ok-inl oa) = inj-ops d ds f (inj₁ hf) j oa
   case-ops d ds f g (sw hf hg) c j oe (ok-inr ob) = inj-ops d ds g (inj₂ hg) j ob
   case-ops d ds f g (sw hf hg) c {e} j oe (ok-op q m o) =

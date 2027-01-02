@@ -185,7 +185,7 @@ data AbstractReg : Set where
   Output : AbstractReg    -- result location
   -- plan 0.159 R4 (D525 (4), D530): THE REGISTER FILE. `Gp i` for every `i`;
   -- an arch realises `Gp i` for `i` below its allocatable count, and only
-  -- those are ever emitted (an image fact). Caller-saved: a call clears them.
+  -- those are ever emitted (an image fact).
   Gp     : ℕ → AbstractReg
   -- plan 0.135: the loop-private `Scratch` (rbx) and the descend tally
   -- `Count` (r14) were RETIRED with `instr-loop`/`lea-indexed`, the only
@@ -335,8 +335,9 @@ Gp i   ≟R Gp j   = Relation.Nullary.Decidable.map′ (cong Gp) gp-inj (i ≟ j
 -- and discriminate by what was loaded. So register state lifts to
 -- the same value type as memory cells.
 -- Plan 0.159 R4 (D530): the register file `gp`, and its VALIDITY bits `gp-ok`
--- — a write sets a register's bit, a call clears them all (caller-saved), and
--- reading a register whose bit is clear is a fault (the instruction's gate).
+-- — a write sets a register's bit, and reading a register whose bit is clear is
+-- a fault (the instruction's gate). A call of a compiled function leaves the bits
+-- (D570); a SigOp called outside clears those it may write (D789).
 -- Plan 0.111 S3a (D770): `Input1` and `Output` have their bits too (`in1-ok`,
 -- `out-ok`). An EXTERNAL call clears `in1-ok` (the argument register is
 -- caller-saved under every convention, `Once.Spec.ABI.Frame`) and leaves
@@ -371,10 +372,6 @@ reg-ok : ∀ {FS} → Registers FS → AbstractReg → Bool
 reg-ok r Input1 = in1-ok r
 reg-ok r Output = out-ok r
 reg-ok r (Gp i) = gp-ok r i
-
--- a call clobbers every `Gp` (D525 (5) phase 1: all caller-saved)
-clear-gp : ∀ {FS} → Registers FS → Registers FS
-clear-gp r = record r { gp-ok = λ _ → false }
 
 -- Plan 0.111 S3a (D770): WHAT AN EXTERNAL CALL LEAVES IN THE ROLES. The callee
 -- is someone else's code (`Once.Spec.ABI.Call.Callee`): its `Frame` keeps the
@@ -549,7 +546,7 @@ writeReg-read regs dst r v = by (r ≟R dst)
 data ROpnd : Set where
   ro-reg : AbstractReg → ROpnd
   ro-at  : AbstractReg → ℕ → ROpnd
-  -- (plan 0.159 build-loop prototype) a literal `Int` word, the instruction's immediate (x86 `$n`)
+  -- (plan 0.159, the build loop) a literal `Int` word, the instruction's immediate (x86 `$n`)
   ro-lit : ℕ → ROpnd
 
 -- (0.159 build-proto, task 2b) a register SigOp's operands' literals: the literal at each operand position
@@ -612,7 +609,7 @@ data RegOp : Set where
   -- the block itself just wrote — so the word is never behind a pointer.
   -- Lowered as real instructions (x86 `cmp; sbb; add`, riscv `snez`).
   out-nz             : RegOp
-  -- (plan 0.159 bool L1 PROTOTYPE) A TAG FLIPPED: `Output := SV-Tag (Output = 0)`, the coproduct's braiding
+  -- (plan 0.159 bool L1) A TAG FLIPPED: `Output := SV-Tag (Output = 0)`, the coproduct's braiding
   -- on `Bool = Unit + Unit` (inl ↔ inr) branch-free (x86 `cmp; sbb; imul`, riscv `addi -1; sltu`: on a tag)
   out-z              : RegOp
   -- (plan 0.159) A GHOST: the scratch registers other than `d` dropped (`dropScratch`), no machine code on
@@ -642,7 +639,7 @@ data ListOp : Set where
   -- plan 0.159 C9 (a recursion with words pushed): the room for `n` words asked of the stack pointer, once, where the
   -- function is entered: its pushes (`c-keep`) and calls (`c-call-top`) ask nothing
   l-room  : ℕ → ListOp
-  -- D814 (PROTOTYPE, plan 0.159 arm 1 lever 4): the block at the register linked to a list: its word `free-link` :=
+  -- D814: the block at the register linked to a list: its word `free-link` :=
   -- the record's word `h` (the head). A chain free's expansion (`AllocExpand.chain-code`), compiled by the arch in
   -- one move where the head is in a register (x86-64 `%r14`): the hand's `SPLICE2`, its first half
   l-link  : AbstractReg → ℕ → ListOp
@@ -656,10 +653,10 @@ data ListOp : Set where
 record RegOps : Set₁ where
   field
     inline   : ∀ {A B} → SigOpInfo A B → Bool
-    -- PROTOTYPE (plan 0.165 step 3): inline at the operands known to be literals (by input word)
+    -- Plan 0.165 step 3: inline at the operands known to be literals (by input word)
     inlineL  : ∀ {A B} → SigOpInfo A B → (ℕ → Maybe ℕ) → Bool
     mem-opnd : Bool
-    -- (plan 0.159 build-loop prototype) an operand may be an immediate (`ro-lit`)
+    -- (plan 0.159, the build loop) an operand may be an immediate (`ro-lit`)
     imm-opnd : Bool
     -- (plan 0.159) an allocation may write any register: true in the inline mode (`--inline-alloc`, the
     -- bump writes it), false by call (the routine answers in Output; the emitter moves it). Set where the
@@ -689,7 +686,7 @@ sv-nz (SV-Lit fits-float _) = SV-Tag 1
 sv-nz (SV-Ptr _)          = SV-Tag 1
 sv-nz (SV-Code _)         = SV-Tag 1
 
--- (plan 0.159 bool L1 PROTOTYPE) a tag flipped: 0 (inl) ↦ 1 (inr), anything else ↦ 0
+-- (plan 0.159 bool L1) a tag flipped: 0 (inl) ↦ 1 (inr), anything else ↦ 0
 sv-z : ∀ {FS} → StoredValue FS → StoredValue FS
 sv-z (SV-Lit fits-int w) = SV-Tag (if w ℕ.≡ᵇ 0 then 1 else 0)
 sv-z (SV-Tag n)          = SV-Tag (if n ℕ.≡ᵇ 0 then 1 else 0)
@@ -1830,7 +1827,7 @@ data AbstractInstr : Set where
   -- the abstract semantics treats every `instr-alloc-heap _` as a single
   -- fresh `AtDynamic` whose `sucLoc` chains give access to all n cells
   -- (HeapLocation already supports this).
-  instr-alloc-heap : AbstractReg → ℕ → AbstractInstr   -- PROTOTYPE (0.159 build loop): the block into the register given
+  instr-alloc-heap : AbstractReg → ℕ → AbstractInstr   -- (plan 0.159, the build loop): the block into the register given
 
   -- Plan 0.29 (M5): register-only ops (plan 0.135: just `out-nz` now).
   -- No heap, no slot, frame-preserving — its whole cascade mirrors
@@ -1865,7 +1862,7 @@ data AbstractInstr : Set where
   -- cells link there is already a free list's chain, so the allocator frees it whole in one splice
   -- (`AllocExpand.chain-code`), as the hand code's `SPLICE2`. Added LAST for MAlonzo ctor-index
   -- stability.
-  -- D814 (PROTOTYPE): the first and the last block in registers, its operands (no marshalling through
+  -- D814: the first and the last block in registers, its operands (no marshalling through
   -- Output/Input1).
   instr-free-chain : ℕ → AbstractReg → AbstractReg → AbstractInstr
 
@@ -3020,7 +3017,7 @@ module AbstractExec {FS : FrameSemantics} where
     exec-store-at-resolved (live-size al) k (frame-gate al k (sv-as-loc (readReg (regs s) r′))) (readReg (regs s) r) s
   store-place r (p-rec k)   s al = rec-store k (rec-gate al k) (reg-ok (regs s) r) (readReg (regs s) r) s
 
-  -- D814 (PROTOTYPE): `l-link r h`, the record's word `h` into the word `free-link` of `r`'s heap block (gated as a
+  -- D814: `l-link r h`, the record's word `h` into the word `free-link` of `r`'s heap block (gated as a
   -- store there); a head holding no word, or `r` not readable, faults
   -- (`bs`: the blocks' live sizes, `live-size`, all it reads of the allocator)
   linkVal : AbstractReg → Maybe (StoredValue FS) → LocState FS → (ℕ → ℕ) → LocState FS

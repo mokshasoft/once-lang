@@ -2,7 +2,7 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.Arith.Machine.RegModel — (plan 0.165, prototype) a machine's registers as a model, a function from
+-- Once.Arith.Machine.RegModel — (plan 0.165) a machine's registers as a model, a function from
 -- register to word, and a block of code as a map of models: from any state its registers read as `f`, the
 -- block runs to one whose registers read as `g`, keeping what `Same` keeps. A write is `upd`; a block's
 -- answer and the registers it keeps are then facts about `upd` chains alone (`eqR` on the registers a

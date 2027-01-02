@@ -24,8 +24,8 @@
 -- pop-heap free is the frontier register moving down, like any arithmetic).
 -- Plan 0.146 (D467): the image is the linear core's, of the module's sources
 -- at their `main`, room-checked; it was master's (`ProgramImage.program-image`).
--- Plan 0.159 T4e: at EVERY checked setting of the compiler (`Driver.Setting`: the
--- path, slot or `--vcode`, and the allocator's flags), the image that setting's
+-- Plan 0.159 T4e: at EVERY checked setting of the compiler (`Driver.Setting`:
+-- what is inlined, and the allocator's flags), the image that setting's
 -- file is built from (`Driver.settingImage`, the driver's own dispatch, the one
 -- the CLI runs: `LinCore.Compile.SettingImage.file-at`), so no path of the
 -- compiler is outside the claim. `--unchecked` is outside the proof, so outside
@@ -44,7 +44,7 @@
 -- definition's coverage until its free behaviour is stated, so no free form
 -- can slip past the claim (as `Cases` does for the driver's paths, T4e). Two
 -- instructions free: `instr-free-heap` (the block `Input1` points into) and
--- `instr-free-chain` (D634/D641, `--vcode`'s batched free of a consumed list:
+-- `instr-free-chain` (D634/D641, the batched free of a consumed list:
 -- every block on the walk from `Output`'s block along word `free-link` to
 -- `Input1`'s, `InChain`, the walk `AbstractExec.chainFree` makes). The user kept
 -- the batched chain free (it saves memory bandwidth and code size) and chose
@@ -266,7 +266,7 @@ module Run (FS : FrameSemantics) (prog : AbstractTrace) where
 -- the image the compiler emits at a checked setting `s` for a module whose sources compile, at
 -- their `main` (`Driver.settingImage`: the one `s`'s file is built from, before the arch lowers
 -- it), room-checked, at FS's numerics and registers and an arch's register SigOps `io`
--- (`Backend.reg-ops`; the slot path reads none)
+-- (`Backend.reg-ops`)
 EmittedImage : FrameSemantics → RegOps → Setting → (srcs : List CompiledSrc) → ∀ {T : Type} → T <: EffUU → AbstractTrace
 EmittedImage FS io s srcs pm =
   Rooms.room-checks (FrameSemantics.fs-rooms FS) (settingImage s (fs-numerics FS) io (FrameSemantics.fs-gp FS) srcs pm)
@@ -329,7 +329,7 @@ BoundedStack = ∀ (s : Setting) → BoundedStackAt s
 -- cells. A copy at a type without cells is words (D6's exemption by type), so
 -- the claim is about the copy blocks at types with cells (`ExprImage.cellCopies`):
 -- no run of the image, from an entry state as `NoLeak`'s, enters one.
--- (The slot image's level was proved, deleted with the slot path in plan 0.159 T4b; the flat run's, owed.)
+-- (Owed: no level of it is proved today.)
 -- T4e: the warning is the CLI's, of the sources (one per module, every setting);
 -- the copy blocks are the setting's image's (`Driver.settingCellCopies`: on
 -- `--vcode`, its table's after the inlining and the core passes).

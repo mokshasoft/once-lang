@@ -6,7 +6,7 @@
 -- (`TwoAddr.chainCode`) computes it. Generic over the arch: `TwoAddrSem` is what the proof reads of
 -- its machine. That is a state's registers (`get`) and operands' words (`val`), a run of a list of
 -- instructions (`Steps`), what a run keeps besides the registers (`Same`: the memory, …), and one
--- lemma each for `mov`, `add`, `sub` and `imul` (D763) into a register, and (prototype, plan 0.165) for the
+-- lemma each for `mov`, `add`, `sub` and `imul` (D763) into a register, and (plan 0.165) for the
 -- arch's divide by a literal and its compare, each with the registers its code writes besides its target
 -- (`clob`: the arch's data, stated once). ★ `chain-run`: from a state whose operands hold the chain's words,
 -- the code leaves the chain (`ChainSem.chainW`) in `d`. It keeps every register but `d`, the spare and the
@@ -118,7 +118,7 @@ record TwoAddrSem (A : TwoAddrArch) : Set₁ where
     div-step : ∀ s t a k b → suc k < imm-bound → get s a < OnceWord.Width.modulus bits
              → Σ S (λ s′ → Steps s (divI t a (suc k) b) s′ × (get s′ t ≡ opW bits (divOp b) (get s a) (OnceWord.Width.fromℤ bits (+ suc k)))
                          × (∀ r → eqR r t ≡ false → inR r (clob (divOp b) t) ≡ false → get s′ r ≡ get s r) × Same s s′)
-    -- (prototype) `t := (t o src)` as a 0/1 word
+    -- `t := (t o src)` as a 0/1 word
     -- (decision 3) on words (D397): a signed compare reads them at the width
     cmp-step : ∀ s t o src v → val s src ≡ just v → get s t < OnceWord.Width.modulus bits → v < OnceWord.Width.modulus bits
              → Σ S (λ s′ → Steps s (cmpI o t src) s′ × (get s′ t ≡ cmp-bit bits o (get s t) v)

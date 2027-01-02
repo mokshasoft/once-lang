@@ -2,7 +2,7 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.Core.BoolSwap — plan 0.159 bool L1, PROTOTYPE (unproved): THE BRAIDING OF `Bool`.
+-- Once.LinCore.Core.BoolSwap — plan 0.159 bool L1: THE BRAIDING OF `Bool`.
 --
 -- `[inr , inl] : One ⊕ One → One ⊕ One`, the coproduct's symmetry on `Bool` (negation). A case, but no
 -- branch: its value is its argument's tag flipped. The image compiles it as one step (`Image.Machine`'s

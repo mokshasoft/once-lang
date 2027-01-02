@@ -302,7 +302,7 @@ imul-on s r (just v) =
   in just (record s { regs = writeReg (regs s) r result
                     ; pc = pc s + 1 ; flags = updateFlags result })
 
--- PROTOTYPE (plan 0.165 step 3): the dividend's sign into edx; the signed divide of eax (sign-extended into edx)
+-- Plan 0.165 step 3: the dividend's sign into edx; the signed divide of eax (sign-extended into edx)
 -- by a word, a zero divisor or `intMin / −1` a fault
 sign-on : State → State
 sign-on s = record s { regs = writeReg (regs s) edx (if readReg (regs s) eax W.<ˢ 0 then W.negOne else 0) ; pc = pc s + 1 }

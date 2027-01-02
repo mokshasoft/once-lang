@@ -405,7 +405,7 @@ execInstr prog s (mul rd rs1 rs2) =
   in just (record s { regs = writeReg (regs s) rd result
                     ; pc = pc s + 1 })
 
--- PROTOTYPE (plan 0.165 step 3): RV64M `div`/`rem` (signed): a zero divisor gives −1 and the dividend, the
+-- Plan 0.165 step 3: RV64M `div`/`rem` (signed): a zero divisor gives −1 and the dividend, the
 -- overflow `intMin / −1` gives intMin and 0 — D055's `/ˢ`, `%ˢ` exactly
 execInstr prog s (divr rd rs1 rs2) =
   just (record s { regs = writeReg (regs s) rd (readReg (regs s) rs1 W./ˢ readReg (regs s) rs2) ; pc = pc s + 1 })

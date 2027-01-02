@@ -2,9 +2,8 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.Adequacy.VCodeCorrect — plan 0.159 (D754): ★★ THE `--vcode` FILE
--- OF A SOURCE MODULE, ON ANY ARCH, stated as the slot path's
--- `Adequacy.Compile.ArchCorrect.file-tr`/`file-wf` are.
+-- Once.Adequacy.VCodeCorrect — plan 0.159 (D754): ★★ THE FILE
+-- OF A SOURCE MODULE, ON ANY ARCH (`Adequacy.Compile.ArchCorrect`'s `file-tr`/`file-wf`).
 --
 -- The compiler's `--vcode` file (`LinCore.Compile.Driver.coreAfterᵛ`, after master's
 -- gates `Compile.checkModule`) of a program is the register lowering's file

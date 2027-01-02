@@ -286,7 +286,7 @@ mutual
  compᴵ ds lunf k           = prim ds lunf ⨾ k
  compᴵ ds lout k           = iobs ds ⨾ k
 
- -- (plan 0.159 bool L1 PROTOTYPE) a case: the braiding of `Bool` one step (`Core.BoolSwap`), else its
+ -- (plan 0.159 bool L1) a case: the braiding of `Bool` one step (`Core.BoolSwap`), else its
  -- continuation in each arm
  caseᴵ : ∀ {Γ} (ds : Defs Γ) {E A B C} (f : Tm Γ E A C) (g : Tm Γ E B C) → ∀ {Es S T}
        → Codeᴵ (E ∷ Es ∣ C ∷ S) T → SwapV f g → Codeᴵ (E ∷ Es ∣ (A ⊕t B) ∷ S) T
@@ -337,7 +337,7 @@ bfoldᴵ ds F pa p alg =
 -- the cell (`Events.Semantics.copy`, post-order)
 -- ★ D514: a μ's copy: a list's one step where the switch picks it (`Core.Syntax.copyPick`), else
 -- the node's layer copied (a call) and a fresh node built
--- (prototype, plan 0.159 tree T1) the copy of the top view, then `k`: its layers inlined, structural
+-- (plan 0.159 tree T1) the copy of the top view, then `k`: its layers inlined, structural
 -- on the type; a call only where the copy recurses (a μ) or goes through a cell (a closure, a ν, a tag)
 cpyK : ∀ A {Es S T} → Codeᴵ (A ∷ Es ∣ A ∷ S) T → Codeᴵ (A ∷ Es ∣ One ∷ S) T
 cpyK One          k = k
@@ -411,7 +411,7 @@ peel {F} (G ⊗f H) (t-pair n t) k =
   unpair ⨾ call (kfree (LF∙ G (μt F))) ⨾ pair ⨾ prim ε lul ⨾ peel H t k
 peel (G ⊕f H) (t-sum a b) k = case (peel G a k) (peel H b k)
 
--- (prototype, plan 0.159 tree T2) the free of the top operand, then `k`: its layers inlined, structural
+-- (plan 0.159 tree T2) the free of the top operand, then `k`: its layers inlined, structural
 -- on the type, in `freeᴵ`'s order; a call only where the free recurses (a μ) or goes through a tag
 frK : ∀ A {Es S T} → Codeᴵ (Es ∣ One ∷ S) T → Codeᴵ (Es ∣ A ∷ S) T
 frK One          k = k

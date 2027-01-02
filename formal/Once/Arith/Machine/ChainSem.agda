@@ -78,7 +78,7 @@ private
   lit-ok P Q true  n q refl = q refl
   lit-ok P Q false n q ()
 
-  -- (prototype) an input word known to be a literal: the literal leaf, or the word's
+  -- an input word known to be a literal: the literal leaf, or the word's
   in-ok : ∀ P Q b n i → (b ≡ true → Q n) → P i → ∀ {l} → (if b then just (limm n) else just (lword i)) ≡ just l → LeafP P Q l
   in-ok P Q true  n i q h refl = q refl
   in-ok P Q false n i q h refl = h
@@ -226,7 +226,7 @@ module _ (tn : TargetNum) where
   Leaves : ∀ {sh} → (ℕ → OnceWord.Carrier) → M.⟦ shape-as-type sh ⟧ → Set
   Leaves {sh} lv a = ∀ (p : Path sh NInt) → lv (flat-off p) ≡ readLeafM p a
 
-  -- (prototype) the input words known to be literals (`ls`) are those literals' words
+  -- the input words known to be literals (`ls`) are those literals' words
   Lits : (ℕ → Maybe ℕ) → (ℕ → OnceWord.Carrier) → Set
   Lits ls lv = ∀ i n → ls i ≡ just n → lv i ≡ OnceWord.Width.fromℤ bits (+ n)
 
@@ -274,7 +274,7 @@ module _ (tn : TargetNum) where
     leafChain-sound nothing  lv h ()
 
   -- ★ a body's chain computes the body
-  -- (prototype: and `/`, `%` (the target's signed ones, as `block-semM`'s; an arch's bare divide needs `safeDiv`) and a compare's
+  -- (and `/`, `%` (the target's signed ones, as `block-semM`'s; an arch's bare divide needs `safeDiv`) and a compare's
   -- 0/1 word; an input word known to be a literal read as that literal)
   chain-sound : ∀ {sh} lim ls (e : MArithIR sh NInt) lv a → Leaves lv a → Lits ls lv → ∀ {c} → chainOf lim ls e ≡ just c
               → chainW bits lv c ≡ block-semM e tn a

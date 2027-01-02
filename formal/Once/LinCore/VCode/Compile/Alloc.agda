@@ -348,7 +348,7 @@ wanted cs g ba n = concatMap (wantM cs g ba) (ends (Graph.confl g) n)
 -- ★ (plan 0.159 C11) THE CONVENTION'S REGISTERS AS WISHES: a call's i-th argument and result, a function's i-th
 -- parameter and result are in `Gp i`, so a name that is one of them asks for colour `i`; and so does a name whose
 -- word flows into such a name (`flows`: a copy, an op's first operand into its answer, a jump's argument)
--- D815 (PROTOTYPE, plan 0.159 arm 1 lever 2): THE ARGUMENTS' BASE. A call's arguments and a function's parameters
+-- D815: THE ARGUMENTS' BASE. A call's arguments and a function's parameters
 -- are in `Gp argBase …`, its results and returns in `Gp 0 …` (SysV's split, the hand's `%rdi` in, `%rax` out): a
 -- function that walks its argument into a result of its own needs no move to free `Gp 0`
 argBase : ℕ

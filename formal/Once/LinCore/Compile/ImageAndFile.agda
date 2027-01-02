@@ -138,7 +138,7 @@ univT et pm =
 -- ★ the `--report` text of the `--vcode` image over the sources `tl` (`Compile.Report.reportText` of
 -- `univT`, the universe `imageAtV`'s image is lowered from)
 
--- PROTOTYPE (plan 0.159, debug): the simplified VCode of each function, after the report
+-- For debugging (`runs-unproved.allow`): the simplified VCode of each function, after the report
 vcodeV : ∀ {Γ} → Once.LinCore.Core.Syntax.Defs fmt Γ → Once.LinCore.Core.Syntax.LTm fmt Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One → String
 vcodeV ds f = passB (λ fs gs → Data.List.concat (Data.List.zipWith (λ { f [] → f ∷ [] ; f (g ∷ hs) → g ∷ hs }) fs gs)) (λ m fs → "\n-- VCode\n" Data.String.++ sh m Data.String.++ Data.String.concat (Data.List.map sh fs))
                 (Once.LinCore.VCode.Compile.Lower.ProgramV.vloopsₛ fmt bw ds f (Once.LinCore.Image.Universe.univ fmt bw ds f) refl)
