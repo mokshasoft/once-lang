@@ -23,7 +23,7 @@ open import Data.Unit.Base using (⊤; tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; trans)
 open import Once.CCC.Machine.SMCore
 open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (Frames; module Frames)
-open import Once.LinCore.VCode.Emit.FramedPush fmt {FS} using (Grown; none; more; over; _≼_)
+open import Once.LinCore.VCode.Emit.FramedPush fmt {FS} using (Grown; none; more; _≼_)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (stack-same; stack-frame)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS)
 open FrameSemantics FS using (Frame; _≺_; ≺-irrefl; ≺-trans; shift-frame; shift-≺)
@@ -101,7 +101,3 @@ cells-push {al} {A} {s} {t} G x n c =
     to : ∀ {g} → Frames.cur A ≼ g → next A ≺ g
     to (inj₁ refl) = next-≺ A
     to (inj₂ m)    = ≺-trans (next-≺ A) m
-
--- ★ a pop: its word, and those left
-cells-pop : ∀ {al A s t} (G : Grown al A) → Cells s t (more G) → Cell s t (next A) × Cells s t G
-cells-pop G c = c

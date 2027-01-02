@@ -39,7 +39,6 @@ open import Once.LinCore.VCode.Arm.TreeWrite.CopyCore fmt ans bw using (MapCore)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopySetup fmt ans bw using (module CSU)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyMeaning fmt ans bw using (module CMap)
 import Once.LinCore.VCode.Arm.TreeWrite.CopyCode
-import Once.LinCore.VCode.Arm.TreeWrite.CopyCall
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyCallNode fmt ans bw using (module CCN)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyOut fmt ans bw using (module CO)
 import Once.LinCore.VCode.Machine.LoadCell
@@ -69,7 +68,7 @@ module CF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     Cd : CCode
     Cd = copyCode lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) K.popL K.takeL K.endL
 
-    module B (st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr)) = K.MB {FS} wordOf ldConst fr P {G} (fr F) st is
+    module B (st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr)) = K.MB {FS} wordOf ldConst fr P {G} (fr F) st is using (b0; b1; b2; ba; be; bh; bp; bt; next-eq; wbW)
 
     -- ★ the function's blocks: the copy's (opaque: a record of block proofs, compared by name — PruneBCode.SC's note)
     opaque
@@ -78,10 +77,13 @@ module CF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                      ; b2 = trans (B.b2 st) (cong (λ k → just (vblock [] (seqI is k))) (B.next-eq st))
                      ; wb = B.wbW st }
 
-    module CL = Once.LinCore.VCode.Arm.TreeWrite.CopyCall.CC.Call fmt ans bw {FS} U ncty wordOf ldConst fr P
-                  Cd F (nameOf j) fF K.afterL 0 refl (B.b0 []) (B.ba []) (B.be []) SC (CCN.startOf {FS} U ncty wordOf ldConst fr P Cd) (B.b0 [])
-                  (λ st θ hp₀ al₀ φ ansOf Good alF Mn csK M N₀ NF →
-                     CO.Run.At.vrun-head {FS} U ncty wordOf ldConst fr P (SC st) θ hp₀ al₀ φ ansOf Good alF Mn csK M N₀ NF (λ _ _ _ → refl) refl refl)
-                  (λ st θ hp₀ al₀ φ ansOf Good alF Mn csK M N₀ NF →
-                     CO.Run.At.vrun-0 {FS} U ncty wordOf ldConst fr P (SC st) θ hp₀ al₀ φ ansOf Good alF Mn csK M N₀ NF (λ _ _ _ → refl)
-                       (CCN.startOf {FS} U ncty wordOf ldConst fr P Cd) (ret (x ∷ [])) refl)
+    -- ★ the visit the head's, the root's run the start block's (every node kept)
+    vr : ∀ st θ hp₀ al₀ {B} φ ansOf Good alF Mn csK M N₀ NF → CO.Run.At.VRun {FS} U ncty wordOf ldConst fr P (SC st) θ hp₀ al₀ {B} φ ansOf Good alF Mn csK M N₀ NF
+    vr st θ hp₀ al₀ φ ansOf Good alF Mn csK M N₀ NF =
+      CO.Run.At.vrun-head {FS} U ncty wordOf ldConst fr P (SC st) θ hp₀ al₀ φ ansOf Good alF Mn csK M N₀ NF (λ _ _ _ → refl) refl refl
+    rr : ∀ st θ hp₀ al₀ {B} φ ansOf Good alF Mn csK M N₀ NF
+       → CO.Run.At.VRunAt {FS} U ncty wordOf ldConst fr P (SC st) θ hp₀ al₀ {B} φ ansOf Good alF Mn csK M N₀ NF
+           (CCN.startOf {FS} U ncty wordOf ldConst fr P Cd) (CCN.startOf {FS} U ncty wordOf ldConst fr P Cd) (ret (x ∷ []))
+    rr st θ hp₀ al₀ φ ansOf Good alF Mn csK M N₀ NF =
+      CO.Run.At.vrun-0 {FS} U ncty wordOf ldConst fr P (SC st) θ hp₀ al₀ φ ansOf Good alF Mn csK M N₀ NF (λ _ _ _ → refl)
+        (CCN.startOf {FS} U ncty wordOf ldConst fr P Cd) (ret (x ∷ [])) refl

@@ -45,10 +45,6 @@ module Once.LinCore.VCode.Emit.ParamsIn (fmt : TargetNum) {FS : FrameSemantics} 
 
 open import Once.LinCore.VCode.Syntax fmt using (module Step)
 import Once.LinCore.VCode.Compile.Emit
-import Once.LinCore.VCode.Emit.Jump
-import Once.LinCore.VCode.Check.Soundness
-import Once.LinCore.Machine.LabelCount
-import Once.LinCore.VCode.Emit.Vop
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; runS-++)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (Pub; module Rel; stack-same)
 open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (∧-t; module P)

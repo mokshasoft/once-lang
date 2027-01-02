@@ -34,7 +34,6 @@ open import Once.Target.Backend using (Backend; module Backend)
 open import Once.Denotation.Program using (IRFun; irProgram)
 import Once.IR
 import Once.IRTy
-import Once.LinCore.Core.Syntax
 import Once.LinCore.CoreOpt.Pipeline
 import Once.LinCore.VCode.Emit.RegisterResidue
 import Once.LinCore.Bridge.Program.Build

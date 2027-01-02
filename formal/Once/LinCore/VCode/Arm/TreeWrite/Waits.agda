@@ -14,9 +14,9 @@
 
 open import Data.Nat using (ℕ; suc; _+_)
 import Data.Nat
-open import Data.Bool.Base using (Bool; true; false; if_then_else_)
+open import Data.Bool.Base using (Bool; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_)
-open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Maybe.Base using (Maybe; just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
@@ -31,7 +31,6 @@ open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; LocState;
 module Once.LinCore.VCode.Arm.TreeWrite.Waits (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.Any using (here; there)
 open import Once.Memory.HeapAddress using (HeapLocation)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Syntax fmt using (LF)
@@ -67,7 +66,6 @@ module AW {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Arm.Recursion.Sunk.SL fmt ans bw {FS} U ncty wordOf ldConst fr P using (resL)
   open Lowering U ncty using (cellOff)
 
-
   -- `x` the node, `t` the child's name, `wC` the cell's width, `K` the code after the last child
   module Wait (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (x t wC : ℕ) (K : VCode ℕ) (ck : ℕ → ℕ → VIns ℕ) where
 
@@ -93,11 +91,6 @@ module AW {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     ko-pres hh ee ko[] = ko[]
     ko-pres hh ee (ko∷ (inj₁ (c , h)) K′) = ko∷ (inj₁ (c , trans (hh _) h)) (ko-pres hh ee K′)
     ko-pres hh ee (ko∷ (inj₂ (n , c , nt , en)) K′) = ko∷ (inj₂ (n , c , nt , trans (ee n nt) en)) (ko-pres hh ee K′)
-
-    -- (children at their fields, each loaded: the map's)
-    ka-ko : ∀ {e hp ci θ qs ks} → (∀ {q} → q ∈ qs → ck t q ≡ vld t x (cellOff wC q)) → KidsAt hp ci θ wC qs ks → KOs e hp ci θ qs ks
-    ka-ko c ka[] = ko[]
-    ka-ko c (ka∷ h K′) = ko∷ (inj₁ (c (here refl) , h)) (ka-ko (λ m → c (there m)) K′)
 
     -- each child's push block, then the next child's test
     WB : ℕ → List ℕ → Set

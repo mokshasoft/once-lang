@@ -42,7 +42,6 @@ open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine; litsOf; litOf; offIO; rk-ok; isIn1)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.Type using (fits-in-reg?; fits-int)
-open import Once.Spec.Type using (Int)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect; Pure; Emits; Halts; Answers)
 open import Once.Res using (stopped; returns)
 
@@ -64,10 +63,8 @@ import Once.LinCore.VCode.Emit.Op
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS; ns-lit)
 open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at; present; opnds-gated; opnds-fit)
 open FlatState using (floc; falloc; fpc)
-open MemOps {FS} using (readLoc; writeLocToStack)
+open MemOps {FS} using (readLoc)
 open AbstractExec {FS} using (reg-in; reg-guard; lit-value)
-open import Once.IR.Semantics.Boundary using (atTarget)
-open import Once.CCC.FrameSemantics using (fs-numerics)
 import Data.Integer
 open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.Memory.HeapAddress using (offsetHL)
@@ -158,13 +155,6 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
   MemW : FlatState → ℕ → ℕ → StoredValue FS → Set
   MemW fs cb kk w = Σ _ λ hl → Registers.gp (LocState.regs (floc fs)) cb ≡ SV-Ptr (AtDynamic hl)
                     × regRd (floc fs) (Gp cb) ≡ true × LocState.heapMem (floc fs) (offsetHL hl kk) ≡ just w
-
-  -- an operand's word: its name's location, or (D635) the memory word `mf` gives it, the target reading it
-  -- where the emission does
-  -- (prototype) or a literal `n`: its word as a load of the literal makes it (`LitW`), the word the
-  -- target reads as the immediate (`lit-agree`: both the literal at the target's width)
-  lit-agree : ∀ n → atTarget (fs-numerics FS) {0} Int n ≡ lit-value fits-int (Data.Integer.+ n)
-  lit-agree n = refl
 
   LitW : ℕ → StoredValue FS → Set
   LitW n w = w ≡ SV-Lit fits-int (lit-value fits-int (Data.Integer.+ n))
@@ -617,9 +607,6 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
       at nothing  = go (inReg a)
       at (just o) = mo (okO o) o
 
-  ld-all : ∀ {Q : AbstractInstr → Set} → (∀ src r → Q (instr-load src r)) → ∀ fr as → AllM Q (opRegs noMem fr as)
-  ld-all ql fr as = ld-allM ql noMem fr as
-
   tail-all : ∀ {Q : AbstractInstr → Set} s ars r → (∀ d → Q (instr-reg-op (r-sigop (Sig.info s) ars d))) → Q (store-at-slot (sl r))
            → All Q (tailR s ars r)
   tail-all {Q} s ars r qo qs = go (inReg r)
@@ -635,7 +622,6 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
             → ∀ mf s as r c ars → Q (store-at-slot (sl r)) → opRegs mf (spillFor s (litsM mf as)) as ≡ just (c , ars) → All Q (c ++ tailR s ars r)
   vopR-allM {Q} ql qo mf s as r c ars qs oe =
     Data.List.Relation.Unary.All.Properties.++⁺ (subst (AllM Q) oe (ld-allM ql mf (spillFor s (litsM mf as)) as)) (tail-all s ars r (qo (Sig.info s) ars) qs)
-
 
   vopR-all : ∀ {Q : AbstractInstr → Set} → (∀ src r → Q (instr-load src r)) → (∀ {A B} (si : SigOpInfo A B) ars d → Q (instr-reg-op (r-sigop si ars d)))
            → ∀ s as r c ars → Q (store-at-slot (sl r)) → E.regSig s ≡ true → opRegs noMem (spillFor s (litsM noMem as)) as ≡ just (c , ars) → All Q (insC (vop s as (r ∷ [])))

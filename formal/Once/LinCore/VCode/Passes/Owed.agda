@@ -100,7 +100,7 @@ module G {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) where
     private
       module L = Once.LinCore.VCode.Apex.Lowered.L FS bw k ro H free N mainF VP ok entry-frame entry-regs I kg
       module T = Once.LinCore.VCode.Trace.LoweredWithTrace.T (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst L.fr
-      module V = Once.LinCore.VCode.Layers (fs-numerics FS) (fs-ffi FS) bw
+      module V = Once.LinCore.VCode.Layers (fs-numerics FS) (fs-ffi FS) bw using (VLowered; module VLowered)
 
     -- the source's run followed, by this program from this start
     Follows : Set₁
@@ -113,7 +113,7 @@ module G {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) where
          → Declared-at (Once.IR.Semantics.Trace.Interp.sig (FrameSemantics.fs-interp FS)) (Sig.info s) (SigOpInfo.sem (Sig.info s))
 
     private
-      module MW = Once.LinCore.VCode.Apex.MachineWorld.W FS bw ds f k ro entry-frame entry-regs
+      module MW = Once.LinCore.VCode.Apex.MachineWorld.W FS bw ds f k ro entry-frame entry-regs using (v-start-is; vloweredT; vprog-is)
       -- the lowering's frames (the machine is frame-polymorphic: a size is gated, never observed)
       fr₀ : Once.LinCore.VCode.Syntax.VFun (fs-numerics FS) ℕ → ℕ
       fr₀ = Once.LinCore.VCode.Apex.Instance.I.fr FS bw ds f k ro entry-frame entry-regs

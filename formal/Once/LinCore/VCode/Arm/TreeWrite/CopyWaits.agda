@@ -14,7 +14,6 @@
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_)
 import Data.Nat
-import Data.Nat.Properties
 import Data.List.Relation.Unary.Any
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; map)
@@ -201,6 +200,6 @@ module CW {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       { N = R.N ; e′ = R.e′ ; m′ = R.m′ ; run = R.run ; keepE = λ y ne → R.keepE y ne ne ; stk = R.stk
       ; heap = λ l → trans (R.heap l) (CP.hw-wr qs ks (hpOf m₀) l) ; log = R.log ; tr = R.tr }
       where
-        module CP = Copy ci c θ a₀ M xt mt nc live
+        module CP = Copy ci c θ a₀ M xt mt nc live using (Ok; hw; hw-wr; ldR; okNil; okP)
         module R = H.Run.Of.WOut
-                     (H.Run.Of.waits-run θ c a₀ M CP.hw (λ q v → wr-cong c θ q v) CP.Ok CP.ldR CP.okP (λ {q′} {qs′} {e′} {m′} → CP.okNil {q′} {qs′} {e′} {m′}) n qs wb ks e pend base m₀ mt mt em bnd (ex , em , bnd , KA) S)
+                     (H.Run.Of.waits-run θ c a₀ M CP.hw (λ q v → wr-cong c θ q v) CP.Ok CP.ldR CP.okP (λ {q′} {qs′} {e′} {m′} → CP.okNil {q′} {qs′} {e′} {m′}) n qs wb ks e pend base m₀ mt mt em bnd (ex , em , bnd , KA) S) using (N; e′; heap; keepE; log; m′; run; stk; tr)

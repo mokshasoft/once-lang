@@ -81,7 +81,7 @@ module B2P {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
 
   module _ {G : LF} (fG : Flat G) {E : LTy} (FI : FoldI fG E) (own : Bool) (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (lok : LitOK) (oV : OpC)
            (k2 : kidsOf G 0 ≡ i ∷ l ∷ []) where
-    module C = Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes Answer.pick lok (λ {s} {x} {y₀} → oV {s} {x} {y₀})
+    module C = Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes Answer.pick lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) using (module At; module N2; module TR)
     open C using (module N2; module TR)
     open TC {FS} U ncty wordOf ldConst fr Pv fG using (wC)
     open Lowering U ncty using (seqI)
@@ -120,11 +120,10 @@ module B2P {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
         brt-step frF blF stF r 6 [] 7 [] e m (get-hd e r rs q) refl h
 
       module PickP (ci : Id) (fw : ℕ → W) (FA : List ℕ) (ss : Syms) (Rd : ℕ → Set) where
-        module SLM = Once.LinCore.VCode.Arm.Recursion.Sunk.SL fmt ans bw {FS} U ncty wordOf ldConst fr Pv
-        module SWM = Once.LinCore.VCode.Arm.Recursion.SunkWords.SW fmt ans bw {FS} U ncty wordOf ldConst fr Pv
-        module Wd = SWM.Words own x wC 1 (i ∷ l ∷ []) g nils nodes TR.sym ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss (rn₀ ++ t1) Rd
+        module SWM = Once.LinCore.VCode.Arm.Recursion.SunkWords.SW fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (module Words)
+        module Wd = SWM.Words own x wC 1 (i ∷ l ∷ []) g nils nodes TR.sym ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss (rn₀ ++ t1) Rd using (WOut; WPre; haveOf; wordsRun; wout-gets; module WOut; module WPre)
         module WAm = Once.LinCore.VCode.Arm.Recursion.WordsAfter.WA fmt ans bw {FS} U ncty wordOf ldConst fr Pv own x wC 1 (i ∷ l ∷ []) g nils nodes
-                       TR.sym ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss (rn₀ ++ t1) Rd
+                       TR.sym ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss (rn₀ ++ t1) Rd using (wpre-after; wpre-none)
 
         -- ★ the picked side's answer at its `ret`
         record PickOut (stF : List Susp) (e : Env) (m : Mem) (av : Σ LTy MV) : Set where

@@ -57,9 +57,9 @@ open import Once.IR.Semantics.Iterative using (T∞; return∞; _>>=∞_; iter�
 open Sg using (gr; env; dom; cod)
 open Nuᵐ using (outν)
 open import Once.LinCore.Core.Meaning fmt ans
-open Sem using (Lᶜ; cataC; travC; Lᴮ; cataB)
+open Sem using (cataC; travC; Lᴮ; cataB)
 open import Once.LinCore.Events.Bisimilarity fmt ans
-open import Once.LinCore.Core.GradeMeaning fmt ans using (same; ret≈; bind≈; blk-coh; cata-coh)
+open import Once.LinCore.Core.GradeMeaning fmt ans using (same; ret≈; bind≈; cata-coh)
 open import Once.LinCore.Bridge.IR.PassSyntax fmt
 
 ------------------------------------------------------------------------
@@ -246,15 +246,6 @@ lookupV (vρ ▸ h) (there p) = lookupV vρ p
 
 -- a layer of ν's, between the two views of it
 module _ {F : LF} where
-  V→LR : ∀ G {x y} → V (LF∙ G (Nu F)) x y → LR F G (coh G (Nu F) x) (coh G (Nu F) y)
-  V→LR Idf      r        = r
-  V→LR Kone     r        = tt
-  V→LR Kzero    {()}
-  V→LR (Kb b)   r        = r
-  V→LR (Kμ G)   r        = r
-  V→LR (G ⊕f H) (⊎₁ r)   = ⊎₁ (V→LR G r)
-  V→LR (G ⊕f H) (⊎₂ r)   = ⊎₂ (V→LR H r)
-  V→LR (G ⊗f H) (r , r′) = V→LR G r , V→LR H r′
 
   LR→V : ∀ G {x y} → LR F G x y → V (LF∙ G (Nu F)) (coh⁻¹ G (Nu F) x) (coh⁻¹ G (Nu F) y)
   LR→V Idf      r        = r
@@ -409,9 +400,6 @@ module _ (F : LF) {Γ : Cx} (ρ : Env Γ) where
     h {inj₁ y} q = subst (λ z → TR (QL F) (fmapT (coh F S) z) _) (sym (mapI-ret F y)) (h₁ q)
     h {inj₂ u} q = h₂ (vout q)
 
-  inν-V : ∀ {x x′} → V (LF∙ F (Nu F)) x x′ → VNu F (anaN F c (inj₁ x)) (inν (coh F (Nu F) x′))
-  inν-V r = ana-sim c h (tret (V→LR F r))
-
 ------------------------------------------------------------------------
 -- 6. ★ THE THEOREM: the translation means what the IR means, up to `V`.
 ------------------------------------------------------------------------
@@ -439,60 +427,3 @@ module _ {Γ : Cx} {ρ ρ′ : Env Γ} {F : LF} {A : LTy} where
       >>=-congR (trav-congR G aa y) (λ r → fmap-congR (trav-congR H aa z) (λ r′ → r , r′))
 
 -- at related meanings of the definitions before
-module _ {Γ : Cx} {ρ ρ′ : Env Γ} (vρ : VEnv ρ ρ′) where
-  mutual
-    pass-ok : ∀ {A B} (f : IR Γ A B) {a a′} → V A a a′ → Lᶜ ρ (tr f) tt a ≈[ V B ] ev ρ′ f a′
-    pass-ok id           r = ret≈R r
-    pass-ok (g ∘ f)      r = >>=-congR (pass-ok f r) (pass-ok g)
-    pass-ok ⟨ f , g ⟩    r = ≈R-blk refl (>>=-congR (pass-ok f r) (λ rb → >>=-congR (pass-ok g r) (λ rc → ret≈R (rb , rc))))
-    pass-ok fst          {a , b} {a′ , b′} (ra , rb) = ≈R-blk refl (ret≈R ra)
-    pass-ok snd          {a , b} {a′ , b′} (ra , rb) = ≈R-blk refl (ret≈R rb)
-    pass-ok inl          r = ret≈R (⊎₁ r)
-    pass-ok inr          r = ret≈R (⊎₂ r)
-    pass-ok (case f g)   (⊎₁ r) = pass-ok f r
-    pass-ok (case f g)   (⊎₂ r) = pass-ok g r
-    pass-ok terminal     r = ret≈R tt
-    pass-ok initial      {()}
-    pass-ok (curry eff f γ) r = ret≈R (λ rb → ≈R-blk refl (pass-ok f (r , rb)))
-    pass-ok (curry act f φ) r = ret≈R (λ rb → blk-V f φ r rb)
-    pass-ok (apply {g} {A} {B}) {f , a} {f′ , a′} (rf , ra) =
-      ≈-≈R (pair-drop (f ,_) (λ p → Lᶜ ρ (dropl {E = One} {A = Fn many g A B} {B = B}) tt p) (λ _ → refl)) (rf ra)
-    pass-ok (In F)       r = ret≈R (cong (λ z → inμ (coh F (μt F) z)) (VL≡ {X = μt F} F (λ e → e) r))
-    pass-ok (out-μ F)    refl = ret≈R (VL-refl {X = μt F} F (λ _ → refl) _)
-    pass-ok (Cata F {E} {R} alg) {e , x} {e′ , x′} (re , refl) =
-      ≈-≈R (pair-drop (e ,_) (λ p → Lᶜ ρ (dropl {E = One} {A = E} {B = R}) tt p) (λ _ → refl))
-           (cata-congR {ρ = ρ} {ρ′} {F = F} {A = R} (λ ry → ≈R-blk refl (pass-ok alg (re , ry))) x)
-    pass-ok (Ana F {E} {A} c φ) {e , a} {e′ , a′} (re , ra) =
-      ≈R-blk refl (ret≈R (ana-V F A (Lᴮ ρ (k-copyIn (tr-blk φ)) e) (λ s → evB ρ′ φ (e′ , s))
-                                (λ {s} {s′} rs → TR-emb _ _ (blk-V c φ re rs)) ra))
-    pass-ok (Out F)      {v} {v′} q = emb-TR (TR-bind (vout q) (λ r → tret (LR→V {F = F} F r)))
-    pass-ok (in-ν F)     r = ≈R-blk refl (ret≈R (inν-V F ρ r))
-    pass-ok (Iter {E} {S} {R} body _) {e , a} {e′ , a′} (re , ra) =
-      ≈-≈R (pair-drop (e ,_) (λ p → Lᶜ ρ (dropl {E = One} {A = E} {B = R}) tt p) (λ _ → refl))
-           (iter-congR (λ rs → ≈R-blk refl (pass-ok body (re , rs))) (≈R-blk refl (pass-ok body (re , ra))))
-    pass-ok (const v)    r = ret≈R refl
-    pass-ok (SigOp s)    {x} {x′} r =
-      subst (λ z → emb (opB s x) ≈[ V ⌜ scod s ⌝ ] emb (opB s z)) (Vf≡ (sdom s) r) (≈→≈R (Vf-refl (scod s)) ≈-refl)
-    -- a call: the two meanings of the label, at related arguments
-    pass-ok (Call p)     r = ≈R-blk refl (lookupV vρ p tt r)
-
-    -- a body of grade `act`, in its closure: its block, related to the IR's
-    blk-V : ∀ {X A B} (f : IR Γ (X ⊗t A) B) (φ : BlkIR Γ f) {x x′ a a′} → V X x x′ → V A a a′
-          → emb (Lᴮ ρ (k-copyIn (tr-blk φ)) x a) ≈[ V B ] emb (evB ρ′ φ (x′ , a′))
-    blk-V f φ {x} {x′} {a} {a′} rx ra =
-      ≈-≈R (≈-sym (blk-coh ρ (k-copyIn (tr-blk φ)) x a))
-           (≈R-blk refl (≈R-≈ (pass-ok f (rx , ra)) (ev-coh ρ′ φ (x′ , a′))))
-
-  -- ★ where the types are first-order, the relation is `≡`: plain
-  -- bisimilarity (`Whole`)
-  pass-okᶠ : ∀ a b (f : IR Γ ⌜ a ⌝ ⌜ b ⌝) x → Lᶜ ρ (tr f) tt x ≈ ev ρ′ f x
-  pass-okᶠ a b f x = ≈R→≈ (Vf≡ b) (pass-ok f (Vf-refl a x))
-
--- ★ A PROGRAM: its translated table means what its definitions mean, label
--- by label (each by the theorem, at the ones before it)
-pass-okP : ∀ {Γ} (P : Prog Γ) → VEnv ⟦ trP P ⟧D ⟦ P ⟧P
-pass-okP ε = ε
-pass-okP (_▹_∣_ {g = eff} P f γ) = pass-okP P ▸ λ rx ra → ≈R-blk refl (pass-ok (pass-okP P) f ra)
-pass-okP (_▹_∣_ {g = act} P f φ) = pass-okP P ▸ λ {x} {x′} {a} {a′} rx ra →
-  ≈-≈R (≈-sym (blk-coh ⟦ trP P ⟧D (k-∘ (tr-blk φ) k-lul) tt (x , a)))
-       (≈R-blk refl (≈R-≈ (pass-ok (pass-okP P) f ra) (ev-coh ⟦ P ⟧P φ a′)))

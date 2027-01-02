@@ -14,13 +14,11 @@
 open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_; _≡ᵇ_; s≤s)
 import Data.Nat
 import Data.Nat.Properties
-import Data.List.Properties
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; map)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
-import Data.Sum.Base
 import Data.List.Membership.Propositional.Properties
 import Data.Unit.Base
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
@@ -190,7 +188,7 @@ module PN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       ; stk = S₅
       ; tr = TR }
       where
-        module W′ = Words lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x wC p qs fs n ks ci H R ss sym-ok rown
+        module W′ = Words lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x wC p qs fs n ks ci H R ss sym-ok rown using (WOk; WOut; mvI; mvI-in; mvW; wm-miss; wrH; wrH-cong; wrH-miss; writes-run; wrs; module WOut)
         open W′ using (WOk; wrs; wrH; wrH-cong; wrH-miss; writes-run; mvI; mvW; mvI-in; wm-miss)
         module LD = Loads frm bl st x flds wC ci H xlt
         open LD using (LOut; module LOut; loads-run)
@@ -252,12 +250,12 @@ module PN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         E2 mq b = H (src _) , ufl mq b , hR (inRm (mr (mvI-in mq b)))
         e₂-hp : ∀ {q} → q ∈ p ∷ qs → (src q ≡ᵇ q) ≡ false → e₂ (flds + src q) ≡ hp₀ (cellLoc ci (cellOff wC (src q)))
         e₂-hp mq b = trans (e₂-mv mq b) (sym (hR (inRm (mr (mvI-in mq b)))))
-        module KD = Kids ci θ hp₀ E2
+        module KD = Kids ci θ hp₀ E2 using (kidP; kps)
         S₂ : Stk a₀ M (stkH pend ++ base) m₂
         S₂ = stk-same S (trans (W′.WOut.al O2) al₁) (λ f j → trans (W′.WOut.stk O2 f j) (LOut.stk O1 f j)) (W′.WOut.hlt O2)
-        module PR = PWW.Run ci θ a₀ M (λ q → ne-u xlt q)
-        module RO = H.Run.Of θ ci a₀ M PR.hw (λ q v e l → e l) PR.Ok PR.ldR PR.okP (λ {q′} {qs′} {e′} {m′} → PR.okNil {q′} {qs′} {e′} {m′})
-        module WO = RO.WOut
+        module PR = PWW.Run ci θ a₀ M (λ q → ne-u xlt q) using (Ok; hw; hwQ-id; ldR; okNil; okP)
+        module RO = H.Run.Of θ ci a₀ M PR.hw (λ q v e l → e l) PR.Ok PR.ldR PR.okP (λ {q′} {qs′} {e′} {m′} → PR.okNil {q′} {qs′} {e′} {m′}) using (waits-run; module WOut; WOut)
+        module WO = RO.WOut using (N; e′; heap; keepE; log; m′; run; stk; tr)
         O3 : RO.WOut 3 qs e₂ m₂ kidsQ pend base
         O3 = RO.waits-run 3 qs wb kidsQ e₂ pend base m₂ (λ q → ne-u xlt q) x≢t ex₂ (λ mm → bndQ (there mm)) (ex₂ , KD.kps e₂ (hpOf m₂) (λ mq → hp₂ (kqs mq)) (λ mq → e₂-hp (there mq)) qs (λ mm → mm) KA) S₂
         e₃ : Env

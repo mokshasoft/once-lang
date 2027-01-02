@@ -39,7 +39,6 @@ open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; cty; al
 open import Once.LinCore.Image.Machine fmt bw using (kbfold; bsig)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; walkOn; genOf; verdictOf; recOn; recGate)
-import Once.LinCore.VCode.Image.Ops
 import Once.LinCore.VCode.Image.EveryInstruction
 open import Once.LinCore.VCode.Syntax fmt using (VIns; VCode; VBlock; module VBlock; vblock; _⨾_; vld; vst)
 open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum fmt ans bw using (wCT)

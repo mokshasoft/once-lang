@@ -18,7 +18,6 @@ open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; z≤n; s≤s; _<ᵇ
 import Data.Nat
 import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; _++_; map; length; upTo)
-import Data.List.Properties
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
 import Data.List.Relation.Unary.All
@@ -36,6 +35,7 @@ open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; LocState; module LocState; AllocState; module AllocState)
 open import Once.CCC.Label using (e-fn)
+open import Once.Memory.HeapAddress using (HeapLocation)
 
 module Once.LinCore.VCode.Arm.TreeWrite.CopyRunAt (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
@@ -55,27 +55,23 @@ open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
 open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs)
 open import Once.LinCore.VCode.Arm.TreeWrite.MapSem fmt ans bw using (noAns)
 open import Once.LinCore.VCode.Arm.TreeWrite.RenTree fmt ans bw using (ρOf; ρ-map2; occ-++; module RN; module RT)
-open import Once.LinCore.VCode.Arm.TreeWrite.CopyOrder fmt ans bw using (module CO)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyMeaning fmt ans bw using (module CMap)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyNode fmt ans bw using (module CN)
 import Once.LinCore.VCode.Arm.TreeWrite.RelabP
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyCore fmt ans bw using (MapCore; module MapCore; NodeMt)
 import Once.LinCore.VCode.Arm.TreeWrite.CopyCore
 open import Once.LinCore.VCode.Arm.TreeWrite.CoverRead fmt ans bw using (module CR)
-import Once.LinCore.VCode.Arm.TreeWrite.CopyAlloc
 import Once.LinCore.VCode.Arm.TreeWrite.CopyFn
-import Once.LinCore.VCode.Arm.TreeWrite.CopyCode
 import Once.LinCore.VCode.Arm.TreeWrite.MapRen
 import Once.LinCore.VCode.Arm.TreeWalk.Visited
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
-import Once.LinCore.VCode.Arm.TreeWrite.CopyListEnd
-import Once.LinCore.VCode.Arm.TreeWrite.CopyCallEnd
+import Once.LinCore.VCode.Arm.TreeWrite.CallAnswer
+import Once.LinCore.VCode.Arm.TreeWrite.CopyCallNode
 open import Once.LinCore.VCode.Arm.TreeWrite.CopySetup fmt ans bw using (module CSU)
 import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
 import Once.LinCore.VCode.Arm.Recursion.Cells
 import Once.LinCore.VCode.Arm.Recursion.Expr
 import Once.LinCore.VCode.Machine.LoadCell
-import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Trace.Residue
 import Once.LinCore.Words
 import Once.LinCore.VCode.Sim.Words
@@ -94,21 +90,16 @@ module CRA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            (Pv : List (VFun ℕ)) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Lowering U ncty using (module TreeWrite)
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; set; sets; gets)
-  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn; ∅; susp; stepsS; vstate)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; set; gets)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (Susp; findFn; stepsS; vstate)
   open Once.LinCore.Words fmt ans bw using (module Rel)
   open Rel {FS} U wordOf using (W)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr)
-  open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-hit; sets-miss)
   open Once.LinCore.VCode.Sim.Words.VRelW fmt ans bw {FS} U wordOf using (VV)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (Ctr)
   open Once.LinCore.VCode.Sim.Step.WalkSiteL.WSL fmt ans bw {FS} ds f ldConst fr wordOf Pv using (ListEnd)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (LitOK)
   open Once.LinCore.VCode.Arm.Recursion.Expr.EX fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (OpC; plainE)
-  open Once.LinCore.VCode.Arm.TreeWrite.CopyAlloc.CA fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (bumpN)
-
-  open Once.LinCore.VCode.Arm.TreeWrite.CopyListEnd.CLE fmt ans bw {FS} ds f ldConst fr wordOf Pv using (module Place; module Tv; listEnd)
-
   -- ★ a view of the walked tree read at the walked tree's words: the view's names to the walked tree's
   module View {G : LF} (fG : Flat G) (θ : Id → ℕ) (v v° w : MV (μt (Kone ⊕f G))) {hp al wl}
               (vT : VV (θ , hp , al) v wl)
@@ -150,8 +141,24 @@ module CRA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     open SM fG using (sz)
 
     -- ★ the function at its call
-    module CFm = Once.LinCore.VCode.Arm.TreeWrite.CopyFn.CF fmt ans bw {FS} U ncty wordOf ldConst fr Pv CB M nA
-    module FN = CFm.Fn lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j ps fF
+    module CFm = Once.LinCore.VCode.Arm.TreeWrite.CopyFn.CF fmt ans bw {FS} U ncty wordOf ldConst fr Pv CB M nA using (module Fn; module K)
+    module FN = CFm.Fn lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j ps fF using (F; Cd; SC; module B; vr; rr)
+
+    csK : ∀ pv nv → csL fG pv ≡ css (SM.LayerSem.kidsN LS pv nv)
+    csK pv nv = Once.LinCore.VCode.Arm.TreeWalk.Visited.KC.csL-kids fmt ans bw fG noAns (MapCore.cnt M) e fG pv nv
+    kc : ∀ pv nv → ¬ (SM.LayerSem.kidsN LS pv nv ≡ [])
+    kc pv nv z = no-kids (length (kidsOf G 0)) (trans (SM.LayerSem.kids-len LS pv nv) (cong length z)) (CR.CovR.kids R)
+
+    -- ★ what the copy's writes mean, at any placement: every node related
+    Good : ∀ (st : List Susp) (θ : Id → ℕ) (hp₀ : HeapLocation → Maybe W) (al₀ : AllocState {FS}) → MV (μt (Kone ⊕f G)) × ℕ → Set
+    Good st θ hp₀ al₀ = Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF.TV fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG LS θ hp₀ al₀
+    mean : ∀ st θ hp₀ al₀ φ alF → (∀ i → θ i ≡ 0 → φ i ≡ 0) → (∀ i → 1 ≤ φ i → 1 ≤ θ i)
+         → CSU.Loop.CMeaning {FS} U ncty wordOf ldConst fr Pv (FN.SC st) θ hp₀ al₀ φ ansOf (Good st θ hp₀ al₀) alF
+    mean st θ hp₀ al₀ φ alF φ0 φ1 =
+      CMap.At.Mean.meaning {FS} U ncty wordOf ldConst fr Pv CB M nA lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) CFm.K.popL CFm.K.takeL CFm.K.endL plW (FN.SC st) θ hp₀ al₀ φ alF φ0 φ1 nmt csK
+        (CN.At′.mnode {FS} U ncty wordOf ldConst fr Pv R M nA (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw)
+           lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) (CMap.args {FS} U ncty wordOf ldConst fr Pv CB M nA CFm.K.popL CFm.K.takeL CFm.K.endL) plW
+           (FN.SC st) θ hp₀ al₀ φ alF φ0 φ1 (λ i pv nv _ → nmt i pv nv))
 
     runAt : ∀ frm₀ bl₀ cK st₀ e₀ m₀ as c (wl we : List W) (θ θ° : Id → ℕ) (v° w : MV (μt (Kone ⊕f G))) n
           → gets e₀ as ≡ just (wl ++ we)
@@ -164,52 +171,9 @@ module CRA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                ≡ vstate frm₀ bl₀ cK (set e₀ c wR) m′ st₀
                × ListEnd m₀ m′ θ mone n w wR
                × Tr N (vstate frm₀ bl₀ (vcall (nameOf j) as (c ∷ []) ⨾ cK) e₀ m₀ st₀)
-    runAt frm₀ bl₀ cK st₀ e₀ m₀ as c wl we θ θ° v° w n eg vT° CT CNT U1 hm ANS =
-      listEnd CALL ANS injW plc
-      where
-        hp₀ = LocState.heapMem (Mem.loc m₀)
-        al₀ = Mem.alloc m₀
-        nx = AllocState.next-heap-ref al₀
-        stF = susp frm₀ bl₀ e₀ cK (c ∷ []) ∷ st₀
-        KW : wl ≡ treeW θ° v° ∷ []
-        KW = kid-word vT°
-        TV° : VV (θ° , hp₀ , al₀) v° (treeW θ° v° ∷ [])
-        TV° = subst (VV (θ° , hp₀ , al₀) v°) KW vT°
-
-        -- ★ the copies' order: φ
-        k = sz v°
-        csK : ∀ pv nv → csL fG pv ≡ css (SM.LayerSem.kidsN LS pv nv)
-        csK pv nv = Once.LinCore.VCode.Arm.TreeWalk.Visited.KC.csL-kids fmt ans bw fG noAns (MapCore.cnt M) e fG pv nv
-        kc : ∀ pv nv → ¬ (SM.LayerSem.kidsN LS pv nv ≡ [])
-        kc pv nv z = no-kids (length (kidsOf G 0)) (trans (SM.LayerSem.kids-len LS pv nv) (cong length z)) (CR.CovR.kids R)
-        module OR = CO.Ord {FS} U ncty wordOf ldConst fr Pv (FN.SC stF) θ° hp₀ al₀ csK kc (λ _ _ _ → refl)
-        φ = OR.K.φOf θ° nx (v° , n)
-
-        module PL = Place fG θ θ° φ v° w nx k (cs v°) TV° (λ i → subst (_≤ 1) (sym (CNT i)) (U1 i)) (λ i → Data.Nat.Properties.≤-refl)
-               (OR.φ-off θ° nx (v° , n)) (OR.φ-in θ° nx (v° , n)) (OR.φ-inj θ° nx (v° , n))
-        open PL using (U1°; φ0; φ1)
-        open PL.Copied (Tv.occ-pos fG θ° v° TV° w φ (λ i h → subst (1 ≤_) (sym (CNT i)) h) (OR.φ-off θ° nx (v° , n))) using (injW; plc)
-
-        -- ★ what the copy's writes mean
-        alF = bumpN wC k al₀
-        MN = CN.At′.mnode {FS} U ncty wordOf ldConst fr Pv R M nA (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw)
-               lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) (CMap.args {FS} U ncty wordOf ldConst fr Pv CB M nA CFm.K.popL CFm.K.takeL CFm.K.endL) plW
-               (FN.SC stF) θ° hp₀ al₀ φ alF φ0 φ1 (λ i pv nv _ → nmt i pv nv)
-        Mn = CMap.At.Mean.meaning {FS} U ncty wordOf ldConst fr Pv CB M nA lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) CFm.K.popL CFm.K.takeL CFm.K.endL plW
-               (FN.SC stF) θ° hp₀ al₀ φ alF φ0 φ1 nmt csK MN
-
-        -- ★ the call's words: the view's tree's the parameter `xN`'s
-        UP : All (λ d → ¬ xN ≡ d) (upTo xN)
-        UP = Data.List.Relation.Unary.All.map (λ lt e′ → Data.Nat.Properties.<-irrefl (sym e′) lt) (Data.List.Relation.Unary.All.Properties.all-upTo xN)
-        EX : sets ∅ ps (wl ++ we) xN ≡ just (treeW θ° v°)
-        EX = trans (cong (λ ws → sets ∅ ps (ws ++ we) xN) KW) (trans (sets-miss (set ∅ xN (treeW θ° v°)) (upTo xN) we xN UP) (set-hit ∅ xN (treeW θ° v°)))
-
-        IN : FN.CL.ND.In frm₀ bl₀ cK st₀ e₀ m₀ as c θ° (v° , n)
-        IN = record { aw = wl ++ we ; eg = eg ; ex = EX ; tv = TV° ; hm = hm ; c1 = proj₁ CT ; cf = proj₂ CT }
-
-        CALL₀ = FN.CL.callRun frm₀ bl₀ cK st₀ e₀ m₀ as c θ° (v° , n) IN k φ ansOf (Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF.TV fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG LS θ° hp₀ al₀)
-                 Mn TV° (OR.aoT θ° nx (v° , n) U1°) csK
-        -- (every node kept: the answer's word the tree's)
-        CALL = subst (λ w → Once.LinCore.VCode.Arm.TreeWrite.CopyCallEnd.CCE.Res fmt ans bw {FS} U ncty wordOf ldConst fr Pv frm₀ bl₀ cK st₀ e₀ m₀ (nameOf j) as c w wC k
-                              (λ h → VV (φ , h , alF) (ansOf (v° , n)) (w ∷ [])))
-                 (CSU.Loop.ansW-all {FS} U ncty wordOf ldConst fr Pv (FN.SC stF) θ° hp₀ al₀ (λ _ _ _ → refl) φ (v° , n)) CALL₀
+    runAt frm₀ bl₀ cK st₀ e₀ m₀ as c wl we θ θ° v° w n eg vT° CT CNT U1 =
+      Once.LinCore.VCode.Arm.TreeWrite.CallAnswer.CAN.At.runAt fmt ans bw {FS} ds f ldConst fr wordOf Pv
+        FN.Cd FN.F (nameOf j) fF CFm.K.afterL 0 refl (FN.B.b0 []) (FN.B.ba []) (FN.B.be []) FN.SC
+        (Once.LinCore.VCode.Arm.TreeWrite.CopyCallNode.CCN.startOf fmt ans bw {FS} U ncty wordOf ldConst fr Pv FN.Cd) (FN.B.b0 []) FN.vr FN.rr refl
+        csK kc ansOf Good (λ st θ₁ hp₀ al₀ vn tv _ → tv) mean
+        frm₀ bl₀ cK st₀ e₀ m₀ as c wl we θ θ° v° w n eg vT° CT (λ i → subst (_≤ 1) (sym (CNT i)) (U1 i))

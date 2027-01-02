@@ -19,10 +19,10 @@
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; z≤n)
 open import Data.Nat using (_<_; _∸_; s≤s; _≤?_; _≤′_; ≤′-refl; ≤′-step)
-open import Data.Nat.Properties using (≤-trans; ≤-refl; +-mono-≤; +-monoʳ-≤; +-identityʳ; +-assoc; ≰⇒>; <⇒≤; m+[n∸m]≡n; m∸n≤m; ≤⇒≤′; ≤′⇒≤)
+open import Data.Nat.Properties using (≤-trans; +-mono-≤; +-monoʳ-≤; +-identityʳ; +-assoc; ≰⇒>; <⇒≤; m+[n∸m]≡n; m∸n≤m; ≤⇒≤′; ≤′⇒≤)
 open import Relation.Nullary using (Dec; yes; no)
 open import Data.List.Base using ([])
-open import Data.Bool.Base using (false; Bool; true)
+open import Data.Bool.Base using (false; Bool)
 open import Data.Unit.Base using (⊤)
 open import Data.Product.Base using (Σ; _×_; _,_)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
@@ -41,7 +41,7 @@ module Once.LinCore.VCode.Emit.StepSimulation (fmt : TargetNum) (ans : FFIAnswer
 
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VCode; _⨾_; ret; leave; vcall; vcallt; vcallc; vpush; vpushz; vkeep; vpop; module Machine)
 open import Once.LinCore.VCode.Emit.StepKind using (Kind; still; words; back; into)
-open import Once.LinCore.VCode.Layers fmt ans bw using (locOf; Obs; vctrl; vctrls; EmitSim)
+open import Once.LinCore.VCode.Layers fmt ans bw using (locOf; Obs; vctrl; vctrls)
 
 -- (plan 0.159 4a) what the next instruction does to the frames
 kindC : VCode ℕ → Kind
@@ -181,11 +181,3 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
                      (subst (_≤ chain-ctrls (FlatSteps-++ ch ch₂)) (sym (vctrls-+ (suc K) N′ σ))
                        (subst (vctrls ldConst fr P (suc K) σ + vctrls ldConst fr P N′ (stepsS P (suc K) σ) ≤_) (sym (chain-ctrls-++ ch ch₂))
                               (+-mono-≤ ctl c₂)))
-
-    -- ★★ the emission's simulation, of its step simulation
-    emitSim : EmitSim ldConst fr P v₀ image fs₀
-    emitSim = record
-      { start-ending = StepSim.start-ending S ; start-log = StepSim.start-log S
-      ; match = λ N →
-          let (M , fs′ , ch , o , c) = run N N ≤-refl init
-          in M , fs′ , FlatSteps-++ first ch , o , ≤-trans c (ctrls-≤ʳ first ch) }

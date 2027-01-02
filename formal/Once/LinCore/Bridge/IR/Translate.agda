@@ -19,7 +19,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Agda.Builtin.Equality using (_≡_; refl)
-open import Relation.Binary.PropositionalEquality using (cong; cong₂)
+open import Relation.Binary.PropositionalEquality using (cong₂)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Grade using (Purity; fin; eff)
 open import Once.IRTy
@@ -30,10 +30,9 @@ open import Once.IRTy
 open import Once.IRTy using (⌊_⌋)
 import Once.Spec.Type as ST
 open import Data.Maybe using (Maybe; just; nothing; _>>=_)
-open import Data.Maybe.Properties using (just-injective)
 open import Data.Product using (Σ; _,_; _×_)
 import Data.Maybe
-open import Data.Unit using (⊤; tt)
+open import Data.Unit using (tt)
 open import Data.Nat using (ℕ)
 open import Data.List using (List; []; _∷_)
 open import Relation.Nullary using (Dec; yes; no)
@@ -43,11 +42,10 @@ import Once.IR as M
 open import Once.Spec.Name using (CanonicalName; canonical)
 open import Once.CanonicalName using (_≟ᶜ_)
 open import Once.Spec.Numerics using (module TargetNum)
-open TargetNum using (int-bits; float-format)
 import Once.Spec.Word as OnceWord
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; mk-info'; haltsV)
 open import Once.Denotation.Program using (IRFun; module IRFun)
-open IRFun using (fname; fdom; fcod; fbody)
+open IRFun using (fname; fdom; fcod)
 import Once.LinCore.Bridge.IR.PassSyntax
 
 module Once.LinCore.Bridge.IR.Translate (fmt : TargetNum) where
@@ -197,43 +195,6 @@ callAt nothing          = just unlinked
 -- judgment does (`blk?`).
 ------------------------------------------------------------------------
 
-module _ {Γ : Cx} (rs : Resolver Γ) where
-
-  trI : ∀ {A B} → M.IR A B → Maybe (P.IR Γ ⟪ A ⟫ ⟪ B ⟫)
-  trI M.id                = just P.id
-  trI (g M.∘ f)           = trI g >>= λ g′ → trI f >>= λ f′ → just (g′ P.∘ f′)
-  trI M.⟨ f , g ⟩         = trI f >>= λ f′ → trI g >>= λ g′ → just P.⟨ f′ , g′ ⟩
-  trI M.fst               = just P.fst
-  trI M.snd               = just P.snd
-  trI M.inl               = just P.inl
-  trI M.inr               = just P.inr
-  trI (M.case f g)        = trI f >>= λ f′ → trI g >>= λ g′ → just (P.case f′ g′)
-  trI M.terminal          = just P.terminal
-  trI M.initial           = just P.initial
-  trI (M.curry {π = π} f) = trI f >>= λ f′ → gd? (grade π) f′ >>= λ γ → just (P.curry (grade π) f′ γ)
-  trI (M.apply {π = π})   = just (P.apply {g = grade π})
-  trI (M.In {F} wf)       =
-    just (subst (λ X → P.IR Γ X ⟪ μ-type F ⟫) (sym (⟪⟫-TI wf (μ-type F))) (P.In (lf F)))
-  trI (M.out-μ {F} wf)    =
-    just (subst (λ X → P.IR Γ ⟪ μ-type F ⟫ X) (sym (⟪⟫-TI wf (μ-type F))) (P.out-μ (lf F)))
-  trI (M.Cata {F} wf {E} {A} alg) = trI alg >>= λ a′ →
-    just (P.Cata (lf F) (subst (λ X → P.IR Γ (⟪ E ⟫ ⊗t X) ⟪ A ⟫) (⟪⟫-TI wf A) a′))
-  trI (M.Out {F} wf)      =
-    just (subst (λ X → P.IR Γ ⟪ ν-type F ⟫ X) (sym (⟪⟫-TI wf (ν-type F))) (P.Out (lf F)))
-  trI (M.in-ν {F} wf)     =
-    just (subst (λ X → P.IR Γ X ⟪ ν-type F ⟫) (sym (⟪⟫-TI wf (ν-type F))) (P.in-ν (lf F)))
-  trI (M.Ana {F} wf {E} {A} c) = trI c >>= λ c′ →
-    let c″ = subst (λ X → P.IR Γ (⟪ E ⟫ ⊗t ⟪ A ⟫) X) (⟪⟫-TI wf A) c′
-    in blk? c″ >>= λ φ → just (P.Ana (lf F) c″ φ)
-  trI (M.Iter b)          = trI b >>= λ b′ → blk? b′ >>= λ φ → just (P.Iter b′ φ)
-  -- D452: the payload, materialized by the core's meaning (`lit`), as master's by its machine
-  trI (M.const fits-int v)   = just (P.const {b = int} v)
-  trI (M.const fits-float v) = just (P.const {b = float} v)
-  trI (M.SigOp {A} {B} si)   =
-    just (subst₂ (P.IR Γ) (sym (⟪⌊⌋⟫-flat (SigOpInfo.baseA si))) (sym (⟪⌊⌋⟫-flat (SigOpInfo.conB si)))
-                 (P.SigOp (sig si)))
-  trI (M.Call {A} {B} f) = callAt (rs f A B)
-
 ------------------------------------------------------------------------
 -- 6. THE TABLE: from its earliest definition (the list's last), each body
 -- over the ones before it; a definition is `act` when its body is a block.
@@ -318,53 +279,3 @@ module _ {Γ : Cx} (rs : Resolver Γ) where
     bind-just : ∀ {X Y : Set} {m : Maybe X} {k : X → Maybe Y} {y} → (m >>= k) ≡ just y
               → Σ X (λ x → m ≡ just x × k x ≡ just y)
     bind-just {m = just x} e = x , refl , e
-
-  trI-Tr : ∀ {A B} (ir : M.IR A B) {c} → trI rs ir ≡ just c → Tr ir c
-  trI-Tr M.id refl = t-id
-  trI-Tr (g M.∘ f) e =
-    let (g′ , eg , e₁) = bind-just {m = trI rs g} e
-        (f′ , ef , e₂) = bind-just {m = trI rs f} e₁
-    in subst (Tr (g M.∘ f)) (just-injective e₂) (t-∘ (trI-Tr g eg) (trI-Tr f ef))
-  trI-Tr M.⟨ f , g ⟩ e =
-    let (f′ , ef , e₁) = bind-just {m = trI rs f} e
-        (g′ , eg , e₂) = bind-just {m = trI rs g} e₁
-    in subst (Tr M.⟨ f , g ⟩) (just-injective e₂) (t-pair (trI-Tr f ef) (trI-Tr g eg))
-  trI-Tr M.fst refl = t-fst
-  trI-Tr M.snd refl = t-snd
-  trI-Tr M.inl refl = t-inl
-  trI-Tr M.inr refl = t-inr
-  trI-Tr (M.case f g) e =
-    let (f′ , ef , e₁) = bind-just {m = trI rs f} e
-        (g′ , eg , e₂) = bind-just {m = trI rs g} e₁
-    in subst (Tr (M.case f g)) (just-injective e₂) (t-case (trI-Tr f ef) (trI-Tr g eg))
-  trI-Tr M.terminal refl = t-term
-  trI-Tr M.initial refl = t-init
-  trI-Tr (M.curry {π = π} f) e =
-    let (f′ , ef , e₁) = bind-just {m = trI rs f} e
-        (γ , _ , e₂)   = bind-just {m = gd? (grade π) f′} e₁
-    in subst (Tr (M.curry f)) (just-injective e₂) (t-curry {γ = γ} (trI-Tr f ef))
-  trI-Tr M.apply refl = t-apply
-  trI-Tr (M.In wf) refl = t-In wf
-  trI-Tr (M.out-μ wf) refl = t-out wf
-  trI-Tr (M.Cata wf alg) e =
-    let (a′ , ea , e₁) = bind-just {m = trI rs alg} e
-    in subst (Tr (M.Cata wf alg)) (just-injective e₁) (t-cata wf (trI-Tr alg ea))
-  trI-Tr (M.Out wf) refl = t-Out wf
-  trI-Tr (M.in-ν wf) refl = t-inν wf
-  trI-Tr (M.Ana {F} wf {E} {A} c) e =
-    let (c′ , ec , e₁) = bind-just {m = trI rs c} e
-        (φ , _ , e₂)   = bind-just {m = blk? (subst (λ X → P.IR Γ (⟪ E ⟫ ⊗t ⟪ A ⟫) X) (⟪⟫-TI wf A) c′)}
-                           {k = λ φ → just (P.Ana (lf F) (subst (λ X → P.IR Γ (⟪ E ⟫ ⊗t ⟪ A ⟫) X) (⟪⟫-TI wf A) c′) φ)} e₁
-    in subst (Tr (M.Ana wf c)) (just-injective e₂) (t-ana wf (trI-Tr c ec) φ)
-  trI-Tr (M.Iter b) e =
-    let (b′ , eb , e₁) = bind-just {m = trI rs b} e
-        (φ , _ , e₂)   = bind-just {m = blk? b′} e₁
-    in subst (Tr (M.Iter b)) (just-injective e₂) (t-iter (trI-Tr b eb) φ)
-  trI-Tr (M.const fits-int v) refl = t-int
-  trI-Tr (M.const fits-float v) refl = t-float
-  trI-Tr (M.SigOp si) refl = t-op si
-  trI-Tr (M.Call {A} {B} f) e = call-tr (rs f A B) refl e
-    where
-      call-tr : ∀ r {c} → rs f A B ≡ r → callAt r ≡ just c → Tr (M.Call f) c
-      call-tr (just (hit g p)) eq refl = t-hit eq
-      call-tr nothing          eq refl = t-miss eq

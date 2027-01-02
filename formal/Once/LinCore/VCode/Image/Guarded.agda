@@ -44,7 +44,6 @@ open import Once.LinCore.VCode.Image.EmittedFields fmt {FS} using (module E)
 open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (LdC)
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Emit.View
-import Once.LinCore.VCode.Emit.ImageFacts
 
 open FlatMachine {FS} using (fetch; entry-of?)
 
@@ -176,7 +175,7 @@ module G (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf; regFramed; setF)
   open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (funC; funsC; progC; frOf)
   private
-    module EE = E ldConst ld k ro H free
+    module EE = E ldConst ld k ro H free using (module EN)
 
   module In (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
     open InFun owner B fb col us

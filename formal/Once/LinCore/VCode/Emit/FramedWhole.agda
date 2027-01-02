@@ -89,8 +89,8 @@ open Rel ldConst using (module MemRel)
 open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (module Mem)
 open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; findFn)
 private
-  module PL = Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP
-  module L  = Once.LinCore.VCode.Emit.FramedLock fmt {FS} ldConst k ro H C R
+  module PL = Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP using (At; Stays; stay)
+  module L  = Once.LinCore.VCode.Emit.FramedLock fmt {FS} ldConst k ro H C R using (Go; Locked; at-bd; at-go; at-hd; leaves; lock; same; module Map)
   FRs : I → ℕ
   FRs f = fr (FN f)
 
@@ -98,9 +98,9 @@ Go : ℕ → Set
 Go = L.Go FRs Pl En Hd Bd
 
 private
-  module FR (f : I) = Once.LinCore.VCode.Emit.FramedRel fmt ans bw {FS} ldConst fr VP k ro H C R owner (FN f) (FRs f) (Bd f) (L.Map.body M f) (All Go)
-  module FP (f : I) = Once.LinCore.VCode.Emit.FramedRelPush fmt ans bw {FS} ldConst fr VP k ro H C R owner (FN f) (FRs f) (Bd f) (L.Map.body M f) (All Go)
-  module FQ (f : I) = Once.LinCore.VCode.Emit.FramedRelPop fmt ans bw {FS} ldConst fr VP k ro H C R owner (FN f) (FRs f) (Bd f) (L.Map.body M f) (All Go)
+  module FR (f : I) = Once.LinCore.VCode.Emit.FramedRel fmt ans bw {FS} ldConst fr VP k ro H C R owner (FN f) (FRs f) (Bd f) (L.Map.body M f) (All Go) using (FLive; FRel; flive; live-good; steady; module FLive)
+  module FP (f : I) = Once.LinCore.VCode.Emit.FramedRelPush fmt ans bw {FS} ldConst fr VP k ro H C R owner (FN f) (FRs f) (Bd f) (L.Map.body M f) (All Go) using (step-push; step-pushz)
+  module FQ (f : I) = Once.LinCore.VCode.Emit.FramedRelPop fmt ans bw {FS} ldConst fr VP k ro H C R owner (FN f) (FRs f) (Bd f) (L.Map.body M f) (All Go) using (step-pop)
 
   hlt : VState → Bool
   hlt σ = LocState.halted (Mem.loc (VState.vmem σ))
@@ -267,7 +267,7 @@ module _ {Plain : VFun ℕ → Set} (T : Parts Plain) where
           framed f q b (L.at-hd f′ w _ _) = ⊥-elim (bd-hd f f′ b w)
           framed f q b (L.at-bd f′ S ws)  = same-f (bd-bd f f′ b (FRC.At.here S)) S
             where
-              module FRC = Once.LinCore.VCode.Emit.FramedChain fmt {FS} ldConst k ro H (FRs f′) (own (falloc fs′)) C R (Bd f′)
+              module FRC = Once.LinCore.VCode.Emit.FramedChain fmt {FS} ldConst k ro H (FRs f′) (own (falloc fs′)) C R (Bd f′) using (module At)
               R₃ : RunsAt Plain (FN f) σ′
               R₃ = subst (λ G → RunsAt Plain G σ′) (sym q) R₂
               on-v : σ′ ≡ ontoV fr VP (own (falloc fs′)) σ′

@@ -82,7 +82,7 @@ module NL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   module Node (lok : LitOK) (oV : OpC) (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp)
               (x wC p : ℕ) (qs : List ℕ) (add : Sig) (addA : isAdd add ≡ true) (n : ℕ) (ks : List ℕ) where
     open TreeNames x using (acc; flds)
-    module R = TreeRead false x wC p qs [] noLeaf (acc ∷ [])
+    module R = TreeRead false x wC p qs [] noLeaf (acc ∷ []) using (module D)
     open TreeSumCode false x wC p qs add using (terms)
 
     -- the node block's tail: the waiting children's pushes, then the first child's load and the branch

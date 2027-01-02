@@ -30,12 +30,8 @@ import qualified MAlonzo.Code.Once.Spec.Type
 d__'8715''91'_'93'__14 a0 a1 a2 a3 = ()
 -- Once.LinCore.Bridge.IR.PassSyntax._.Blk
 d_Blk_34 a0 a1 a2 a3 a4 a5 = ()
--- Once.LinCore.Bridge.IR.PassSyntax._.Body
-d_Body_36 a0 a1 a2 = ()
 -- Once.LinCore.Bridge.IR.PassSyntax._.Cx
 d_Cx_44 a0 = ()
--- Once.LinCore.Bridge.IR.PassSyntax._.Defs
-d_Defs_46 a0 a1 = ()
 -- Once.LinCore.Bridge.IR.PassSyntax._.Gd
 d_Gd_54 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -1148,59 +1144,3 @@ du_tr'45'gd_1292 v0 v1 v2 v3 v4 v5
 d_Prog_1356 a0 a1 = ()
 data T_Prog_1356
   = C_ε_1358 | C__'9657'_'8739'__1370 T_Prog_1356 T_IR_782 AgdaAny
--- Once.LinCore.Bridge.IR.PassSyntax.tr-def
-d_tr'45'def_1382 ::
-  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
-  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Gr_158 ->
-  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
-  MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
-  MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
-  T_IR_782 -> AgdaAny -> AgdaAny
-d_tr'45'def_1382 ~v0 v1 ~v2 v3 v4 v5 v6
-  = du_tr'45'def_1382 v1 v3 v4 v5 v6
-du_tr'45'def_1382 ::
-  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Gr_158 ->
-  MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
-  MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
-  T_IR_782 -> AgdaAny -> AgdaAny
-du_tr'45'def_1382 v0 v1 v2 v3 v4
-  = case coe v0 of
-      MAlonzo.Code.Once.LinCore.Core.Syntax.C_act_160
-        -> coe
-             MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45''8728'_1234
-             (coe du_tr'45'blk_1278 (coe v1) (coe v2) (coe v3) (coe v4))
-             (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45'lul_1268)
-      MAlonzo.Code.Once.LinCore.Core.Syntax.C_eff_162
-        -> coe MAlonzo.Code.Agda.Builtin.Unit.C_tt_8
-      _ -> MAlonzo.RTE.mazUnreachableError
--- Once.LinCore.Bridge.IR.PassSyntax.trP
-d_trP_1388 ::
-  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
-  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
-  T_Prog_1356 -> MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570
-d_trP_1388 ~v0 v1 v2 = du_trP_1388 v1 v2
-du_trP_1388 ::
-  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
-  T_Prog_1356 -> MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570
-du_trP_1388 v0 v1
-  = case coe v1 of
-      C_ε_1358 -> coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_ε_2572
-      C__'9657'_'8739'__1370 v6 v7 v8
-        -> case coe v0 of
-             MAlonzo.Code.Once.LinCore.Core.Syntax.C__'9656'__734 v9 v10
-               -> case coe v10 of
-                    MAlonzo.Code.Once.LinCore.Core.Syntax.C_sg_728 v11 v12 v13 v14 v15
-                      -> coe
-                           MAlonzo.Code.Once.LinCore.Core.Syntax.C__'9656'__2578
-                           (coe du_trP_1388 (coe v9) (coe v6))
-                           (coe
-                              MAlonzo.Code.Once.LinCore.Core.Syntax.C_b1_2556
-                              (coe
-                                 MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8728'l__856 v14
-                                 (coe du_tr_1268 (coe v14) (coe v15) (coe v7))
-                                 (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_lul_886))
-                              (coe
-                                 du_tr'45'def_1382 (coe v12) (coe v14) (coe v15) (coe v7) (coe v8)))
-                    _ -> MAlonzo.RTE.mazUnreachableError
-             _ -> MAlonzo.RTE.mazUnreachableError
-      _ -> MAlonzo.RTE.mazUnreachableError

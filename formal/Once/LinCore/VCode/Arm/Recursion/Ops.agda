@@ -197,8 +197,8 @@ module RO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
 
   module T (own : Bool) (x wC w : ℕ) (ks : List ℕ) (g : CanonicalName) (nils nodes : List SV) (tl : Answer) (on : All OpsV nils) where
     open Lowering U ncty using (module TreeRecCode; module TreeRecFun)
-    module TR = TreeRecCode own x wC w ks g nils nodes
-    module TRF = TreeRecFun own x wC w ks g nils nodes tl
+    module TR = TreeRecCode own x wC w ks g nils nodes using (Join; Kids; Sides; ans; aₗ; brtOn; b₀; const; cut; cutIn; cutK; cutLeaf; cutX; cutXIn; cuts; cutsAt; cutsK; cutsX; early; earlyK; env; fieldV; fieldsLast; fold0; foldFun; foldOp; freshL; heldIx; hold; holdAt; idxV; joinC; joinK; joinL; joinN; joinP; joinR; joinT; joinW; keeps; lastBy; lastJ; lastL; lastP; lastT; moves; moves′; newOf; nextL; nilOf; nilW; ofK; oneW; pops; popsTo; preL; room; sideW; sidesOf; sidesP; sinkL; split; subK; swapF; sym; wanted?; wordV; words; zero?)
+    module TRF = TreeRecFun own x wC w ks g nils nodes tl using (fns; fromKid; lastKid; nodeFun; preJ)
 
     private
       hd-ok : ∀ j {zs : List SV} → All OpsV zs → OpsV (Data.Maybe.Base.fromMaybe (sv-lit {int} (+ 0)) (Data.List.Base.head (Data.List.Base.drop j zs)))

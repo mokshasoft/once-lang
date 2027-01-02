@@ -45,7 +45,7 @@ import Once.LinCore.Inline.Defs
 open import Once.LinCore.Inline.Defs using (Decider; pass; inlCs; nameOf; closedOf; addBody; rootOf)
 open import Once.LinCore.Inline.Pass using (Same; module RefsKept; opt-inl)
 import Once.LinCore.Bridge.Program.Build
-module ET = Once.LinCore.Bridge.Program.Build fmt
+module ET = Once.LinCore.Bridge.Program.Build fmt using (Bridged; dcGr; exprTable; srcOrder; tblOf; module ETProg)
 open import Once.LinCore.Bridge.Program.Build fmt using (TypeIn; NamesOK)
 open import Once.LinCore.Bridge.Program.Linked fmt using (type-there; module Walk; module Prog; graded; main-graded; found; main-found; ExprProgram)
 
@@ -90,7 +90,7 @@ module Walked (σ : ISig) (d : Decider) where
   open Walk σ using (Bodies)
 
   -- the references' property over the definitions `pre` (the table before one)
-  module K (pre : List CompiledSrc) = RefsKept (DeclIn σ) (λ {m} → TypeIn pre {m}) (λ {m} → TypeIn pre {m})
+  module K (pre : List CompiledSrc) = RefsKept (DeclIn σ) (λ {m} → TypeIn pre {m}) (λ {m} → TypeIn pre {m}) using (BodiesR; R; add-R; closed-R; refs-inlSrc)
 
   -- one more definition before
   weaken : ∀ {c pre m n Γ Ψ} {A : Once.Spec.Type.Ty m} (e : Once.Surface.Syntax.Expr {m} {n} Γ Ψ A) → K.R pre e → K.R (c ∷ pre) e

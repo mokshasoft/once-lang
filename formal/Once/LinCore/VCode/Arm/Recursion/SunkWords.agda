@@ -15,12 +15,10 @@ import Data.Nat.Properties
 open import Data.Bool.Base using (Bool; true; false; not; _∧_; _∨_; if_then_else_)
 open import Data.List.Base using (List; []; _∷_; _++_; length; map; filterᵇ)
 open import Data.Bool.ListAction using (any)
-import Data.List.Properties
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (Maybe; just; nothing; maybe′)
-import Data.Maybe.Properties
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
@@ -40,7 +38,6 @@ open import Once.LinCore.Core.Values fmt bw using (Id)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV)
 import Data.List.Membership.DecPropositional
 import Relation.Nullary
-import Relation.Nullary.Decidable
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave;
@@ -59,7 +56,6 @@ import Once.LinCore.VCode.Arm.Recursion.OpView
 open import Once.LinCore.Core.Syntax fmt using (Sig; sig; sdom; scod; ⌜_⌝; toF; lit)
 open import Once.LinCore.Core.Meaning fmt ans using (opF)
 open import Once.LinCore.Core.Values fmt bw using (MV; mbase; mpair; mone; mvF; wsz)
-import Data.Bool.Properties
 open import Once.LinCore.Events.Semantics fmt ans bw using (er)
 open import Once.LinCore.CoreOpt.Normalise fmt using (sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-hidden; sv-lit; sv-op;
   sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct; sv-in; sv-cond; sv-app)
@@ -264,7 +260,7 @@ module SW {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           P0  = have ++ new
           p0fa : ∀ {j} → j ∈ P0 → j ∈ FA
           p0fa = p0fa-of have e d re P
-          module X = Fields.XR FA P0 p0fa lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss en (λ k → k ∈ readsF e [])
+          module X = Fields.XR FA P0 p0fa lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss en (λ k → k ∈ readsF e []) using (EnvP; PG; PGr; Pre; XS; []; _∷_; xrunS)
           open X using (XS)
           pre : X.Pre e₀ m fr new
           pre = record

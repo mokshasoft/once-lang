@@ -32,7 +32,6 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.List.Relation.Unary.All using (All)
 import Data.Nat
-import Data.Nat.Properties
 import Data.Maybe
 open import Data.Maybe.Properties using (just-injective)
 open import Relation.Nullary using (Dec; yes; no)
@@ -186,7 +185,7 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
     ; bel  = subst (All Bl) code-eq (Run.bel Rn)
     ; fall = subst (FallAt (fpc fs) (Run.nx Rn)) code-eq (Run.fall Rn) }
     where
-      module AN = ArmNames as a t a′ t′ l₀ a₀ l₁ a₁
+      module AN = ArmNames as a t a′ t′ l₀ a₀ l₁ a₁ using (Lσ; W₁; lσ)
       code-eq = cong proj₁ (E ps (Run.nx Rn) (Run.lab Rn))
 
   -- ★ the three steps, the loads, the compare-and-branch, an arm

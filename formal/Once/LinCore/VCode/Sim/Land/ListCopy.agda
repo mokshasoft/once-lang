@@ -16,7 +16,6 @@
 open import Data.Nat using (ℕ; _<_; _≤_)
 import Data.Nat
 import Data.Nat.Properties
-import Data.Nat.Properties
 open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe.Base using (just)
@@ -94,7 +93,7 @@ module LL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Land.ListCopyRebuild.LR fmt ans bw {FS} ds f ldConst fr wordOf P using (End; rebuild; hpM; nxOf)
   open Once.LinCore.VCode.Sim.AllocKeepsWords.F fmt ans bw {FS} U wordOf using (Grow)
   private
-    module NN = Once.LinCore.VCode.Sim.Land.ListCopyNil.LL fmt ans bw {FS} ds f ldConst fr wordOf P
+    module NN = Once.LinCore.VCode.Sim.Land.ListCopyNil.LL fmt ans bw {FS} ds f ldConst fr wordOf P using (module GG)
     module CC = Once.LinCore.VCode.Sim.Land.ListCopyCons.LL fmt ans bw {FS} ds f ldConst fr wordOf P
 
   private

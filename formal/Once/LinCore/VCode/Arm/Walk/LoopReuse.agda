@@ -14,7 +14,6 @@
 
 open import Data.Nat using (ℕ; suc; _+_)
 import Data.Nat
-import Data.Nat.Properties
 open import Data.List using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All

@@ -9,8 +9,6 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.List.Base using (List; []; _∷_; map; _++_)
-import Data.List.Properties
-import Data.Maybe
 open import Data.List.Relation.Unary.All using (All; []; _∷_; all?)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂)

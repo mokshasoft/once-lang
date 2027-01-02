@@ -87,10 +87,10 @@ module JointCmpL (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
     ; bel  = subst (All Bl) code-eq (Run.bel Rn)
     ; fall = subst (FallAt (fpc fs) (Run.nx Rn)) code-eq (Run.fall Rn) }
     where
-      module AN = ArmNames as a t a′ t′ l₀ a₀ l₁ a₁
+      module AN = ArmNames as a t a′ t′ l₀ a₀ l₁ a₁ using (W₁; armL; lσ)
       c₂ = vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁
       c₁ = vop s as (a ∷ []) ⨾ c₂
-      module KR = KnownRd (vlit {b = int} d (+ n)) d c₁ frm bl e m st fs Rn K as (λ y my → mem-unionˡ y as (minusN AN.W₁ (a ∷ [])) my)
+      module KR = KnownRd (vlit {b = int} d (+ n)) d c₁ frm bl e m st fs Rn K as (λ y my → mem-unionˡ y as (minusN AN.W₁ (a ∷ [])) my) using (rd-c₁; rdm)
       open Once.LinCore.VCode.Emit.RegisterSigop.RSigStep fmt {FS} ldConst k ro B owner fb col us using (RdM)
       KRdM : ROpnd → Set
       KRdM o′ = RdM (atH d o′) fs as ws

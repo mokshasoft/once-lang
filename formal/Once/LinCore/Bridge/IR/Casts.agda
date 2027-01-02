@@ -70,7 +70,7 @@ open import Once.LinCore.Bridge.IR.PassMeaning fmt ans using (ev; ev-coh; inν; 
 open Once.LinCore.Bridge.IR.Relation fmt ans
 open WNu using (wout)
 private
-  module BP = Once.LinCore.Bridge.IR.Proof fmt ans
+  module BP = Once.LinCore.Bridge.IR.Proof fmt ans using (Casts)
 open Once.LinCore.Events.Bisimilarity fmt ans using (_≈[_]_; module _≈[_]_; BlR; ≈retR; ≈stepR; ≈callR; ≈haltR; ret≈R; >>=-congR; fmap-congR; ≈-≈R; ≈-sym)
 
 ------------------------------------------------------------------------

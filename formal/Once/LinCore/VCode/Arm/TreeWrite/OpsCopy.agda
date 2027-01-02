@@ -62,7 +62,7 @@ module TWC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
       wC = cellW (muLay F) (wsz (LF∙ F (μt F)))
       fs : List SV
       fs = Data.List.map sv-var (upTo wC)
-      module TW = TreeWrite 0 wC p qs fs
+      module TW = TreeWrite 0 wC p qs fs using (copyFun; intoCopy; words)
       code : Maybe (List (VIns ℕ) × ℕ)
       code = TW.intoCopy [] TW.words (TreeNames.flds 0 + wC)
       by : ∀ m → code ≡ m → AllF OI (listOr j (map (named j) (map (TW.copyFun j (0 ∷ [])) m)) (lowBlock j (kcopy (μt F)) ev))

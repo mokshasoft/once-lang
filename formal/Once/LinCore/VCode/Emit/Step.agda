@@ -23,10 +23,7 @@ import Once.LinCore.VCode.Compile.Alloc
 import Once.LinCore.VCode.Compile.Check
 import Once.LinCore.VCode.Emit.Placed
 import Once.LinCore.VCode.Check.Soundness
-import Once.LinCore.Machine.LabelCount
 import Once.LinCore.VCode.Emit.Vop
-import Once.LinCore.VCode.Emit.Jump
-import Once.LinCore.VCode.Emit.Joint
 open import Data.Bool using (Bool; true; false; if_then_else_; _∧_; _∨_)
 open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
@@ -78,7 +75,6 @@ open import Once.LinCore.VCode.Compile.Alloc fmt using (memN)
 import Once.LinCore.VCode.Emit.Segment
 import Once.LinCore.VCode.Emit.Absorbed
 import Once.LinCore.VCode.Emit.Fusions
-import Once.LinCore.VCode.Emit.Names
 
 module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
              (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool) (image : AbstractTrace)
@@ -107,7 +103,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   open Once.LinCore.VCode.Emit.Fusions.Fused fmt ans bw {FS} ldConst fr VP k ro H image I using (unseq)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC; placed)
   private
-    module AB (P : FunP) = Once.LinCore.VCode.Emit.Absorbed.Ops.At fmt {FS} ldConst k ro H (FunP.owner P) (FunP.B P) (FunP.fb P) (FunP.col P) (FunP.us P) I
+    module AB (P : FunP) = Once.LinCore.VCode.Emit.Absorbed.Ops.At fmt {FS} ldConst k ro H (FunP.owner P) (FunP.B P) (FunP.fb P) (FunP.col P) (FunP.us P) I using (own-ins; own-ops)
 
   -- … a call's end, at its callee's code
   Lnd : VState → FlatState → FlatState → Set

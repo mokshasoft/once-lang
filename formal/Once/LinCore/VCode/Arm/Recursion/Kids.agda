@@ -55,7 +55,7 @@ module KD {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open VRelW {FS} U wordOf using (place)
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (Freed; serials)
   open Once.LinCore.VCode.Arm.Recursion.BodyBase.BB fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (freed-same)
-  module NRm = Once.LinCore.VCode.Arm.Recursion.NodeRun.NR fmt ans bw {FS} U ncty wordOf ldConst fr Pv
+  module NRm = Once.LinCore.VCode.Arm.Recursion.NodeRun.NR fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (module Gen)
 
   -- the serials of placed ids
   ser-map : ∀ (θ : Id → ℕ) (A : List Id) → serials (map (place θ) A) ≡ map θ A
@@ -73,7 +73,7 @@ module KD {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
   -- (L1) over a fold (`FoldI`) and the mode (`own`)
   module _ {E G} (fG : Flat G) (FI : FoldI fG E) (eE : MV E) (own : Bool) (g : CanonicalName) where
-    module NVm = Once.LinCore.VCode.Arm.Recursion.NodeVal.NVG fmt ans bw fG (FoldI.ansF FI) (FoldI.cntF FI) eE
+    module NVm = Once.LinCore.VCode.Arm.Recursion.NodeVal.NVG fmt ans bw fG (FoldI.ansF FI) (FoldI.cntF FI) eE using (kids-len; kidsN; mapN)
     open NVm using (kidsN; kids-len)
     module NRG = NRm.Gen fG (Once.LinCore.VCode.Arm.Recursion.FoldFun.FF.ansWI fmt ans bw {FS} U ncty wordOf ldConst fr Pv FI) own g
     open TC {FS} U ncty wordOf ldConst fr Pv fG using (tids; tidsL)

@@ -36,37 +36,30 @@ import Data.Nat
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst; sym)
 import Data.List.Relation.Unary.All
 open import Data.List.Membership.Propositional using (_∈_)
-open import Once.Spec.Trace using (_⊑ᵗ⟨_⟩_)
 open import Once.Adequacy.MachineTrace using (module Machine)
-open import Once.Denotation.ProgramTrace using (⟦_⟧IRᵗ)
-open import Once.Denotation.Program using (IRFun; irProgram)
+open import Once.Denotation.Program using (IRFun)
 open import Once.IR.Semantics.Trace using (module Interp)
 open import Once.CCC.FrameSemantics using (fs-numerics; fs-ffi; module FrameSemantics)
 open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.CCC.Machine.SMCore
   using (AbstractTrace; AbstractInstr; instr-ctrl; c-ret; c-start; start-stack-words; instr-call-closure; instr-sigop; instr-alloc-heap; instr-free-heap; SV-Ptr; SV-Code; CmpFit; module LocState; module AllocState)
-import Once.Adequacy.ArchCorrectness.FlatCore.CmpFitKeep
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.Arith.Machine.IR using (ArithBlock)
 import Once.Adequacy.BlockTable as BT
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
 import Once.IR
 import Once.IRTy
-import Once.LinCore.Machine.Literals
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Compile.ImageAndFile
 import Once.LinCore.ImageSyms
-import Data.Nat
 import Data.List.Relation.Unary.Any
-open import Once.CCC.Codegen.ImageExterns using (image-externs; ImageWF)
+open import Once.CCC.Codegen.ImageExterns using (ImageWF)
 open import Data.Bool.Base using (Bool)
 open import Once.LinCore.Apex.ImageInterface using (ImageCore)
 
 open ArchSim A
-open FlatMachine {FS} using (fetch; find-thunk; module FlatState)
-open FlatState using (fpc; floc; fclosure; fret; falloc)
+open FlatMachine {FS} using (fetch; module FlatState)
 open Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size word-eq using (Emitted)
-
 
 -- (`file-wf` at a room-checked image: the pass keeps its start first)
 wf-room : ∀ b rsv (t : AbstractTrace) (bs : List ArithBlock) (ex : List String)
@@ -125,37 +118,13 @@ module Core (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
   named : Data.List.Relation.Unary.All.All (BT.SigNamed bs) P′
   named = Data.List.Relation.Unary.All.tabulate λ {i} m {A} {B} si e → LI.named-op si (subst (λ j → j ∈ P′) e m)
 
-  o-table : Owed → ArithTable P′ env
-  o-table O = table P′ bs named (Owed.o-ext-miss O)
-
   -- ★ the image facts the arch layer reads: all proved
   emitted : Emitted image
   emitted = LI.emitted
-
-  -- ★★ THE NEW IMAGE ON THE ARCH: its run has the trace of the program (master's `conc-tr`)
-  conc-trᴺ : Owed
-           → Machine.trace (δ env (compile P′)) init ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
-  conc-trᴺ O = sim (irProgram tbl ir) _ _ _ env emitted (o-table O)
-                   LI.flat-sound LI.flat-ir
-
-  -- ★★ THE FILE: what the backend writes for the image (its code, its blocks' table, the
-  -- externs `ex`; `Emit.emitCore`) runs with the program's trace
-  file-trᴺ : (ex : List String) → Owed
-           → run-file (Backend.file B P′ (file-table (Backend.payload B) bs) ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
-  file-trᴺ ex O = subst (λ T → T ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)) (sym (file-runs P′ bs ex)) (conc-trᴺ O)
-
-  -- ★ its blocks are the compiler's (`Compile.ImageAndFile`: what `Emit` writes), over the bridge's sources
-  -- and main (its image: `Apex.ImageInterface.image-eq`, `VCode.Apex.Image.image-eq`)
-  blocks-eq : bs ≡ Once.LinCore.Compile.ImageAndFile.blocksAt (fs-numerics FS) BF.tl BF.mpm
-  blocks-eq = refl
 
   -- ★★ THE FILE OF THE IMAGE (`Compile.ImageAndFile.fileOfImage`) runs with the program's trace
 
   -- ★★ THE FILE IS WHAT THE ASSEMBLER DEMANDS (D466): the image's symbols are well-formed
   -- (`Apex.ImageInterface.image-wf`), so the backend's file of it is (`ArchSim.file-wf`)
-
-  file-wfᴺ : Backend.AsmWF B (Backend.file B P′ (file-table (Backend.payload B) bs) (image-externs image))
-  file-wfᴺ = wf-room _ _ _ bs (image-externs image) SW.image-wf
-               (Once.Adequacy.ArchCorrectness.FlatCore.CmpFitKeep.room-fit {FS} (FrameSemantics.fs-rooms FS) image LI.core-fit)
 
   -- …the file of the image (`Compile.ImageAndFile.fileOfImage`, its externs the image's): `Apex.Arch.File`

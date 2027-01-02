@@ -137,9 +137,6 @@ kp-store r p = keeps-of (instr-store r p) (λ _ _ → refl) (λ _ _ → refl)
 kp-alloc : ∀ r n → Keeps (instr-alloc-heap r n)
 kp-alloc r n = keeps-of (instr-alloc-heap r n) (λ _ _ → refl) (λ _ _ → refl)
 
-kp-free : ∀ n → Keeps (instr-free-heap n)
-kp-free n = keeps-of (instr-free-heap n) (λ _ _ → refl) (λ _ _ → refl)
-
 -- (D650) the chain free marks blocks alone
 kp-chain : ∀ n cf cl → Keeps (instr-free-chain n cf cl)
 kp-chain n cf cl = keeps-of (instr-free-chain n cf cl)
@@ -201,9 +198,6 @@ anyB fs = anyPush (AllocState.saved-frames (falloc fs)) (AllocState.marks (fallo
 push-any : ∀ svs ms → by-push svs ms ≡ true → anyPush svs ms ≡ true
 push-any (_ ∷ _) (false ∷ _) _ = refl
 
-pushed-any : ∀ fs → pushedB fs ≡ true → anyB fs ≡ true
-pushed-any fs = push-any (AllocState.saved-frames (falloc fs)) (AllocState.marks (falloc fs))
-
 any-kept : ∀ {fs fs′} → savedOf (falloc fs′) ≡ savedOf (falloc fs) → anyB fs′ ≡ anyB fs
 any-kept s = cong (λ v → anyPush (proj₁ v) (proj₂ v)) s
 
@@ -240,7 +234,7 @@ mem-union n (x ∷ xs) ys m = go (memN x (unionN xs ys)) refl
         byX false eb = lift (mem-union n xs ys (Once.LinCore.VCode.Emit.Names.∨-r fmt (n Data.Nat.≡ᵇ x) m′ eb))
 
 open import Data.Nat using (_<ᵇ_)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; _⨾_; module Step; module Machine; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc; jmp; brt; ret; leave; vroom; vbumpt; vfits; vkeep; vpush; vpushz; vpop)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; _⨾_; module Step; module Machine; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vroom; vbumpt; vfits; vkeep; vpush; vpushz; vpop)
 open import Once.LinCore.VCode.Compile.Check fmt using (apart; module Defd)
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Emit.View
@@ -251,10 +245,6 @@ open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS; ns-lit; ns-tag; ns-
 open import Once.Memory.HeapAddress using (offsetHL)
 open import Data.Maybe.Properties using (just-injective)
 open import Once.Arith.CmpOp using (CmpOp)
-open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
-open import Once.SigOp.Info using (module SigOpInfo)
-open import Once.LinCore.Core.FlatTypes using (int; float)
-import Data.Integer
 
 module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
              (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
@@ -607,7 +597,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
 
   open InFun owner B fb col us using (put)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (set; outOf; run)
-  open import Once.LinCore.VCode.Emit.Straight {FS} using (st-load; st-store; st-free; st-free-chain)
+  open import Once.LinCore.VCode.Emit.Straight {FS} using (st-load; st-store; st-free-chain)
 
   -- `put d`'s one instruction
   put-all : ∀ {Q : AbstractInstr → Set} d → Q (instr-load (s-reg Output) (Gp (col d))) → Q (store-at-slot (slot k B (col d))) → All Q (put d)
@@ -1086,7 +1076,6 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
         ; k-env  = λ _ → refl
         ; k-hns  = λ _ H → H }
 
-
   -- ★ (D833 option a) `vfits` — the flat `l-fits` on both sides, a no-op on this machine (the frontier against the
   -- limit is the arch's): neither memory changes, the pc moves on
   st-fits : Straight (instr-list l-fits)
@@ -1255,6 +1244,11 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
     past i c frm bl e m st fs m′ fs′ Rn q defI′
          (trans pc′ (sym (trans (cong (λ t → fpc fs + length t) ins) (Data.Nat.Properties.+-comm (fpc fs) 1))))
 
+  -- a word pushed on both sides: the public memory as it was (at variables: no run in its context)
+  pub-push : ∀ (m : Mem) fs v → (∀ l → Pub l → readLoc (Mem.loc m) l ≡ readLoc (floc fs) l)
+           → ∀ l → Pub l → readLoc (Mem.loc (pushM v m)) l ≡ readLoc (floc (push-word v fs)) l
+  pub-push m fs v pb (AtDynamic hl) tt = pb (AtDynamic hl) tt
+
   -- a word pushed by such an instruction (no frame): on both sides into a new frame of one slot, at its slot 0
   push-run : ∀ (i : VIns ℕ) I c frm bl e m st fs v → FR ≡ 0 → Run (vstate frm bl (i ⨾ c) e m st) fs → seqI i c ≡ true
            → insC i ≡ I ∷ [] → defI i ≡ [] → flat-exec-instr I image fs ≡ push-word v fs
@@ -1268,10 +1262,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       R = Run.rel Rn
       rel′ : MemRel B (pushM v m) fs′
       rel′ = record { al-eq = cong (enter-frame 1) (MemRel.al-eq R) ; hlt-eq = MemRel.hlt-eq R ; flt-eq = MemRel.flt-eq R
-                    ; lft-eq = MemRel.lft-eq R ; log-eq = MemRel.log-eq R ; pub = pub′ }
-        where
-          pub′ : ∀ l → Pub l → readLoc (Mem.loc (pushM v m)) l ≡ readLoc (floc fs′) l
-          pub′ (AtDynamic hl) tt = MemRel.pub R (AtDynamic hl) tt
+                    ; lft-eq = MemRel.lft-eq R ; log-eq = MemRel.log-eq R ; pub = pub-push m fs v (MemRel.pub R) }
       names′ : NamesAt e fs′ (proj₁ (walk c))
       names′ n mn w en = trans (rd-reg (col n <ᵇ k) (reg0 z n) refl) (Run.names Rn n (keep-live i c defI′ n mn) w en)
 

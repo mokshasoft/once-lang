@@ -387,13 +387,6 @@ module OnWalk (LI P : ℕ → List ℕ) (col : ℕ → ℕ) where
       rest : apart col (proj₂ (walk c)) ≡ true
       rest = apart-++ʳ col E₂ (proj₂ (walk c)) (apart-++ʳ col E₁ (E₂ ++ proj₂ (walk c)) a)
 
-  -- ★ A MOVE `vmov d s`: `s` live before it; every name live after it but `d` and `s` of another colour
-  move-src : ∀ c d s → memN s (proj₁ (walk (vmov d s ⨾ c))) ≡ true
-  move-src c d s = mem-unionˡ s (s ∷ []) (minusN (proj₁ (walk c)) (d ∷ [])) (∨-l′ (s ≡ᵇ s) (refl-ᵇ s))
-    where
-      ∨-l′ : ∀ b → b ≡ true → b ∨ false ≡ true
-      ∨-l′ true _ = refl
-
   move-sep : ∀ c d s → apart col (proj₂ (walk (vmov d s ⨾ c))) ≡ true
            → (∀ n → memN n (proj₁ (walk c)) ≡ true → n ≢ d → n ≢ s → col n ≢ col d) × apart col (proj₂ (walk c)) ≡ true
   move-sep c d s a = sep , rest

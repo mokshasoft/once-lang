@@ -61,14 +61,13 @@ import Once.LinCore.VCode.Arm.TreeWalk.Steps
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
 import Once.LinCore.VCode.Arm.TreeWalk.LoopLent
-import Once.LinCore.VCode.Arm.TreeWalk.LoopSum
 import Once.LinCore.VCode.Arm.TreeWalk.Call
 import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Trace.Residue
 
 private
-  module M = CommutativeMonoid (wordMonoid plus)
+  module M = CommutativeMonoid (wordMonoid plus) using (identityʳ; trans)
 
   -- two words in range, the same in range: the same
   exact : ∀ {a b : Word} → norm a ≡ a → norm b ≡ b → norm a ≡ norm b → a ≡ b

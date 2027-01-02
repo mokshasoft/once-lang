@@ -27,7 +27,6 @@ open import Once.Target.Backend using (Backend; module Backend)
 import Once.IR
 import Once.IRTy
 import Once.CCC.Codegen.AllocExpandClasses
-import Once.LinCore.Core.Syntax
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Compile.ImageAndFile
 import Once.LinCore.VCode.Apex.Image

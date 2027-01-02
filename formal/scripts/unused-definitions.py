@@ -1,5 +1,5 @@
 import re,os,collections
-R='/home/whatever/Repo/mokshasoft/Once/wt-0166/'
+R=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))+'/'
 files=[]
 for top in ('formal','compiler/app','compiler/src/Once'):
     for d,ds,fs in os.walk(R+top):

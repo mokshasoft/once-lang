@@ -12,7 +12,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; _<ᵇ_; _+_; zero; suc)
-open import Data.List using (List; []; _∷_; _++_; map; length)
+open import Data.List using (List; _++_; length)
 import Data.List.Membership.Propositional.Properties
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here)
@@ -23,7 +23,7 @@ import Data.List
 import Data.Bool.Base
 import Once.LinCore.VCode.Arm.Recursion.NodeVal
 open import Data.Maybe.Base using (just)
-open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁)
 open import Data.Unit.Base using (tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; cong₂; trans; sym; subst)
 open import Once.Spec.Numerics using (TargetNum)
@@ -32,7 +32,7 @@ open import Once.LinCore.Core.FlatTypes using (Base)
 
 module Once.LinCore.VCode.Arm.TreeWrite.MapRunFacts (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LTy; LF; LF∙; μt; Kone; _⊕f_)
+open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LTy; LF∙; μt; Kone; _⊕f_)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-unit; sv-inl; sv-inr; envOf; normal)
 open import Once.LinCore.Core.Values fmt bw using (MV; mpair; mbase)
@@ -80,18 +80,6 @@ module MRF {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone 
   same-y f-one x n n″ = tt
   same-y f-b (mbase h) n n″ = refl
   same-y (f-pair fa fb) (mpair x y) n n″ = same-y fa x n n″ , same-y fb y (I.MapOut.n′ (I.mapL fa x n)) (mapN fa x n″)
-
-  -- ★ its children are the run's answers at the machine's children, each at the counter the walk reaches it at
-  kids-y : ∀ {H} (fH : Flat H) x n n″ → map proj₁ (kidsN fH (yOf fH x n) n″) ≡ map (λ vn → RecOutW.w (map-run (proj₁ vn) (proj₂ vn))) (kidsN fH x n)
-  kids-y f-id x n n″ = refl
-  kids-y f-one x n n″ = refl
-  kids-y f-b x n n″ = refl
-  kids-y (f-pair fa fb) (mpair x y) n n″ =
-    trans (Data.List.Properties.map-++ proj₁ (kidsN fa (yOf fa x n) n″) _)
-      (trans (cong₂ _++_ (kids-y fa x n n″)
-                (trans (kids-y fb y (I.MapOut.n′ (I.mapL fa x n)) (mapN fa (yOf fa x n) n″))
-                       (cong (λ k → map (λ vn → RecOutW.w (map-run (proj₁ vn) (proj₂ vn))) (kidsN fb y k)) (n′-mapN fa x n))))
-             (sym (Data.List.Properties.map-++ (λ vn → RecOutW.w (map-run (proj₁ vn) (proj₂ vn))) (kidsN fa x n) _)))
 
   open SlotsOf {G} using (sb; sk; slots)
 

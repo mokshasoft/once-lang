@@ -463,7 +463,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     labs-of (img mainF VP) ((λ l ()) ∷ ++⁺ (Data.List.Relation.Unary.All.map (ownJL (n , inj₁ (fam-b , e))) (bodyOwn mainF)) (funsJL VP oks))
 
   private
-    module IC = Once.LinCore.VCode.Emit.ImageFacts.ImageCnt fmt {FS} ldConst ld k ro H free VFun.frame
+    module IC = Once.LinCore.VCode.Emit.ImageFacts.ImageCnt fmt {FS} ldConst ld k ro H free VFun.frame using (imageCnt)
 
   -- ★ apart (names unique)
   labsDst : ∀ mainF VP → Once.LinCore.VCode.Emit.ImageFacts.NamesU fmt {FS} (mainF ∷ VP) → All ImgLab (Labs (img mainF VP))

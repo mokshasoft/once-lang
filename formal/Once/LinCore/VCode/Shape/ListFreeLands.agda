@@ -73,10 +73,10 @@ module LFLs {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
     PvI = Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image
     module VR = Once.LinCore.VCode.Sim.Relation.R (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf
     module BR = Once.LinCore.VCode.Sim.Base.Relation.BR (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf
-    module OF = Once.LinCore.VCode.Sim.Owed.Function.F (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf
-    module LFm = Once.LinCore.VCode.Arm.TreeWalk.FnListFree.LFF (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI
-    module FLm = Once.LinCore.VCode.Arm.TreeWalk.FreeLand.FL (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI
-    module Ch = Once.LinCore.VCode.Lowering.BlockChoice (fs-numerics Mach) (fs-ffi Mach) bw
+    module OF = Once.LinCore.VCode.Sim.Owed.Function.F (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf using (find-prog)
+    module LFm = Once.LinCore.VCode.Arm.TreeWalk.FnListFree.LFF (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI using (covL; lfree-run; module CovL)
+    module FLm = Once.LinCore.VCode.Arm.TreeWalk.FreeLand.FL (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI using (land-tfree)
+    module Ch = Once.LinCore.VCode.Lowering.BlockChoice (fs-numerics Mach) (fs-ffi Mach) bw using (module Choice)
 
   module Lands where
     -- ★ a list's free name finds the list free, at the program `Pv` is (moved along the opaque `Pv-def`)

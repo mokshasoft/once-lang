@@ -115,11 +115,11 @@ module SU {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
   open Once.LinCore.VCode.Emit.Stop fmt {FS} using (ldOut; heapOf)
   open Once.LinCore.VCode.Machine.SinkStep.SS fmt {FS} ldConst using (Agree; module Agree; agree; gets-agree; sets-pt; sets-miss; memI; agree-hd; agree-tl)
   private
-    module M  = Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr
-    module M′ = Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr′
-    module R  = Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P
-    module R′ = Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr′ P′
-    module Y  = Once.LinCore.VCode.Layers fmt ans bw
+    module M  = Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (Susp; VState; blockAt; callS; codeEntry; enterM; faultS; findFn; jumpS; leaveM; retS; stepS; stepsS; susp; vstate; ∅; module VState)
+    module M′ = Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr′ using (Susp; VState; blockAt; callS; codeEntry; enterM; faultS; findFn; jumpS; leaveM; retS; stepS; stepsS; susp; vstate; ∅; module VState)
+    module R  = Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (CallOK; LoadOK; ResI; ResL; ResOp; Tr; frozen; frozens; res-op; running; module OpEx)
+    module R′ = Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr′ P′ using (CallOK; LoadOK; ResI; ResL; ResOp; Tr; VRes; opx; running; tr-step)
+    module Y  = Once.LinCore.VCode.Layers fmt ans bw using (Obs; ctrlC; locOf; vctrls)
 
   ----------------------------------------------------------------------
   -- the relation

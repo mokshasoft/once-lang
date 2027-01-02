@@ -160,7 +160,7 @@ module MC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     is-eq c {c′} q = let (wcode , e , k) = IP.inPlace-eq [] c q in
       wcode , e , trans (k (wts 2 qs)) (cong (λ R → ldsC x (TreeNames.flds x) wC (R ++ moved) (seqI wcode (wts 2 qs))) (ms (reads changed)))
       where
-        module IP = Once.LinCore.VCode.Arm.TreeWalk.Loads.LD.InPlace fmt ans bw {FS} U ncty wordOf ldConst fr P x wC p qs fs
+        module IP = Once.LinCore.VCode.Arm.TreeWalk.Loads.LD.InPlace fmt ans bw {FS} U ncty wordOf ldConst fr P x wC p qs fs using (inPlace-eq)
         ms : ∀ R → missing [] R ≡ R
         ms R = Data.List.Properties.filter-all (λ i → Relation.Nullary.Decidable.Core.T? (Data.Bool.Base.not (Data.Bool.ListAction.any (i ≡ᵇ_) [])))
                  (Data.List.Relation.Unary.All.tabulate (λ _ → tt))

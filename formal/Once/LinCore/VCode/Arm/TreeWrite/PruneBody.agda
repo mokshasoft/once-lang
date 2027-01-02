@@ -23,11 +23,8 @@ import Relation.Nullary.Decidable.Core
 open import Data.List using (List; []; _∷_; _++_; length; map)
 open import Data.Bool.ListAction using (any)
 import Data.List
-import Data.List.Properties
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-import Data.List.Relation.Unary.All
-import Data.List.Relation.Unary.All.Properties
 import Data.List.Relation.Unary.AllPairs
 open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; ↭-sym; ↭-trans; ↭-reflexive)
 import Data.List.Relation.Binary.Permutation.Propositional
@@ -35,7 +32,6 @@ import Data.List.Relation.Binary.Permutation.Propositional.Properties
 import Data.List.Membership.Propositional.Properties
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (Maybe; just)
-import Data.Maybe.Properties
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
@@ -78,7 +74,6 @@ import Once.LinCore.VCode.Arm.TreeWalk.Steps
 import Once.LinCore.VCode.Arm.TreeWalk.TermRun
 import Once.LinCore.VCode.Arm.TreeWalk.Loads
 import Once.LinCore.VCode.Arm.Monoid.Loop
-import Once.LinCore.VCode.Arm.Recursion.Expr
 import Once.LinCore.VCode.Arm.TreeWrite.HoleWaits
 import Once.LinCore.VCode.Arm.TreeWrite.PushFacts
 import Once.LinCore.VCode.Arm.TreeWrite.PruneSetup
@@ -86,14 +81,11 @@ import Once.LinCore.VCode.Arm.TreeWrite.PruneMean
 import Once.LinCore.VCode.Arm.TreeWrite.PruneOut
 import Once.LinCore.VCode.Arm.TreeWrite.PruneTest
 import Once.LinCore.VCode.Arm.TreeWrite.PruneNode
-import Once.LinCore.VCode.Arm.TreeWrite.Writes
-import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Machine.AddrCell
-import Once.LinCore.VCode.Sim.FrameAt
 import Once.LinCore.VCode.Trace.Residue
 
 private
-  module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties
+  module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties using (∈-resp-↭)
 
 -- (a field the test has not loaded, or one it has)
 any-∈ : ∀ (k : ℕ) have → any (k ≡ᵇ_) have ≡ true → k ∈ have
@@ -160,10 +152,10 @@ module PB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG LS using (TV; n; ks)
     open Once.LinCore.VCode.Arm.TreeWalk.Steps.TS fmt ans bw {FS} U ncty wordOf ldConst fr P using (steps-∘)
     open Once.LinCore.VCode.Arm.TreeWrite.PushFacts.PF fmt ans bw {FS} U ncty wordOf ldConst fr P fG using (szs-pushK; pushK-all; pushK-nd; pushK-back; css-pushK)
-    module OR = Once.LinCore.VCode.Arm.TreeWrite.PruneOut.PO.Run fmt ans bw {FS} U ncty wordOf ldConst fr P C frm bl st S θ hp₀ al₀
+    module OR = Once.LinCore.VCode.Arm.TreeWrite.PruneOut.PO.Run fmt ans bw {FS} U ncty wordOf ldConst fr P C frm bl st S θ hp₀ al₀ using (popC; testC; module At)
     open OR using (popC; testC)
     module NN = Once.LinCore.VCode.Arm.TreeWrite.PruneNode.PN.Node fmt ans bw {FS} U ncty wordOf ldConst fr P {G}
-                  lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x wC p qs fs n ks u popL
+                  lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x wC p qs fs n ks u popL using (NOut; module NOut; node-run; stepP; module PWW)
     open NN using (NOut; module NOut; node-run)
 
     -- (a child's source a child field)
@@ -192,7 +184,7 @@ module PB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
     module TK (ci : Id) (Hw : ℕ → W) (ss : Syms) (sym-ok : ∀ {k b h′} → (k , (b , h′)) ∈ ss → OwnF ks n k → Hw k ≡ wordOf {b} h′) where
       module TS = Once.LinCore.VCode.Arm.TreeWrite.PruneTest.PT.Test fmt ans bw {FS} U ncty wordOf ldConst fr P
-                    lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x flds wC n ks ci Hw xlt
+                    lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x flds wC n ks ci Hw xlt using (TOut; module TOut; HeapO; test-run)
 
       -- (a test's run to a block, as a tuple)
       TT : VCode ℕ → VCode ℕ → Env → Mem → Set
@@ -224,7 +216,7 @@ module PB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         go-cut true  (tag-inl mt) refl e₀ m₀ ex hO hm = tt-of (TS.test-run ss sym-ok tst mt sl town tpl c tsE′ tflc′ cutL′ 2 (sym bc′) (sym b2) e₀ m₀ ex hO hm)
         go-cut false (tag-inr mt) refl e₀ m₀ ex hO hm = tt-of (TS.test-run ss sym-ok tst mt sr town tpl c tsE′ tflc′ 2 cutL′ (sym b2) (sym bc′) e₀ m₀ ex hO hm)
 
-      module AL = At′ ts g cT cT′ tsE tflc cutL bc
+      module AL = At′ ts g cT cT′ tsE tflc cutL bc using (go-cut; go-keep)
 
       kt-of : ∀ {Bt e₀ m₀} → TT testC Bt e₀ m₀ → KT Bt e₀ m₀ Hw
       kt-of (N′ , e′′ , m′′ , run′ , ke , gt , kp′ , sk , tr′) = record { N = N′ ; e′ = e′′ ; m′ = m′′ ; run = run′ ; keepE = ke ; got = gt ; kept = kp′ ; stk = sk ; tr = tr′ }
@@ -270,9 +262,9 @@ module PB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               (a₀ : AllocState {FS}) (size : ∀ y → AllocState.block-size a₀ y ≡ AllocState.block-size al₀ y)
               (csK : ∀ pv nv → csL fG pv ≡ css (kidsN pv nv)) where
       open Once.LinCore.VCode.Arm.TreeWrite.PruneMean.PM.Mean.PMeaning Mn
-      module OA = OR.At θ′ ansOf ansW Good Mn a₀ size csK
+      module OA = OR.At θ′ ansOf ansW Good Mn a₀ size csK using (AnsV; HoleI; module HoleI; Out; module Out; RT; RL)
       open OA using (AnsV; HoleI; Out; RT; RL)
-      module KW = HF {FS} U ncty wordOf ldConst fr P {G}
+      module KW = HF {FS} U ncty wordOf ldConst fr P {G} using (KidsW; kw[]; kw∷)
 
       w-nil′ : ∀ j o nv → ansW (mmu j (minl o) , nv) ≡ treeW θ (mmu j (minl o))
       w-nil′ j mone nv = w-nil j nv

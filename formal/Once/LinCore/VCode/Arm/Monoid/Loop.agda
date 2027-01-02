@@ -38,7 +38,6 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
-open import Once.CCC.Machine.Locations using (AtDynamic)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.Memory.HeapAddress using (HeapLocation)
 
@@ -144,9 +143,6 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   ----------------------------------------------------------------------
   -- 2. ONE STEP PER INSTRUCTION, its state explicit
   ----------------------------------------------------------------------
-
-  sets1 : ∀ (e : Env) n w → sets e (n ∷ []) (w ∷ []) ≡ set e n w
-  sets1 e n w = refl
 
   gets2 : ∀ (e : Env) {x y u v} → e x ≡ just u → e y ≡ just v → gets e (x ∷ y ∷ []) ≡ just (u ∷ v ∷ [])
   gets2 e {x} {y} ex ey =
@@ -291,6 +287,14 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   gen-make (g-lit _) w kW k frm bl st e m gi ecl hh hm = record
     { e′ = e ; m′ = m ; runs = refl ; kpt = kept-refl m hm ; made = gi ; old = λ n ne → refl }
 
+  steps-+ : ∀ n k σ → stepsS P (n + k) σ ≡ stepsS P k (stepsS P n σ)
+  steps-+ zero    k σ = refl
+  steps-+ (suc n) k σ = steps-+ n k (stepS P σ)
+
+  -- a run, then a run from where it ended (the states are arguments: nothing runs the machine)
+  steps-then : ∀ n k σ σ′ σ″ → stepsS P n σ ≡ σ′ → stepsS P k σ′ ≡ σ″ → stepsS P (n + k) σ ≡ σ″
+  steps-then n k σ σ′ σ″ p q = trans (steps-+ n k σ) (trans (cong (stepsS P k) p) q)
+
   module Arm (s : Sig) (hFirst : Bool) (wE : ℕ) (g : Gen) (kW : W) (IntW : W → Set) (fsF : ℕ)
              (rx : ∀ h a m → IntW h → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
                  → RegX s (argsOf hFirst h a) m)
@@ -340,14 +344,6 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
     -- a block of the loop binds no literal's name
     gset : ∀ (e : Env) n x → 17 ≢ n → GenIn g wE kW e → GenIn g wE kW (set e (wE + n) x)
     gset e n x ne′ i = gen-set g wE kW e (wE + n) x (ne ne′) i
-
-    steps-+ : ∀ n k σ → stepsS P (n + k) σ ≡ stepsS P k (stepsS P n σ)
-    steps-+ zero    k σ = refl
-    steps-+ (suc n) k σ = steps-+ n k (stepS P σ)
-
-    -- a run, then a run from where it ended (the states are arguments: nothing runs the machine)
-    steps-then : ∀ n k σ σ′ σ″ → stepsS P n σ ≡ σ′ → stepsS P k σ′ ≡ σ″ → stepsS P (n + k) σ ≡ σ″
-    steps-then n k σ σ′ σ″ p q = trans (steps-+ n k σ) (trans (cong (stepsS P k) p) q)
 
     -- ★ the round to its branch: the operand made, the op, the cell kept, the link loaded
     record Round (frm : ℕ) (bl : List (VBlock ℕ)) (st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr))
@@ -602,6 +598,18 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
       , proj₂ (proj₂ FR)
       where
         FR = freeRun g frm bl st wC f₃ l₃ (jmp nilL (a₃ ∷ [])) e m i hs is h ef el sg C hm
+
+    -- ★ a run to the end block, and the end block's two steps: joined here, where the block has one spelling (a user's
+    -- count `n + 2` is stuck at its `n`, so the steps are never run to compare two spellings: `Body.toNil` 68 s)
+    end-then : ∀ g n σ (e : Env) m {acc} i hs is h → stepsS P n σ ≡ vstate frm bl (vfreec f₃ l₃ wC ⨾ jmp nilL (a₃ ∷ [])) e m st
+             → e a₃ ≡ just acc → e f₃ ≡ just (cellPtr i) → e l₃ ≡ just (cellPtr (lastI i is))
+             → LSegG g (LocState.heapMem (Mem.loc m)) (cellPtr i) (h ∷ hs) (i ∷ is) → Cells wC (Mem.alloc m) (i ∷ is)
+             → LocState.halted (Mem.loc m) ≡ false
+             → Σ Mem λ m′ → stepsS P (n + 2) σ ≡ vstate frm bl nb (set e a₂ acc) m′ st × Freed m m′ (i ∷ is)
+    end-then g n σ e m {acc} i hs is h R ea ef el sg C hm =
+      proj₁ ER , steps-then n 2 σ (vstate frm bl (vfreec f₃ l₃ wC ⨾ jmp nilL (a₃ ∷ [])) e m st) (vstate frm bl nb (set e a₂ acc) (proj₁ ER) st) R (proj₁ (proj₂ ER))
+      , proj₂ (proj₂ ER)
+      where ER = endRun g e m {acc} i hs is h ea ef el sg C hm
 
   -- nothing freed: kept
   freed-nil : ∀ {m₀ m₁} → Kept m₀ m₁ → Freed m₀ m₁ []

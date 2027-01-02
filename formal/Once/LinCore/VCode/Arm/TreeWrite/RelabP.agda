@@ -71,7 +71,7 @@ layF F f-b v                      = []
 layF F (f-pair fa fb) (mpair a b) = layF F fa a ++ layF F fb b
 
 module RP {G : LF} (fG : Flat G) (src : ℕ → ℕ) (cut : Id → MV (LF∙ G (μt (Kone ⊕f G))) → MV (μt (Kone ⊕f G))) where
-  module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties
+  module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties using (++-comm; ++⁺; ++⁺ˡ; ∈-resp-↭)
   T : LTy
   T = μt (Kone ⊕f G)
 

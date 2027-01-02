@@ -26,13 +26,13 @@ open import Relation.Nullary using (yes; no; Dec)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (Frames; frames; module Frames; ontoA; onto)
+open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (Frames; frames; module Frames)
 open import Once.LinCore.VCode.Emit.FramedGate fmt {FS} using (Above; above-push)
 open FrameSemantics FS using (Frame; _≟F_; _≺_; ≺-irrefl; ≺-trans; shift-frame; shift-≺)
 open ExecFinal {FS} using (live-frames; in-window)
 open MemOps {FS} using (writeLocToStack)
-open FlatMachine {FS} using (FlatState; module FlatState; push-word; pop-at; pop-mem; by-push)
-open FlatState using (floc; falloc; fpc)
+open FlatMachine {FS} using (FlatState; module FlatState; pop-mem; by-push)
+open FlatState using (floc; fpc)
 open LocState using (stackMem)
 open AllocState using (current-frame; frame-slots; saved-frames; marks)
 
@@ -115,15 +115,9 @@ above {al} L (more {A} G) = above-push {A} {al} (shift-frame (Frames.cur A) 1) 1
 pushed : Frames → StoredValue FS → FlatState → FlatState
 pushed A x fs = record fs { floc = writeLocToStack (floc fs) (shift-frame (Frames.cur A) 1) 0 x ; fpc = suc (fpc fs) }
 
-pushed-onto : ∀ A x fs → push-word x (onto A fs) ≡ onto (over A) (pushed A x fs)
-pushed-onto A x fs = refl
-
 -- ★ A POP: the word read there, the state without the pushed frames past it
 popped : Frames → AbstractReg → FlatState → FlatState
 popped A r fs = record fs { floc = pop-mem r (stackMem (floc fs) (shift-frame (Frames.cur A) 1) 0) (floc fs) ; fpc = suc (fpc fs) }
-
-popped-onto : ∀ A r fs → pop-at true r (onto (over A) fs) ≡ onto A (popped A r fs)
-popped-onto A r fs = refl
 
 -- ★ a pop's gate passed (the frame in force a pushed one): a push was made, where the function's own frame is no pushed one
 back : ∀ {al A} → Grown al A → by-push (saved-frames al) (marks al) ≡ false → by-push (Frames.saved A) (Frames.how A) ≡ true

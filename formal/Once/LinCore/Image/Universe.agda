@@ -33,7 +33,7 @@ import Data.List.Membership.Setoid.Properties
 open import Relation.Nullary.Decidable.Core using (T?)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻; ∈-map⁺; ∈-map⁻; ∈-deduplicate⁻)
-open import Data.List.Relation.Unary.Any using (here; there; toSum)
+open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Binary.Subset.Propositional using (_⊆_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_; tabulate)
 open import Data.List.Relation.Unary.All.Properties using (++⁺; map⁺; ++⁻ˡ; ++⁻ʳ)
@@ -53,15 +53,14 @@ module Once.LinCore.Image.Universe
 
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.Core.BoolSwap fmt using (SwapV; sw; nsw; swapV; isSwap)
-import Data.Bool
 open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.IR.Semantics.Trace using (T; call)
 open import Once.LinCore.Core.Values fmt bw
-open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_)
+open import Once.LinCore.Image.Configurations fmt bw using (_∣_)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Core.TypeEquality fmt using (eqT; eqT-ok; eqT-refl)
-open import Once.LinCore.Bridge.Program.LentTypes fmt using (Fact; elemT; holds; lentTys; lent-closed; shallowO)
+open import Once.LinCore.Bridge.Program.LentTypes fmt using (Fact; elemT; holds; lentTys; lent-closed)
 open import Data.Bool using (if_then_else_)
 
 ------------------------------------------------------------------------
@@ -1258,7 +1257,6 @@ module In (U : Univ) where
   reach-allL {ds = _▸_ {Γ} ds b} {L} g = reach-allLAt (memL (len Γ) L) {ds} {b} g
   reach-allLAt true  {ds} {b} g = ++⁺ (reach-allL {ds = ds} (⊹ˡ g)) (body-allL b (⊹ʳ g) (calls-⊆ (reach-calls ds (⊹ˡ g)) ∈-++⁺ˡ))
   reach-allLAt false {ds}     g = reach-allL {ds = ds} g
-
 
   -- those at a lent-called type: the universe's lent keys
   lks-all : ∀ lc → lc ≡ lct U → ∀ G → All BInL (lentsOf G) → All BAIn (lks lc G)

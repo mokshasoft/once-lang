@@ -25,7 +25,7 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.Linearity.Linear (fmt : TargetNum) where
 
-open import Data.Nat using (ℕ; zero; suc)
+open import Data.Nat using (ℕ; suc)
 open import Data.List using (List; []; _∷_; _++_; map)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Bool using (Bool; true; false; _∧_; _∨_; not; if_then_else_)
@@ -36,8 +36,7 @@ import Once.Spec.Grade as G
 open import Once.Spec.Type using (Ty; _⇒[_]_)
 import Once.Spec.Type
 import Once.Spec.Context as SC
-open import Once.Spec.Context using (Ctx; Usage; []; _∷_; _+ᵘ_; _*ᵘ_)
-open import Once.Context using (_⊔ᵘ_)
+open import Once.Spec.Context using (Ctx; Usage; []; _∷_)
 open import Once.Surface.Map
 open import Once.Surface.Syntax
 
@@ -218,11 +217,3 @@ module _ (lc : LTy → Bool) where
 
   sitesFn (copair' f g) (just (cp _ _)) = sites f ++ sites g
   sitesFn f             nothing         = sites f
-
-  -- ★ `Linear₀`: no site
-  linear? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A → Bool
-  linear? e = nullL (sites e)
-    where
-      nullL : List Site → Bool
-      nullL []      = true
-      nullL (_ ∷ _) = false

@@ -18,18 +18,18 @@ open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_; if_then_else_
 open import Data.Integer.Base using (+_; -[1+_])
 open import Data.List.Base using (List)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (⊤; tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
-open import Once.IR.Semantics.Trace using (FFIAnswers; T; ret)
-open import Once.LinCore.Core.FlatTypes using (Base; int; float; Lit)
+open import Once.IR.Semantics.Trace using (FFIAnswers; ret)
+open import Once.LinCore.Core.FlatTypes using (Base; int; float)
 open import Once.SigOp.Info using (SigOpSem; mk-info')
 open import Once.Spec.Name using (CanonicalName)
 
 module Once.LinCore.VCode.Arm.Recursion.Fold0 (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Syntax fmt using (Sig; sig; sdom; scod; ⌜_⌝; toF; LTy; Bt; _⊗t_)
+open import Once.LinCore.Core.Syntax fmt using (sig; sdom; scod; ⌜_⌝; toF; LTy; Bt; _⊗t_)
 open import Once.Spec.Type using (b-Int; b-*; b-+; b-Unit)
 open import Once.LinCore.Core.Meaning fmt ans using (opF)
 open import Once.LinCore.Core.Values fmt bw using (MV; mpair; mbase; mvF)
@@ -43,7 +43,7 @@ open import Once.LinCore.CoreOpt.IsMul fmt using (IsMul; mul-01; mul-10; isMul-i
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAddSem; isMulSem)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
-open import Once.LinCore.VCode.Arm.Recursion.Range fmt ans using (InR; zero-inR; module W; IsBin; binView; binS; binW; binW-range; bin-ret; IsCmp; is-cmp; cmpView; cmpS; rngS)
+open import Once.LinCore.VCode.Arm.Recursion.Range fmt ans using (InR; zero-inR; module W; IsBin; binView; binS; binW-range; bin-ret; IsCmp; is-cmp; cmpView; rngS)
 open import Once.LinCore.VCode.Arm.Monoid.WordOp (TargetNum.int-bits fmt) using (fromℤ-normed)
 
 ------------------------------------------------------------------------
@@ -93,14 +93,6 @@ private
 
   ∨-l : ∀ {a} b → a ≡ true → a ∨ b ≡ true
   ∨-l b refl = refl
-
--- a word expression's integers are words
-wordE-rng : ∀ e → wordE e ≡ true → rngE e ≡ true
-wordE-rng (sv-var _) _ = refl
-wordE-rng (sv-lit _) _ = refl
-wordE-rng sv-unit _ = refl
-wordE-rng (sv-pair a b) q = ∧-in (wordE-rng a (∧₁ (wordE a) q)) (wordE-rng b (∧₂ (wordE a) q))
-wordE-rng (sv-op s a) q = ∧-in (∨-l (cmpS s) (∧₁ (binS s) q)) (wordE-rng a (∧₂ (binS s) q))
 
 module F0 (σ : Asg) where
 

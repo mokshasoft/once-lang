@@ -45,7 +45,7 @@ open import Once.LinCore.Image.Run fmt ans bw
 open import Once.LinCore.Image.Pointwise fmt ans bw using (PwE; PwS; PwC; pw-see; pw-shuffle)
 open import Once.LinCore.Image.Simulation fmt ans bw using (StepsI; done; _⟫_)
 open import Once.LinCore.Image.Universe fmt bw
-open Univ using (tys; nus; cts; lct)
+open Univ using (nus; cts; lct)
 open import Data.Bool.Base using (true; T)
 open import Once.LinCore.Core.BoolSwap fmt using (SwapV; sw; nsw; swapV; isSwap; is-inr; is-inl)
 
@@ -104,9 +104,6 @@ module Keep (U : Univ) where
   -- what a view sees, through an equation
   seen : ∀ {E Es} {es : Slots (E ∷ Es)} {v : MV E} → see es ≡ v → EIn es → VIn v
   seen {es = es} eq E = subst VIn eq (see-in es E)
-
-  tag-in : ∀ {l X} F (x : MV (LF∙ F X)) → VIn x → VIn (tag {l = l} F x)
-  tag-in = pw-tag vinAt
 
   -- (D505: a value moved across its layer's equation is as inside)
   vin-subst : ∀ {A B} (e : A ≡ B) (x : MV A) → VIn x → VIn (subst MV e x)

@@ -70,8 +70,8 @@ module Fused {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   open Once.LinCore.VCode.Emit.FusedLoadBranch.FusedLoadBranches fmt ans bw {FS} ldConst fr VP k ro H image I using (module LdBr)
   open Once.LinCore.VCode.Emit.FusedTag.FusedTags fmt ans bw {FS} ldConst fr VP k ro H image I using (tagRSeg; tagLSeg)
   private
-    module LG = LitSegJ {FS} ldConst fr VP k ro H image
-    module OD = OnceDeadJ {FS} ldConst fr VP k ro H image
+    module LG = LitSegJ {FS} ldConst fr VP k ro H image using (buf; dead)
+    module OD = OnceDeadJ {FS} ldConst fr VP k ro H image using (dead-past)
 
   -- ★ (D652) the load and the SigOp reading the word in memory: two VCode steps (K = 1) over one flat stretch; the
   -- loaded state's observation the SigOp's (the residue keeps it)
@@ -114,7 +114,7 @@ module Fused {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
         refl (ite0 (LocState.halted (Mem.loc m))) (ite0 (LocState.halted (Mem.loc LS.m₁)))
         (proj₁ G , _ , proj₂ G) refl refl
       where
-        module LS = LitStep I lc L
+        module LS = LitStep I lc L using (m₁; step-lit)
         F = LS.step-lit rg oe E (LG.dead (Live.P L) {d} {n} {s} {as} {r ∷ []} {c′} (proj₂ (Live.place L)) cd) Z
               (LG.buf (Live.P L) {d} {n} {s} {as} {r ∷ []} {c′} (proj₂ (Live.place L)))
         G = proj₂ (proj₂ (proj₂ F))

@@ -55,7 +55,6 @@ import Once.LinCore.VCode.Emit.FramedLock
 import Once.LinCore.VCode.Emit.FramedMap
 import Once.LinCore.VCode.Emit.FramedWhole
 import Once.LinCore.VCode.Emit.NoPush
-import Once.LinCore.VCode.Emit.Placed
 import Once.LinCore.VCode.Emit.RunningFunction
 import Once.LinCore.VCode.Emit.Segment
 import Once.LinCore.VCode.Emit.Start
@@ -82,11 +81,11 @@ module Simulation (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldCo
 
   private
     module Flat = FlatStepsAPI {FS}
-    module As = Once.LinCore.VCode.Emit.Assemble.Assemble fmt {FS} ldConst frOf VP k ro H C
-    module RF = Once.LinCore.VCode.Emit.RunningFunction fmt {FS} ldConst frOf VP
-    module Pls = Once.LinCore.VCode.Image.FramedPlaces.Places fmt ans bw {FS} ldConst ld k ro H free frOf
-    module St (ef : FrameSemantics.Frame FS) (er : Registers FS) = Once.LinCore.VCode.Emit.Start.Start fmt ans bw {FS} ldConst frOf VP k ro H C mainF ef er
-    module Sg = Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst frOf VP k ro H C I
+    module As = Once.LinCore.VCode.Emit.Assemble.Assemble fmt {FS} ldConst frOf VP k ro H C using (LitC; Rel)
+    module RF = Once.LinCore.VCode.Emit.RunningFunction fmt {FS} ldConst frOf VP using (RunsAt; module RunsAt)
+    module Pls = Once.LinCore.VCode.Image.FramedPlaces.Places fmt ans bw {FS} ldConst ld k ro H free frOf using (module At)
+    module St (ef : FrameSemantics.Frame FS) (er : Registers FS) = Once.LinCore.VCode.Emit.Start.Start fmt ans bw {FS} ldConst frOf VP k ro H C mainF ef er using (fs₁; start-fs; v₀)
+    module Sg = Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst frOf VP k ro H C I using (Bare)
     open Machine {FS} {ℕ} Data.Nat._≟_ ldConst frOf using (VState; module VState; findFn)
 
     t≢f : true ≡ false → ⊥
@@ -116,20 +115,20 @@ module Simulation (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldCo
 
       module P  = Pls.At mainF VP reg nu tm ts cs
       module SI = Once.LinCore.VCode.Emit.StepImageFacts.Steps.ImageFacts fmt ans bw {FS} ldConst frOf VP k ro H free C I
-                    kg lc mainF (code≡ mainF VP) nu (λ _ → refl) pv hp
+                    kg lc mainF (code≡ mainF VP) nu (λ _ → refl) pv hp using (Plain; bareOf; own-found)
       module SR = Once.LinCore.VCode.Emit.StepResidue.Steps.ImageFacts fmt ans bw {FS} ldConst frOf VP k ro H free C I
-                    kg lc mainF (code≡ mainF VP) nu (λ _ → refl) pv hp
-      module FM = Once.LinCore.VCode.Emit.FramedMap fmt {FS} ldConst k ro H
+                    kg lc mainF (code≡ mainF VP) nu (λ _ → refl) pv hp using (stepR)
+      module FM = Once.LinCore.VCode.Emit.FramedMap fmt {FS} ldConst k ro H using (bd-bd; bd-go; bd-hd; spot)
 
     -- a function of the program with no frame register
     Plain : VFun ℕ → Set
     Plain = SI.Plain
 
-    module W = Once.LinCore.VCode.Emit.FramedWhole fmt ans bw {FS} ldConst frOf VP k ro H C R (VFun.name mainF) P.FN P.Pl P.En P.Hd P.Bd P.M
+    module W = Once.LinCore.VCode.Emit.FramedWhole fmt ans bw {FS} ldConst frOf VP k ro H C R (VFun.name mainF) P.FN P.Pl P.En P.Hd P.Bd P.M using (Parts; WRel; obsW; step; w-pl; w-st)
 
     private
-      module FB = Once.LinCore.VCode.Emit.FramedBody fmt ans bw {FS} ldConst frOf VP k ro H C (VFun.name mainF)
-      module FD = Once.LinCore.VCode.Emit.FramedDecided fmt ans bw {FS} ldConst frOf VP k ro H C (VFun.name mainF)
+      module FB = Once.LinCore.VCode.Emit.FramedBody fmt ans bw {FS} ldConst frOf VP k ro H C (VFun.name mainF) using (FBody; b-ins)
+      module FD = Once.LinCore.VCode.Emit.FramedDecided fmt ans bw {FS} ldConst frOf VP k ro H C (VFun.name mainF) using (fun-of)
 
       -- a function with a frame register: its frame has words
       wide : ∀ f → regFramed f ≡ true → frOf f ≡ 0 → ⊥

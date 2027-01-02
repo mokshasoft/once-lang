@@ -52,8 +52,6 @@ import Once.LinCore.VCode.Arm.Recursion.NodeRun
 import Once.LinCore.VCode.Arm.Recursion.Body2
 open import Once.LinCore.VCode.Arm.Recursion.NodeVal fmt ans bw using (FoldI; module FoldI)
 import Once.LinCore.VCode.Arm.Recursion.Body2Node
-import Once.LinCore.VCode.Arm.Recursion.Body2NodeRet
-import Once.LinCore.VCode.Arm.Recursion.Body2Val
 open import Once.LinCore.VCode.Arm.Recursion.Cells fmt ans bw using (module TC)
 import Once.LinCore.VCode.Arm.Recursion.Decide
 import Once.LinCore.VCode.Arm.Recursion.Body2NodePick
@@ -88,7 +86,7 @@ module NSP {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   open L {FS} U ncty wordOf ldConst fr Pv using (LitOK)
   open EX {FS} U ncty wordOf ldConst fr Pv using (OpC; gets-inv; plainE)
   open Lowering U ncty using (readsF)
-  module JNM = Once.LinCore.VCode.Arm.Recursion.Join.JN fmt ans bw {FS} U ncty wordOf ldConst fr Pv
+  module JNM = Once.LinCore.VCode.Arm.Recursion.Join.JN fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (module JoinV)
 
   private
     -- (an answer's one name: its word)

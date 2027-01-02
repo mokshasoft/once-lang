@@ -28,7 +28,7 @@
 open import Agda.Builtin.Sigma using (Σ; _,_; fst; snd)
 open import Agda.Builtin.Equality using (_≡_; refl)
 open import Relation.Binary.PropositionalEquality.Core using (trans; cong; cong₂; subst; sym)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥)
 open import Data.Bool.Base using (true; false)
 open import Data.Product.Base using (_×_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
@@ -1144,7 +1144,3 @@ module _ (W : World) where
   -- because a loop ran out of rounds
   Answers : Set
   Answers = ∀ σ o x → answer σ o x ≡ nothing → ⊥
-
-  fuel-only : Answers → (c : Spent) → c ≡ out-of-fuel
-  fuel-only always out-of-fuel             = refl
-  fuel-only always (unanswered σ o x eq)   = ⊥-elim (always σ o x eq)

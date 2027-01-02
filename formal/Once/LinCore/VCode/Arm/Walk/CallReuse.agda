@@ -63,7 +63,7 @@ module CR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Arm.Walk.LoopReuse.WR fmt ans bw {FS} U ncty wordOf ldConst fr P using (relinkH; lastP)
   open Once.LinCore.VCode.Arm.Walk.LoopLent.LL fmt ans bw {FS} U ncty wordOf ldConst fr P using (pushH; lastF; alK; alK-slots; alK-marks; alK-saved)
   module LR = Once.LinCore.VCode.Arm.Walk.LoopReuse.WR fmt ans bw {FS} U ncty wordOf ldConst fr P
-  module LLm = Once.LinCore.VCode.Arm.Walk.LoopLent.LL fmt ans bw {FS} U ncty wordOf ldConst fr P
+  module LLm = Once.LinCore.VCode.Arm.Walk.LoopLent.LL fmt ans bw {FS} U ncty wordOf ldConst fr P using (hd; module Loop)
 
   -- ★ A CALL AROUND A BODY: the frame entered, the body's run from the entry to its `ret`, the frame's gate passed
   module Wrap (F : VFun ℕ) (g : CanonicalName) (acc : ℕ) (fF : findFn P (e-fn g) ≡ just F) where

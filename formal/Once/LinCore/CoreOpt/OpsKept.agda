@@ -31,11 +31,11 @@ open import Data.Product.Base using (_×_; _,_; proj₁)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.CoreOpt.Structural fmt using (Still; still?)
+open import Once.LinCore.CoreOpt.Structural fmt using (still?)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; m2; blk?; gd?; wordsOnly; KEnv; kid; kω; kωᶜ; k⊗; kno; sub; go; goIt; subBev; subFst; subSnd; onlyId; WalkV; wv-L; wv-N; wv-no; walkV; evL; evN; reroundL; reroundN; keepL; keepN)
 open import Once.LinCore.CoreOpt.Lifted fmt
 open import Once.LinCore.CoreOpt.KnownTag fmt using (Arm; al; ar; Sd; sk; ss; Pd; pd; afterA; afterSd; afterP; liftA; liftS; combA; combS; distA; fromP; DistV; dv; nv; distV; sd?; pd?; sdComp; pick; foldTm; caseK; CaseV; cv; ncv; caseV; liftCaseK; liftK; CompV; cv-lamω; cv-case; cv-lift; cv-other; compV; ktT; ktE; ktC; ktIter; ktIt; kt)
-open import Once.LinCore.CoreOpt.KnownClosure fmt using (Kc; kc-c; kc-l; kc-loop; kc-loopE; Leaf; fdW?; fdS; fdM; fdK; fdF; fdG; fdL; fdR; fdB; orM; kcC; kcL; kcAt; branchOk; flatOk; ev0; ev∘; evB; evW; pl?; PlAt; at-acc; pl; pr; put; bodyTm; En; en-id; en-tm; enTm; enAfter; enB; Pos; Pl; pl-id; pl-∘; pl-⊗l; pl-⊗r; pl-a₁; pl-a₂; pl-a₃; pl-a⁻₁; pl-a⁻₂; pl-a⁻₃; pl-sl; pl-sr; pl-ρ; pl-ρ⁻; pl-λ; pl-λ⁻; pl-b; plTm; Fd; fd-k; fd-f; fd-g; fd-l; fd-r; fd-b; fdX; fdRest; fdBody; Lv; lv-id; lv-one; atLv; Ev; ev-0; ev-∘; ev-b; betaE; evAt; at-call; at-tail; at-fuse; here; fd?; kcOne?; fdOne?)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (Kc; kc-c; kc-l; kc-loop; kc-loopE; kcAt; pl?; at-acc; pl; pr; put; bodyTm; En; en-id; en-tm; enTm; enAfter; enB; Pos; Pl; pl-id; pl-∘; pl-⊗l; pl-⊗r; pl-a₁; pl-a₂; pl-a₃; pl-a⁻₁; pl-a⁻₂; pl-a⁻₃; pl-sl; pl-sr; pl-ρ; pl-ρ⁻; pl-λ; pl-λ⁻; pl-b; plTm; Fd; fd-k; fd-f; fd-g; fd-l; fd-r; fd-b; fdX; fdRest; fdBody; Lv; lv-id; lv-one; atLv; Ev; ev-0; ev-∘; ev-b; betaE; at-call; at-tail; at-fuse; here; fd?; kcOne?; fdOne?)
 open import Once.LinCore.CoreOpt.KnownSelect fmt using (SelV; sv; nsv; selV; InjT; selT; selS; selR; pickT; selC; injOf)
 open import Once.LinCore.CoreOpt.KnownClosure fmt using (flatL)
 import Once.LinCore.CoreOpt.LeafInvariant
@@ -53,9 +53,8 @@ open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
 open import Data.Maybe.Base using (is-just)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layerOf)
 open import Once.LinCore.CoreOpt.ExpMap fmt using (Mp; mp-ev; mp-lift; mp-pre; MpV; mpv; mp?; mpSub; expG; expO; expMap)
-import Data.Bool
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM; okTriv; m1-ok; m2-ok; bind-ok)
-open import Once.LinCore.Image.Universe fmt bw using (ps; tmGot; defsGot; tabOps; univ⊆tab; module Program; module Univ)
+open import Once.LinCore.Image.Universe fmt bw using (ps; tmGot; defsGot; tabOps)
 
 ------------------------------------------------------------------------
 -- Lists inside `Z`
@@ -1179,9 +1178,6 @@ defs-ok (ds ▸ bω {g = g} b γ) h =
 -- collects the bodies called, so its ops are among its table's, `Image.Universe.univ⊆tab`)
 ops-tab : ∀ {Γ} (ds : Defs Γ) (f : LTm Γ One One) → tabOps (optDefs ds) (opt f) ⊆ tabOps ds f
 ops-tab ds f = ⊆++ (defs-ok ds (l⊆ (λ m → m))) (opt-ok ds (optDefs ds) f (r⊆ {xs = ps (defsGot ds)} (λ m → m)))
-
-ops-opt : ∀ {Γ} (ds : Defs Γ) (f : LTm Γ One One) → Univ.ops (Program.U (optDefs ds) (opt f)) ⊆ tabOps ds f
-ops-opt ds f m = ops-tab ds f (univ⊆tab (optDefs ds) (opt f) m)
 
 -- ★ so whatever holds of every op of the original's table holds of every op of the optimised one's
 -- (`FlatTop.ExprApexL.declT`: each declared)

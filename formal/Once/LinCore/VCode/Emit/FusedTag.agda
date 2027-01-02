@@ -83,7 +83,7 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
   open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro H image I using (ArmSeg; seg2; consSeg; qt2; obV; ite0)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC; bufI)
   private
-    module OD = OnceDeadJ {FS} ldConst fr VP k ro H image
+    module OD = OnceDeadJ {FS} ldConst fr VP k ro H image using (dead-past)
   module CT (P : FunP) = JointTagOp {FS} ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.Bl P) (FunP.gpfit P) (FunP.slfit P)
 
   -- a straight step, then two more: a segment, over abstract states (as `Segment.seg2`)
@@ -137,7 +137,7 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
     dead : memN a (proj₁ (Walk.walk none (FunP.LI P) (FunP.Pm P) c)) ≡ false
     dead = OD.dead-past P (proj₁ (proj₂ TV)) posS (self {FS} a) (usT TI)
 
-    module TA = CT.TagAt P frm bl st In TI tq oe g pw X rs (rk-by I si′ P mf _ as oe) dead
+    module TA = CT.TagAt P frm bl st In TI tq oe g pw X rs (rk-by I si′ P mf _ as oe) dead using (Kp; chR; e₁; m₁; run₂; s₁; s₂; t₀; σ₀; σ₁; σ₂)
 
     -- the frames kept
     Fr : All (Free {FS}) TA.t₀
@@ -206,7 +206,7 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
       where
         P  = Live.P L
         Rn = Live.run L
-        module LS = LitStep I lc L
+        module LS = LitStep I lc L using (G; K; k0)
         pos  = proj₂ (Live.place L)
         pos₁ = Once.LinCore.VCode.Emit.Placed.pos-tail fmt {ℕ} {FunP.fn P} {vlit {b = int} d (+ n)} {vop s as (a ∷ []) ⨾ T ⨾ c} pos
         dead : memN d (proj₁ (Walk.walk none (FunP.LI P) (FunP.Pm P) (T ⨾ c))) ≡ false

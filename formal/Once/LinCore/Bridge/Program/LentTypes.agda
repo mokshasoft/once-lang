@@ -24,16 +24,14 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.Bridge.Program.LentTypes (fmt : TargetNum) where
 
-open import Data.Bool using (Bool; true; false; _∨_; _∧_; not; if_then_else_; T)
+open import Data.Bool using (Bool; true; false; _∨_; _∧_; not; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁻; ∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.Sum using (inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym; trans)
+open import Data.Product using (_×_; _,_)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.Core.TypeEquality fmt using (eqT; eqT-refl)
@@ -64,18 +62,6 @@ shallow (bout f)      = shallow f
 shallow (bev {g = g} {A} {B}) = Fn many g A B ∷ []
 {-# CATCHALL #-}
 shallow _             = []
-
--- an owned entry's own lent calls, by its certificate (`o-ev` applies owned: none)
-shallowO : ∀ {Γ X A B} (b : Tm Γ X A B) → Own b → List LTy
-shallowO b o-bg                           = shallow b
-shallowO _ o-ev                           = []
-shallowO (bfst f) (o-fst o)               = shallowO f o
-shallowO (bsnd f) (o-snd o)               = shallowO f o
-shallowO (bfst f ∘l bsnd g) (o-split p q) = shallowO f p ++ shallowO g q
-shallowO (lcase f g) (o-case p q)         = shallowO f p ++ shallowO g q
-shallowO ((bfst f ⊗l bsnd g) ∘l s) (o-fork p q) = shallowO f p ++ shallowO g q ++ shallow s
-shallowO (blift g ∘l t) (o-lift p)        = shallow g ++ shallowO t p
-shallowO (t ∘l blift f) (o-pre p)         = shallowO t p ++ shallow f
 
 ------------------------------------------------------------------------
 -- 2. THE LEAST SET, computed and checked.
@@ -154,4 +140,3 @@ private
 lent-closed : ∀ fs {c t} → (c , t) ∈ fs → holds c (lentTys fs) ≡ true → elemT t (lentTys fs) ≡ true
 lent-closed fs m h = by-check fs l (closed? fs l) refl m h
   where l = iter (suc (length fs)) fs []
-

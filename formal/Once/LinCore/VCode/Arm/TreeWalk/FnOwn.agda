@@ -18,12 +18,9 @@ open import Data.Integer.Base using (+_)
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.Bool.ListAction using (all)
 open import Data.List using (List; []; _∷_; _++_; length; map)
-import Data.List.Properties
 open import Data.List.Relation.Unary.All using (All)
-import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; ↭-sym; ↭-trans; ↭-reflexive)
-import Data.List.Relation.Binary.Permutation.Propositional.Properties
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (tt)
@@ -66,7 +63,6 @@ import Once.LinCore.VCode.Arm.Recursion.Expr
 import Once.LinCore.VCode.Arm.Recursion.Push
 import Once.LinCore.VCode.Arm.TreeWalk.Steps
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
-import Once.LinCore.VCode.Arm.TreeWalk.NodeLent
 import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
 import Once.LinCore.VCode.Arm.TreeWalk.LoopOwn
 import Once.LinCore.VCode.Arm.TreeWalk.FnWalk
@@ -83,7 +79,7 @@ import Once.LinCore.VCode.Sim.Words
 import Once.LinCore.VCode.Trace.Residue
 
 private
-  module M = CommutativeMonoid (wordMonoid plus)
+  module M = CommutativeMonoid (wordMonoid plus) using ()
 
   -- two words in range, the same in range: the same
   exact : ∀ {a b : Word} → norm a ≡ a → norm b ≡ b → norm a ≡ norm b → a ≡ b

@@ -40,7 +40,7 @@ open import Data.List using (List; []; _∷_; _++_; length; take; drop)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All.Properties
 open import Data.List.Membership.Propositional using (_∈_; mapWith∈)
-open import Data.Product.Base using (_,_; proj₁; proj₂; _×_)
+open import Data.Product.Base using (_,_; proj₁; proj₂)
 open import Data.Unit.Base using (tt)
 import Data.Maybe
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -48,7 +48,7 @@ open import Data.Bool using (Bool; true; false; if_then_else_; _∨_)
 open import Data.Bool.ListAction using (any)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁺ˡ)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
@@ -56,7 +56,6 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; StoredValue)
 open import Once.CCC.Label using (e-fn)
 open import Data.List.Base using (List; []; _∷_; _++_; take; drop; length)
-open import Data.List.Properties using (++-identityʳ)
 
 module Once.LinCore.VCode.Sim.Trampoline
   (fmt : TargetNum) (ans : FFIAnswers)
@@ -69,9 +68,9 @@ open import Once.LinCore.Image.Universe fmt bw using (allK; univ; module Program
 open import Once.LinCore.Lower fmt bw using (nameOf; idx)
 open import Once.LinCore.Core.Values fmt bw using (wsz; hdr)
 open import Once.LinCore.Image.Configurations fmt bw using (_∣_)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VCode; vcall; vfree; ret; leave; _⨾_; VIns)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (Nm; Nms; _∥ₙ_; st; freshV; ldN; module Lowering; St; FlatK; ffree; fcopy; flatK?)
-open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw using (grows-refl; fin-root; Fin)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VCode; vcall; vfree; ret; leave; _⨾_)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (Nm; Nms; _∥ₙ_; st; freshV; ldN; module Lowering; St; FlatK; fcopy; flatK?)
+open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw using (fin-root; Fin)
 open import Once.LinCore.VCode.Lowering.PointLowering fmt bw
 open import Once.LinCore.VCode.Check.Soundness fmt using (retF)
 import Once.LinCore.VCode.Shape.CellTrampolines
@@ -195,13 +194,6 @@ module OneShot {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     module _ (p : (_ , κ1) ∈ allK U) where
       Lt1 : VLow (st F1 []) (call κ1 ⨾ end)
       Lt1 = vlow nm1 (p , tt) retM (refl , tt) (st (c₂ (wsz A) (wsz X)) []) fin-root
-
-      at1 : codeOf (st F1 []) Lt1 ≡ vcall (nameOf (idx p)) (xs₁ (wsz A) (wsz X) ++ as₁ (wsz A)) (rs₁ (wsz A) (wsz X) (wsz B))
-                                      ⨾ ret (rs₁ (wsz A) (wsz X) (wsz B))
-      at1 = refl
-
-      nm-at1 : VLow.nm Lt1 ≡ nm1
-      nm-at1 = refl
 
       -- the names below the point's counter
       below1 : BelowN (c₂ (wsz A) (wsz X)) nm1
@@ -403,10 +395,6 @@ module ManyUse {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     module _ (p : (_ , κω) ∈ allK U) where
       Ltω : VLow (st Fω []) (call κω ⨾ epop ⨾ end)
       Ltω = vlow nmω (p , tt , tt) retM (refl , tt) (st (c₂ (wsz A) (wsz X)) []) fin-root
-
-      atω : codeOf (st Fω []) Ltω ≡ vcall (nameOf (idx p)) (xs₁ (wsz A) (wsz X) ++ as₁ (wsz A)) (rs₁ (wsz A) (wsz X) (wsz B))
-                                      ⨾ ret (rs₁ (wsz A) (wsz X) (wsz B))
-      atω = refl
 
       -- the names below the point's counter
       belowω : BelowN (c₂ (wsz A) (wsz X)) nmω

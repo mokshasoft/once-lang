@@ -60,16 +60,16 @@ module B2F {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   open VRelW {FS} U wordOf using (Rd; θR; hpR; place)
   open L {FS} U ncty wordOf ldConst fr Pv using (LitOK)
   open EX {FS} U ncty wordOf ldConst fr Pv using (OpC)
-  module B2m = Once.LinCore.VCode.Arm.Recursion.Body2.B2 fmt ans bw {FS} U ncty wordOf ldConst fr Pv
-  module CA = Once.LinCore.VCode.Arm.Recursion.Slots.CellAt fmt ans bw {FS} U ncty wordOf
+  module B2m = Once.LinCore.VCode.Arm.Recursion.Body2.B2 fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (NodeV; module Code; module NodeV)
+  module CA = Once.LinCore.VCode.Arm.Recursion.Slots.CellAt fmt ans bw {FS} U ncty wordOf using (at-ord)
 
   module _ {G : LF} (fG : Flat G) {E : LTy} (FI : FoldI fG E) (own : Bool) (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (tl : Answer) (lok : LitOK) (oV : OpC)
            (eE : MV E) where
-    module C = B2m.Code {G} fG FI own g x i l nils nodes tl lok (λ {s} {x} {y₀} → oV {s} {x} {y₀})
+    module C = B2m.Code {G} fG FI own g x i l nils nodes tl lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) using (field-at; wp-wC; module SO; module SV′; module TR)
     module TR = C.TR
     open TC {FS} U ncty wordOf ldConst fr Pv fG using (wC)
     open Lowering U ncty using (cellOff)
-    module NVm = Once.LinCore.VCode.Arm.Recursion.NodeVal.NVG fmt ans bw fG (FoldI.ansF FI) (FoldI.cntF FI) eE
+    module NVm = Once.LinCore.VCode.Arm.Recursion.NodeVal.NVG fmt ans bw fG (FoldI.ansF FI) (FoldI.cntF FI) eE using (LS; kids-len; kidsN; ls-field; ls-in; ls-kid; nodeSyms)
 
     private
       ltb-add : ∀ a c → (a + c <ᵇ a) ≡ false

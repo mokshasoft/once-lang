@@ -80,7 +80,7 @@ module FM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Lowering U ncty using (cellOff; module TreeNames)
   open LM {FS} U ncty wordOf ldConst fr P using (Code; Setup; module Loop)
   open Once.LinCore.VCode.Sim.FreeKeepsWords.F fmt ans bw {FS} U wordOf using (vv-frame)
-  module LRm = Once.LinCore.VCode.Arm.TreeWrite.LoopMap.LR fmt ans bw {FS} U ncty wordOf ldConst fr P
+  module LRm = Once.LinCore.VCode.Arm.TreeWrite.LoopMap.LR fmt ans bw {FS} U ncty wordOf ldConst fr P using (module Run)
 
   -- ★ the call's result: the caller's next code with the answer's word bound, the heap as it was off the tree's blocks,
   -- `Q` of the heap, the allocator as it was
@@ -113,8 +113,8 @@ module FM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG LS using (TV)
     open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (tag-tree)
     open Once.LinCore.VCode.Arm.TreeWalk.Steps.TS fmt ans bw {FS} U ncty wordOf ldConst fr P using (steps-∘; pop-runL)
-    module WR = Wrap F g x fF
-    module WA = Wrap F g acc fF
+    module WR = Wrap F g x fF using (wrap)
+    module WA = Wrap F g acc fF using (wrap)
 
     acc≢x : ¬ acc ≡ x
     acc≢x q = Data.Nat.Properties.<-irrefl (sym q) (Data.Nat.Properties.m<n+m x (Data.Nat.Properties.0<1+n {3}))
@@ -192,7 +192,7 @@ module FM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         mE = enterM (fr F) m₀
         a₀ = Mem.alloc mE
         M₀ = AllocState.freed a₀
-        module RA = LRm.Run.At S θ hp₀ al₀ θ′ ansOf Good Mn endL (ret (acc ∷ [])) bp bh be wb kidP kidQ a₀ M₀ (λ _ q → q) (λ _ → refl) csK
+        module RA = LRm.Run.At S θ hp₀ al₀ θ′ ansOf Good Mn endL (ret (acc ∷ [])) bp bh be wb kidP kidQ a₀ M₀ (λ _ q → q) (λ _ → refl) csK using (run-tree; module Out)
         e₁ e₂ : Env
         e₁ = set eP acc xw
         e₂ = set e₁ t (SV-Tag nullTag)

@@ -19,7 +19,7 @@ open import Data.Nat using (ℕ; suc; _+_)
 import Data.Nat.Properties
 open import Data.Empty using (⊥-elim)
 open import Data.Unit.Base using (tt)
-open import Data.List.Base using (List; []; _∷_; _++_; length)
+open import Data.List.Base using (List; []; _∷_; length)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
@@ -46,7 +46,6 @@ open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (AllC; AllF
 open import Once.LinCore.VCode.Image.Ops fmt bw {FS} using (OpIn; OpsIn)
 import Once.LinCore.VCode.Compile.Lower
 import Once.LinCore.VCode.Image.Refers
-import Once.LinCore.VCode.Shape.NoArm
 import Once.LinCore.VCode.Sim.Base.WhichCall
 import Relation.Binary.PropositionalEquality.Core
 
@@ -109,10 +108,6 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ ds f ≡
   -- (plan 0.159 arm 3, foldl) what a key owes for its accumulator entry: the entry holds only the universe's ops
   AccOps : AKey → Set
   AccOps (σ , κ) = ∀ j → All (AllF (OpIn U)) (accMore j κ)
-
-  -- a universe with no arm key owes none
-  noArm-ops : Once.LinCore.VCode.Shape.NoArm.NoArm fmt ans bw U → All ArmOps (allK U)
-  noArm-ops na = Data.List.Relation.Unary.All.map (λ n a → ⊥-elim (n a)) na
 
   -- a block's own code holds only the universe's ops
   low-ops : ∀ {σ} (κ : Key σ) j ev → AllF (OpIn U) (Lowering.lowBlock U ncty j κ ev)

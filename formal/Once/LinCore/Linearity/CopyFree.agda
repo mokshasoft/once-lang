@@ -21,7 +21,7 @@ module Once.LinCore.Linearity.CopyFree (fmt : TargetNum) where
 
 open import Data.Bool using (Bool; true; false; _∨_; _∧_; not; T; if_then_else_)
 open import Data.Product using (_×_; _,_)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum using (_⊎_)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym)
 
@@ -111,23 +111,6 @@ not-∨ˡ {false} {false} _ = tt
 
 module _ (lc : LTy → Bool) where
 
-  cf-own : ∀ {Γ X A B} {b : Tm Γ X A B} (o : Own b) → CF lc b → CF lc (ownT o)
-  cf-own o-bg          c                = _ , c
-  cf-own o-ev          c                = tt
-  cf-own (o-fst o)     c                = cf-own o c , _
-  cf-own (o-snd o)     c                = cf-own o c , _
-  cf-own (o-split p q) (c₁ , c₂)        = cf-own p c₁ , ((tt , cf-own q c₂) , tt)
-  cf-own (o-case p q)  (c₁ , c₂)        = (cf-own p c₁ , cf-own q c₂) , tt
-  cf-own (o-fork p q)  ((c₁ , c₂) , cs) = (cf-own p c₁ , cf-own q c₂) , (_ , cs)
-  cf-own (o-lift p)    (cg , ct)        = cg , cf-own p ct
-  cf-own (o-pre p)     (ct , cf)        = cf-own p ct , (tt , cf)
-
-  cf-ownω : ∀ {Γ X A B} (b : Tm Γ X A B) → CF lc b → CF lc (ownω b)
-  cf-ownω b c = subst (CF lc) (sym (ownω-≡ b)) (cf-own (ownOf b) c)
-
-  cf-cin : ∀ {Γ X A B} (b₀ : Tm Γ One (X ⊗t A) B) → NC X → CF lc b₀ → CF lc (cin b₀)
-  cf-cin b₀ nx c = c , ((nx , tt) , tt)
-
   -- ★ a ν's observation (`kobs`'s code) copies nothing where its layer does not branch
   cf-strL : ∀ {Γ} F G S → T (not (hasId G)) → CF lc (strL {Γ} F G S)
   cf-strL F Idf      S ()
@@ -152,15 +135,3 @@ module _ (lc : LTy → Bool) where
     (tt , cf-strO F H S (not-∨ʳ t)) , (tt , (_ , (tt , (cf-strL F G S (not-∨ˡ t) , tt))))
   cf-strP F G H S false e t =
     (cf-strO F G S t , tt) , (tt , (tt , cf-strL F H S (subst (λ b → T (not b)) (sym e) tt)))
-
-  cf-mapNu : ∀ {Γ} F G S → T (not (coCopies F)) → CF lc (mapNu {Γ} F G S)
-  cf-mapNu F Idf      S t = t
-  cf-mapNu F Kone     S t = tt
-  cf-mapNu F Kzero    S t = tt
-  cf-mapNu F (Kb b)   S t = tt
-  cf-mapNu F (Kμ G)   S t = tt
-  cf-mapNu F (G ⊕f H) S t = (tt , cf-mapNu F G S t) , (tt , cf-mapNu F H S t)
-  cf-mapNu F (G ⊗f H) S t = cf-mapNu F G S t , cf-mapNu F H S t
-
-  cf-obsT : ∀ {Γ} F S → T (not (coCopies F)) → CF lc (obsT {Γ} F S)
-  cf-obsT F S t = cf-mapNu F F S t , (cf-strO F F S t , tt)

@@ -30,7 +30,6 @@ open import Once.LinCore.Core.Syntax fmt using (Sig)
 open import Once.LinCore.VCode.Syntax fmt using (VIns)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; freshV)
 open import Once.LinCore.Lower fmt bw using (cmpOf)
-import Once.Arith.SigOp.Compare
 import Once.LinCore.Core.Values
 import Once.LinCore.Core.Syntax
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd; isMul)

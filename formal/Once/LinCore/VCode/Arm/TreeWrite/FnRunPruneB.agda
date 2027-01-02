@@ -17,13 +17,9 @@
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; z≤n; s≤s; _<ᵇ_)
 import Data.Nat
-import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; _++_; map; length; upTo)
-import Data.List.Properties
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
-import Data.List.Relation.Unary.All
-import Data.List.Relation.Unary.All.Properties
 open import Data.Maybe.Base using (Maybe; just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Empty using (⊥)
@@ -73,16 +69,13 @@ import Once.LinCore.VCode.Arm.TreeWrite.PruneBMeaning
 import Once.LinCore.VCode.Arm.TreeWrite.PruneRunAt
 import Once.LinCore.VCode.Arm.TreeWrite.MapRen
 import Once.LinCore.VCode.Arm.TreeWrite.Moved
-import Once.LinCore.VCode.Arm.TreeWalk.Visited
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Arm.Recursion.Cells
 import Once.LinCore.VCode.Arm.Recursion.Expr
-import Once.LinCore.VCode.Arm.Monoid.Segment
 import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Sim.Words
 import Once.LinCore.VCode.Sim.Step.TreeCall
-import Once.LinCore.VCode.Trace.Residue
 import Once.LinCore.Words
 
 private
@@ -142,13 +135,13 @@ module FRPB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       open RT {FS} U ncty wordOf ldConst fr Pv fG using (vv-renρ)
       open RN fG using (ren-id)
       open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} using (treeW; kid-word)
-      module MDb = Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty C
+      module MDb = Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty C using (kin)
 
       -- ★ the answer: the lent walk's; the walked tree agrees with it, its cut nodes the answer's nils
       w : MV T
       w = RecOutW.w (MapRunB.map-runB ds′ pa {p} alg nA fG (CovP.nilS CP) (CovP.nodeT CP) e v n)
-      module PA0 = Once.LinCore.VCode.Arm.TreeWrite.PruneAgreeB.PAB fmt ans bw U ncty {pa = pa} {p} {alg} CP nA e (λ i → i)
-      module RPc = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG PA0.AG.src (NL.cutP fG)
+      module PA0 = Once.LinCore.VCode.Arm.TreeWrite.PruneAgreeB.PAB fmt ans bw U ncty {pa = pa} {p} {alg} CP nA e (λ i → i) using (run-agP; module AG)
+      module RPc = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG PA0.AG.src (NL.cutP fG) using (AgP; relabP)
       AGP : RPc.AgP v (er w)
       AGP = subst (λ u → RPc.AgP v (er (RecOutW.w (MapRunB.map-runB ds′ pa {p} alg nA fG (CovP.nilS CP) (CovP.nodeT CP) e u n))))
                   (ren-id v) (PA0.run-agP v n)
@@ -158,12 +151,12 @@ module FRPB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       K = suc (mx (tids w ++ nids w))
       lt : ∀ y → 1 ≤ cnt w y → proj₁ y < K
       lt y o = mx-in y (tids w ++ nids w) (subst (1 ≤_) (trans (cnt-tree w y) (sym (occ-++ y (tids w) (nids w)))) o)
-      module PVm = PV fG K
-      module BK = PVm.Back PA0.AG.src (kids-hasK fG 0 (sym (CovP.kE CP))) MDb.kin sid
+      module PVm = PV fG K using (Fit; co-le1; module AgS; module Back)
+      module BK = PVm.Back PA0.AG.src (kids-hasK fG 0 (sym (CovP.kE CP))) MDb.kin sid using (back; fit-of)
       fit : PVm.Fit w v
       fit = BK.fit-of v w AGP
-      module AGS = PVm.AgS {FS} U ncty wordOf ldConst fr Pv
-      module RV = AGS.Ren w v fit U1 lt
+      module AGS = PVm.AgS {FS} U ncty wordOf ldConst fr Pv using (module Ren)
+      module RV = AGS.Ren w v fit U1 lt using (ren-view; v°; ρ)
       v° : MV T
       v° = RV.v°
       θ° : Id → ℕ
@@ -176,7 +169,7 @@ module FRPB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       TV° = subst (VV (θ° , hp₀ , al₀) v°) KW vT°
 
       -- ★ the core: the lent run at the view's subtrees; its answer at the view the answer
-      module RB = MRFB ds′ pa {p} alg nA fG (CovP.nilS CP) (CovP.nodeT CP) e RV.ρ
+      module RB = MRFB ds′ pa {p} alg nA fG (CovP.nilS CP) (CovP.nodeT CP) e RV.ρ using (coreAt; node-mt)
       Mk : MapCore fG e (CR.CovR.c C)
       Mk = RB.coreAt (CR.CovR.c C)
       U1v : ∀ i → cnt v° i ≤ 1

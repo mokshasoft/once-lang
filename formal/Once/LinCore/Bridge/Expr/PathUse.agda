@@ -275,11 +275,6 @@ tlP (x ∷ P) = P
 ⊑ᵖ-hdw (nothing ∷ P) = ⊑none ∷ ⊑ᵖ-refl P
 ⊑ᵖ-hdw (just u ∷ P)  = ⊑just ⊑w ∷ ⊑ᵖ-refl P
 
--- nothing lies below everything
-⊑ᵖ-zero : ∀ {m n} {Γ : Ctx m n} (P : PUse Γ) → zeroP ⊑ᵖ P
-⊑ᵖ-zero []      = []
-⊑ᵖ-zero (x ∷ P) = ⊑none ∷ ⊑ᵖ-zero P
-
 ------------------------------------------------------------------------
 -- 7. AGREEMENT is kept by the usage algebra (`pu` against an expression's
 -- usage, clause for clause: `Bridge.Expr.Translate.agree`).

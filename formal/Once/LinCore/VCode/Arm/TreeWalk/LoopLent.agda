@@ -58,8 +58,6 @@ open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (own)
 open import Once.LinCore.VCode.Arm.Monoid.WordOp (TargetNum.int-bits fmt) using (wordMonoid; op-normed)
 open import Once.Spec.Word using (module Width)
 open Width (TargetNum.int-bits fmt) using (Word; _⊕_; norm)
-import Once.LinCore.VCode.Arm.Recursion.NodeVal
-import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Arm.Recursion.Expr
 import Once.LinCore.VCode.Arm.Recursion.Push
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
@@ -73,7 +71,7 @@ import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Trace.Residue
 
 private
-  module M = CommutativeMonoid (wordMonoid plus)
+  module M = CommutativeMonoid (wordMonoid plus) using (identityʳ; identityˡ; sym; trans; ∙-congʳ; ∙-congˡ)
 
 
 module LL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
@@ -173,7 +171,7 @@ module LL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       { N = NN ; e′ = Out.e′ IH2 ; m′ = Out.m′ IH2 ; A′ = Out.A′ IH2 ; run = RUN ; accE = Out.accE IH2 ; val = VAL ; nrm = Out.nrm IH2
       ; hpE = Out.hpE IH2 ; stk = Out.stk IH2 ; same = same-trans (NOut.same O) (same-trans (Out.same IH1) (Out.same IH2)) ; tr = TR }
       where
-        module ND = Node vvp at (trans (vv-len vvp) wlen) nv
+        module ND = Node vvp at (trans (vv-len vvp) wlen) nv using (H; ci; hO; kids-at; sym-ok)
         NS = node-sum i pv nv
         ws : List Word
         ws = proj₁ NS

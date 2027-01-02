@@ -133,7 +133,7 @@ module LFR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     walk (suc k) i pv nv (s≤s le) (vcons vvp at lb) e m ec hpE hm = go (proj₁ KD) (proj₂ KD)
       where
         ci = place θ i
-        module ND = Node vvp at (trans (Once.LinCore.VCode.Sim.Words.VRelW.vv-len fmt ans bw {FS} U wordOf vvp) wlen) nv
+        module ND = Node vvp at (trans (Once.LinCore.VCode.Sim.Words.VRelW.vv-len fmt ans bw {FS} U wordOf vvp) wlen) nv using (kid-at)
         KD : Σ (MV T × ℕ) λ vn′ → kidsN pv nv ≡ vn′ ∷ []
         KD = one (kidsN pv nv) (trans (sym (kids-len pv nv)) (cong length (sym kE)))
         go : ∀ vn′ → kidsN pv nv ≡ vn′ ∷ [] → WOut e m i (mmu i (minr pv))

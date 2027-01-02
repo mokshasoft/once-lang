@@ -55,19 +55,19 @@ module LL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
                   (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image)
                   (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)) where
   private
-    module PW = ProgramW ds f (univ ds f) refl
+    module PW = ProgramW ds f (univ ds f) refl using (U; ncty)
     U = PW.U
     NCTY = PW.ncty
     frI = Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image
     PvI = Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image
-    module OF = Once.LinCore.VCode.Sim.Owed.Function.F (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf
-    module EXM = Once.LinCore.VCode.Arm.Recursion.Expr.EX (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) NCTY wordOf ldConst frI PvI
-    module OM = Once.LinCore.VCode.Apex.OwedMachine.M Mach bw (univ ds f) NCTY frI PvI
-    module LAM = Once.LinCore.VCode.Sim.Base.ListArm.LA (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI
-    module LCm = Once.LinCore.VCode.Sim.Step.ListCall.LC (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI
-    module FMp = Once.LinCore.VCode.Arm.ListMap.FnRunMap.FM (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI
-    module CMm = Once.LinCore.VCode.Arm.ListMap.Cover.CM (fs-numerics Mach) bw (univ ds f) NCTY
-    module FMBp = Once.LinCore.VCode.Arm.ListMap.FnRunMapB.FMB (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI
+    module OF = Once.LinCore.VCode.Sim.Owed.Function.F (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf using (find-map; find-mapB)
+    module EXM = Once.LinCore.VCode.Arm.Recursion.Expr.EX (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) NCTY wordOf ldConst frI PvI using (plainE)
+    module OM = Once.LinCore.VCode.Apex.OwedMachine.M Mach bw (univ ds f) NCTY frI PvI using (lit-ok)
+    module LAM = Once.LinCore.VCode.Sim.Base.ListArm.LA (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI using (ListOwed; ListOwedW)
+    module LCm = Once.LinCore.VCode.Sim.Step.ListCall.LC (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI using (ListFnRun; ListFnRunB; list-callB; list-callO)
+    module FMp = Once.LinCore.VCode.Arm.ListMap.FnRunMap.FM (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI using (orunM; module Owned)
+    module CMm = Once.LinCore.VCode.Arm.ListMap.Cover.CM (fs-numerics Mach) bw (univ ds f) NCTY using (CovM; inPlace; stepM; module CovM)
+    module FMBp = Once.LinCore.VCode.Arm.ListMap.FnRunMapB.FMB (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI using (orunMB; module Lent)
     module CMB = Once.LinCore.VCode.Arm.ListMap.CoverB.CMB (fs-numerics Mach) bw (univ ds f) NCTY
 
     -- a covered lent map's name finds its destination-passing loop (`Sim.Owed.Function.F.find-mapB`), as `fM`

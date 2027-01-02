@@ -44,7 +44,6 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
 import Once.IR
 import Once.IRTy
 import Once.LinCore.Bridge.Program.Build
-import Once.Adequacy.ArchCorrectness.ExpandSim
 import Once.Adequacy.ArchCorrectness.ExpandSimCall
 import Once.Adequacy.ArchCorrectness.OutlineEmitted
 import Once.CCC.Codegen.AllocOutline
@@ -54,7 +53,6 @@ import Once.CCC.Codegen.AllocClassFacts
 import Once.CCC.Codegen.AllocExpandEmitted
 import Once.CCC.Codegen.AllocExpand
 import Once.SigOp.Info
-import Data.Nat
 open import Once.LinCore.Apex.ImageInterface using (ImageCore)
 
 open ArchSim A
@@ -75,13 +73,10 @@ module NewImageCH (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.U
 
   module ByAlloc (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) where
     private
-      module XS = Once.Adequacy.ArchCorrectness.ExpandSim o A
-      module PL = Once.CCC.Codegen.AllocClassFacts.Choice a image
-    module CL = Once.CCC.Codegen.AllocExpandClasses
+      module PL = Once.CCC.Codegen.AllocClassFacts.Choice a image using (C; fits; in-range; small)
+    module CL = Once.CCC.Codegen.AllocExpandClasses using (dsizes; Sz)
     private
-      module CLF = Once.CCC.Codegen.AllocClassFacts.Fetch {FS}
-      module CD = Once.CCC.Codegen.AllocExpandEmitted.Code {FS} PL.C PL.small PL.in-range PL.fits
-      module EM = Once.CCC.Codegen.AllocExpandEmitted {FS}
+      module EM = Once.CCC.Codegen.AllocExpandEmitted {FS} using (room-sig; ∈-room)
 
     ------------------------------------------------------------------------
     -- ★★ D482: THE ALLOCATOR AS A CALL (the default mode; `--inline-alloc` is the
@@ -89,10 +84,10 @@ module NewImageCH (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.U
     -- routine per size of the image's, the same trace
     ------------------------------------------------------------------------
 
-    module XC = Once.Adequacy.ArchCorrectness.ExpandSimCall o A
+    module XC = Once.Adequacy.ArchCorrectness.ExpandSimCall o A using (sim-call)
     private
-      module OE = Once.Adequacy.ArchCorrectness.OutlineEmitted o FS slot-size word-eq
-    module OS = Once.CCC.Codegen.AllocOutlineSizes {FS}
+      module OE = Once.Adequacy.ArchCorrectness.OutlineEmitted o FS slot-size word-eq using (emitted)
+    module OS = Once.CCC.Codegen.AllocOutlineSizes {FS} using (dsizes-pos; in-dsizes; in-dsizes-bumpt; in-dsizes-chain; outline-sz)
 
     -- the routines' sizes: the image's, each once
     -- (spelled as `Compile.ImageAndFile.ofImageₘ`: the file's statement and this compare by names, not by
@@ -103,8 +98,8 @@ module NewImageCH (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.U
     imageᵒ : AbstractTrace
     imageᵒ = Once.CCC.Codegen.AllocExpand.outline ksᶜ image
 
-    module PLC = Once.CCC.Codegen.AllocClassFacts.Choice a imageᵒ
-    module CDC = Once.CCC.Codegen.AllocExpandEmitted.Code {FS} PLC.C PLC.small PLC.in-range PLC.fits
+    module PLC = Once.CCC.Codegen.AllocClassFacts.Choice a imageᵒ using (C; fits; in-range; small; uniform)
+    module CDC = Once.CCC.Codegen.AllocExpandEmitted.Code {FS} PLC.C PLC.small PLC.in-range PLC.fits using (exp-sig; exp-all; list-gen)
 
     imageᶜ : AbstractTrace
     imageᶜ = Once.CCC.Codegen.AllocExpand.expand PLC.C imageᵒ

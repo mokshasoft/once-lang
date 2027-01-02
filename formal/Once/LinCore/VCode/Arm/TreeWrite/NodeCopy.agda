@@ -15,7 +15,6 @@
 open import Data.Nat using (ℕ; zero; suc; pred; _+_; _<_; _≤_)
 import Data.Nat
 import Data.Nat.Properties
-import Data.Bool.ListAction
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; map)
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -54,7 +53,6 @@ import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Trace.Residue
 import Once.LinCore.VCode.Arm.TreeWrite.CopyWaits
 import Once.LinCore.VCode.Arm.TreeWrite.HoleWaits
-import Once.LinCore.VCode.Arm.TreeWrite.CopyWord
 import Once.LinCore.VCode.Arm.TreeWrite.CopyWrites
 
 module NC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)

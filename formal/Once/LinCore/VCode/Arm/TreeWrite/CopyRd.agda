@@ -73,7 +73,7 @@ module RD (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
 
   open TreeWrite x wC p qs fs using (words)
   open CS U ncty x wC p qs fs using (mem-words)
-  module MDc = Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty C
+  module MDc = Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty C using (perm)
 
   wlen : wsz (LF∙ G (μt (Kone ⊕f G))) ≡ wC
   wlen = trans (sym (wsz-layIn {G} fG 0)) nE

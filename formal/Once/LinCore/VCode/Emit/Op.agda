@@ -53,7 +53,7 @@ import Data.Bool.ListAction
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; runS-++; runS-halted)
 open import Once.LinCore.VCode.Emit.Output fmt {FS} using (module OutStep)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel; stack-other; Pub)
-open import Once.LinCore.VCode.Compile.Slot using (slot; slot-past; slot-apart; slot-above)
+open import Once.LinCore.VCode.Compile.Slot using (slot; slot-past; slot-above)
 open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (okval; ∧-t; module P)
 open import Once.LinCore.VCode.Emit.Store fmt {FS} using (module StoreStep)
 open import Once.LinCore.VCode.Emit.Buffer fmt {FS} using (module BufStep; module VBufRun; Holds)
@@ -520,21 +520,6 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
           where
             f≢t : false ≡ true → ⊥
             f≢t ()
-
-    -- (D564) the VCode machine's heap kept by the sigop (an answer goes to the buffer)
-    hns₁ : HeapNS s₁ → HeapNS T₁
-    hns₁ H hl w e = H hl w (trans (sym (go (in-memory? Bt) refl)) e)
-      where
-        Out₁ = readReg (LocState.regs s₁) Output
-        go : ∀ b → in-memory? Bt ≡ b
-           → LocState.heapMem (sigop-store-at {B = Bt} (in-memory? Bt) (sv-as-loc Out₁) (sigop-answer si s₁) s₁) hl ≡ LocState.heapMem s₁ hl
-        go false q = subst (λ b → LocState.heapMem (sigop-store-at {B = Bt} b (sv-as-loc Out₁) (sigop-answer si s₁) s₁) hl ≡ LocState.heapMem s₁ hl) (sym q) refl
-        go true  q =
-          let P = place q in
-          subst (λ b → LocState.heapMem (sigop-store-at {B = Bt} b (sv-as-loc Out₁) (sigop-answer si s₁) s₁) hl ≡ LocState.heapMem s₁ hl) (sym q)
-            (subst (λ x → LocState.heapMem (sigop-store-at {B = Bt} true (sv-as-loc x) (sigop-answer si s₁) s₁) hl ≡ LocState.heapMem s₁ hl)
-                   (sym (trans (o1 q) (proj₁ (proj₂ P))))
-                   (store-hi true (cur (falloc fs₀)) (proj₁ P) (sigop-answer si s₁) s₁ (AtDynamic hl) tt))
 
   ----------------------------------------------------------------------
   -- ★★ THE ANSWER OUT: a buffer slot's word into a name

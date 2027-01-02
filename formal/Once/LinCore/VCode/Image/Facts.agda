@@ -33,7 +33,6 @@ import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Bridge.Program.OpsDeclared
 import Once.LinCore.CoreOpt.Pipeline
 import Once.LinCore.CoreOpt.LentOpsKept
-import Once.LinCore.ImageSyms
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.Compile.ImageAndFile
 import Once.IR

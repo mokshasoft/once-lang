@@ -69,12 +69,10 @@ import Once.LinCore.Events.Semantics
 open import Once.LinCore.Image.PlainRuns fmt ans bw using (Plain)
 open import Once.LinCore.Image.Configurations fmt bw using (_∣_; start)
 open import Once.LinCore.Events.Total fmt ans bw using (World; exec; Ran; module Ran)
-open import Once.LinCore.Bridge.IR.PassMeaning fmt ans using (⟦_⟧P; ev; pass-okᶠ; pass-okP)
 open import Once.LinCore.Bridge.IR.PassSyntax fmt using (IR)
 import Once.LinCore.Events.BudgetSound
 import Once.LinCore.Machine.Op
 open import Once.LinCore.Events.Total fmt ans bw using (WTr)
-open import Once.LinCore.Machine.OpStep fmt ans bw using (module Agree)
 open import Once.LinCore.Image.Universe fmt bw using (module Program; ps; tmGot; dls; reachD; tabOps; module Univ)
 open Univ using (ops)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
@@ -96,8 +94,7 @@ import Once.Adequacy.ElaborateLinked
 import Once.LinCore.Bridge.Expr.Now.SigOp
 import Once.Metatheory.EffectSoundness.World
 private
-  module RunOps = Once.LinCore.Events.RunOps fmt ans bw
-
+  module RunOps = Once.LinCore.Events.RunOps fmt ans bw using (run-ok)
 
 -- ★ the world the machine's interpretation is: its state the log so far, its answer the
 -- interpretation's given that history (D448)
@@ -140,7 +137,6 @@ module Gen {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One) (Lw : Lowered {Mach} ds f
 
   R : (K : ℕ) → Ran Wι ds f₀ mone mone 1 K []
   R = RP ds f₀
-
 
   private
     just≢nothing : ∀ {A : Set} {a : A} → just a ≡ nothing → ⊥
@@ -361,9 +357,9 @@ module ExprApexL (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
                  (w-int   : ∀ (n : ⟦ int ⟧b)   → wordOf {int} n ≡ SV-Lit fits-int n)
                  (w-float : ∀ (n : ⟦ float ⟧b) → wordOf {float} n ≡ SV-Lit fits-float n) where
   private
-    module BF = Once.LinCore.Bridge.Program.Build.Bridged bf
-    module EB = Once.LinCore.Bridge.Program.Build fmt
-    module ET = Once.LinCore.Bridge.Program.Table fmt ans
+    module BF = Once.LinCore.Bridge.Program.Build.Bridged bf using (gb; mg; mir; mpm; nd; sd; tb; tbl-eq; tl)
+    module EB = Once.LinCore.Bridge.Program.Build fmt using (exprTable; mainCore; module ETProg)
+    module ET = Once.LinCore.Bridge.Program.Table fmt ans using (rel-main-at)
   ds = EB.ETProg.defs (EB.exprTable BF.tl)
   f₀ = EB.mainCore (EB.ETProg.rs (EB.exprTable BF.tl)) BF.mpm
 
@@ -406,4 +402,3 @@ module ExprApexL (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
     -- ★ the machine never faults
     flat-sound : FlatStepsAPI.Sound {Mach} (Lowered.image Lw) (Lowered.start-fs Lw)
     flat-sound = G.o-sound
-

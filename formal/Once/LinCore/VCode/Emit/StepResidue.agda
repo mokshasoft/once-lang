@@ -48,7 +48,6 @@ open import Once.CCC.Label using (e-thunk; EntryId)
 open import Once.Memory.HeapAddress using (offsetHL)
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Check.Soundness
-import Once.LinCore.VCode.Compile.Alloc
 import Once.LinCore.VCode.Emit.Vop
 import Once.LinCore.VCode.Emit.ImageFacts
 import Once.LinCore.VCode.Emit.Op
@@ -56,7 +55,6 @@ import Once.LinCore.VCode.Emit.RegisterResidue
 import Once.LinCore.VCode.Emit.Step
 import Once.LinCore.VCode.Emit.Segment
 import Once.LinCore.VCode.Emit.StepImageFacts
-import Once.LinCore.VCode.Emit.RunningFunction
 import Once.LinCore.VCode.Compile.High
 import Once.LinCore.VCode.Trace.Residue
 
@@ -83,7 +81,6 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   open FlatStepsAPI {FS} using (FlatSteps)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; set; outOf; named; run; withI; faultM; stepI)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS)
-  module RF = Once.LinCore.VCode.Emit.RunningFunction fmt {FS} ldConst fr VP
   open Calls {FS} ldConst fr VP k ro H image using (FunP; module FunP)
   open Rel {FS} ldConst using (module MemRel)
   open Assemble {FS} ldConst fr VP k ro H image using (Live; module Live; Rel; LitC; module CJ; module CFu; module CE)
@@ -93,7 +90,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   open MemOps {FS} using (readLoc)
   open Once.LinCore.VCode.Emit.FusedTag.FusedTags fmt ans bw {FS} ldConst fr VP k ro H image I using (module CT)
   private
-    module CG = CmpSegJ {FS} ldConst fr VP k ro H image
+    module CG = CmpSegJ {FS} ldConst fr VP k ro H image using (RShape; module CI)
     ∧-l = Once.LinCore.VCode.Check.Soundness.∧-l fmt
     ∧-r = Once.LinCore.VCode.Check.Soundness.∧-r fmt
     regS = Once.LinCore.VCode.Compile.Emit.Emit.regSig fmt ldConst k ro

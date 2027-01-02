@@ -54,7 +54,7 @@ open ExecFinal {FS} using (exec-load-with-value; exec-load-at-resolved; exec-loa
                           frame-gate; stack-gate; rec-at; in-block?; in-window; live-frames; live-size; heap-gate)
 open AbstractExec {FS} using (exec-abstract; load-src; store-place; reg-guard; sigop-store-at; writeTyped; writeZeros; zero-word; tsize; sigop-answer; store-ok?; load-ok?; chainFree; chainStep; baseOk; sameBlock; heapRefOf; linkOf; freeBlock; chain-alloc)
 open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at; gate-ok)
-open FlatState using (floc; falloc; fpc)
+open FlatState using (floc; falloc)
 open LocState using (stackMem; regs)
 open AllocState using (current-frame)
 open import Once.LinCore.Moves {FS} using (store-frame; store-other)
@@ -175,10 +175,6 @@ private
   at-resolved : ∀ k r ml s → Same s (exec-load-at-resolved k r ml s)
   at-resolved k r (just loc) s = with-value r (readLoc s (offsetLoc loc k)) s
   at-resolved k r nothing    s = refl
-
-  via-resolved : ∀ r ml s → Same s (exec-load-via-resolved r ml s)
-  via-resolved r (just loc) s = with-value r (readLoc s loc) s
-  via-resolved r nothing    s = refl
 
   -- D769: a record word's load, its bit cleared or set
   rec-value : ∀ r mv d s → Same s (ExecFinal.rec-load-value r mv d s)

@@ -431,26 +431,3 @@ d_freeSet_332 v0 v1 v2
   = coe
       du_freeOf_324 (coe v1) (coe v2)
       (coe du_mem_256 (coe d_candidateL_302 (coe v0) (coe v1) (coe v2)))
--- Once.LinCore.VCode.Compile.FreeFunctions.none-all
-d_none'45'all_342 ::
-  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
-  [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228] ->
-  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_none'45'all_342 = erased
--- Once.LinCore.VCode.Compile.FreeFunctions.picked
-d_picked_356 ::
-  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
-  MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228 ->
-  [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228] ->
-  (MAlonzo.Code.Once.CCC.Label.T_EntryId_22 -> Bool) ->
-  Bool ->
-  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
-  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_picked_356 = erased
--- Once.LinCore.VCode.Compile.FreeFunctions.valid-freeSet
-d_valid'45'freeSet_378 ::
-  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
-  MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228 ->
-  [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228] ->
-  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_valid'45'freeSet_378 = erased

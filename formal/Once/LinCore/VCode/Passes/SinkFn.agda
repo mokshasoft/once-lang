@@ -136,7 +136,7 @@ module _ {FS : FrameSemantics} {P : VIns ℕ → Set} (r : ∀ n → P (vroom n)
 module _ {FS : FrameSemantics} (litW : ∀ {b} → Lit b → StoredValue FS) (fr : VFun ℕ → ℕ) where
   private
     module F  = Once.LinCore.VCode.Machine.FrameCoversCode.F fmt bw {FS} ldConst (λ f → fr (passFn f))
-    module F′ = Once.LinCore.VCode.Machine.FrameCoversCode.F fmt bw {FS} ldConst fr
+    module F′ = Once.LinCore.VCode.Machine.FrameCoversCode.F fmt bw {FS} ldConst fr using (FitF; NeedV; n-no; n-op; needBS; needS; needV)
     open Once.LinCore.VCode.Compile.Sink fmt using (k-pure; kindI; pureK)
 
     kd : ∀ b → pureK b ≡ k-pure → b ≡ true

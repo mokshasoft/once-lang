@@ -53,7 +53,6 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun; jmp; module Step; module 
 import Once.LinCore.VCode.Sim.Step.LoopEntry
 import Once.LinCore.VCode.Sim.Step.LoopDispatch
 import Once.LinCore.VCode.Lowering.WhileExit
-import Once.LinCore.VCode.Compile.While
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Sim.Base.Relation

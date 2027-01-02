@@ -61,6 +61,7 @@ open import Once.LinCore.VCode.Arm.TreeWrite.CoreRun fmt ans bw using (σT; layI
 open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoverRead fmt ans bw using (module CR)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyCore fmt ans bw using (MapCore; NodeMt; module CA)
+open import Once.LinCore.VCode.Arm.TreeWrite.CopySetup fmt ans bw using (module CSU)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyMeaning fmt ans bw using (module CM)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyNode fmt ans bw using (module CN)
 open import Once.LinCore.VCode.Arm.TreeWrite.PruneNil fmt ans bw using (module NL; kids-hasK)
@@ -69,7 +70,6 @@ import Once.LinCore.VCode.Arm.TreeWrite.PruneBCode
 import Once.LinCore.VCode.Arm.TreeWrite.PruneCore
 open import Once.LinCore.VCode.Arm.TreeWrite.PruneSplit fmt ans bw using (side; cutOf)
 import Once.LinCore.VCode.Arm.TreeWrite.Moved
-import Once.LinCore.VCode.Arm.TreeWrite.RelabP
 import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Arm.TreeWalk.ChainFree
@@ -148,8 +148,9 @@ module PBM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
             (plWB : all (λ w → Once.LinCore.VCode.Arm.Recursion.Expr.EX.plainE fmt ans bw {FS} U ncty wordOf ldConst fr P (proj₂ w)) words ≡ true)
             (st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr))
             (θ : Id → ℕ) (hp₀ : HeapLocation → Maybe (Rel.W {FS} U wordOf)) (al₀ : AllocState {FS}) where
-    module AG = CM.At {FS} U ncty wordOf ldConst fr P C M nA cutP lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) (Once.LinCore.VCode.Arm.TreeWrite.PruneBCode.PBC.At.A fmt ans bw {FS} U ncty wordOf ldConst fr P x CP nA M nodeC lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j₀ ps) plWB (Once.LinCore.VCode.Arm.TreeWrite.PruneBCode.PBC.At.SC fmt ans bw {FS} U ncty wordOf ldConst fr P x CP nA M nodeC lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j₀ ps st) θ hp₀ al₀
-    open AG.LP using (module NodeAt; KIn; kin-here; kin-kid; CMeaning; ansW-ident; szs-mem)
+    module AG = CM.At {FS} U ncty wordOf ldConst fr P C M nA cutP lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) (Once.LinCore.VCode.Arm.TreeWrite.PruneBCode.PBC.At.A fmt ans bw {FS} U ncty wordOf ldConst fr P x CP nA M nodeC lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j₀ ps) plWB (Once.LinCore.VCode.Arm.TreeWrite.PruneBCode.PBC.At.SC fmt ans bw {FS} U ncty wordOf ldConst fr P x CP nA M nodeC lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j₀ ps st) θ hp₀ al₀ using (module LP; module Mean; module OkAt)
+    open AG.LP using (module NodeAt)
+    open CSU.Loop {FS} U ncty wordOf ldConst fr P (Once.LinCore.VCode.Arm.TreeWrite.PruneBCode.PBC.At.SC fmt ans bw {FS} U ncty wordOf ldConst fr P x CP nA M nodeC lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j₀ ps st) θ hp₀ al₀ using (KIn; kin-here; kin-kid; CMeaning; ansW-ident; szs-mem)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG LS using (TV)
 
     -- ★ a subtree related, its cells apart
@@ -157,7 +158,7 @@ module PBM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     Good vn = TV θ hp₀ al₀ vn × Unique (cs (proj₁ vn))
 
     module Mean (φ : Id → ℕ) (alF : AllocState {FS}) (φ0 : ∀ j → θ j ≡ 0 → φ j ≡ 0) (φ1 : ∀ j → 1 ≤ φ j → 1 ≤ θ j) where
-      open AG.Mean φ alF φ0 φ1 nmK using (MNodeC)
+      open AG.Mean φ alF φ0 φ1 nmK using (MNodeC; module MNodeC)
 
       -- ★ the answer's cells: the kept nodes'
       kinA : ∀ f vn → SM.sz fG (proj₁ vn) ≤ f → ∀ {j} → j ∈ cs (ansOf vn) → KIn j vn
@@ -174,7 +175,7 @@ module PBM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
               noCut (j′ , we) = none (subst (λ w → j ∈ cs (CAp.RPm.relabP (mmu i (minr pv)) (er w))) we m)
           by true k = at (subst (λ w → j ∈ cs (CAp.RPm.relabP (mmu i (minr pv)) (er w))) (CoreAt.wEq) m)
             where
-              module CoreAt = CAp.CoreAt i pv nv (nmK i pv nv k)
+              module CoreAt = CAp.CoreAt i pv nv (nmK i pv nv k) using (kidAt; pv′; wEq; module KidAt)
               bound : ∀ {kv} → kv ∈ SM.LayerSem.kidsN LS pv nv → SM.sz fG (proj₁ kv) ≤ f
               bound km = Data.Nat.Properties.≤-trans (szs-mem (SM.LayerSem.kidsN LS pv nv) km) (subst (_≤ f) (SM.LayerSem.sz-kids LS pv nv) le)
               at : j ∈ i ∷ csL fG CoreAt.pv′ → KIn j (mmu i (minr pv) , nv)
@@ -211,7 +212,7 @@ module PBM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
         ; mc-nil   = λ { j nv h (vnil q , _) → vnil (φ0 j q) }
         ; mc-cut   = λ i pv nv h k gd → cutAns i pv nv h k (proj₁ gd)
         ; mc-node  = λ {i} {pv} vvp at nv h H₀ kk gd he KW as live →
-                       mnode vvp at nv h H₀ kk (proj₁ gd) he KW as
+                       MNodeC.node-vv mnode vvp at nv h H₀ kk (proj₁ gd) he KW as
                          (λ m m′ eq → ansW-ident φ m m′ (subst Unique (csK pv nv) (utl (proj₂ gd))) eq) live
         ; mc-kids  = λ { i pv nv kk (vcons vvp at lb , u) →
                            Data.List.Relation.Unary.All.zip

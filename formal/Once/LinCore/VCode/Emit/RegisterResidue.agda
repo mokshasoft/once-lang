@@ -43,7 +43,6 @@ module Once.LinCore.VCode.Emit.RegisterResidue (fmt : TargetNum) {FS : FrameSema
 
 open import Once.LinCore.VCode.Syntax fmt using (module Step)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
-open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (Pub)
 open import Once.LinCore.VCode.Emit.Buffer fmt {FS} using (module VBufRun; Holds; holds-same)
 open import Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns)
 open import Once.LinCore.VCode.Emit.Names fmt using (∧-l; ∧-r)
@@ -376,14 +375,6 @@ module RegExOf (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
         rk = ∧-r (E.wordsB (SigOpInfo.baseA si)) (∧-r (E.pureE (effect si)) r₁)
     in regEx s ws m {proj₁ (proj₁ D)} {proj₂ (proj₁ D)} (pure-of (effect si) pe) (regk-of (SigOpInfo.conB si) rk) (proj₂ D) hm bf le
 
-  -- ★★ the register SigOp's residue at a running VCode state inside the frame
-  regEx-of : ∀ (s : Sig) ws m → E.regSig s ≡ true → RegIn s ws
-           → LocState.halted (Mem.loc m) ≡ false
-           → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true) → length ws ≤ suc B
-           → RegEx s ws m
-  regEx-of s ws m rg = regEx-by s ws m (∧-r (E.inlOp (Sig.info s)) rg)
-
   -- ★ the machine's gate at a register SigOp of the emission's own test: inline at any operands
   rsig-inl : ∀ (I : Inst ro) (s : Sig) → E.regSig s ≡ true → ∀ ls → FrameSemantics.fs-rsig FS (Sig.info s) ls ≡ true
   rsig-inl I s rg ls = Inst.inl I (Sig.info s) ls (cong (_∨ RegOps.inlineL ro (Sig.info s) ls) (∧-l (E.inlOp (Sig.info s)) rg))
-

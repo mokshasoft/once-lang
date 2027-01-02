@@ -19,7 +19,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊔_; _≤_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _≤_)
 import Data.Nat.Properties
 open import Data.Bool.Base using (true; false)
 open import Data.List using (List; []; _∷_; _++_; map; length)
@@ -45,13 +45,10 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.String using (String; toList) renaming (_++_ to _++ˢ_)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
 open import Function.Base using (case_of_)
-open import Once.Postulates using (toList-++; toList∘fromList)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Name using (CanonicalName; bare; module CanonicalName)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base)
-open import Once.Type using (FitsInReg)
-open import Once.Semantics.Machine using (LitPayload)
 open import Once.SigOp.Info using (SigOpInfo; sigop-owner; module SigOpInfo)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Once.CCC.Machine.FnCall using (FnCall; fc-fn; fc-top)
@@ -68,10 +65,9 @@ open import Once.Target.Symbol using (once-symbol-path)
 open import Once.Target.SymbolFresh using (host-exhausted-symbol; alloc-record-symbol; record≢osp)
 open import Once.Target.SymbolInjective using (once-symbol-path-injective)
 open import Once.Arith.Machine.IR using (ArithBlock; module ArithBlock)
-open import Once.Arith.SigOp.AsBlock using (Canonical)
 open import Once.Compile.Emit using (block-symbol; block-syms)
 import Once.Adequacy.BlockTable as BT
-open import Once.Adequacy.LabelSymbols using (DefL; head-of; once-head; thunk-head; fn-head)
+open import Once.Adequacy.LabelSymbols using (head-of; once-head; thunk-head; fn-head)
 open import Once.Adequacy.LabelSymInj using (GoodId; g-own; g-sub; GoodL; syms-dst)
 open import Once.Adequacy.ImageLabelsDistinct using (ilab; dlabs; adefs-labs; dlabs-def; entry≢osp; BlockSym; blocks-unique; blocks-sym)
 
@@ -81,11 +77,9 @@ module Once.LinCore.ImageSyms
   where
 
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.Core.FlatTypes using (Base; Lit)
-open Sig using (info)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.LinCore.Image.Universe fmt bw
-open Univ using (ops)
 open import Once.LinCore.Lower fmt bw
 open import Once.LinCore.LabelsC fmt ans bw using (module LabsC)
 open import Once.LinCore.LabelsI fmt ans bw using (ImgLab; i-jl; i-tr; img-owner)
@@ -109,7 +103,6 @@ room-refs-G {G} rg eg k = ++⁺ (sr (Room.room-s k)) (pr (Room.room-h k))
     sr : ∀ n → All G (stack-refs n)
     sr zero    = []
     sr (suc _) = rg ∷ eg ∷ rg ∷ []
-
 
 ------------------------------------------------------------------------
 -- 1. ★ A BLOCK'S NAME is no arith block's.
@@ -737,10 +730,6 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         jtail : All (λ i → ∀ l → jump-of i ≡ just l → l ∈ Labs image) t
         jtail = Data.List.Relation.Unary.All.tail (jmp-pt image jumps-in)
 
-    -- ★★ THE IMAGE'S FILE IS WELL-FORMED, as symbols (`ImageExterns.ImageWF`)
-    image-wf : ImageWF P′ bs ex
-    image-wf = defined-once , resolved , image-externs-valid image
-
     ----------------------------------------------------------------------
     -- ★★ THE ALLOCATOR'S EXPANSION OF THE IMAGE (D470/D472): its file's
     -- symbols are well-formed too — its labels the image's and each alloc
@@ -752,7 +741,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
     module Xp (C : Once.CCC.Codegen.AllocExpand.Classes) where
       open import Data.List.Membership.Propositional.Properties using (∈-++⁻; ∈-map⁻)
       private
-        module XX = Once.LinCore.Image.ExpansionSymbols.X fmt ans bw {FS} C
+        module XX = Once.LinCore.Image.ExpansionSymbols.X fmt ans bw {FS} C using (InExp; alloc-in; ents-exp; in-alloc; in-chain; in-exp; in-free; in-kept; in-list; in-setup; kept-in; lab-mem; labs-dst; labs-in; mem-lab)
         module DLX = DL {FS}
 
       imageˣ : AbstractTrace
@@ -942,7 +931,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
       open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; ho-free; ho-chain; ho-none)
       import Once.CCC.Codegen.AllocOutlineSizes
       private
-        module XX = Once.LinCore.Image.ExpansionSymbols.X fmt ans bw {FS} C
+        module XX = Once.LinCore.Image.ExpansionSymbols.X fmt ans bw {FS} C using (InExp; alloc-in; ents-exp; in-alloc; in-chain; in-exp; in-free; in-kept; in-list; in-setup; kept-in; lab-mem; labs-dst; labs-in; mem-lab)
         module DLX = DL {FS}
       open Ol
 

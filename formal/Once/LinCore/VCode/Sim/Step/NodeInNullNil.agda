@@ -27,7 +27,7 @@ import Data.List.Relation.Unary.All
 open import Data.Maybe.Base using (just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (inj₁)
-open import Data.Bool.Base using (true; false)
+open import Data.Bool.Base using (false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Function.Base using (case_of_)
 open import Relation.Nullary using (¬_; Dec; yes; no)
@@ -44,7 +44,7 @@ module Once.LinCore.VCode.Sim.Step.NodeInNullNil
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; LF; μt; LF∙; lIn; Idf; Kone; Kzero; Kb; Kμ; _⊕f_; _⊗f_)
+open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; LF; μt; LF∙; lIn; Kone; _⊕f_)
 open import Once.LinCore.Machine.OpStep fmt ans bw using (ioEvent)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI)
@@ -148,9 +148,6 @@ module SIN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           ∷ stN (hd (proj₁ (freshN 1 σ₁))) 0 (cellOrd (Data.List.take (w ∸ 1) (Data.List.drop 1 ns)))) (jmp J (proj₁ (freshN 1 σ₁)))
     , proj₂ (freshN 1 σ₁)
 
-  muIn-null : ∀ w ns (kk : Nm → St → VCode ℕ × St) σ → muIn lay-null w ns kk σ ≡ branchJ (hd ns) 1 inZ (inNZ w ns) kk σ
-  muIn-null w ns kk σ = refl
-
   private
     up-fresh : ∀ w c → c ≤ proj₂ (freshV w c)
     up-fresh w c = subst (c ≤_) (sym (freshV-end w c)) (Data.Nat.Properties.m≤n+m c w)
@@ -182,7 +179,6 @@ module SIN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → gets e (ordW (n ∷ ns)) ≡ just (ordW ws)
     gets-ordS e n ns (w , ws′ , refl , en , g) =
       gets-∷⁺ e (lastW n ns) (initW n ns) (proj₁ (lastinit e n ns w en g)) (proj₂ (lastinit e n ns w en g))
-
 
     take-app : ∀ {X : Set} (xs ys : List X) n → length xs ≡ n → Data.List.take n (xs ++ ys) ≡ xs
     take-app []       ys zero    _ = refl

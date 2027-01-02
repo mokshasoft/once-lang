@@ -10,16 +10,15 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; z≤n; s≤s)
+open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; s≤s)
 import Data.Nat
 import Data.Nat.Properties
 open import Data.Bool.Base using (Bool)
 open import Data.List using (List; []; _∷_; length)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (_×_; _,_)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
-open import Relation.Nullary using (¬_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
@@ -55,16 +54,6 @@ in-rng N (suc k) {b} lo hi = by (Data.Nat.Properties.m≤n⇒m<n∨m≡n lo)
     by (inj₁ lt) = there (in-rng (suc N) k lt (subst (b <_) (Data.Nat.Properties.+-suc N k) hi))
     by (inj₂ eq) = here (sym eq)
 
--- (the blocks of a run after another's)
-rng-split : ∀ N k₁ k₂ {b} → b ∈ rng N (k₁ + k₂) → (b ∈ rng N k₁) ⊎ (b ∈ rng (N + k₁) k₂)
-rng-split N zero     k₂ {b} m = inj₂ (subst (λ z → b ∈ rng z k₂) (sym (Data.Nat.Properties.+-identityʳ N)) m)
-rng-split N (suc k₁) k₂ (here refl) = inj₁ (here refl)
-rng-split N (suc k₁) k₂ {b} (there m) = by (rng-split (suc N) k₁ k₂ m)
-  where
-    by : (b ∈ rng (suc N) k₁) ⊎ (b ∈ rng (suc N + k₁) k₂) → (b ∈ rng N (suc k₁)) ⊎ (b ∈ rng (N + suc k₁) k₂)
-    by (inj₁ x) = inj₁ (there x)
-    by (inj₂ y) = inj₂ (subst (λ z → b ∈ rng z k₂) (sym (Data.Nat.Properties.+-suc N k₁)) y)
-
 module CA {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (P : List (VFun ℕ)) where
@@ -92,10 +81,6 @@ module CA {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   freed-bumpN : ∀ w k a b → AllocState.freed (bumpN w k a) b ≡ AllocState.freed a b
   freed-bumpN w zero    a b = refl
   freed-bumpN w (suc k) a b = freed-bumpN w k (bump w a) b
-
-  frame-bumpN : ∀ w k a → AllocState.current-frame (bumpN w k a) ≡ AllocState.current-frame a
-  frame-bumpN w zero    a = refl
-  frame-bumpN w (suc k) a = frame-bumpN w k (bump w a)
 
   -- the blocks met before keep their sizes
   size-old : ∀ w k a b → b < AllocState.next-heap-ref a → AllocState.block-size (bumpN w k a) b ≡ AllocState.block-size a b

@@ -120,12 +120,12 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   open ProgOK ok
   open Once.LinCore.VCode.Emit.Vop.VopShape (fs-numerics FS) {FS} ldConst using (vopI; vopP; vopI⇒vopP)
   private
-    module EM = Once.LinCore.VCode.Image.Emitted.Em o FS slot-size word-eq ldConst ld k ro H free
-    module FL = Once.LinCore.VCode.Image.FreeLeaves.F (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst ld k ro H free
-    module SY = Once.LinCore.VCode.Image.SymbolsAny.F (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst ld k ro H free
-    module EE = E ldConst ld k ro H free
-    module EI = Once.LinCore.VCode.Image.EmittedImage.Image o FS slot-size word-eq bw ldConst ld k ro H free
-    module PV = Once.LinCore.VCode.Image.ProgramVia.Image (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst ld k ro H free
+    module EM = Once.LinCore.VCode.Image.Emitted.Em o FS slot-size word-eq ldConst ld k ro H free using (VFacts; emitted)
+    module FL = Once.LinCore.VCode.Image.FreeLeaves.F (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst ld k ro H free using (StackFree; module At)
+    module SY = Once.LinCore.VCode.Image.SymbolsAny.F (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst ld k ro H free using (entsDst; entsShape; jumpsIn; labsDst; labsShape)
+    module EE = E ldConst ld k ro H free using (em-fit; em-to; found; no-lrec; no-srec; no-zf)
+    module EI = Once.LinCore.VCode.Image.EmittedImage.Image o FS slot-size word-eq bw ldConst ld k ro H free using (emittedR; ents-eq; jmps-eq; labs-eq; progFR)
+    module PV = Once.LinCore.VCode.Image.ProgramVia.Image (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst ld k ro H free using (progR-tail; tailR; via)
   open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog (fs-numerics FS) ldConst k ro H free using (progC; progR; frOf)
   open Forms ldConst ld k ro H free using (progF)
   open Once.LinCore.VCode.Image.ThroughRegister {FS} (Once.LinCore.VCode.Compile.Emit.EmitAt.rF (fs-numerics FS) ldConst k ro H)
@@ -343,7 +343,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
              (canon : ∀ {s} → s ∈ Univ.ops Uo → Canonical (Sig.info s)) where
       private
         module I = Once.LinCore.ImageSyms.Inv (fs-numerics FS) (fs-ffi FS) bw {FS}
-                     (Once.LinCore.Image.ArithBlocks.imageBlocks (fs-numerics FS) bw Uo) (frOf mainF) tail
+                     (Once.LinCore.Image.ArithBlocks.imageBlocks (fs-numerics FS) bw Uo) (frOf mainF) tail using (RefI; SymInv; image)
 
         -- an entry the program has: the image's scan finds it (`found`, of the plain image; the same scan)
         found′ : ∀ q {F} → lookupF VP q ≡ just F → Σ ℕ λ j → find-entry I.image q ≡ just j

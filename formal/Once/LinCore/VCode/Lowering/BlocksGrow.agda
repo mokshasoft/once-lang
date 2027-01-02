@@ -44,7 +44,6 @@ open import Once.LinCore.Image.Universe fmt bw
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; VCode; VIns; leave; vcall; vcallc; valloc; vtag; vmov; jmp; _⨾_)
 import Data.Bool
-import Data.Bool.ListAction
 import Once.LinCore.VCode.Compile.While
 open import Once.LinCore.VCode.Compile.Lower fmt bw
 open import Once.LinCore.VCode.Compile.While fmt bw using (FinS; finS; fin-l; fin-r; fin-o)

@@ -94,12 +94,9 @@ import Once.LinCore.VCode.Sim.Step.CallPoint
 import Once.LinCore.VCode.Sim.TopOperandOwned
 import Once.LinCore.VCode.Sim.FreeKeepsWords
 import Once.LinCore.VCode.Sim.FreeKeepsReturnStack
-import Once.LinCore.VCode.Sim.FreeKeepsWords
-import Once.LinCore.VCode.Sim.FreeKeepsReturnStack
 import Once.LinCore.VCode.Emit.RegisterSigop
 import Once.LinCore.VCode.Arm.Monoid.Blocks
 import Once.LinCore.VCode.Trace.Residue
-import Once.LinCore.VCode.Arm.Monoid.Trace
 
 -- (the arm's width is the frame semantics'; the image's is `fmt`'s: equal, the fold's value carries over)
 fold-bits : ∀ o (b : ℕ) → b ≡ TargetNum.int-bits fmt → ∀ hf (c : ℤ) xs {r : ℕ}

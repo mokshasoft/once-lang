@@ -58,9 +58,9 @@ module FLs {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
     PvI = Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image
     module VR = Once.LinCore.VCode.Sim.Relation.R (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf
     module BR = Once.LinCore.VCode.Sim.Base.Relation.BR (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf
-    module OF = Once.LinCore.VCode.Sim.Owed.Function.F (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf
-    module FFm = Once.LinCore.VCode.Arm.TreeWalk.FnFree.FF (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI
-    module FLm = Once.LinCore.VCode.Arm.TreeWalk.FreeLand.FL (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI
+    module OF = Once.LinCore.VCode.Sim.Owed.Function.F (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf using (find-prog)
+    module FFm = Once.LinCore.VCode.Arm.TreeWalk.FnFree.FF (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI using (CovF; block-free; covF?; free-run; freeF; module CovF)
+    module FLm = Once.LinCore.VCode.Arm.TreeWalk.FreeLand.FL (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI using (land-tfree)
 
   module Lands (arm-lands-owed : Once.LinCore.VCode.Shape.ArmOwed.AO.Owed Mach bw ds f k ro entry-frame entry-regs image) where
     -- ★ a covered free's name finds its function, at the program `Pv` is (moved along the opaque `Pv-def`)

@@ -14,17 +14,13 @@
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; _⊔_; z≤n; s≤s; _≡ᵇ_)
 import Data.Nat
-import Data.Nat.Properties
-import Data.Empty
 open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
-import Data.Bool.Base
 open import Data.Bool.ListAction using (all)
 open import Data.List using (List; []; _∷_; _++_; length; map)
 import Data.List.Properties
 import Once.LinCore.VCode.Arm.Recursion.Cells
 open import Data.List using (upTo)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
@@ -32,7 +28,6 @@ open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Unit.Base using (tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
-import Data.List.Relation.Unary.AllPairs
 open import Relation.Nullary using (¬_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -78,26 +73,16 @@ open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Asg; module As
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (σS)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoreRun fmt ans bw using (σT; layInT)
 open import Once.LinCore.Core.Syntax fmt using (Bt)
-import Once.LinCore.VCode.Arm.TreeWrite.Shape
 import Once.LinCore.VCode.Arm.Recursion.Expr
-import Once.LinCore.VCode.Arm.Recursion.KidCells
 import Once.LinCore.VCode.Arm.TreeWalk.ChainFree
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
-import Once.LinCore.VCode.Arm.TreeWrite.MapCellFacts
 import Once.LinCore.VCode.Arm.TreeWrite.MapNode
-import Once.LinCore.VCode.Arm.TreeWrite.MapCode
 import Once.LinCore.VCode.Arm.TreeWrite.ChildK
 import Once.LinCore.VCode.Arm.TreeWrite.FnMap
 import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
-import Once.LinCore.VCode.Arm.TreeWrite.MapFields
 import Once.LinCore.VCode.Arm.TreeWrite.MapSem
-import Once.LinCore.VCode.Arm.Recursion.NodeVal
-import Once.LinCore.CoreOpt.Recognise.Tree
-import Once.LinCore.CoreOpt.Normalise
-import Once.LinCore.Core.Values
-import Data.List.Membership.Propositional.Properties
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
 
 open import Once.LinCore.VCode.Arm.TreeWrite.MapMeaning fmt ans bw using (module MM)
@@ -147,7 +132,7 @@ module MCl {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     F : VFun ℕ
     F = mapFun j ps (is , c′)
 
-    module B (st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr)) = MC.MB U ncty x wC p qs fs {FS} wordOf ldConst fr P {G} (fr F) st is
+    module B (st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr)) = MC.MB U ncty x wC p qs fs {FS} wordOf ldConst fr P {G} (fr F) st is using (b0; ba; be; bp; is-eq; next-eq; wb2)
 
     IE = B.is-eq [] (flds + wC) inP
 
@@ -165,7 +150,7 @@ module MCl {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     setup : ∀ st → Setup Cd (fr F) (VFun.blocks F) st
     setup st = record { nodeE = trans (cong (seqI is) (B.next-eq st)) (proj₂ (proj₂ IE)) }
 
-    module CL = Call Cd F (nameOf j) fF afterL endL refl (B.b0 []) (B.ba []) setup
+    module CL = Call Cd F (nameOf j) fF afterL endL refl (B.b0 []) (B.ba []) setup using (callRun)
 
     -- ★★ the call: the answer at the walked tree's names, related where the call leaves the heap
     mapRun : ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ as r₀ wsE xw (θ : Id → ℕ) (v : MV T) n

@@ -17,7 +17,6 @@ open import Data.Nat using (ℕ; suc; _+_)
 import Data.Nat
 open import Data.List using (List; []; _∷_; map)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.AllPairs using ([]; _∷_)
 import Data.List.Relation.Unary.Unique.Propositional
 open import Data.Maybe.Base using (Maybe; just)

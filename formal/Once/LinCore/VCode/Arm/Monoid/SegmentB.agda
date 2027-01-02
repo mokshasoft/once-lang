@@ -46,7 +46,6 @@ open import Once.LinCore.Events.Semantics fmt ans bw using (cnt; δ; δ-same)
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 open import Data.List.Relation.Unary.AllPairs using ([]; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
-import Data.List.Relation.Unary.All
 open import Data.Nat.Properties using (≤-trans; ≤-reflexive; m≤m+n; m≤n+m)
 open import Data.Empty using (⊥)
 

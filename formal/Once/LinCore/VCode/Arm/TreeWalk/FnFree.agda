@@ -60,7 +60,6 @@ import Once.LinCore.VCode.Arm.Recursion.Cells
 import Once.LinCore.VCode.Arm.TreeWalk.Call
 import Once.LinCore.VCode.Arm.TreeWalk.FnWalk
 import Once.LinCore.VCode.Arm.TreeWalk.LoopOwn
-import Once.LinCore.VCode.Arm.TreeWalk.TermsRun
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Sim.Words
 import Once.LinCore.VCode.Trace.Residue

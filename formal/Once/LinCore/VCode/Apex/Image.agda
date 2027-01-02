@@ -48,7 +48,6 @@ open import Once.LinCore.Apex.ImageInterface using (shaped)
 import Once.LinCore.VCode.Compile.ZfJoin
 import Once.LinCore.VCode.Compile.LitFuse
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
-import Once.CCC.Machine.LeafPoints
 import Once.CCC.Codegen.AllocExpandClasses
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Compile.ImageAndFile

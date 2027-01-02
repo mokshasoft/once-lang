@@ -20,7 +20,6 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺; filter⁺)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe.Base using (Maybe; just; nothing; map; is-just; is-nothing)
-import Data.Maybe.Properties
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (tt)
 open import Data.Bool.Base using (Bool; true; false; not; _∧_; if_then_else_)

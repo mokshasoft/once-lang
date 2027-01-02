@@ -13,8 +13,8 @@ open import Once.Spec.Numerics using (TargetNum)
 module Once.LinCore.Bridge.Program.Build (fmt : TargetNum) where
 
 open import Agda.Builtin.Equality using (_≡_; refl)
-open import Agda.Builtin.Sigma using (_,_; fst; snd)
-open import Data.Product using (proj₁; proj₂; Σ; _×_)
+open import Agda.Builtin.Sigma using (_,_)
+open import Data.Product using (Σ; _×_)
 open import Data.Unit using (tt)
 import Data.Unit
 import Data.Bool
@@ -24,18 +24,17 @@ import Once.Spec.Grade as G
 open import Once.Spec.Type using (Ty; Type; _⇒[_]_)
 import Once.Spec.Type as ST
 import Once.Spec.Context as SC
-open import Once.Spec.Context using (Ctx; Usage; []; _∷_)
-open import Once.Context using (⟦_⟧ᶜ; _↾_)
+open import Once.Spec.Context using ([]; _∷_)
 open import Once.IRTy using (⌊_⌋)
 import Once.IR as M
 open import Once.LinCore.Core.Syntax fmt
 open import Once.IR.Semantics.Trace using (T)
-open import Once.LinCore.Bridge.Expr.Translate fmt using (ty; apω; k-apω; cast; k-cast; gdB)
+open import Once.LinCore.Bridge.Expr.Translate fmt using (ty; apω; k-apω; cast; k-cast)
 open import Once.LinCore.Bridge.IR.Translate fmt using (grade)
 open import Relation.Binary.PropositionalEquality using (_≢_; cong; subst)
 open import Once.LinCore.Bridge.IR.Translate fmt using (⟪_⟫)
-open import Once.LinCore.Bridge.Expr.Translate fmt using (Rs; Lq; Lq-blk; callM; refL; Co⁺; cutS; k-cutS; pu; eraseL⁺; k-eraseL⁺)
-open import Once.LinCore.Bridge.Expr.PathUse using (PUse; []; _∷_)
+open import Once.LinCore.Bridge.Expr.Translate fmt using (Rs; Lq; Lq-blk; callM; pu; eraseL⁺; k-eraseL⁺)
+open import Once.LinCore.Bridge.Expr.PathUse using ([]; _∷_)
 open import Once.Spec.Name using (bare)
 open import Data.String using (String)
 open import Once.Compile.Source using (CompiledSrc; module CompiledSrc)
@@ -49,7 +48,7 @@ open import Data.List using (List; []; _∷_)
 open import Relation.Nullary using (Dec; yes; no)
 open import Relation.Binary.PropositionalEquality using (subst₂)
 open import Once.Compile.Source using (Src; src; srcIR; module Src)
-open Src using (expr; am)
+open Src using (expr)
 open import Once.Denotation.SurfaceRefs using (Refs)
 open import Once.Adequacy.ElaborateLinked using (DeclIn)
 open import Once.Contract using (ISig)
@@ -159,14 +158,12 @@ dcIR ST.Int ir = ir
 dcIR ST.Float ir = ir
 dcIR (ST.var ()) ir
 
-
 ------------------------------------------------------------------------
 -- 2. A SOURCE'S VALUE: its bridge after erasure (`Bridge.Expr.Translate.eraseL⁺`), at the unit context.
 ------------------------------------------------------------------------
 
 val : ∀ {L T} → Rs L → Src T → LTm L One (ty T)
 val rs (src {Γ = Γ} {Ψ = Ψ} δ₀ m opt e) = cast (cong ⟪_⟫ (cong ⌊_⌋ δ₀)) refl (Lq rs e ∘l eraseL⁺ Γ (pu e))
-
 
 ------------------------------------------------------------------------
 -- 3. THE TABLE: the definitions, oldest first (the list's last), each body
@@ -222,13 +219,11 @@ exprTable : List CompiledSrc → ETProg
 exprTable []       = etProg ε (λ _ _ _ _ → nothing)
 exprTable (c ∷ cs) = etProg (defs (exprTable cs) ▸ bodyOf (rs (exprTable cs)) c) (extendR (rs (exprTable cs)) c)
 
-
 irE : CompiledSrc → IRFun
 irE c = irFun (csName c) ⌊ dcDom (csType c) ⌋ ⌊ dcCod (csType c) ⌋ (dcIR (csType c) (srcIR (csSrc c)))
 
 tblOf : List CompiledSrc → List IRFun
 tblOf = Data.List.map irE
-
 
 Graded : ∀ {L} → Rs L → CanonicalName → IRTy → IRTy → Gr → Set
 Graded rs f A B g = ∀ g′ {h} → rs f A B g′ ≡ just h → g′ ≡ g
@@ -247,7 +242,6 @@ GradedRef rs x T@(ST.ν F f) = Graded rs (bare x) Once.IRTy.Unit ⌊ T ⌋ act
 GradedRef rs x T@ST.Int = Graded rs (bare x) Once.IRTy.Unit ⌊ T ⌋ act
 GradedRef rs x T@ST.Float = Graded rs (bare x) Once.IRTy.Unit ⌊ T ⌋ act
 GradedRef rs x T@(ST.var _) = Graded rs (bare x) Once.IRTy.Unit ⌊ T ⌋ act
-
 
 -- ★ A REFERENCE AT ITS DEFINITION'S TYPE (D753 amended): an earlier definition
 -- of the name, at exactly the reference's type. The checker checks exact types
@@ -304,7 +298,6 @@ SrcsDecl : ISig → List CompiledSrc → Set
 SrcsDecl σ []       = Data.Unit.⊤
 SrcsDecl σ (c ∷ cs) = Refs (DeclIn σ) (FoundRef (rs (exprTable cs))) (FoundRef (rs (exprTable cs))) (expr (csSrc c)) × SrcsDecl σ cs
 
-
 ------------------------------------------------------------------------
 -- 4. THE SOURCES IN `Compile.tableOf`'s ORDER (that master's table is the
 -- sources' in it, and its direct calls `dcIR`'s, is the front end's:
@@ -332,7 +325,6 @@ MainFound : ∀ {L} → Rs L → ∀ {ty : Type} → ty <: EffUU → Set
 MainFound rs (sub-arr {π = π} a sub-unit g) = Found rs (bare "main") Once.IRTy.Unit Once.IRTy.Unit (grade π)
 MainFound rs (sub-arr {π = π} a sub-void g) = Found rs (bare "main") Once.IRTy.Unit Once.IRTy.Void (grade π)
 MainFound rs sub-void                      = Found rs (bare "main") Once.IRTy.Unit Once.IRTy.Void act
-
 
 ------------------------------------------------------------------------
 -- 10. ★ THE BRIDGE'S FACTS of a program `ir` over `tbl`: the definitions'

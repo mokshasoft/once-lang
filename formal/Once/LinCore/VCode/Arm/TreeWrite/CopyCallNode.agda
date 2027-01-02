@@ -36,7 +36,6 @@ open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; LocState;
 import Once.CCC.Machine.Flat
 open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Label using (e-fn)
-import Data.List.Relation.Unary.All
 
 module Once.LinCore.VCode.Arm.TreeWrite.CopyCallNode (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
@@ -121,7 +120,7 @@ module CCN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (tag-tree)
     open Once.LinCore.VCode.Arm.TreeWalk.Steps.TS fmt ans bw {FS} U ncty wordOf ldConst fr P using (steps-∘)
     open Once.LinCore.VCode.Arm.TreeWrite.HoleWaits.HW fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (hpOf)
-    module WR = Wrap F g x fF
+    module WR = Wrap F g x fF using (wrap)
     open End C F g fF be using (nodeFin)
 
     acc≢x : ¬ acc ≡ x

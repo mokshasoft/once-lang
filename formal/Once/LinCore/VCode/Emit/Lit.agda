@@ -142,5 +142,4 @@ stack-same s f j w = aux (FrameSemantics._≟F_ FS f f) (Data.Nat._≟_ j j)
 
 open import Once.CCC.Label using (EntryId)
 open import Once.LinCore.VCode.Syntax fmt using (vlit)
-import Once.LinCore.VCode.Compile.Emit
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS)

@@ -20,7 +20,7 @@ open import Data.List.Base using (List; []; _∷_)
 open import Data.Maybe.Base using (Maybe; just; nothing; maybe′)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Relation.Nullary.Decidable.Core using (does)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (AbstractInstr)
@@ -40,10 +40,6 @@ open import Once.LinCore.VCode.Compile.Alloc fmt using (useI; defI; memN)
 ᵇ-refl : ∀ n → (n ≡ᵇ n) ≡ true
 ᵇ-refl zero    = refl
 ᵇ-refl (suc n) = ᵇ-refl n
-
--- (`Data.Nat._≟_` decides by `_≡ᵇ_`)
-does-ᵇ : ∀ m n → does (m Data.Nat.≟ n) ≡ (m ≡ᵇ n)
-does-ᵇ m n = refl
 
 ∨-t : ∀ a → (a ∨ true) ≡ true
 ∨-t false = refl

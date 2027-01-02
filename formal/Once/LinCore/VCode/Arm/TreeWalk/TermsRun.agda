@@ -17,7 +17,7 @@ open import Data.Bool.ListAction using (all)
 open import Data.List using (List; []; _∷_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 import Data.Maybe.Base
-open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (_,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (¬_)
 open import Once.Spec.Numerics using (TargetNum; module TargetNum)
@@ -30,10 +30,9 @@ module Once.LinCore.VCode.Arm.TreeWalk.TermsRun (fmt : TargetNum) (ans : FFIAnsw
 
 open import Data.List.Membership.Propositional using (_∈_)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
-open import Once.LinCore.Core.Syntax fmt using (Sig; Bt)
-open import Once.LinCore.Core.Values fmt bw using (Id; MV; mbase)
+open import Once.LinCore.Core.Syntax fmt using (Sig)
+open import Once.LinCore.Core.Values fmt bw using (Id; mbase)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.CoreOpt.Normalise fmt using (SV)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (own)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; VCode; vop; vld; _⨾_; module Step; module Machine)
@@ -123,12 +122,6 @@ module TS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     lds-eq []      K = refl
     lds-eq (j ∷ R) K = cong (vld (flds + j) x (Lowering.cellOff U ncty wC j) ⨾_) (lds-eq R K)
       where _ = 0
-
-    -- ★ no terms: no step, whatever is carried kept
-    terms-nil : ∀ c k {cd c″} → terms [] c k ≡ just (cd , c″) → ∀ (e₀ : Env) m (H : Env → Set) → H e₀
-              → LocState.halted (Mem.loc m) ≡ false → TsOut cd (k c″) e₀ m H
-    terms-nil c k refl e₀ m H h hm = record
-      { N = 0 ; e′ = e₀ ; m′ = m ; run = refl ; hold = h ; keepE = λ _ _ _ → refl ; kept = kept-refl m hm ; stk = λ _ _ → refl ; tr = λ _ () }
 
     -- ★★ THE TERMS' RUN
     terms-run : ∀ (ss : Syms) (sym-ok : ∀ {k b h} → (k , (b , h)) ∈ ss → OwnF ks n k → H k ≡ wordOf {b} h)

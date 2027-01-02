@@ -14,7 +14,6 @@
 
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _<_; s≤s; z≤n)
 import Data.Nat
-import Data.Nat.Properties
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.List.Base using (List; []; _∷_; length; map; reverse; foldr)
 import Data.List.Base
@@ -67,8 +66,8 @@ module CC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr; tr-0; tr-step; tr-+; steps-+)
   open Once.LinCore.VCode.Arm.Recursion.Push.PP fmt ans bw {FS} U ncty wordOf ldConst fr Pv
   open Once.LinCore.VCode.Arm.Recursion.NodeRun.NR fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (SK; cur)
-  module NRm = Once.LinCore.VCode.Arm.Recursion.NodeRun.NR fmt ans bw {FS} U ncty wordOf ldConst fr Pv
-  module FFm = Once.LinCore.VCode.Arm.Recursion.FoldFun.FF fmt ans bw {FS} U ncty wordOf ldConst fr Pv
+  module NRm = Once.LinCore.VCode.Arm.Recursion.NodeRun.NR fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (module Gen)
+  module FFm = Once.LinCore.VCode.Arm.Recursion.FoldFun.FF fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (if-map; module Gen)
   open FrameSemantics FS using (Frame; _≺_; ≺-trans; ≺-irrefl; shift-frame; shift-≺)
   open FlatMachine {FS} using (enter-frame)
 

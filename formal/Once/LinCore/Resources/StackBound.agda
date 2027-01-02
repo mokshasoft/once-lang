@@ -43,24 +43,13 @@ open FlatMachine {FS}
 open FlatState using (floc; falloc; fpc; fret)
 open AllocState using (frame-slots; saved-frames; marks)
 open LocState using (halted)
-open AbstractExec {FS} using (exec-abstract; exec-load-from-slot-with-value; exec-restore-input-with-value)
+open AbstractExec {FS} using (exec-abstract)
 open InstrPrimitives {FS} using (exec-abstract-preserves-saved)
 open NoFall {FS} using (FF; leaves?)
 
 ------------------------------------------------------------------------
 -- 1. A straight instruction keeps the frame's size
 ------------------------------------------------------------------------
-
-private
-  lfs-slots : ∀ (mv : Maybe (StoredValue FS)) s (a : AllocState {FS})
-            → frame-slots (proj₂ (exec-load-from-slot-with-value mv s a)) ≡ frame-slots a
-  lfs-slots (just _) s a = refl
-  lfs-slots nothing  s a = refl
-
-  ri-slots : ∀ (mv : Maybe (StoredValue FS)) s (a : AllocState {FS})
-           → frame-slots (proj₂ (exec-restore-input-with-value mv s a)) ≡ frame-slots a
-  ri-slots (just _) s a = refl
-  ri-slots nothing  s a = refl
 
 slots-ea : ∀ (i : AbstractInstr) s (a : AllocState {FS}) → frame-slots (proj₂ (exec-abstract i s a)) ≡ frame-slots a
 slots-ea (instr-load _ _) s a = refl
@@ -141,7 +130,6 @@ G = Gf 0
 -- ★ the frame a state at `p` holds: 0 at an opener, else its segment's budget
 F : AbstractTrace → ℕ → ℕ
 F prog p = zap (opm (fetch prog p)) (G prog p)
-
 
 private
   zap-n : ∀ {m : Maybe ℕ} (g : ℕ) → m ≡ nothing → zap m g ≡ g

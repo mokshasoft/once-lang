@@ -26,7 +26,7 @@ import Data.List.Relation.Unary.All
 open import Data.Maybe.Base using (Maybe; just)
 open import Data.Product.Base using (_,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
-open import Data.Bool.Base using (true; false)
+open import Data.Bool.Base using (false)
 open import Data.Unit.Base using (tt)
 open import Function.Base using (case_of_)
 open import Relation.Nullary.Negation.Core using (¬_)
@@ -99,9 +99,6 @@ rng-out a (suc k) y (ne ∷ nes) = go (rng-out (suc a) k y nes)
     go (inj₁ lt) = inj₁ (Data.Nat.Properties.≤∧≢⇒< (Data.Nat.Properties.≤-pred lt) ne)
     go (inj₂ le) = inj₂ (subst (_≤ y) (+-suc k a) le)
 
-below-rng : ∀ a k y → y < a → All (λ b → ¬ y ≡ b) (rng a k)
-below-rng a k y lt = Data.List.Relation.Unary.All.map (λ {b} le e → <⇒≢ (<-≤-trans lt le) e) (rng-ge a k)
-
 module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (P : List (VFun ℕ)) where
@@ -110,7 +107,6 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
   open At U ncty using (VLow; vlow; module VLow; codeOf)
   open Md U ncty using (Mode; lowM; lowM-g; OkM)
-
 
   open Rel {FS} U wordOf using (W; At; cellPtr)
   open VRelW {FS} U wordOf using (VV)

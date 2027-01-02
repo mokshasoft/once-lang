@@ -83,7 +83,7 @@ module CmpSegLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
     open CmpFacts P {s} {as} {a} {t} {a′} {t′} {l₀} {a₀} {l₁} {a₁} oq co pos₁
     -- the operands' words at the literal's state
     private
-      module LS = LitStep I lc L
+      module LS = LitStep I lc L using (G; K; e₁; k0; m₁; ws)
     X : RegAns.RegD ldConst s LS.ws
     X = Z (proj₂ LS.G)
     pw : Step.pureW {FS} {ℕ} Data.Nat._≟_ ldConst s ≡ true

@@ -47,7 +47,7 @@ open import Once.Spec.Type using (Ty; Unit; _⇒[_]_; μ; ν)
 import Once.Spec.Type as ST
 open import Once.Spec.Name using (CanonicalName; bare)
 import Once.Spec.Context as SC
-open import Once.Spec.Context using (Ctx; Usage; []; _∷_; _+ᵘ_; _*ᵘ_; _⊑ᵘ_; _⊑∷_; zeroUsage; singleUse)
+open import Once.Spec.Context using (Ctx; Usage; []; _∷_; _+ᵘ_; _*ᵘ_; _⊑ᵘ_; zeroUsage)
 open import Once.Context
   using (⟦_⟧ᶜ; _↾_; _⊔ᵘ_; ⊑ᵘ-trans; ⊑ᵘ-refl; ⊑ᵘ-*One; ⊑ᵘ-*Many; ⊑ᵘ-⊔ˡ; ⊑ᵘ-⊔ʳ; ⊑ᵘ-+ˡ; ⊑ᵘ-+ʳ;
          z≤z; z≤o; z≤m; o≤o; o≤m; m≤m)
@@ -79,10 +79,7 @@ open import Once.Type.DecEq using (_≟T_)
 open import Once.LinCore.Bridge.Expr.Routing fmt
   using (Rw; Mv; rid; _∘r_; _⊗r_; rρ; rρ⁻; rul; rul⁻; rassoc; rassoc⁻; rswap; rdup; rdrop; ⟦_⟧ʳ; k-rt; cpC)
 open import Once.LinCore.Bridge.Expr.PathUse
-  using (LU; whole; onlyL; onlyR; bothLR; rt; _∪_; _⊑ₗ_; ⊑w; ⊑L; ⊑LB; ⊑R; ⊑RB; ⊑B;
-         PUse; []; _∷_; zeroP; pathAt; _∪ₘ_; _+ᵖ_; _⊑ₘ_; ⊑none; ⊑just; _⊑ᵖ_; ⊑ᵖ-refl; ⊑ᵖ-+ˡ; ⊑ᵖ-+ʳ; ⊑ᵖ-trans;
-         ⊑ᵖ-hdw; ⊑ᵖ-zero; _↾⁺_; hdP; tlP; PC; here; inL; inR; snocL; snocR; plug; Agree; AgreeQ;
-         ag-zero; ag-one; ag-many)
+  using (LU; whole; onlyL; onlyR; bothLR; rt; _∪_; _⊑ₗ_; ⊑w; ⊑L; ⊑LB; ⊑R; ⊑RB; ⊑B; PUse; []; _∷_; zeroP; pathAt; _∪ₘ_; _+ᵖ_; _⊑ₘ_; ⊑none; ⊑just; _⊑ᵖ_; ⊑ᵖ-refl; ⊑ᵖ-+ˡ; ⊑ᵖ-+ʳ; ⊑ᵖ-trans; ⊑ᵖ-hdw; _↾⁺_; hdP; tlP; PC; here; inL; inR; snocL; snocR; plug; Agree; AgreeQ; ag-zero; ag-one; ag-many)
 import Once.LinCore.Bridge.Expr.PathUse as PU
 
 ------------------------------------------------------------------------
@@ -202,29 +199,11 @@ module _ {L : Cx} {E : LTy} where
   pfstT : ∀ {X Y} → Tm L E (X ⊗t Y) X
   pfstT = ⟦ pfstR {d = false} ⟧ʳ
 
-  psndT : ∀ {X Y} → Tm L E (X ⊗t Y) Y
-  psndT = ⟦ psndR {d = false} ⟧ʳ
-
-  carryL : ∀ {X Y Z} → Tm L E ((X ⊗t Y) ⊗t Z) ((X ⊗t Z) ⊗t Y)
-  carryL = ⟦ carryR {d = false} ⟧ʳ
-
-  mixL : ∀ {X Y Z W} → Tm L E ((X ⊗t Y) ⊗t (Z ⊗t W)) ((X ⊗t Z) ⊗t (Y ⊗t W))
-  mixL = ⟦ mixR {d = false} ⟧ʳ
-
-  cutS : ∀ {m} {A : Ty m} (u : LU A) → Tm L E (ty A) (ty (rt u))
-  cutS u = ⟦ cutR {d = false} u ⟧ʳ
-
   wkS : ∀ {m} {A : Ty m} {u v : LU A} → u ⊑ₗ v → Tm L E (ty (rt v)) (ty (rt u))
   wkS s = ⟦ wkR {d = false} s ⟧ʳ
 
   weak⁺ : ∀ {m n} {Γ : Ctx m n} {P Q : PUse Γ} → P ⊑ᵖ Q → Tm L E (Co⁺ Γ Q) (Co⁺ Γ P)
   weak⁺ {Γ = Γ} s = ⟦ weakR {d = false} {Γ = Γ} s ⟧ʳ
-
-  spW : ∀ {m} {A : Ty m} (u : LU A) → Tm L E (ty A) (ty (rt u) ⊗t ty A)
-  spW u = ⟦ spWR u ⟧ʳ
-
-  spS : ∀ {m} {A : Ty m} (u v : LU A) → Tm L E (ty (rt (u ∪ v))) (ty (rt u) ⊗t ty (rt v))
-  spS u v = ⟦ spSR u v ⟧ʳ
 
   split⁺ : ∀ {m n} (Γ : Ctx m n) (P Q : PUse Γ) → Tm L E (Co⁺ Γ (P +ᵖ Q)) (Co⁺ Γ P ⊗t Co⁺ Γ Q)
   split⁺ Γ P Q = ⟦ splitR Γ P Q ⟧ʳ
@@ -244,29 +223,8 @@ module _ {L : Cx} {E : LTy} where
   k-pfstT : ∀ {X Y} → Blk (pfstT {X} {Y})
   k-pfstT = k-rt (pfstR {d = false})
 
-  k-psndT : ∀ {X Y} → Blk (psndT {X} {Y})
-  k-psndT = k-rt (psndR {d = false})
-
-  k-carryL : ∀ {X Y Z} → Blk (carryL {X} {Y} {Z})
-  k-carryL = k-rt (carryR {d = false})
-
-  k-mixL : ∀ {X Y Z W} → Blk (mixL {X} {Y} {Z} {W})
-  k-mixL = k-rt (mixR {d = false})
-
-  k-cutS : ∀ {m} {A : Ty m} (u : LU A) → Blk (cutS u)
-  k-cutS u = k-rt (cutR {d = false} u)
-
-  k-wkS : ∀ {m} {A : Ty m} {u v : LU A} (s : u ⊑ₗ v) → Blk (wkS s)
-  k-wkS s = k-rt (wkR {d = false} s)
-
   k-weak⁺ : ∀ {m n} {Γ : Ctx m n} {P Q : PUse Γ} (s : P ⊑ᵖ Q) → Blk (weak⁺ {Γ = Γ} s)
   k-weak⁺ {Γ = Γ} s = k-rt (weakR {d = false} {Γ = Γ} s)
-
-  k-spW : ∀ {m} {A : Ty m} (u : LU A) → Blk (spW u)
-  k-spW u = k-rt (spWR u)
-
-  k-spS : ∀ {m} {A : Ty m} (u v : LU A) → Blk (spS u v)
-  k-spS u v = k-rt (spSR u v)
 
   k-split⁺ : ∀ {m n} (Γ : Ctx m n) (P Q : PUse Γ) → Blk (split⁺ Γ P Q)
   k-split⁺ Γ P Q = k-rt (splitR Γ P Q)
@@ -703,7 +661,6 @@ bl? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {T : Ty m} (e : Expr Γ Ψ T) → 
 bl? (lam {π = G.fin G.pureᶠ} G.Many p e) = just (bl-lam p e)
 {-# CATCHALL #-}
 bl? _                = nothing
-
 
 -- (a coerced reference: the expression, then its type, in turn)
 coeCL : ∀ {m n} {Γ : Ctx m n} {A′ B′ : Ty m} {π′ U} name (p : (A′ ⇒[ G.mk-kind G.Many π′ ] B′) <: U)

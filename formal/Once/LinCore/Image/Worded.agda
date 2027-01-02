@@ -46,7 +46,6 @@ open import Once.Spec.Word using (Carrier)
 import Once.Spec.Word
 import Once.Spec.Type
 import Once.IR.Semantics.Value
-import Once.Spec.Bool
 open import Once.Spec.Type using (b-var; b-Unit; b-Void; b-Int; b-Float; b-*; b-+; Int; _*_; _+_; Unit)
 open import Once.IR.Semantics.Trace using (T; ret; call; halt; resT)
 open import Once.Res using (returns; stopped; mapRes)

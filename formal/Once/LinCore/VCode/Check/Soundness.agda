@@ -15,7 +15,7 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.VCode.Check.Soundness (fmt : TargetNum) where
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _⊓_; _⊔_; _≤_; _≡ᵇ_; _<ᵇ_; _≤ᵇ_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _⊓_; _⊔_; _≤_; _≡ᵇ_; _<ᵇ_)
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Nat.Properties
 import Data.Maybe
@@ -33,7 +33,6 @@ open import Data.Empty using (⊥)
 import Relation.Binary.Definitions
 import Once.LinCore.VCode.Syntax
 import Once.LinCore.VCode.Compile.Emit
-import Once.LinCore.VCode.Compile.Check
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.CCC.Machine.SMCore using (AbstractInstr)
 open import Once.CCC.Machine.SMCore using (RegOps)
@@ -45,7 +44,6 @@ open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; pa
 open import Once.LinCore.VCode.Compile.Check fmt using (apart; checkF; definedF; fixB; subN; module Defd)
 open import Once.LinCore.VCode.Check.QuietOps fmt using (crossW; live-any)
 open import Once.LinCore.VCode.Check.Bounds fmt using (on; bnd; bnd-walk; bnd-both; module Holds)
-open import Once.LinCore.VCode.Emit.Names fmt using (mem-unionʳ; mem-unionˡ)
 open import Once.LinCore.VCode.Emit.Placed fmt using (Suffix; here; there; BlockIn; bhere; bthere; Pos; prevS; prevP)
 
 ----------------------------------------------------------------------
@@ -126,28 +124,10 @@ neb {a} {b} ne = go (a ≡ᵇ b) refl
       where import Data.Empty
     go false e = e
 
--- at least `k`: not below it
-ge-not-lt : ∀ a b → (a ≤ᵇ b) ≡ true → (b <ᵇ a) ≡ false
-ge-not-lt a b e = go (b <ᵇ a) refl
-  where
-    go : ∀ x → (b <ᵇ a) ≡ x → (b <ᵇ a) ≡ false
-    go true  q = Data.Empty.⊥-elim (Data.Nat.Properties.≤⇒≯ (Data.Nat.Properties.≤ᵇ⇒≤ a b (subst T (sym e) tt))
-                                                            (Data.Nat.Properties.<ᵇ⇒< b a (subst T (sym q) tt)))
-      where import Data.Empty
-    go false q = q
-
 -- a fold of unions over the blocks: its start's names, and each block's
 module UnionFold (X : VBlock ℕ → List ℕ) where
   U : List ℕ → List (VBlock ℕ) → List ℕ
   U acc bs = foldr (λ b a → unionN (X b) a) acc bs
-
-  u-base : ∀ n acc bs → memN n acc ≡ true → memN n (U acc bs) ≡ true
-  u-base n acc []       m = m
-  u-base n acc (b ∷ bs) m = mem-unionʳ n (X b) (U acc bs) (u-base n acc bs m)
-
-  u-elem : ∀ n acc {b} bs → BlockIn b bs → memN n (X b) ≡ true → memN n (U acc bs) ≡ true
-  u-elem n acc {b} (b ∷ bs) bhere       m = mem-unionˡ n (X b) (U acc bs) m
-  u-elem n acc (b′ ∷ bs)    (bthere bi) m = mem-unionʳ n (X b′) (U acc bs) (u-elem n acc bs bi m)
 
 ----------------------------------------------------------------------
 -- ★★ THE CHECK'S CONSEQUENCES, for one function
@@ -453,7 +433,6 @@ module RetsBound (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro :
 
 callOK : List (VFun ℕ) → CanonicalName → List ℕ → List ℕ → Bool
 callOK VP g as rs = Data.Maybe.maybe′ (λ F → (Data.List.length as ≡ᵇ Data.List.length (VFun.params F)) ∧ retF (just (Data.List.length rs)) F) false (lookupF VP (e-fn g))
-
 
 callI : List (VFun ℕ) → VIns ℕ → Bool
 callI VP (vcall g as rs)  = callOK VP g as rs

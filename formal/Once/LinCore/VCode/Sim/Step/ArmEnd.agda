@@ -9,11 +9,9 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; suc)
-import Data.Nat
 open import Data.Bool using (Bool; true; false)
 open import Data.List using (List; _∷_)
 open import Data.List.Relation.Unary.All using (All; _∷_)
-import Data.List.Relation.Unary.All
 open import Data.Product using (_,_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.Spec.Numerics using (TargetNum)
@@ -39,7 +37,6 @@ open import Once.LinCore.VCode.Compile.While fmt bw using (PopsV; pv; pvn; popsV
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.Image.Universe fmt bw using (module ProgramW; univ)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Step; module Machine)
-import Once.LinCore.VCode.Compile.While
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Base.Relation
 import Once.LinCore.VCode.Sim.Step.InjFuse

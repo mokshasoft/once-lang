@@ -12,17 +12,12 @@
 
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _<_; _≤_; _<ᵇ_)
 import Data.Nat
-import Data.Nat.Properties
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
-import Data.Bool.Base
-import Data.Unit
 open import Data.List.Base using (List; []; _∷_; _++_; length; map; upTo)
-import Data.List.Properties
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-applyUpTo⁺; ∈-applyUpTo⁻)
 open import Data.List.Relation.Unary.All using (All)
 import Data.List.Relation.Unary.All
-import Data.List.Relation.Unary.All.Properties
 open import Data.List.Relation.Unary.Any using (Any)
 import Data.List.Relation.Unary.Any
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -62,30 +57,17 @@ open import Once.LinCore.VCode.Arm.Recursion.Expr fmt ans bw using (module EX)
 import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Arm.Recursion.NodeRun
 import Once.LinCore.VCode.Arm.Recursion.NodeVal
-import Once.LinCore.VCode.Arm.Recursion.Slots
-import Once.LinCore.VCode.Arm.Recursion.Join
-import Once.LinCore.VCode.Arm.Recursion.Last
-import Once.LinCore.VCode.Arm.Recursion.FoldFun
-import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Arm.Recursion.Body2
 open import Once.LinCore.VCode.Arm.Recursion.NodeVal fmt ans bw using (FoldI; module FoldI)
-import Once.LinCore.VCode.Arm.Recursion.Body2J0
-import Once.LinCore.VCode.Arm.Recursion.Body2C0
 import Once.LinCore.VCode.Arm.Recursion.Body2J1
 import Once.LinCore.VCode.Arm.Recursion.Body2Val
 import Once.LinCore.VCode.Arm.Recursion.Body2Fld
 import Once.LinCore.VCode.Arm.Recursion.Kids
-import Once.LinCore.VCode.Arm.Recursion.KidCells
-import Once.LinCore.VCode.Arm.Recursion.NodeCells
-import Once.LinCore.VCode.Arm.Recursion.Body2S1C
-import Once.LinCore.VCode.Arm.Recursion.NodeRange
 import Once.LinCore.VCode.Arm.Recursion.Worded
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 import Once.LinCore.VCode.Arm.Recursion.BHWord
 import Once.LinCore.VCode.Arm.Recursion.Body2Pick
 import Once.LinCore.VCode.Arm.Recursion.Sunk
-import Once.LinCore.VCode.Arm.Recursion.Kids
-import Once.LinCore.VCode.Arm.Recursion.Body2Fld
 import Once.LinCore.VCode.Arm.Recursion.PickCuts
 import Once.LinCore.VCode.Arm.Recursion.Seg
 import Once.LinCore.VCode.Arm.Recursion.Body2Ret
@@ -136,7 +118,7 @@ module B2NP {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
            (k2 : kidsOf G 0 ≡ i ∷ l ∷ []) where
     open FoldI FI using (z; c)
     open Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes Answer.pick lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) using (module N2; module TR; module At)
-    module C = Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes Answer.pick lok (λ {s} {x} {y₀} → oV {s} {x} {y₀})
+    module C = Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes Answer.pick lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) using (ansW; module FG; module NRG)
     open TC {FS} U ncty wordOf ldConst fr Pv fG using (tids; wC)
     open Lowering U ncty using (seqI)
 
@@ -161,7 +143,7 @@ module B2NP {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
       t : N2.T
       t = TR.brtOn 1 rn₁ , seqI isA (ret rsA) ∷ seqI isB (ret rsB) ∷ [] , frB
 
-      module PKm (eE : MV E) = Once.LinCore.VCode.Arm.Recursion.PickCuts.PK fmt ans bw U ncty fG FI eE own x wC i l g nils nodes aEq k2
+      module PKm (eE : MV E) = Once.LinCore.VCode.Arm.Recursion.PickCuts.PK fmt ans bw U ncty fG FI eE own x wC i l g nils nodes aEq k2 using (R1T; R1X)
 
       -- (child 1's cuts of the three; the test's, the last)
       cutX : List SV × List SV
@@ -216,8 +198,8 @@ module B2NP {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
           open Once.LinCore.VCode.Arm.Recursion.Body2NodeMid.B2NM.RunM fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG FI own g x i l nils nodes Answer.pick lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2 j₀ j₁ t cut1 e₀ e₁ R1P
                  Gt eF mE stF xw θ eE ι p n ex vv Cn hm ih wp ky mN
             using (A0; part1)
-          module SRm = Once.LinCore.VCode.Arm.Recursion.Body2Ret.B2Ret.SR fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG FI own g x i l nils nodes Answer.pick lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2 j₀ j₁ t cut1 e₁ R1P (Gates2.gr Gt) aEq eE
-          module R1 = Once.LinCore.VCode.Arm.Recursion.Body2Val.B2V.At.L1 fmt ans bw U ncty fG FI eE own x wC i l g nils nodes ι p n mN ky rN nR r0 r1 cut1 (proj₂ (R1P eE ι p n mN ky rN r0 r1))
+          module SRm = Once.LinCore.VCode.Arm.Recursion.Body2Ret.B2Ret.SR fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG FI own g x i l nils nodes Answer.pick lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2 j₀ j₁ t cut1 e₁ R1P (Gates2.gr Gt) aEq eE using (preR)
+          module R1 = Once.LinCore.VCode.Arm.Recursion.Body2Val.B2V.At.L1 fmt ans bw U ncty fG FI eE own x wC i l g nils nodes ι p n mN ky rN nR r0 r1 cut1 (proj₂ (R1P eE ι p n mN ky rN r0 r1)) using (V1; mts1)
 
           -- block 5 reached
           e₅ : Env
@@ -239,7 +221,7 @@ module B2NP {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
                Data.List.Base.++ cutSyms (TR.b₀ + nR) R1.V1
 
           module PPm = Once.LinCore.VCode.Arm.Recursion.Body2Pick.B2P.PickP fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG FI own g x i l nils nodes lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2
-                         j₀ j₁ isA rsA isB rsB frB cut1 e₁ ci fw [] ss RdX
+                         j₀ j₁ isA rsA isB rsB frB cut1 e₁ ci fw [] ss RdX using (PickOut; pickL; pickR; module PickOut)
 
           -- ★ block 5's words' precondition, at the sides' reads
           Pr = SRm.preR RdX rdX mE xw θ N n mN ky rN r0 r1 e₅ m₅ ex₅ h₅ gt₅ vs₅

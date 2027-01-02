@@ -58,7 +58,6 @@ open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms; σS)
 open import Once.LinCore.VCode.Arm.TreeWalk.Own fmt ans bw using (readsT; keepS; keep-out; mt-keep; has-∈)
 open import Once.LinCore.VCode.Arm.TreeWalk.Env fmt bw using (envB; below-envB; module EC)
-import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Trace.Residue
 import Once.LinCore.VCode.Arm.Recursion.Expr

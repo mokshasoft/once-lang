@@ -12,7 +12,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; z≤n; s≤s)
+open import Data.Nat using (ℕ; suc; _+_; _≤_; z≤n; s≤s)
 import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; _++_; map; length)
 open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_)
@@ -20,7 +20,6 @@ import Data.List.Relation.Binary.Permutation.Propositional
 import Data.List.Properties
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (inj₁; inj₂)
-open import Data.Unit.Base using (tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -45,11 +44,9 @@ open import Once.LinCore.VCode.Arm.Walk.Assign fmt ans bw using (occ; occ-↭)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (kidsOf)
 open import Once.LinCore.VCode.Arm.TreeWrite.Relab fmt ans bw using (module RL)
 import Once.LinCore.VCode.Arm.TreeWrite.RelabP
-open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (nth; module SlotsOf)
-open import Once.LinCore.VCode.Arm.TreeWalk.Fields fmt ans bw using (nth-++ˡ; nth-++ʳ; module FL)
+open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (module SlotsOf)
 open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-inl; m-inr; m-in; m-var; m-hidden; m-op; m-condˡ; m-condʳ; m-app)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (isNil)
-open import Data.Maybe.Base using (just)
 open import Data.Bool.Base using (true)
 
 private
@@ -105,23 +102,6 @@ module MR {FSe : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     al-pair : ∀ {H₁ H₂} {fa : Flat H₁} {fb : Flat H₂} {a b d₁ d₂} → AgL fa a d₁ → AgL fb b d₂ → AgL (f-pair fa fb) (mpair a b) (d₁ , d₂)
 
   open SlotsOf {G} using (sk; slots)
-
-  -- (a layer's slots: as many at any of its values)
-  slots-len : ∀ {H} (fH : Flat H) (y y′ : MV (LF∙ H T)) → length (slots fH y) ≡ length (slots fH y′)
-  slots-len fH y y′ = trans (sym (FL.layIn-len fH 0 y)) (FL.layIn-len fH 0 y′)
-
-  -- ★ one shape moves along a layer whose children are erased the same
-  agL-tr : ∀ {H} (fH : Flat H) (z y y′ : MV (LF∙ H T)) → AgL fH z (coh H T (er y))
-         → (∀ j q q′ → nth (slots fH y) j ≡ just (sk q) → nth (slots fH y′) j ≡ just (sk q′) → er q ≡ er q′)
-         → AgL fH z (coh H T (er y′))
-  agL-tr f-id z y y′ (al-id ag) h = al-id (subst (Ag z) (h 0 y y′ refl refl) ag)
-  agL-tr f-one z y y′ al-one h = al-one
-  agL-tr f-b z y y′ al-b h = al-b
-  agL-tr (f-pair fa fb) (mpair a b) (mpair ya yb) (mpair ya′ yb′) (al-pair pa pb) h =
-    al-pair (agL-tr fa a ya ya′ pa (λ j q q′ u u′ → h j q q′ (nth-++ˡ (slots fa ya) (slots fb yb) u) (nth-++ˡ (slots fa ya′) (slots fb yb′) u′)))
-            (agL-tr fb b yb yb′ pb (λ j q q′ u u′ → h (length (slots fa ya) + j) q q′
-               (trans (nth-++ʳ (slots fa ya) (slots fb yb) j) u)
-               (trans (cong (λ l → nth (slots fa ya′ ++ slots fb yb′) (l + j)) (slots-len fa ya ya′)) (trans (nth-++ʳ (slots fa ya′) (slots fb yb′) j) u′))))
 
   -- the nils' ids
   mutual
@@ -256,8 +236,8 @@ module MR {FSe : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     -- ★★ where `src` permutes the kid fields (moving a child onto a child): the answer at the walked names has the walked
     -- tree's nodes and nils, reordered, so each name as often
     module Perm (mv : ∀ p → Moves (slots fG p)) (permK : map src (kidsOf G 0) ↭ kidsOf G 0) where
-      module IT = Ids tids (λ i xs → i ∷ xs) (λ i p → cong (i ∷_) (tidsL-layF fG p)) (λ i q → Data.List.Relation.Binary.Permutation.Propositional.prep i q) mv permK
-      module IN = Ids nids (λ i xs → xs) (λ i p → nidsL-layF fG p) (λ i q → q) mv permK
+      module IT = Ids tids (λ i xs → i ∷ xs) (λ i p → cong (i ∷_) (tidsL-layF fG p)) (λ i q → Data.List.Relation.Binary.Permutation.Propositional.prep i q) mv permK using (module Perm)
+      module IN = Ids nids (λ i xs → xs) (λ i p → nidsL-layF fG p) (λ i q → q) mv permK using (module Perm)
 
       tids-relabP : ∀ v d → tids (relabP v d) ↭ tids v
       tids-relabP = IT.Perm.F-relabP (λ _ _ → Data.List.Relation.Binary.Permutation.Propositional.↭-refl)

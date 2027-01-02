@@ -15,36 +15,25 @@
 -- what a store leaves in each slot.
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≟_; _<ᵇ_; _≤?_; _<?_; _<_; _≤_)
-open import Data.Nat.Properties using (+-identityʳ; +-suc; +-comm; <-≤-trans; ≤-trans; ≤-reflexive; +-monoˡ-<; +-monoʳ-<; +-monoʳ-≤; ∸-+-assoc; m≤n+m; m≤m+n; m∸n+n≡m)
-open import Data.List.Base using (List; []; _∷_; _++_; length)
-open import Data.List.Properties using (length-++)
-open import Data.Maybe.Base using (Maybe; just; nothing)
-open import Data.Bool using (false; true; T; _∨_; if_then_else_)
-open import Data.Nat using (_≡ᵇ_)
-open import Data.Nat.Properties using (≡ᵇ⇒≡)
-open import Data.Sum.Base using (_⊎_; inj₁; inj₂; [_,_]′)
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
-open import Data.List.Relation.Unary.Any using (here)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit.Base using (⊤; tt)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Nat using (ℕ; suc; _≟_; _<_)
+open import Data.List.Base using (List; []; _∷_)
+open import Data.Maybe.Base using (Maybe; just)
+open import Data.Product using (_×_)
+open import Data.Unit.Base using (⊤)
+open import Data.Empty using (⊥-elim)
 open import Relation.Nullary using (yes; no; ¬_; Dec)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
-open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
-open import Once.Memory.HeapAddress using (heap-loc; mkHeapRef; HeapLocation; HeapRef)
+open import Once.CCC.Machine.Locations using (AtStack)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.InstrSlot using (slot-of)
-open import Once.CCC.Machine.FlatLog using (module LogPres)
 
 module Once.LinCore.Moves {FS : FrameSemantics} where
 
 open FlatMachine {FS}
 open FlatState
-open FrameSemantics FS using (Frame; _≟F_)
+open FrameSemantics FS using (_≟F_)
 open MemOps {FS}
 open LocState
 open AllocState using (current-frame)
@@ -71,27 +60,6 @@ private
   gate : ∀ i (fs : FlatState) {k} → slot-of i ≡ just k → k < AllocState.frame-slots (falloc fs)
        → flat-step-straight i fs ≡ straight-go i fs
   gate i fs sk lt = straight-pass i fs (slot-ok-in i (floc fs) (falloc fs) sk lt)
-
--- a load of a defined slot: `Output` holds its word
-load-step : ∀ (fs : FlatState) a {v} → a < AllocState.frame-slots (falloc fs) → slot fs a ≡ just v
-          → flat-step-straight (load-from-slot a) fs
-            ≡ record fs { floc = record (floc fs) { regs = writeReg (regs (floc fs)) Output v } ; fpc = suc (fpc fs) }
-load-step fs a lt e =
-  trans (gate (load-from-slot a) fs refl lt)
-    (cong (λ m → record fs { floc   = Data.Product.proj₁ (exec-load-from-slot-with-value m (floc fs) (falloc fs))
-                           ; falloc = Data.Product.proj₂ (exec-load-from-slot-with-value m (floc fs) (falloc fs))
-                           ; fpc    = suc (fpc fs) }) e)
-  where import Data.Product
-        open AbstractExec {FS} using (exec-load-from-slot-with-value)
-
--- a store: the slot holds `Output`'s word
--- (D769: through `Output`'s register check: it was written)
-store-step : ∀ (fs : FlatState) b → b < AllocState.frame-slots (falloc fs)
-           → Registers.out-ok (regs (floc fs)) ≡ true
-           → flat-step-straight (store-at-slot b) fs
-             ≡ record fs { floc = writeLoc (floc fs) (AtStack (current-frame (falloc fs)) b) (readReg (regs (floc fs)) Output)
-                         ; fpc = suc (fpc fs) }
-store-step fs b lt oo = trans (gate (store-at-slot b) fs refl lt) (store-go Output (p-slot b) fs (cong (λ x → x Data.Bool.∧ true) oo))
 
 -- what a store to the current frame leaves: the slot written, the rest as before
 private

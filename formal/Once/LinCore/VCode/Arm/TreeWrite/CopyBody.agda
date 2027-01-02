@@ -12,13 +12,12 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; z≤n; s≤s)
+open import Data.Nat using (ℕ; suc; _+_; _≤_; _<_)
 import Data.Nat
 import Data.Nat.Properties
 import Data.Empty
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; length; map)
-import Data.List.Properties
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
@@ -30,7 +29,7 @@ import Data.List.Membership.Propositional.Properties
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (Maybe; just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Sum.Base using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Relation.Nullary using (¬_)
 open import Once.Spec.Numerics using (TargetNum)
@@ -40,13 +39,13 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Codegen.AllocExpandRen using (ref-of)
 open import Once.Memory.HeapAddress using (HeapLocation; module HeapLocation)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; LocState; module LocState; AllocState; module AllocState)
+open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; AllocState; module AllocState)
 
 module Once.LinCore.VCode.Arm.TreeWrite.CopyBody (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Syntax fmt using (LTy; LF∙)
-open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minl; minr; serial)
+open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minr)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; VCode; module Step; module Machine)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW; ordW)
@@ -104,7 +103,7 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open TreeNames x using (t; acc; d; flds)
     open Wait frm bl st x acc t wC (stepOf C) src using (pushH; wrQ; ldC)
     module NN = Once.LinCore.VCode.Arm.TreeWrite.NodeCopy.NC.Node fmt ans bw {FS} U ncty wordOf ldConst fr P {G}
-                  lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x wC p qs fs n ks popL 1 waitL
+                  lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x wC p qs fs n ks popL 1 waitL using (NOut; node-copy; module NOut)
 
     private
       tr-∘ : ∀ a b (σ τ : VState) → stepsS P a σ ≡ τ → Tr a σ → Tr b τ → Tr (a + b) σ
@@ -195,9 +194,9 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         c ci : Id
         c = place φ i
         ci = place θ i
-        module NA = NodeAt vvp at nv c
-        module HH = CH.H {FS} U ncty wordOf ldConst fr P {G} frm bl st x acc t wC (stepOf C) src c
-        module HL′ = HF.H {FS} U ncty wordOf ldConst fr P {G} frm bl st x acc t t wC (stepOf C) ldC c
+        module NA = NodeAt vvp at nv c using (module CO; module ND)
+        module HH = CH.H {FS} U ncty wordOf ldConst fr P {G} frm bl st x acc t wC (stepOf C) src c using (ka-wrQ; wrQ-missL; wrQ-missR)
+        module HL′ = HF.H {FS} U ncty wordOf ldConst fr P {G} frm bl st x acc t t wC (stepOf C) ldC c using (fst-pushH; hc-pushH; holes-pushH; uniq-pushH; upd)
         ok = mc-ok vvp at nv c kk
         cw = NA.CO.cwrs ok
         n0c : N₀ ≤ φ i
@@ -258,12 +257,6 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         N∉1 = below (Data.Nat.Properties.n<1+n N)
         N∉2 : ∀ {k} → ¬ N ∈ rng (AllocState.next-heap-ref a₂) k
         N∉2 = below (subst (N <_) (sym N₂) (Data.Nat.Properties.≤-trans (Data.Nat.Properties.n<1+n N) (Data.Nat.Properties.m≤m+n (suc N) _)))
-        refc : ∀ k → ref-of {FS} (cellLoc c k) ≡ N
-        refc k = φi
-        c∉1 : ¬ φ i ∈ rng (suc N) K₁
-        c∉1 rm = N∉1 (subst (_∈ rng (suc N) K₁) φi rm)
-        c∉2 : ∀ {k′} → ¬ φ i ∈ rng (AllocState.next-heap-ref a₂) k′
-        c∉2 {k′} rm = N∉2 (subst (_∈ rng (AllocState.next-heap-ref a₂) k′) φi rm)
         lt₂ : ∀ {q} → q ∈ qs → cellOff wC q < AllocState.block-size a₂ (φ i)
         lt₂ qm = subst (cellOff wC _ <_) (sym (trans (size-old wC K₁ a₁ (φ i) (subst (_< suc N) (sym φi) (Data.Nat.Properties.n<1+n N))) bsC)) (kB (there qm))
         UL : Unique (map proj₂ L)
@@ -338,7 +331,7 @@ module CB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               STK = subst (λ z → Stk z M rs m₃) (bumpN-+ wC K₁ K₂ a₁) (Out.stk IH2)
               module CH′ = Once.LinCore.VCode.Arm.TreeWrite.CopyChain.Chain {FS} {W} {hpOf m} {hpOf m₁} {hpOf m₂} {h₃} N (cellLoc c (cellOff wC p)) (map proj₂ L)
                              (rng (suc N) K₁) (rng (AllocState.next-heap-ref a₂) K₂) wmiss off₁ off₂ φi
-                             (λ lm → let (q , qm , e) = HL lm in trans (cong (ref-of {FS}) e) φi) N∉1 N∉2
+                             (λ lm → let (q , qm , e) = HL lm in trans (cong (ref-of {FS}) e) φi) N∉1 N∉2 using (keep-cell; keep-p; off-all)
               OFF : ∀ hl → ¬ hl ∈ [] → ¬ ref-of {FS} hl ∈ rng N (suc (K₁ + K₂)) → h₃ hl ≡ hpOf m hl
               OFF hl _ nr = CH′.off-all (rng N (suc (K₁ + K₂))) Nin sub1 sub2 hl nr
               WORDS : ∀ k → (∀ {q} → q ∈ p ∷ qs → ¬ k ≡ cellOff wC q) → h₃ (cellLoc c k) ≡ NA.CO.wrC (hpOf m) cw (cellLoc c k)

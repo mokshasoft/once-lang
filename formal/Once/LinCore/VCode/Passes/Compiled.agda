@@ -37,15 +37,12 @@ import Once.LinCore.VCode.Compile.FreeFunctions
 import Once.LinCore.VCode.Compile.High
 import Once.LinCore.VCode.Compile.Lower
 import Once.LinCore.VCode.Emit.BoundsChosen
-import Once.LinCore.VCode.Emit.NoPush
 import Once.LinCore.VCode.Passes.AccId
 import Once.LinCore.VCode.Passes.SinkFn
 import Once.LinCore.VCode.Compile.CallRoom
 import Data.List.Properties
-import Data.Maybe
 import Once.LinCore.VCode.Sim.Owed.Function
 import Once.LinCore.Core.FlatTypes
-import Data.List.Relation.Unary.All
 
 -- ★ a program `im` is the emission of, at bounds it keeps (`N`: past its names' numbers)
 record Compiled (k : ℕ) (ro : RegOps) (im : AbstractTrace) : Set where
@@ -136,21 +133,6 @@ noPass? ds f k ro = Once.LinCore.VCode.Passes.AccId.noForms? FS k ro (Once.LinCo
 -- (`ImageAndFile.imageU`), its main the accumulated main — what `Passes.Owed` narrows `pass-sim` by
 opaque
   unfolding compiled handed
-
-  compiled-VP : ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
-                  (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One) k ro
-              → Compiled.VP (compiled ds f k ro)
-                ≡ Data.List.Base.map (Once.LinCore.VCode.Compile.CallRoom.roomFn (fs-numerics FS) ldConst k ro) (Once.LinCore.VCode.Compile.Emit.EmitAt.pickLoops (fs-numerics FS) ldConst k ro (λ _ → k)
-                    (Once.LinCore.VCode.Compile.Lower.ProgramV.vprogₛ (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
-                    (Once.LinCore.VCode.Compile.Lower.ProgramV.vloopsₛ (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl))
-  compiled-VP ds f k ro = refl
-
-  compiled-main : ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
-                    (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One) k ro
-                → Compiled.mainF (compiled ds f k ro)
-                  ≡ Once.LinCore.VCode.Compile.CallRoom.roomFn (fs-numerics FS) ldConst k ro
-                      (Once.LinCore.VCode.Compile.Lower.ProgramV.mainVₛ (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
-  compiled-main ds f k ro = refl
 
   -- ★ where no pass acts (no loop form: `NoPass`), the emitted program is
   -- the lowering's, sunk (stated here, in the block that unfolds `compiled`: D700, no spelling compared from outside)

@@ -27,7 +27,6 @@ open import Data.Bool.Base using (Bool; true; false)
 import Data.Integer.Show
 open import Data.String using (String; _++_)
 import Data.String
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.SigOp.Info using (SigOpInfo; SigOpSem; blockV)
 open import Once.Arith.Machine.IR using (MArithIR; alit; aflit; ainput; aadd; asub; amul; adiv; amod; aneg; ai2f; acmp; afcmp)
@@ -98,17 +97,6 @@ lentBack ds nothing            alg = nothing
 foldVerdict : ∀ {Γ E E′ I A} → Defs Γ → (F : LF) → (w : Hold F E E′ I) → Tm Γ (algE w) (LF∙ (algF w) A) A → Verdict
 foldVerdict ds F owns        alg = storeOr (storeFold? ds F alg) (monoidVerdict (monoidFold? ds F alg) (monoidWhy ds F alg))
 foldVerdict ds F (borrows p) alg = storeOr (lentBack ds (lent? F) alg) (monoidVerdict (lentRead ds F alg) lent-no-arm)
-
--- a lent fold's verdict is an arm exactly when `lentRead` read one
-verdict-lent : ∀ {Γ E A} (ds : Defs Γ) F (p : lentOn ≡ true) (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) {m}
-             → foldVerdict ds F (borrows p) alg ≡ forward-monoid m → lentRead ds F alg ≡ just m
-verdict-lent ds F p alg q = go (lentBack ds (lent? F) alg) (lentRead ds F alg) q
-  where
-    go : ∀ s r {m} → storeOr s (monoidVerdict r lent-no-arm) ≡ forward-monoid m → r ≡ just m
-    go (just s) (just m) refl = refl
-    go nothing  (just m) refl = refl
-    go (just s) nothing  ()
-    go nothing  nothing  ()
 
 ------------------------------------------------------------------------
 -- 2. Printing (design §2.3: one fixed string per reason; nothing internal)

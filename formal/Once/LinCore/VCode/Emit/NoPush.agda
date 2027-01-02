@@ -27,7 +27,6 @@ open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 import Data.Bool.Properties
 import Data.List
 import Once.LinCore.VCode.Check.Soundness
-import Once.LinCore.VCode.Compile.Alloc
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Emit.Vop
 
@@ -86,9 +85,6 @@ module Covered (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   -- (plan 0.159 arm 2) a function in the push mode is bare (`bareAt`), so it has no frame register either
   not-bare : ∀ {p b r} → (b ∧ r) ≡ true → (p ∧ Data.Bool.not b) ≡ false
   not-bare {p} {true} {true} refl = Data.Bool.Properties.∧-zeroʳ p
-
-  ∧-tail : ∀ {a x} → (a ∧ x) ≡ true → x ≡ true
-  ∧-tail {true} q = q
 
   -- …as the simulation has the cover (`Vop.PushCover.CovF`)
   regFramed-cov : ∀ H (free : EntryId → Bool) f

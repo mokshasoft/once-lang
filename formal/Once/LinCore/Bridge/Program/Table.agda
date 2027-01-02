@@ -93,7 +93,7 @@ open import Once.LinCore.Bridge.Expr.Translate fmt using (refL)
 open import Once.LinCore.Bridge.Expr.Now.SigOp fmt ans using (SigNow)
 import Once.LinCore.Bridge.Program.TableNow
 private
-  module TN = Once.LinCore.Bridge.Program.TableNow fmt ans
+  module TN = Once.LinCore.Bridge.Program.TableNow fmt ans using (table-now)
 
 module DefRel {L : Cx} (δ : Env L) (ρ : CallEnv) where
   open RelM δ ρ

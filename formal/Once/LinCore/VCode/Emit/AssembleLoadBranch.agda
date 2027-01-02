@@ -54,7 +54,7 @@ module AssembleLdBrJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun 
     private
       P  = Live.P L
       Rn = Live.run L
-      module LB = CLB.LdBrAt P h p j t l₀ a₀ l₁ a₁ frm bl e m st fs Rn ep ok E dead
+      module LB = CLB.LdBrAt P h p j t l₀ a₀ l₁ a₁ frm bl e m st fs Rn ep ok E dead using (K; S₁; V; e₂; mw; seg; s₁; s₂; σ)
 
       -- the branch's step keeps the frame and the stack, at a word or at the stop
       sfK : ∀ τ z → SF τ (LB.K τ z)

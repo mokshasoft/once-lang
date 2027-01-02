@@ -178,11 +178,3 @@ module T {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → findFn P (e-thunk (tl (idx p))) ≡ just g
   o-tfn-via P es e p {g} q =
     subst (λ P′ → findFn P′ (e-thunk (tl (idx p))) ≡ just g) (sym e) (find-tr (allK U) es 0 p q)
-
-  -- ★★ D740 `o-tfn` at `Pv = VCode.Sim.Owed.Function.F.Prog`. Main and the evidence list are `Prog`'s own, taken by
-  -- unification (D700: `Prog`'s `blocks-all` against this module's copy is compared by evaluating the
-  -- universe's evidence, 134 s; as metas, 0.1 s)
-  o-tfn-proof : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) {g}
-              → Lowering.tramp (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) κ ≡ g ∷ []
-              → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Prog (e-thunk (tl (idx p))) ≡ just g
-  o-tfn-proof p q = o-tfn-via Prog _ refl p q

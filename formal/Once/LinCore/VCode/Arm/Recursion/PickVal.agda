@@ -15,26 +15,25 @@
 open import Data.Nat.Base using (ℕ; _≡ᵇ_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Core.FlatTypes using (Base; int; ⟦_⟧b; FTy)
+open import Once.LinCore.Core.FlatTypes using (Base; int; ⟦_⟧b)
 
 module Once.LinCore.VCode.Arm.Recursion.PickVal (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
 import Data.Nat.Properties
 open import Data.Bool.Base using (Bool; true; false; if_then_else_; T)
 open import Data.Maybe.Base using (Maybe; just; nothing)
-open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (Σ; _,_; proj₁; proj₂)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using (here)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst)
-open import Once.LinCore.Core.Syntax fmt using (LTy; LF; LF∙; Bt; _⊕t_; ⌜_⌝)
+open import Once.LinCore.Core.Syntax fmt using (LF∙; Bt; _⊕t_)
 open import Once.LinCore.Core.Values fmt bw using (MV; mbase; mpair; minl; minr)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-cond)
 open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-condˡ; m-condʳ)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (module Layer)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; f-id; f-one; f-b; f-pair; w-bt; layerSyms; Syms; σS)
-open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (Mts)
 open import Once.LinCore.VCode.Arm.Recursion.Straight fmt ans bw using (infer; Def; straight-mt)
 
 private
@@ -88,8 +87,3 @@ pickV ss τ D {a} {b} {A = A} {B} ea eb (m-condˡ mc ma) =
   pv-l _ (proj₁ (straight-mt ss τ D b B eb)) mc ma (proj₂ (straight-mt ss τ D b B eb))
 pickV ss τ D {a} {b} {A = A} {B} ea eb (m-condʳ mc mb) =
   pv-r _ (proj₁ (straight-mt ss τ D a A ea)) mc (proj₂ (straight-mt ss τ D a A ea)) mb
-
--- ★★ the node's three expressions' values (`nodes = a ∷ b ∷ c ∷ []`, `pickParts`'s order)
-pick-mts : ∀ {ss a b c v} → PickV ss a b c v → Σ (List (Σ LTy MV)) λ avs → Mts ss (a ∷ b ∷ c ∷ []) avs
-pick-mts (pv-l u vb mc ma mb) = _ , (ma Mts.∷ (mb Mts.∷ (mc Mts.∷ Mts.[])))
-pick-mts (pv-r u va mc ma mb) = _ , (ma Mts.∷ (mb Mts.∷ (mc Mts.∷ Mts.[])))

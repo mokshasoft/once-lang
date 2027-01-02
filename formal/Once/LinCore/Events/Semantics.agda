@@ -41,9 +41,7 @@ open import Agda.Builtin.Equality using (_≡_; refl)
 open import Relation.Binary.PropositionalEquality.Core using (sym; trans; cong; cong₂)
 open import Agda.Builtin.Sigma using (_,_; fst; snd)
 open import Data.Product.Base using (_×_)
-open import Data.Sum.Base using (_⊎_; inj₁; inj₂; [_,_]′)
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
 open import Data.Bool.Base using (true)
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _≤_; z≤n; s≤s)
@@ -651,7 +649,6 @@ cut-pre b-halt     []≼      = b-cut
 cut-pre b-halt     (∷≼ []≼) = b-halt
 cut-pre b-cut      []≼      = b-cut
 
-
 ret-eq : ∀ {X} {x y : X} {p : List Io} → x ≡ y → p ≡ [] → RB (ret (inj₁ y)) p (returns x)
 ret-eq refl refl = b-ret
 
@@ -676,7 +673,6 @@ up-Lg : ∀ g {Δ} (ρ : Env Δ) {E A B} (b : Tm Δ E A B) (γ : Gd g b) e x {p 
       → RB (block (Lᶜ ρ b e x)) p r → RB (block (up g (Lg ρ g b γ e x))) p r
 up-Lg act ρ b γ e x h = RB-Bl (block≈ (blk-coh ρ γ e x)) h
 up-Lg eff ρ b γ e x h = h
-
 
 -- ★ D480: the lent run of a kept owned body is the owned body on the lent value
 up-cin : ∀ g {Δ} (ρ : Env Δ) {X A B} (b₀ : Tm Δ One (X ⊗t A) B) (γ : Gd g b₀) x a {p r}
@@ -1113,16 +1109,6 @@ private
     where comm : ∀ x y → x + y ≡ y + x
           comm = solve-∀
 
-  ≤-+ʳ : ∀ {a b} c → a ≤ b → a + c ≤ b + c
-  ≤-+ʳ {a} {b} c le = subst₂′ (comm c a) (comm c b) (≤-+ˡ c le)
-    where comm : ∀ x y → x + y ≡ y + x
-          comm = solve-∀
-          ≤-+ˡ : ∀ {a b} c → a ≤ b → c + a ≤ c + b
-          ≤-+ˡ zero    le = le
-          ≤-+ˡ (suc c) le = s≤s (≤-+ˡ c le)
-          subst₂′ : ∀ {x x′ y y′} → x ≡ x′ → y ≡ y′ → x ≤ y → x′ ≤ y′
-          subst₂′ refl refl le = le
-
   -- `m + k ≤ n` gives `k ≤ n ∸ m`
   sub-le : ∀ m {k n} → m + k ≤ n → k ≤ n ∸ m
   sub-le zero    le = le
@@ -1376,12 +1362,6 @@ copy-below (mnu j p) n i le = cong₂ _+_ (δ-fresh le) (copy-below p n i (≤-t
 
 -- one allocated cell, at the counter, onto a heap empty from the counter on
 private
-  alloc-above : ∀ k n (h : Heap) → (∀ i → n ≤ serial i → h i ≡ 0) → ∀ i → suc n ≤ serial i → step (alloc (k , n)) h i ≡ 0
-  alloc-above k n h ab i le = trans (cong (h i +_) (δ-fresh le)) (trans (+0 (h i)) (ab i (≤-trans (n≤1+n n) le)))
-
-  alloc-eq : ∀ j (h : Heap) (V : Heap) (P : Heap) → (∀ i → P i ≡ step (alloc j) h i + V i)
-           → ∀ i → P i ≡ h i + (δ j i + V i)
-  alloc-eq j h V P e i = trans (e i) (assoc (h i) (δ j i) (V i))
 
   -- ★ B1.4 (post-order copy): a cell allocated after its contents' events
   rearr : ∀ a b c → (a + b) + c ≡ a + (c + b)
@@ -1488,7 +1468,6 @@ cnt-tag (G ⊗f H) (mpair x x′) i = cong₂ _+_ (cnt-tag G x i) (cnt-tag H x�
 
 Below : ∀ {A} → MV A → ℕ → Set
 Below v n = ∀ i → n ≤ serial i → cnt v i ≡ 0
-
 
 mono-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n y n′ t} → RunMap ds F alg e G x n (gives y n′) t → n ≤ n′
 below-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n y n′ t} → RunMap ds F alg e G x n (gives y n′) t → Below x n → Below y n′
@@ -1722,4 +1701,3 @@ postV (gives w n′) t h e p i = trans (cong (play t h i +_) (sym (e i))) (p i)
 post-weave : ∀ {B} (o : Outcome B) {t ts t′} → Weave tmp t ts t′ → ∀ h V → Post t h V o → Post t′ h V o
 post-weave (stop _)     w h V p = tt
 post-weave (gives u n′) w h V p = subst (λ z → ∀ i → z i + V i ≡ h i + cnt u i) (sym (play-weave w h)) p
-

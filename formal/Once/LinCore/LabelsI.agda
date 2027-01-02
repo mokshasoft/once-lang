@@ -13,7 +13,6 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat.Base using (ℕ; suc)
-open import Data.Nat.Properties using (suc-injective)
 open import Data.Nat.Show.Properties using (charsInBase-injective)
 open import Data.Nat.Show using (charsInBase)
 open import Data.List using (List; []; _∷_)
@@ -33,7 +32,7 @@ module Once.LinCore.LabelsI
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Lower fmt bw using (nameOf; jl; Fam; fam-b; fam-r; fam-a; famC; nameF)
+open import Once.LinCore.Lower fmt bw using (nameOf; Fam; fam-b; fam-r; fam-a; famC; nameF)
 
 ------------------------------------------------------------------------
 -- 1. NAMES ARE INJECTIVE.
@@ -75,9 +74,6 @@ opaque
 
 nameOf-inj : ∀ {i j} → nameOf i ≡ nameOf j → i ≡ j
 nameOf-inj e = Data.Product.Base.proj₂ (nameF-inj e)
-
-jl-inj : ∀ {j j′ m m′} → jl j m ≡ jl j′ m′ → j ≡ j′ × m ≡ m′
-jl-inj e = nameOf-inj (cong LabelId.owner e) , suc-injective (cong LabelId.idx e)
 
 ------------------------------------------------------------------------
 -- 2. ★ AN IMAGE'S LABELS: a block's (`jl`), or its trampoline's own (the block's name, the path `0`:

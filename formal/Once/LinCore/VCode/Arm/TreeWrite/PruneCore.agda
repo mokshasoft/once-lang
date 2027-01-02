@@ -97,8 +97,8 @@ module PN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
   -- the names: the answer's among the walked tree's
   module IT = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP.Ids fmt ans bw fG src cutP tids (λ i xs → i ∷ xs) (λ i p → cong (i ∷_) (tidsL-layF fG p))
-                (λ i q → Data.List.Relation.Binary.Permutation.Propositional.prep i q) mvs permK
-  module IN = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP.Ids fmt ans bw fG src cutP nids (λ i xs → xs) (λ i p → nidsL-layF fG p) (λ i q → q) mvs permK
+                (λ i q → Data.List.Relation.Binary.Permutation.Propositional.prep i q) mvs permK using (module Sub)
+  module IN = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP.Ids fmt ans bw fG src cutP nids (λ i xs → xs) (λ i p → nidsL-layF fG p) (λ i q → q) mvs permK using (module Sub)
 
   t-mono : ∀ (i : Id) {xs ys : List Id} → (∀ {j} → j ∈ xs → j ∈ ys) → ∀ {j} → j ∈ i ∷ xs → j ∈ i ∷ ys
   t-mono i f (here q)  = here q

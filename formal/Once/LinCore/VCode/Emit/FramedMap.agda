@@ -21,7 +21,7 @@ open import Once.LinCore.Core.FlatTypes using (Lit)
 module Once.LinCore.VCode.Emit.FramedMap (fmt : TargetNum) {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr)
                                          (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) where
 
-open import Data.Nat.Properties using (+-assoc; +-suc; +-identityʳ; ≤-refl; ≤-reflexive; ≤-trans; m≤m+n; <-irrefl; +-cancelˡ-<; +-cancelˡ-≡; +-monoʳ-<; ≤-pred; n≤1+n)
+open import Data.Nat.Properties using (+-assoc; +-suc; +-identityʳ; ≤-reflexive; ≤-trans; m≤m+n; <-irrefl; +-cancelˡ-<; +-cancelˡ-≡; +-monoʳ-<; ≤-pred; n≤1+n)
 open import Data.Bool.Base using (true)
 open import Data.List.Base using (List; []; _∷_; _++_; length; concatMap)
 open import Data.List.Properties using (++-assoc; ++-identityʳ; length-++; ∷-injective)
@@ -37,17 +37,15 @@ open import Once.LinCore.Machine.LabelCount {FS} using (cnt; cnt-find)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (At; At-++ˡ; At-++ʳ; At-∷; fetch-++ˡ; fetch-++ʳ; module Straight)
 open import Once.LinCore.VCode.Emit.Mates {FS} using (Mates; []; _∷_; mates-refl; mates-++; mates-len; find-eq; entry-eq)
 open import Once.LinCore.Machine.JumpOf using (jump-of)
-open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (Frames)
-open import Once.LinCore.VCode.Emit.FramedPush fmt {FS} using (own)
 import Once.LinCore.VCode.Emit.FramedTwin
 import Once.LinCore.VCode.Emit.FramedLock
 open import Once.LinCore.VCode.Compile.Emit fmt using (module EmitAt)
 open EmitAt ldConst k ro H using (viaF; rF)
-open FlatMachine {FS} using (fetch; find-label; find-entry-sound; module FlatState)
+open FlatMachine {FS} using (fetch; find-label; find-entry-sound)
 
 private
-  module FT (n : ℕ) = Once.LinCore.VCode.Emit.FramedTwin fmt {FS} ldConst k ro H n
-  module FL (C R : AbstractTrace) = Once.LinCore.VCode.Emit.FramedLock fmt {FS} ldConst k ro H C R
+  module FT (n : ℕ) = Once.LinCore.VCode.Emit.FramedTwin fmt {FS} ldConst k ro H n using (Form; In; body-mates; body-ok; bodyB; twin)
+  module FL (C R : AbstractTrace) = Once.LinCore.VCode.Emit.FramedLock fmt {FS} ldConst k ro H C R using (Go; Head; Map; module Map)
   setR : AbstractInstr
   setR = instr-load (s-addr-slot 0) rF
 
@@ -165,7 +163,7 @@ module _ (ps : List Piece) (reg : ∀ pre {n w hd t post} → ps ≡ pre ++ fr n
   Bd f    = FT.In 0 (suc (suc (base (Framed.place f)) + length (Framed.hd f))) (length (Framed.t f))
 
   private
-    module L = FL C R
+    module L = FL C R using (Go; Head; Map; module Map)
     Go : ℕ → Set
     Go = L.Go Framed.words Pl En Hd Bd
 
@@ -421,6 +419,3 @@ module _ (ps : List Piece) (reg : ∀ pre {n w hd t post} → ps ≡ pre ++ fr n
 
   bd-bd : ∀ f g {pc} → Bd f pc → Bd g pc → f ≡ g
   bd-bd f g b b′ = proj₁ (here f g (proj₂ (proj₂ (bd-at f b))) (proj₂ (proj₂ (bd-at g b′))))
-
-  pl-hd : ∀ f {pc} → Pl pc → Hd f pc → ⊥
-  pl-hd f p h = pl-at f (proj₂ (proj₂ (proj₂ (hd-at f h)))) p

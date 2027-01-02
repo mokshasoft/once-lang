@@ -31,7 +31,7 @@ open import Once.SigOp.Info using (effect; module SigOpInfo)
 open import Once.CCC.Machine.SMCore
 open import Once.LinCore.Core.FlatTypes using (Lit; int)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
-open import Once.LinCore.VCode.Syntax fmt using (VCode; VIns; _⨾_; vop; vlit)
+open import Once.LinCore.VCode.Syntax fmt using (VCode; _⨾_; vop; vlit)
 open import Once.LinCore.VCode.Emit.RegisterResidue fmt {FS} using (Inst; module Inst)
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Compile.Alloc
@@ -52,9 +52,6 @@ module Ops (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
 
     ite-t : ∀ {A : Set} {b} {x y : A} → b ≡ true → (if b then x else y) ≡ x
     ite-t refl = refl
-
-    suc≤ : ∀ {n m} → suc n ≤ m → Σ ℕ λ m′ → m ≡ suc m′ × n ≤ m′
-    suc≤ (s≤s {n = m′} le) = m′ , refl , le
 
   module At (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (I : Inst ro) where
     open InFun owner B fb col us using (opRegs; opAt; opLd; consR; inReg; gp; sl; okO; noMem; litsM; spillFor; spillRegs; Mem′; regO; atH)

@@ -16,64 +16,51 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _<_; _≤_; _⊔_)
+open import Data.Nat.Base using (ℕ; suc; _+_; _*_; _<_)
 import Data.Nat
 import Data.Nat.Properties
-open import Data.Bool.Base using (Bool; true; false; if_then_else_)
-open import Data.List.Base using (List; []; _∷_; _++_; length; map)
+open import Data.Bool.Base using (Bool; true; false)
+open import Data.List.Base using (List; []; _∷_; length; map)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
-open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
-open import Data.Empty using (⊥)
+open import Data.Product.Base using (_×_; _,_; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit; int)
+open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.Spec.Name using (CanonicalName)
 
 module Once.LinCore.VCode.Arm.Recursion.Body2C0 (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF; LF∙; LTy; μt; Bt; Kone; _⊕f_)
-open import Once.SourcePath using (SrcPath)
+open import Once.LinCore.Core.Syntax fmt using (LF; LTy; Kone; _⊕f_)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
-open import Once.LinCore.Core.Values fmt bw using (MV; Id; mmu; minl; minr; mone; wsz; serial)
+open import Once.LinCore.Core.Values fmt bw using (MV; Id; mmu; minr; serial)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VCode; VIns; _⨾_; vld; brt; vroom; jmp; module Machine; module Step)
-open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW; ordW)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; muLay; lay-null; lay-cell; cellW)
-open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; RecInv)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VCode; module Machine; module Step)
+open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
+open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat)
 open import Once.LinCore.VCode.Arm.Recursion.Cells fmt ans bw using (module TC)
-open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (BH; Mts)
+open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (Mts)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms)
 open import Once.LinCore.VCode.Compile.While fmt bw using (movOK)
 open import Data.List.Relation.Unary.All using (All)
 open import Relation.Nullary using (¬_)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Answer)
-open import Once.LinCore.VCode.Arm.Recursion.NodeCode fmt bw using (module NC)
 import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Trace.Residue
 import Once.LinCore.VCode.Arm.Recursion.NodeRun
 import Once.LinCore.VCode.Arm.Recursion.BodyBase
-import Once.LinCore.VCode.Arm.Recursion.Slots
 import Once.LinCore.VCode.Arm.Recursion.Sunk
 import Once.LinCore.VCode.Arm.Recursion.Join
 import Once.LinCore.VCode.Arm.Recursion.Expr
-import Once.LinCore.VCode.Arm.Recursion.ChildCall
-import Once.LinCore.VCode.Arm.Recursion.FoldFun
-import Data.Bool.Base
 import Data.List.Properties
-import Data.List.Base
-import Data.List.Relation.Unary.All
-import Data.List.Relation.Unary.Any
 import Once.LinCore.VCode.Sim.Names
 import Data.Maybe.Base
-import Data.Unit
-open import Once.CCC.Machine.Flat using (module FlatMachine)
 
 import Once.LinCore.VCode.Arm.Recursion.Body2
 open import Once.LinCore.VCode.Arm.Recursion.NodeVal fmt ans bw using (FoldI; module FoldI)
@@ -88,17 +75,16 @@ module B2C0 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
   open VRelW {FS} U wordOf using (VV; Rd; θR; hpR; alR; LiveB; place; vcons; vnil; vmuC)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (ld-step; ldM; LitOK)
   open Once.LinCore.VCode.Arm.Recursion.Expr.EX fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (OpC; plainE; BelowE)
-  module SLM = Once.LinCore.VCode.Arm.Recursion.Sunk.SL fmt ans bw {FS} U ncty wordOf ldConst fr Pv
-  module JNM = Once.LinCore.VCode.Arm.Recursion.Join.JN fmt ans bw {FS} U ncty wordOf ldConst fr Pv
+  module SLM = Once.LinCore.VCode.Arm.Recursion.Sunk.SL fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (RO; VWs; ro-hlt; ro-kept; ro-ld; ro-trans)
+  module JNM = Once.LinCore.VCode.Arm.Recursion.Join.JN fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (module JoinV)
   open SLM using (RO; VWs; ro-kept; ro-hlt; ro-trans; ro-ld)
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (Freed; module Freed; Cells; serials; brt-step; jump-eq; jmp-step; mov-step; step+; freed-nil)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr; VResR; tr-0; tr-step; tr-+; tr-1; steps-+)
   open Once.LinCore.VCode.Arm.Recursion.NodeRun.NR fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (SK; cur; sk-trans; GAtS)
   open Once.LinCore.VCode.Arm.Recursion.BodyBase.BB fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (room-step; freed-trans)
 
-
   module _ {G : LF} (fG : Flat G) {E : LTy} (FI : FoldI fG E) (own : Bool) (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (tl : Answer) (lok : LitOK) (oV : OpC) where
-    module C = Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes tl lok (λ {s} {x} {y₀} → oV {s} {x} {y₀})
+    module C = Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes tl lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) using (ansW; bel-env; env-mid; ltb-2; ltb-irr; x<sym; module At; module CCm; module FG; module N2; module NRG; module TR)
     open C using (module N2; module TR; module CCm; bel-env; env-mid; ltb-irr; ltb-2; x<sym)
     open TC {FS} U ncty wordOf ldConst fr Pv fG using (tids; wC)
     open Lowering U ncty using (seqI; cellOff)
@@ -121,7 +107,7 @@ module B2C0 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
         ----------------------------------------------------------------
 
         module CallP (ci : Id) (fw : ℕ → W) (FA : List ℕ) (ss : Syms) (Rd : ℕ → Set) where
-          module A = J.AfterP ci fw FA ss Rd
+          module A = J.AfterP ci fw FA ss Rd using (AfterOut; afterCall; f0; rest0; module AfterOut)
           open A using (f0; rest0)
 
           -- (child 0's answer at `c0`)
@@ -131,10 +117,6 @@ module B2C0 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
           -- the call block's code, as `ChildCall.callRun` runs it
           call0 : VCode ℕ → VCode ℕ
           call0 = CCm.callC fG C.ansW own g (x ∷ []) true (TR.sym + i) x (cellOff wC i) c0 (f0 ∷ [])
-
-          -- (the one place the block is compared with it)
-          code0 : bodyAt 0 ≡ call0 rest0
-          code0 = refl
 
           c0-eq : c0 ≡ TR.sym + TR.a₀
           c0-eq = cong (TR.sym +_) (trans (Data.Nat.Properties.+-identityʳ (TR.a₀ + 0)) (Data.Nat.Properties.+-identityʳ TR.a₀))

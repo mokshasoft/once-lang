@@ -13,7 +13,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; _≤_; z≤n; _+_)
+open import Data.Nat using (ℕ; _≤_; _+_)
 open import Data.Nat.Properties using (≤-reflexive; +-assoc)
 open import Data.List.Properties using (++-assoc; ++-identityʳ)
 open import Data.List.Base using (List; []; _∷_; _++_)
@@ -27,7 +27,7 @@ open import Relation.Binary.PropositionalEquality.Core using (subst; sym; cong; 
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base)
-open import Once.LinCore.Events.FreeMonoid using (_≼_; []≼; ≼-refl; weave-pre; Weave; w-[]; w-self; w-++)
+open import Once.LinCore.Events.FreeMonoid using (_≼_; []≼; ≼-refl; w-[]; w-self; w-++)
 
 module Once.LinCore.Image.SimulationRun
   (fmt : TargetNum) (ans : FFIAnswers)
@@ -36,10 +36,10 @@ module Once.LinCore.Image.SimulationRun
 
 open import Once.LinCore.Core.BoolSwap fmt using (SwapV; sw; nsw; swapV; is-inr; is-inl)
 open import Once.LinCore.Core.Syntax fmt using (Defs; LF∙; LTm; One; Tm; ε; lcase; cin; cin-gd; lid; ρl; _⊗t_; lcata; owns; borrows; shapeF; μt; Kone; Idf; _⊕f_; _⊗f_; LoopL; l-list; l-nat; foldPick)
-open import Once.LinCore.Events.Semantics fmt ans bw using (now; late; lateFree; Outcome; Run; RunMap; gives; stop; go-on; stopped; again; done; fm-gives; fm-stop; m-id; m-one; m-b; m-μ; m-inl; m-inr; m-pair; RunMapB; r-bcata; b-id; b-one; b-b; b-μ; b-inl; b-inr; b-pair; r-id; r-∘; r-⊗; r-ρ; r-ρ⁻; r-λ; r-λ⁻; r-α; r-α⁻; r-swap; r-dup; r-drop; r-inl; r-inr; r-dist₁; r-dist₂; r-case₁; r-case₂; r-In; r-Outμ; r-clo; r-app; r-cata; r-cata-reuse; r-lend; r-lift; r-fst; r-snd; r-caseE₁; r-caseE₂; r-out; r-copy; r-bapp; r-lam; r-lamω; r-unf; r-nout; r-ev; r-bev; r-lamωᶜ; r-bevᶜ; r-evωᶜ; r-evω; r-const; r-op; r-opend; r-iter; r-exh; r-cut; r-tmp; halted; exhausted; ios; ios-weave; io-call; io-halt; OK; OK-weave; Pre; play; play-weave; lent₀)
-open import Once.LinCore.Events.FrameRule fmt ans bw using (exchange; noleak)
-open import Once.LinCore.Core.Values fmt bw using (MV; mpair; mmu; mbase; minl; minr; Trace; TBal; TEv; TLeg; alloc; free; peek; io; stp; tmp; mone)
-open import Once.LinCore.Events.Temporaries fmt ans bw using (NoT-Bal; TOK-≼; erase; erase-NoT; erase-clean; k-alloc; k-free; k-peek; op-NoT; plain; weave-post)
+open import Once.LinCore.Events.Semantics fmt ans bw using (now; late; lateFree; Outcome; Run; RunMap; gives; stop; go-on; stopped; again; done; fm-gives; fm-stop; m-id; m-one; m-b; m-μ; m-inl; m-inr; m-pair; RunMapB; r-bcata; b-id; b-one; b-b; b-μ; b-inl; b-inr; b-pair; r-id; r-∘; r-⊗; r-ρ; r-ρ⁻; r-λ; r-λ⁻; r-α; r-α⁻; r-swap; r-dup; r-drop; r-inl; r-inr; r-dist₁; r-dist₂; r-case₁; r-case₂; r-In; r-Outμ; r-clo; r-app; r-cata; r-cata-reuse; r-lend; r-lift; r-fst; r-snd; r-caseE₁; r-caseE₂; r-out; r-copy; r-bapp; r-lam; r-lamω; r-unf; r-nout; r-ev; r-bev; r-lamωᶜ; r-bevᶜ; r-evωᶜ; r-evω; r-const; r-op; r-opend; r-iter; r-exh; r-cut; r-tmp; halted; exhausted; ios; ios-weave; io-call; io-halt; OK; OK-weave; play; play-weave)
+open import Once.LinCore.Events.FrameRule fmt ans bw using (noleak)
+open import Once.LinCore.Core.Values fmt bw using (MV; mpair; mmu; mbase; minl; minr; Trace; TBal; alloc; free; peek; io; stp; tmp; mone)
+open import Once.LinCore.Events.Temporaries fmt ans bw using (NoT-Bal; erase; erase-NoT; erase-clean; k-alloc; k-free; k-peek; op-NoT; plain; weave-post)
 open import Once.LinCore.Image.PlainRuns fmt ans bw using (Plain; PlainM; PlainMB)
 open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; seeAt; tailˢ; Cfg; _∥_; start)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -382,7 +382,6 @@ mutual
   lateSim l (r-cut r q) () pk ρ₀ es₀ eq of K
   lateSim l (r-tmp r w q) p pk ρ₀ es₀ eq of K = tmpR of (w-++ w (w-self _)) (lateSim l r p pk ρ₀ es₀ eq of K)
 
-
   -- ★ D484: the right factor of a `⊗l`, on the second element: under two swaps, or (the
   -- identity) none — its run then gives its argument back (or stops before any step)
   rightG : ∀ {Γ} {ds : Defs Γ} {E B B′} {g : Tm Γ E B B′} {e c c′ n n′ t} (m : Maybe (IsLid g))
@@ -402,14 +401,11 @@ mutual
   rightGS nothing       rg pg es eq {a′} os k ρ = preH _ i-swap (simI rg pg (ctx es eq (a′ ∷ˢ os) (swap ⨾ pair ⨾ k) ρ))
   rightGS (just is-lid) rg pg es eq os k ρ = lidGS rg pg
 
-
 ------------------------------------------------------------------------
 -- 7. ★ ON THE IMAGE (A16's §7).
 ------------------------------------------------------------------------
 
 private
-  pre₀ : ∀ {n} → Pre (λ _ → 0) n mone (λ _ → 0)
-  pre₀ = record { le1 = λ _ → z≤n ; above = λ _ _ → refl ; sub = λ _ → z≤n }
 
   -- the simulation from a closed program's start
   ctx₀ : Ctx mone One

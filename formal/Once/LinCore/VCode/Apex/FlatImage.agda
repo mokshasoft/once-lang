@@ -45,9 +45,9 @@ module F {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics Mach) Γ) (f : On
   private
     c = Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro
     module L = Once.LinCore.VCode.Apex.Lowered.L Mach bw k ro (Once.LinCore.VCode.Passes.Compiled.Compiled.H c) (Once.LinCore.VCode.Passes.Compiled.Compiled.free c) (Once.LinCore.VCode.Passes.Compiled.Compiled.N c)
-                 (Once.LinCore.VCode.Passes.Compiled.Compiled.mainF c) (Once.LinCore.VCode.Passes.Compiled.Compiled.VP c) ok entry-frame entry-regs I kg
+                 (Once.LinCore.VCode.Passes.Compiled.Compiled.mainF c) (Once.LinCore.VCode.Passes.Compiled.Compiled.VP c) ok entry-frame entry-regs I kg using (fr; lowered; v₀)
     module T = Once.LinCore.VCode.Trace.LoweredWithTrace.T (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst L.fr
-    module V = Once.LinCore.VCode.Layers (fs-numerics Mach) (fs-ffi Mach) bw
+    module V = Once.LinCore.VCode.Layers (fs-numerics Mach) (fs-ffi Mach) bw using (module VLowered)
 
   -- the source's run followed, by the emitted program from its start (`VCode.Passes.Owed.G.Follows`)
   Follows : Set₁

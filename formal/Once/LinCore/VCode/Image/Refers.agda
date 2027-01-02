@@ -74,7 +74,6 @@ open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (ArmKey; NotArm; arm?)
 import Once.LinCore.VCode.Lowering.BlockChoice
 open import Once.LinCore.VCode.Image.EveryInstruction fmt {FSm} using (AllC; AllF)
-import Once.LinCore.VCode.Compile.Sink
 import Once.LinCore.VCode.Compile.While
 import Once.LinCore.VCode.Arm.Monoid.AddInUniverse
 

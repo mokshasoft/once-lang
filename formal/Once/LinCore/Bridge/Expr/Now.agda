@@ -25,7 +25,6 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 module Once.LinCore.Bridge.Expr.Now (fmt : TargetNum) (ans : FFIAnswers) where
 
 open import Data.Unit.Base using (⊤; tt)
-open import Data.Empty using (⊥)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (inj₁; inj₂)
 import Once.Spec.Grade as G
@@ -207,10 +206,6 @@ module _ (ρ : CallEnv) where
 
   now-curry : ∀ {A X Y ga gx gy π} {t : M.IR (A I.* X) Y} → NowT (ga , gx) gy t → NowT ga (gx , gy) (M.curry {π = π} t)
   now-curry {π = π} nt = now-curryᵖ {π = π} (pureOnly π nt)
-
-  -- a pure morphism whose values are related
-  now-pure : ∀ {X Y gx gy} {t : M.IR X Y} (v : ⟦ X ⟧ᴰᴵ → ⟦ Y ⟧ᴰᴵ) → (∀ x → evalᴰ fmt ρ t x ≈ return∞ (v x)) → (∀ x → Now X gx x → Now Y gy (v x)) → NowT gx gy t
-  now-pure v e n = nowT λ x nx → v x , e x , n x nx
 
   -- ★ the application of a pure arrow
   now-apply : ∀ {A B ga gb} → NowT ((ga , gb) , ga) gb (M.apply {A} {B} {G.pure})

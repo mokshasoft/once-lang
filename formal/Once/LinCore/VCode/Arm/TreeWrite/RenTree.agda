@@ -13,13 +13,12 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; z≤n; s≤s)
+open import Data.Nat using (ℕ; _+_; _≤_)
 import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; _++_; map; length)
 import Data.List.Properties
-import Data.Sum.Base
-open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
@@ -33,7 +32,6 @@ module Once.LinCore.VCode.Arm.TreeWrite.RenTree (fmt : TargetNum) (ans : FFIAnsw
 
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Syntax fmt using (LF; LF∙; LTy; μt; Kone; _⊕f_; coh)
-import Once.LinCore.Core.Syntax
 open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minl; minr; mpair; mbase; mone; _≟ᵢ_; δd)
 open import Once.LinCore.Events.Semantics fmt ans bw using (er; δ-same)
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -41,7 +39,7 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; f-id; f-one; f-b; f-pair)
 open import Once.LinCore.VCode.Arm.Recursion.Cells fmt ans bw using (module TC)
-open import Once.LinCore.VCode.Arm.Walk.Assign fmt ans bw using (occ; assign; assign-map; assign-off)
+open import Once.LinCore.VCode.Arm.Walk.Assign fmt ans bw using (occ; assign; assign-map)
 open import Once.LinCore.VCode.Arm.TreeWrite.Relab fmt ans bw using (module RL)
 open import Once.LinCore.VCode.Arm.TreeWrite.MapRen fmt ans bw using (module MR)
 
@@ -74,9 +72,6 @@ private
   pair-map (assign is (map proj₁ js) proj₁) (assign is (map proj₂ js) proj₂) is js
     (assign-map is (map proj₁ js) proj₁ o (trans l (sym (Data.List.Properties.length-map proj₁ js))))
     (assign-map is (map proj₂ js) proj₂ o (trans l (sym (Data.List.Properties.length-map proj₂ js))))
-
-ρ-off : ∀ is js i → occ i is ≡ 0 → ρOf is js i ≡ i
-ρ-off is js i o = cong₂ _,_ (assign-off is (map proj₁ js) proj₁ i o) (assign-off is (map proj₂ js) proj₂ i o)
 
 -- ★ at two lists' halves: each half to its own
 ρ-map2 : ∀ a b c d → (∀ i → occ i (a ++ b) ≤ 1) → length a ≡ length c → length b ≡ length d
@@ -133,7 +128,6 @@ module RN {G : LF} (fG : Flat G) where
     renL-id f-one v                    = refl
     renL-id f-b v                      = refl
     renL-id (f-pair fa fb) (mpair a b) = cong₂ mpair (renL-id fa a) (renL-id fb b)
-
 
 module RT {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -205,4 +199,3 @@ module RT {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       where
         ST = map-split ρ (tidsL fa a′) (tidsL fb b′) (tidsL fa a) (tidsL fb b) (sym (ag-lenL fa a′ a x)) mt
         SN = map-split ρ (nidsL fa a′) (nidsL fb b′) (nidsL fa a) (nidsL fb b) (sym (ag-nlenL fa a′ a x)) mn
-

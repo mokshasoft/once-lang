@@ -18,8 +18,6 @@ import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; _++_; upTo; length)
 open import Data.Bool.ListAction using (all)
 open import Data.List.Relation.Unary.All using (All)
-import Data.List.Relation.Unary.All
-import Data.List.Relation.Unary.All.Properties
 open import Data.Maybe.Base using (just)
 import Data.Maybe.Properties
 import Data.List.Properties

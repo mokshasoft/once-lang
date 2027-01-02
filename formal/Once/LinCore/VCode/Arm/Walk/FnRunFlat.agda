@@ -63,7 +63,6 @@ import Once.LinCore.VCode.Arm.Walk.TreeBody
 import Once.LinCore.VCode.Arm.Recursion.Cells
 import Once.LinCore.VCode.Arm.Monoid.Segment
 import Once.LinCore.VCode.Arm.Monoid.Loop
-import Once.LinCore.VCode.Arm.Walk.ChainVV
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Sim.Words
@@ -129,7 +128,7 @@ module FO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       where
         open PushReadAt (CovT.R C)
         xN = wsz E
-        module K = CodeT true xN
+        module K = CodeT true xN using (module AW)
         acc = K.AW.acc
         h = K.AW.flds + 1
         pac : acc ≡ xN + 6
@@ -166,12 +165,12 @@ module FO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
         -- ★ the call
         F = accNamed (idx q) (walkTO xN)
-        module TCm = Once.LinCore.VCode.Arm.Walk.TreeCall.TC fmt ans bw {FS} U ncty wordOf ldConst fr Pv
+        module TCm = Once.LinCore.VCode.Arm.Walk.TreeCall.TC fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (module CallO)
         module CO = TCm.CallO F (nameA (idx q)) xN (suc xN) (2 + xN) h acc
                       (dist xN (x0 xN) pm (λ ())) (dist xN pm ph (λ ())) (dist xN pac ph (λ ())) (dist xN pac pm (λ ()))
                       (dist xN (x0 xN) pac (λ ())) (dist xN (x0 xN) ph (λ ())) (dist xN pac (x0 xN) (λ ())) (dist xN pac pt (λ ()))
                       (dist xN (x0 xN) pt (λ ())) (s≤s z≤n)
-                      (fPa q (accTO′ {pa = pa} C)) refl refl refl refl refl refl
+                      (fPa q (accTO′ {pa = pa} C)) refl refl refl refl refl refl using (FBO; fb-inO; module CGO)
         O : CO.CGO.COut θ frm₀ bl₀ cK st₀ e₀ m₀ as c wa v
         O = CO.CGO.callRunG θ frm₀ bl₀ cK st₀ e₀ m₀ as c (wsE ++ xw ∷ wa ∷ []) v eg EX EA vX SP (proj₂ CT) hm
         N = CO.CGO.COut.N O

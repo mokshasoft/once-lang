@@ -19,7 +19,7 @@ open import Data.Bool using (Bool; true; false; if_then_else_; not; _∧_; _∨_
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Maybe.Base using (Maybe; just; nothing; maybe′)
+open import Data.Maybe.Base using (Maybe; just; maybe′)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (⊤; tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
@@ -36,7 +36,7 @@ module Once.LinCore.VCode.Machine.PureStep (fmt : TargetNum) where
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.LinCore.VCode.Syntax fmt
 open import Once.LinCore.VCode.Compile.Alloc fmt using (useI; defI; memN)
-open import Once.LinCore.VCode.Compile.Sink fmt using (Kind; k-pure; k-no; kindI; pureK; anyIn; callI; loadI; constI; passK)
+open import Once.LinCore.VCode.Compile.Sink fmt using (k-pure; k-no; kindI; pureK; anyIn; passK)
 open import Once.LinCore.VCode.Compile.WordSig fmt using (wordSig; pureB; wordsB; regB)
 import Once.LinCore.VCode.Machine.RegsOff fmt as RegsOff
 import Once.LinCore.VCode.Machine.SinkStep fmt as SinkStep
@@ -313,9 +313,6 @@ module PS {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
 
   ready-act : ∀ {F U D} → Act F U D → ∀ i → Dj i U D → ∀ e → Ready i e → Ready i (F e)
   ready-act A i (dj _ ud _) e = ready-agree i (agree {useI i} (λ x m → sym (Agree.at (Act.keeps A (useI i) e ud) x m)))
-
-  ready-act⁻ : ∀ {F U D} → Act F U D → ∀ i → Dj i U D → ∀ e → Ready i (F e) → Ready i e
-  ready-act⁻ A i (dj _ ud _) e = ready-agree i (Act.keeps A (useI i) e ud)
 
   ----------------------------------------------------------------------
   -- 4. ★ THE PENDING ONES, in order

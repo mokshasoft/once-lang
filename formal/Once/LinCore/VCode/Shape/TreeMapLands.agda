@@ -52,7 +52,6 @@ import Once.LinCore.VCode.Compile.Lower
 import Data.Nat
 open import Once.LinCore.VCode.Syntax (fs-numerics Mach) using (module Machine)
 open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum (fs-numerics Mach) (fs-ffi Mach) bw using (wCT)
-import Once.LinCore.VCode.Arm.TreeWalk.CoverSum
 open import Data.Bool.ListAction using (all)
 open import Once.CCC.Label using (e-fn)
 
@@ -75,17 +74,17 @@ module TML {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
     NCTY = ProgramW.ncty ds f (univ ds f) refl
     frI = Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image
     PvI = Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image
-    module OF = Once.LinCore.VCode.Sim.Owed.Function.F (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf
-    module EXM = Once.LinCore.VCode.Arm.Recursion.Expr.EX (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) NCTY wordOf ldConst frI PvI
-    module OM = Once.LinCore.VCode.Apex.OwedMachine.M Mach bw (univ ds f) NCTY frI PvI
-    module VR = Once.LinCore.VCode.Sim.Relation.R (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf
+    module OF = Once.LinCore.VCode.Sim.Owed.Function.F (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf using (find-prog)
+    module EXM = Once.LinCore.VCode.Arm.Recursion.Expr.EX (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) NCTY wordOf ldConst frI PvI using (plainE)
+    module OM = Once.LinCore.VCode.Apex.OwedMachine.M Mach bw (univ ds f) NCTY frI PvI using (lit-ok)
+    module VR = Once.LinCore.VCode.Sim.Relation.R (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf using (T₀)
     module BR = Once.LinCore.VCode.Sim.Base.Relation.BR (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf
-    module LAM = Once.LinCore.VCode.Sim.Base.ListArm.LA (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI
-    module TCm = Once.LinCore.VCode.Sim.Step.TreeCall.TCall (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI
-    module FRMm = Once.LinCore.VCode.Arm.TreeWrite.FnRunMap.FRM (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI
-    module CNm = Once.LinCore.VCode.Arm.TreeWrite.Cover.CN (fs-numerics Mach) (fs-ffi Mach) bw (univ ds f) NCTY
-    module BMm = Once.LinCore.VCode.Arm.TreeWrite.BlockMap.BM (fs-numerics Mach) (fs-ffi Mach) bw (univ ds f) NCTY
-    module LW = Once.LinCore.VCode.Compile.Lower.Lowering (fs-numerics Mach) bw (univ ds f) NCTY
+    module LAM = Once.LinCore.VCode.Sim.Base.ListArm.LA (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI using (ListOwed; land-list)
+    module TCm = Once.LinCore.VCode.Sim.Step.TreeCall.TCall (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI using (TreeFnRun; tree-callO)
+    module FRMm = Once.LinCore.VCode.Arm.TreeWrite.FnRunMap.FRM (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI using (orunT; module Owned)
+    module CNm = Once.LinCore.VCode.Arm.TreeWrite.Cover.CN (fs-numerics Mach) (fs-ffi Mach) bw (univ ds f) NCTY using (CovN; covN?; module CovN)
+    module BMm = Once.LinCore.VCode.Arm.TreeWrite.BlockMap.BM (fs-numerics Mach) (fs-ffi Mach) bw (univ ds f) NCTY using (block-map)
+    module LW = Once.LinCore.VCode.Compile.Lower.Lowering (fs-numerics Mach) bw (univ ds f) NCTY using (module TreeWrite)
 
     -- the map's writes, plain
     PlW : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (μt (Kone ⊕f G))} → CNm.CovN ds′ G alg (wsz E) → Set

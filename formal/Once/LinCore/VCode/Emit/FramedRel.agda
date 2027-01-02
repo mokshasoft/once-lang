@@ -24,7 +24,6 @@ open import Once.CCC.Machine.SMCore
 open import Once.LinCore.Core.FlatTypes using (Base; Lit)
 import Once.LinCore.VCode.Syntax
 import Once.LinCore.VCode.Emit.FramedChain
-import Once.LinCore.VCode.Emit.FramedStep
 
 module Once.LinCore.VCode.Emit.FramedRel (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) {FS : FrameSemantics}
   (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : Once.LinCore.VCode.Syntax.VFun fmt ℕ → ℕ) (VP : List (Once.LinCore.VCode.Syntax.VFun fmt ℕ))
@@ -77,7 +76,7 @@ open Assemble ldConst fr VP k ro H C using (Live; module Live; Rel; LitC; module
 open Stopped ldConst using (Stop; module Stop)
 open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (module Mem)
 open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; module VState; stepS; stepsS)
-module PL = Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP
+module PL = Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP using (At)
 
 record FLive (σ : VState) (fs : FlatState) : Set where
   constructor flive

@@ -16,7 +16,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; z≤n; s≤s)
+open import Data.Nat using (ℕ; zero; suc; _+_; _<_; z≤n; s≤s)
 import Data.Nat
 import Data.Nat.Properties
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
@@ -33,7 +33,7 @@ open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit; int)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
-open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; LocState; module LocState; AllocState; module AllocState; module MemOps; size-with)
+open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; LocState; module LocState; AllocState; module AllocState; module MemOps)
 open import Once.CCC.Machine.FlatPtrBounds using (size-with-new; size-with-old)
 open import Once.Memory.HeapAddress using (HeapLocation)
 
@@ -177,16 +177,12 @@ module TT {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     unfolding C3 C6 C8 C9
     C3≡ : C3 ≡ suc (suc (suc zero))
     C3≡ = refl
-    C8≡ : C8 ≡ suc (suc (suc (suc (suc (suc (suc (suc zero)))))))
-    C8≡ = refl
     C6≡ : C6 ≡ suc (suc (suc (suc (suc (suc zero)))))
     C6≡ = refl
     C8+ : C8 ≡ C6 + 2
     C8+ = refl
     C9+ : C9 ≡ C6 + 3
     C9+ = refl
-    C9≡ : C9 ≡ suc (suc (suc (suc (suc (suc (suc (suc (suc zero))))))))
-    C9≡ = refl
 
   ------------------------------------------------------------------------
   -- 2. ★ The blocks, each at any memory
@@ -290,7 +286,6 @@ module TT {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         stk  : Stk (bump 2 a) M′ rs m′
         log  : LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc mm)
         tr   : Tr C (vstate frm bl K e mm st)
-
 
     -- ★ the take blocks' prefix, before any continuation `k` (a variable: no step after it is ever unfolded)
     record POut (k : VCode ℕ) (e : Env) (mm : Mem) (a : AllocState {FS}) (M : ℕ → Bool) (rs : List W) (y wv : W) (v : MV T) (ci : Id) : Set where

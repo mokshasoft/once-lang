@@ -19,7 +19,6 @@ import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; _++_; map)
 import Data.List.Properties
 open import Data.List.Relation.Unary.All using (All)
-import Data.List.Relation.Unary.All
 open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; ↭-sym; ↭-trans; ↭-reflexive)
 import Data.List.Relation.Binary.Permutation.Propositional.Properties
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -61,7 +60,6 @@ import Once.LinCore.VCode.Arm.TreeWalk.Steps
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
 import Once.LinCore.VCode.Arm.TreeWalk.LoopOwn
-import Once.LinCore.VCode.Arm.TreeWalk.TermsRun
 import Once.LinCore.VCode.Arm.TreeWalk.Free
 import Once.LinCore.VCode.Arm.TreeWalk.ChainFree
 import Once.LinCore.VCode.Arm.Recursion.Cells

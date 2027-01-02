@@ -62,7 +62,6 @@ open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN; unionN; no
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (At)
 open import Once.LinCore.VCode.Emit.Frames {FS} using (Other; SlotKept)
-import Once.LinCore.VCode.Compile.Bounds
 import Once.LinCore.VCode.Check.QuietOps
 open import Once.LinCore.VCode.Emit.RegsKept {FS} using (Kept; Within; kept-up; reg-kept; module Bounded)
 open FlatMachine {FS} using (FlatState; module FlatState; fetch; by-push)

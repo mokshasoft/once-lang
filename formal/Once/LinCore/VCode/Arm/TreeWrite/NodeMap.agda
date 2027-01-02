@@ -15,8 +15,6 @@
 open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_; _≡ᵇ_)
 import Data.Nat
 import Data.Nat.Properties
-import Data.List.Properties
-import Data.Bool.ListAction
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; map)
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -150,7 +148,7 @@ module NM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       ; stk = S₄
       ; tr = TR }
       where
-        module W′ = Words lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x wC p qs fs n ks ci H R ss sym-ok rown
+        module W′ = Words lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x wC p qs fs n ks ci H R ss sym-ok rown using (WOk; mvI; mvI-in; mvW; wm-miss; wrH; wrH-cong; wrH-miss; writes-run; wrs; module WOut)
         open W′ using (WOk; wrs; wrH; wrH-cong; wrH-miss; writes-run; mvI; mvW; mvI-in; wm-miss)
         module LD = Loads frm bl st x flds wC ci H xlt
         open LD using (LOut; module LOut; loads-run)

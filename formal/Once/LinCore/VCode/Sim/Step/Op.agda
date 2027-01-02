@@ -63,7 +63,6 @@ import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Machine.FrameCoversCode
 import Once.LinCore.VCode.Machine.OpRun
 import Once.LinCore.VCode.Trace.OpResidue
-import Data.Maybe.Properties
 import Once.LinCore.VCode.Trace.Residue
 
 module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)

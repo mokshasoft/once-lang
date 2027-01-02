@@ -133,7 +133,7 @@ module FR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       where
         open PushReadAt (CovR.R C)
         xN = wsz E
-        module K = CodeR b true xN
+        module K = CodeR b true xN using (psA; walkR; module AW)
         acc = K.AW.acc
         pac : acc ≡ xN + 5
         pac = lift 3 xN 2
@@ -164,10 +164,10 @@ module FR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
         -- ★ the call
         F = accNamed (idx p) K.walkR
-        module CRm = Once.LinCore.VCode.Arm.Walk.CallReuse.CR fmt ans bw {FS} U ncty wordOf ldConst fr Pv
+        module CRm = Once.LinCore.VCode.Arm.Walk.CallReuse.CR fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (module Call)
         module CL = CRm.Call F (nameA (idx p)) xN (suc xN) acc
                       (Data.Nat.Properties.<⇒≢ (Data.Nat.Properties.n<1+n xN)) (dist xN pac (x0 xN) (λ ())) (dist xN pac (sym (Data.Nat.Properties.+-comm xN 1)) (λ ()))
-                      (fPa p (accR {pa = pa} C)) refl refl refl
+                      (fPa p (accR {pa = pa} C)) refl refl refl using (callRun)
         CALL = CL.callRun frm₀ bl₀ cK st₀ e₀ m₀ as c (wsE ++ xw ∷ wa ∷ []) (heads v) isV {xw} {wa} eg EX EA SGv CLv hm
         N = proj₁ CALL
         mF = proj₁ (proj₂ CALL)

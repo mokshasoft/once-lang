@@ -36,7 +36,6 @@ open import Once.LinCore.Core.FlatTypes using (Lit)
 
 module Once.LinCore.VCode.Emit.AssemblePush (fmt : TargetNum) {FS : FrameSemantics} where
 
-import Once.LinCore.VCode.Check.Soundness
 import Once.LinCore.VCode.Emit.Vop
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; vkeep; vpush; vpushz; vpop; module Step; module Machine; _⨾_)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; useI)

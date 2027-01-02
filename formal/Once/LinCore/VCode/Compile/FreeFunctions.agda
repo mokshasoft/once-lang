@@ -30,7 +30,7 @@ import Data.Nat.Base
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.CCC.Label using (EntryId; e-fn; e-thunk; _≡ᵇᴱ_)
-open import Once.Spec.Name using (CanonicalName; canonical)
+open import Once.Spec.Name using (canonical)
 open import Agda.Builtin.String using (String; primStringEquality)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; SigOpSem; sigop-owner; External; ext-ffi; ext-calls; ext-emits; ext-halts)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
@@ -143,7 +143,3 @@ private
   picked : ∀ mainF fs (S : EntryId → Bool) b → valid S mainF fs ≡ b → valid (pick b S) mainF fs ≡ true
   picked mainF fs S true  e = e
   picked mainF fs S false e = none-all fs
-
--- ★★ the set checks
-valid-freeSet : ∀ mainF fs → valid (freeSet mainF fs) mainF fs ≡ true
-valid-freeSet mainF fs = picked mainF fs (mem (candidateL mainF fs)) (valid (mem (candidateL mainF fs)) mainF fs) refl

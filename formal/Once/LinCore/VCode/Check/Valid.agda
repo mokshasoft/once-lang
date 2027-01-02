@@ -25,8 +25,8 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.VCode.Check.Valid (fmt : TargetNum) where
 
-open import Data.Nat.Base using (ℕ; zero; suc; _+_; _<_; _≤_; z≤n; _⊓_; _⊔_; _≡ᵇ_; _<ᵇ_; _≤ᵇ_)
-open import Data.Nat.Properties using (<⇒<ᵇ; <ᵇ⇒<; ≤⇒≤ᵇ; ≡ᵇ⇒≡; m≤m+n; m<n⇒m<1+n; n<1+n; ≮⇒≥; <-≤-trans; m≤n⇒m≤1+n; +-monoʳ-<; ≤-trans; m⊓n≤n; ⊓-monoˡ-≤; ⊔-mono-≤)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _<_; _≤_; z≤n; _⊓_; _⊔_; _≡ᵇ_; _<ᵇ_)
+open import Data.Nat.Properties using (<⇒<ᵇ; <ᵇ⇒<; ≡ᵇ⇒≡; m≤m+n; n<1+n; ≮⇒≥; <-≤-trans; m≤n⇒m≤1+n; +-monoʳ-<; ≤-trans; m⊓n≤n; ⊓-monoˡ-≤; ⊔-mono-≤)
 open import Data.Bool using (Bool; true; false; not; _∧_; _∨_; if_then_else_; T)
 open import Data.Bool.ListAction using (all)
 open import Data.List.Base using (List; []; _∷_; _++_; foldr; map; length; concatMap)
@@ -40,13 +40,12 @@ open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; VCode; _⨾_; jmp; brt; ret; leave; vop)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; copyOf; pairs; Writes; none; module Walk; both; lookupL; paramsOf; livesF; blkG; namesC; graphOf; Edges; module Graph)
-open import Once.LinCore.VCode.Compile.Check fmt using (apart; checkF; fixB; maxN; fallback; allocV)
+open import Once.LinCore.VCode.Compile.Check fmt using (apart; checkF; maxN; fallback; allocV)
 open import Once.LinCore.VCode.Compile.SkipRegister using (module Embed; Embed; same; skips)
-open import Once.LinCore.VCode.Check.Soundness fmt using (all-mem; uniqB; targetsF; module Sound; module Valid)
+open import Once.LinCore.VCode.Check.Soundness fmt using (all-mem; module Sound; module Valid)
 open import Once.LinCore.VCode.Emit.Names fmt using (mem-unionˡ; mem-unionʳ; minus-mem; refl-ᵇ; all-++)
 open import Once.LinCore.VCode.Emit.Placed fmt using (BlockIn; bhere; bthere)
 open import Once.LinCore.VCode.Check.LivenessRounds fmt using (stepL; rounds-ind)
-open import Once.LinCore.VCode.Check.DefinedBeforeUse fmt using (Closed; definedL-of)
 open import Once.LinCore.VCode.Check.QuietOps fmt using (Le; crossW; cross-mono; module Regs)
 open import Once.LinCore.VCode.Check.Bounds fmt using (on; bnd; bnd-walk; bnd-both; module Holds)
 import Once.LinCore.VCode.Compile.Alloc
@@ -383,14 +382,6 @@ module Col (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
   open Valid ldConst k ro H using (validF; mOf)
   open Regs ldConst k ro H using (writes-mono; writes-most)
 
-  -- D584's clamp: below the count plus one; the colour itself where below the count
-  clamp-lt : ∀ (a : (ℕ → ℕ) × ℕ) n → (colA a n <ᵇ suc (proj₂ a)) ≡ true
-  clamp-lt a n = go (proj₁ a n <ᵇ proj₂ a) refl
-    where
-      go : ∀ b → (proj₁ a n <ᵇ proj₂ a) ≡ b → ((if b then proj₁ a n else 0) <ᵇ suc (proj₂ a)) ≡ true
-      go true  e = tb (<⇒<ᵇ (m<n⇒m<1+n (<ᵇ⇒< (proj₁ a n) (proj₂ a) (bt e))))
-      go false _ = refl
-
   clamp-in : ∀ (a : (ℕ → ℕ) × ℕ) n → (proj₁ a n <ᵇ proj₂ a) ≡ true → colA a n ≡ proj₁ a n
   clamp-in a n e = cong (λ b → if b then proj₁ a n else 0) e
 
@@ -508,11 +499,3 @@ module Col (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
       unfolding allocOf allocB allocF
       good : Good (allocOf f)
       good = if-dep Good (regFramed f) (λ _ → Moved.good (skips k)) (λ _ → Moved.good (same k))
-
-    -- ★★ `validF` from the four structural facts
-    validF-of : fixB LI P 0 bs ≡ true → Closed LI f → all (λ b → uniqB (VBlock.params b)) bs ≡ true → targetsF f ≡ true
-              → validF f ≡ true
-    validF-of fx cl uq tg =
-      ∧-i (∧-i fx (∧-i (proj₁ good) (∧-i (Holds.holds k (colOf f) (Graph.cross (graphOf (Ql (λ n → colOf f n <ᵇ k)) f)) (proj₂ good))
-            (∧-i (all-in (λ n → colOf f n <ᵇ mOf f) NS (λ n _ → clamp-lt (allocOf f) n)) (definedL-of f LI fx cl)))))
-          (∧-i uq tg)

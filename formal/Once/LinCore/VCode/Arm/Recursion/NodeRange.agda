@@ -82,7 +82,7 @@ nth-∈ (x ∷ xs) {Data.Nat.Base.suc j} q    = there (nth-∈ xs q)
 
 module NRg {E G} (fG : Flat G) (FI : FoldI fG E) (e : MV E) (rz : rngE (FoldI.z FI) ≡ true) (rc : rngE (FoldI.c FI) ≡ true) where
   open FoldI FI using (ansF; cntF; nil-mtI; node-mtI)
-  module NVm = Once.LinCore.VCode.Arm.Recursion.NodeVal.NVG fmt ans bw fG ansF cntF e
+  module NVm = Once.LinCore.VCode.Arm.Recursion.NodeVal.NVG fmt ans bw fG ansF cntF e using (LS; kidsN; ls-field; ls-in; ls-kid; mapN; nodeSyms)
   open NVm using (kidsN; nodeSyms; ls-in; LS; ls-field; ls-kid)
   open SlotsOf {G} using (T; Slot; sb; sk; slots)
 

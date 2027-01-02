@@ -26,8 +26,8 @@ module Once.LinCore.VCode.Emit.FramedStep (fmt : TargetNum) {FS : FrameSemantics
 
 open import Data.Nat.Base using (ℕ; zero; suc; _<ᵇ_)
 open import Data.Nat.Properties using (+-identityʳ)
-open import Data.Bool.Base using (Bool; true; false; _∧_; if_then_else_)
-open import Data.List.Base using (List; []; _∷_)
+open import Data.Bool.Base using (Bool; true; false; _∧_)
+open import Data.List.Base using (List; _∷_)
 open import Data.Maybe.Base using (just; nothing)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂)
@@ -135,26 +135,11 @@ nf-const p v r A fs = refl
 nf-code : ∀ ℓ r → NoFrame (instr-load (s-code ℓ) r)
 nf-code ℓ r A fs = refl
 
-nf-rec : ∀ k r → NoFrame (instr-load (s-word (p-rec k)) r)
-nf-rec k r A fs = refl
-
 nf-addr : ∀ r′ k r → NoFrame (instr-load (s-addr-at r′ k) r)
 nf-addr r′ k r A fs = refl
 
-nf-srec : ∀ r k → NoFrame (instr-store r (p-rec k))
-nf-srec r k A fs = refl
-
 nf-alloc : ∀ r n → NoFrame (instr-alloc-heap r n)
 nf-alloc r n A fs = any (instr-alloc-heap r n) A fs refl (gate-ok (instr-alloc-heap r n) (floc fs) (falloc fs))
-
-nf-link : ∀ r h → NoFrame (instr-list (l-link r h))
-nf-link r h A fs = any (instr-list (l-link r h)) A fs refl (gate-ok (instr-list (l-link r h)) (floc fs) (falloc fs))
-
-nf-next : ∀ r h → NoFrame (instr-list (l-next r h))
-nf-next r h A fs = any (instr-list (l-next r h)) A fs refl (gate-ok (instr-list (l-next r h)) (floc fs) (falloc fs))
-
-nf-bump : ∀ r n → NoFrame (instr-list (l-bump r n))
-nf-bump r n A fs = any (instr-list (l-bump r n)) A fs refl (gate-ok (instr-list (l-bump r n)) (floc fs) (falloc fs))
 
 -- ★ a chain of blocks freed (D633): the walk reads no frame
 private

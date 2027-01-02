@@ -15,15 +15,12 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; _≤_; _+_)
-import Data.Nat
-import Data.Nat.Properties
 open import Data.Bool.Base using (Bool; true; false; not; _xor_)
 open import Data.Bool.ListAction using (all)
 open import Data.List using (List; []; _∷_; _++_; map)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.Any using (here; there)
 import Data.List.Membership.Propositional.Properties
-import Data.List.Relation.Binary.Permutation.Propositional
 open import Data.Maybe.Base using (Maybe; just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
@@ -54,7 +51,6 @@ open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOutW; module RecOutW)
 open import Once.LinCore.VCode.Arm.Walk.CoreRun fmt ans bw using (NotFn)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoreRun fmt ans bw using (module MapRun)
-import Once.LinCore.VCode.Arm.Recursion.CoreRun
 import Once.LinCore.VCode.Arm.TreeWalk.CoverSum
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoverRead fmt ans bw using (module CR)
@@ -62,22 +58,18 @@ open import Once.LinCore.VCode.Arm.TreeWrite.PruneSplit fmt ans bw using (side; 
 open import Once.LinCore.VCode.Arm.TreeWrite.MapSem fmt ans bw using (layerSem)
 import Once.LinCore.VCode.Arm.TreeWrite.CoverPrune
 import Once.LinCore.VCode.Arm.TreeWrite.MapRunFacts
-import Once.LinCore.VCode.Arm.Recursion.Cells
 import Once.LinCore.VCode.Arm.TreeWrite.MapMeaning
 import Once.LinCore.VCode.Arm.TreeWrite.MapNode
-import Once.LinCore.VCode.Arm.TreeWrite.MapRen
 import Once.LinCore.VCode.Arm.TreeWrite.Moved
 import Once.LinCore.VCode.Arm.TreeWrite.RelabP
 import Once.LinCore.VCode.Arm.TreeWrite.PruneNil
 import Once.LinCore.VCode.Arm.TreeWrite.PruneCore
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyCore fmt ans bw using (MapCore)
 import Once.LinCore.VCode.Arm.TreeWrite.PruneMean
-import Once.LinCore.VCode.Arm.TreeWrite.Shape
 import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Arm.TreeWalk.ChainFree
 import Once.LinCore.VCode.Arm.Recursion.KidCells
-import Once.LinCore.VCode.Arm.Walk.Assign
 import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Arm.Recursion.Expr
 import Data.Empty
@@ -109,7 +101,7 @@ module PMI {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   open TreeWrite x (Once.LinCore.VCode.Arm.TreeWalk.CoverSum.wCT fmt ans bw G) (CR.CovR.p C) (CR.CovR.qs C) (CR.CovR.fs C) using (changed)
   open Once.LinCore.VCode.Arm.TreeWrite.MapMeaning.MM fmt ans bw {FS} U ncty wordOf ldConst fr P ds′ pa alg x C nilS nodeT nA e
     using (T; wC; mapCode; ansOfC; bnd-ch; kidB; module At)
-  module RF = Once.LinCore.VCode.Arm.TreeWrite.MapRunFacts.MRF fmt ans bw ds′ pa alg nA fG kids nilS nodeT e
+  module RF = Once.LinCore.VCode.Arm.TreeWrite.MapRunFacts.MRF fmt ans bw ds′ pa alg nA fG kids nilS nodeT e using (cntM; same-y; slot-y; word-y; yOf)
   open RF using (cntM)
   open MapRun ds′ pa alg nA fG kids nilS nodeT e using (map-run; map-node-mt)
   open Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty C using (src)
@@ -128,7 +120,7 @@ module PMI {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     ; slot-y = λ pv nv → RF.slot-y fG pv nv }
 
   module PCm = Once.LinCore.VCode.Arm.TreeWrite.PruneCore.PCR fmt ans bw U ncty CP core nA map-node-mt
-  module PNm = Once.LinCore.VCode.Arm.TreeWrite.PruneCore.PN fmt ans bw {FS} U ncty wordOf ldConst fr P CP
+  module PNm = Once.LinCore.VCode.Arm.TreeWrite.PruneCore.PN fmt ans bw {FS} U ncty wordOf ldConst fr P CP using (cnt-sub)
   open PCm using (SPL; tagOf)
   open PNm using (cnt-sub)
 
@@ -157,7 +149,7 @@ module PMI {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
               (θ : Id → ℕ) (hp₀ : HeapLocation → Maybe W) (al₀ : AllocState {FS}) where
     Cd = mapCode lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL waitL nodeC wcode c₀ c″ goE flc
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG LS using (TV)
-    module AA = At lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL waitL nodeC wcode c₀ c″ goE flc plW {frm} {bl} {st} θ hp₀ al₀
+    module AA = At lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL waitL nodeC wcode c₀ c″ goE flc plW {frm} {bl} {st} θ hp₀ al₀ using (kidsTV; module OkAt)
 
     -- ★ the answer's word: the node's own where kept, null where cut
     ansW : MV T × ℕ → W

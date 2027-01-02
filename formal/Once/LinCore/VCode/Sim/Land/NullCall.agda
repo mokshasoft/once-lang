@@ -77,7 +77,6 @@ open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw using (Fin; bAt; modul
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Base.Relation
 import Once.LinCore.VCode.Sim.Names
-import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Sim.Step.Case
 import Once.LinCore.VCode.Sim.Step.LoopEntry
 import Once.LinCore.VCode.Sim.Step.BlockCall

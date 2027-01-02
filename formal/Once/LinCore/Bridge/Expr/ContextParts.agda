@@ -40,7 +40,7 @@ open import Once.LinCore.Bridge.Expr.PathUse
   using (LU; whole; onlyL; onlyR; bothLR; rt; _∪_; _⊑ₗ_; ⊑w; ⊑L; ⊑LB; ⊑R; ⊑RB; ⊑B; PC; here; inL; inR; snocL; snocR; plug; pathAt;
          PUse; []; _∷_; _⊑ₘ_; ⊑none; ⊑just; _⊑ᵖ_; _↾⁺_; Agree; ag-zero; ag-one; ag-many; _+ᵖ_; hdP; tlP)
 open import Once.LinCore.Bridge.Expr.Translate fmt
-  using (ty; Co⁺; pfstT; psndT; pfstR; psndR; cutR; wkR; weakR; spWR; spSR; splitR; vatR; navR; bindR; cutS; wkS; weak⁺; spW; spS; split⁺; vatP; navO; bindP; bind0; Rs; pathRd; Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; pvar; pcOf; agree-path; navC; lvNav; pu; agree)
+  using (ty; Co⁺; pfstT; pfstR; psndR; cutR; wkR; weakR; spWR; spSR; splitR; vatR; navR; bindR; wkS; weak⁺; split⁺; vatP; navO; bindP; bind0; Rs; pathRd; Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; pvar; pcOf; agree-path; navC; lvNav; pu; agree)
 import Once.LinCore.Bridge.Expr.PathUse as PU
 open import Once.Surface.Syntax using (Expr)
 open import Once.Surface.Elaborate using (elaborate; projUsed; bindEnv)
@@ -61,8 +61,6 @@ open import Once.Denotation.DenotTrace using (evalᴰ; CallEnv)
 open import Once.IRTy using (IRTy)
 open import Relation.Binary.PropositionalEquality using (cong; subst; sym)
 open import Once.LinCore.Bridge.Expr.Meaning fmt ans using (Pure; rt-pure; bind-pure; rv; restrict-pure; module RelM)
-open import Once.LinCore.Core.GradeMeaning fmt ans using (blk-coh)
-open import Once.LinCore.Bridge.IR.Translate fmt using (grade)
 
 ------------------------------------------------------------------------
 -- 1. A SLOT: the IR's projection of a value onto the parts a use reaches.
@@ -108,16 +106,6 @@ wk-W (⊑B s t)     (w , w′) = wk-W s w , wk-W t w′
 πP (ag-one {u = u} ∷ a)  x = πP a (proj₁ x) , prU u (proj₂ x)
 πP (ag-many {u = u} ∷ a) x = πP a (proj₁ x) , prU u (proj₂ x)
 
--- (agreement is a proposition: the projection does not depend on its proof)
-agree-irr : ∀ {m n} {Γ : Ctx m n} {P : PUse Γ} {Ψ : Usage n} (a b : Agree P Ψ) → a ≡ b
-agree-irr []            []            = refl
-agree-irr (ag-zero ∷ a) (ag-zero ∷ b) = Relation.Binary.PropositionalEquality.cong (ag-zero ∷_) (agree-irr a b)
-  where import Relation.Binary.PropositionalEquality
-agree-irr (ag-one ∷ a)  (ag-one ∷ b)  = Relation.Binary.PropositionalEquality.cong (ag-one ∷_) (agree-irr a b)
-  where import Relation.Binary.PropositionalEquality
-agree-irr (ag-many ∷ a) (ag-many ∷ b) = Relation.Binary.PropositionalEquality.cong (ag-many ∷_) (agree-irr a b)
-  where import Relation.Binary.PropositionalEquality
-
 -- the core's restriction of the context, as a value
 wv⁺ : ∀ {m n} {Γ : Ctx m n} {P Q : PUse Γ} → P ⊑ᵖ Q → ⟦ Co⁺ Γ Q ⟧ → ⟦ Co⁺ Γ P ⟧
 wv⁺ {Γ = Γ} s = ⟦ weakR {d = false} {Γ = Γ} s ⟧ᵛ
@@ -138,19 +126,6 @@ weak⁺-W {Γ = Γ SC.▸ A} (⊑just r ∷ s)            (ag-many ∷ aP) (ag-m
 ------------------------------------------------------------------------
 
 module _ {L : Cx} (δ : Env L) {E : LTy} where
-
-  -- (D521: each is its word's `rt-pure`)
-  p-pfst : ∀ {X Y} → Pure δ (pfstT {L} {E} {X} {Y}) fst
-  p-pfst {X} {Y} = rt-pure δ {d = false} {E = E} (pfstR {X = X} {Y = Y})
-
-  p-psnd : ∀ {X Y} → Pure δ (psndT {L} {E} {X} {Y}) snd
-  p-psnd {X} {Y} = rt-pure δ {d = false} {E = E} (psndR {X = X} {Y = Y})
-
-  cut-pure : ∀ {m} {A : Ty m} (u : LU A) → Pure δ (cutS {L} {E} u) (cutv u)
-  cut-pure u = rt-pure δ {d = false} {E = E} (cutR u)
-
-  wk-pure : ∀ {m} {A : Ty m} {u v : LU A} (s : u ⊑ₗ v) → Pure δ (wkS {L} {E} s) (wkv s)
-  wk-pure s = rt-pure δ {d = false} {E = E} (wkR s)
 
   weak⁺-pure : ∀ {m n} {Γ : Ctx m n} {P Q : PUse Γ} (s : P ⊑ᵖ Q) → Pure δ (weak⁺ {L} {E} {Γ = Γ} s) (wv⁺ {Γ = Γ} s)
   weak⁺-pure {Γ = Γ} s = rt-pure δ {d = false} {E = E} (weakR {Γ = Γ} s)
@@ -190,14 +165,6 @@ svS-W {A = A} (bothLR u v) whole w = swv-W {A = A} (bothLR u v) w
 svS-W (bothLR u v) (onlyL u′)     (w , w′) = (proj₁ (svS-W u u′ w) , w′) , proj₂ (svS-W u u′ w)
 svS-W (bothLR u v) (onlyR v′)     (w , w′) = (w , proj₁ (svS-W v v′ w′)) , proj₂ (svS-W v v′ w′)
 svS-W (bothLR u v) (bothLR u′ v′) (w , w′) = (proj₁ (svS-W u u′ w) , proj₁ (svS-W v v′ w′)) , (proj₂ (svS-W u u′ w) , proj₂ (svS-W v v′ w′))
-
-module _ {L : Cx} (δ : Env L) {E : LTy} where
-
-  spW-pure : ∀ {m} {A : Ty m} (u : LU A) → Pure δ (spW {L} {E} {A = A} u) (swv u)
-  spW-pure u = rt-pure δ {E = E} (spWR u)
-
-  spS-pure : ∀ {m} {A : Ty m} (u v : LU A) → Pure δ (spS {L} {E} {A = A} u v) (svS u v)
-  spS-pure u v = rt-pure δ {E = E} (spSR u v)
 
 ------------------------------------------------------------------------
 -- 5. ★ THE SPLIT OF THE CONTEXT: each half is the IR's environment,
@@ -312,11 +279,6 @@ module RelU {L : Cx} (δ : Env L) (ρ : CallEnv) (am : M.AllocMode) where
   rel-restrictU {Γ = Γ} {P = P} a a′ p {t = t} r = mkRelG λ {x} {x′} w →
     ≈R-≈ (relGOf r (subst (λ z → W ⌊ ⟦ Γ ↾⁺ P ⟧ᶜ ⌋ x z) (sym (πP-rv {Γ = Γ} a a′ p x′)) w))
          (≈-sym (bind-pure (restrict-pure ρ am {Γ = Γ} p x′)))
-
-  -- any proof of agreement will do
-  rel-agreeU : ∀ {m n} {Γ : Ctx m n} {P : PUse Γ} {Ψ : Usage n} (a b : Agree P Ψ) {B : IRTy}
-                 {t : LTm L (Co⁺ Γ P) ⟪ B ⟫} {t′ : M.IR ⌊ ⟦ Γ ↾ Ψ ⟧ᶜ ⌋ B} → RelU a t t′ → RelU b t t′
-  rel-agreeU a b r = subst (λ c → RelU c _ _) (agree-irr a b) r
 
 ------------------------------------------------------------------------
 -- 8. ★ A VARIABLE AND A PATH: the core moves the path's slot out (its end);
@@ -552,4 +514,3 @@ module RelBind {L : Cx} (δ : Env L) (ρ : CallEnv) (am : M.AllocMode) where
   bind-W {Γ = Γ} {A = A} (nothing ∷ P) (ag-zero ∷ a) {x} {x′} {b} w wb = ≈-≈R (bindP-pure {Γ = Γ} {A = A} (nothing ∷ P) tt (x , b)) (ret≈R w)
   bind-W {Γ = Γ} {A = A} (just u ∷ P)  (ag-one ∷ a)  {x} {x′} {b} w wb = ≈-≈R (bindP-pure {Γ = Γ} {A = A} (just u ∷ P) tt (x , b)) (ret≈R (w , cut-W {A = A} u wb))
   bind-W {Γ = Γ} {A = A} (just u ∷ P)  (ag-many ∷ a) {x} {x′} {b} w wb = ≈-≈R (bindP-pure {Γ = Γ} {A = A} (just u ∷ P) tt (x , b)) (ret≈R (w , cut-W {A = A} u wb))
-

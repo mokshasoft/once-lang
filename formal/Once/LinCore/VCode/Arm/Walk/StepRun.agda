@@ -121,9 +121,9 @@ module SR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       where
         fw : ℕ → W
         fw _ = wordOf x
-        module LD = Ld true xN wC 0 [] g [] [] fb i fw
-        module FD = LD.Fields FA ls p0fa
-        module X = FD.XR lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) (stepSyms x h) en (λ k′ → k′ ∈ readsF bx [])
+        module LD = Ld true xN wC 0 [] g [] [] fb i fw using (rf-vars; module Fields)
+        module FD = LD.Fields FA ls p0fa using (module XR)
+        module X = FD.XR lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) (stepSyms x h) en (λ k′ → k′ ∈ readsF bx []) using (EnvP; Pre; XS; xrunS; module XS)
         open X using (XS; module XS)
         envp : X.EnvP e₀
         envp rk (here refl) ek = inj₂ (0 , just-inj (trans (sym ek) en0) , in0 rk , refl)

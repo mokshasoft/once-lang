@@ -82,9 +82,3 @@ module CC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   frm-call : ∀ b m x w → Frm (LocState.heapMem (Mem.loc m)) (LocState.heapMem (Mem.loc (callM b m x w)))
                             (Mem.alloc m) (Mem.alloc (callM b m x w)) []
   frm-call b m x w = record { h-miss = λ _ _ → refl ; a-size = λ _ → refl ; a-next = refl ; a-free = λ _ _ → refl }
-
-  call-halted : ∀ b m x w → LocState.halted (Mem.loc (callM b m x w)) ≡ LocState.halted (Mem.loc m)
-  call-halted b m x w = refl
-
-  call-log : ∀ b m x w → LocState.ev-log (Mem.loc (callM b m x w)) ≡ LocState.ev-log (Mem.loc m)
-  call-log b m x w = refl

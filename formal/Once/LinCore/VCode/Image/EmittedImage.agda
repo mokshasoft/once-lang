@@ -54,7 +54,7 @@ module Image (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) 
   open Once.LinCore.VCode.Image.ThroughRegister {FS} rF
   open Once.LinCore.VCode.Image.ThroughRegisterTags {FS} rF using (guards)
   private
-    module RC = Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size word-eq
+    module RC = Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size word-eq using (module Emitted; Emitted)
 
   -- ★ an instruction's form, through the register
   form : ∀ {Q : VIns ℕ → Set} {i i′} → Sw i i′ → PForm ro Q i → PForm ro Q i′

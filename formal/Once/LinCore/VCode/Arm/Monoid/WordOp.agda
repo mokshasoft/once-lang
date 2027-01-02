@@ -8,7 +8,7 @@
 ------------------------------------------------------------------------
 
 open import Data.Nat.Base using (ℕ; _+_; _%_)
-open import Data.Nat.Properties using (+-assoc; +-comm; +-identityʳ)
+open import Data.Nat.Properties using (+-assoc; +-comm)
 open import Data.Nat.DivMod using (%-distribˡ-+; m%n%n≡m%n)
 open import Data.Integer.Base using (+_; -[1+_])
 open import Data.Bool.Base using (Bool; true; false)
@@ -107,7 +107,3 @@ module Folds (e : Entry) where
   lfold-normed : ∀ hf a hs → norm a ≡ a → norm (lfold hf a hs) ≡ lfold hf a hs
   lfold-normed hf a []       q = q
   lfold-normed hf a (h ∷ hs) q = lfold-normed hf (addO hf h a) hs (addO-normed hf h a)
-
-  rfold-normed : ∀ hf k hs → norm k ≡ k → norm (rfold hf k hs) ≡ rfold hf k hs
-  rfold-normed hf k []       q = q
-  rfold-normed hf k (h ∷ hs) q = addO-normed hf h _

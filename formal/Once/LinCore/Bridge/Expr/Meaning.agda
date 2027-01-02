@@ -47,26 +47,17 @@ open import Once.Denotation.ValueDomain using (⟦_⟧ᴰᴵ)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.IR.Semantics.Iterative using (T∞; return∞; _>>=∞_)
 open import Once.LinCore.Core.Meaning fmt ans
-open Sem using (Lᶜ; cataC; travC)
-open import Once.LinCore.Bridge.Expr.Translate fmt using (ty; carryL; mixL; apω)
+open Sem using (Lᶜ)
+open import Once.LinCore.Bridge.Expr.Translate fmt using (ty; apω)
 open import Once.LinCore.Bridge.Expr.Routing fmt using (Rw; rid; _∘r_; _⊗r_; rρ; rρ⁻; rul; rul⁻; rassoc; rassoc⁻; rswap; rdup; rdrop; ⟦_⟧ʳ; ⟦_⟧ᵛ)
-open import Once.LinCore.Bridge.Expr.Translate fmt using (Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; mq; Rd; rd-path; rd-int; rd-float; rd-num; rd-pair; rd-coe; rd-app; coeRd; rd?; rdw?; rdx?; pth?)
-open import Once.LinCore.Bridge.Expr.Translate fmt using (Im; im-var; im-lam; im-closed; im-coe; im-app1; im-appω; ImF; imf-lam; imf-closed; CP; cp; cp?; appL; appR; appS; scrutA; lamOr; rdl?)
-open import Once.LinCore.Bridge.Expr.Translate fmt using (IsPj; pj-id; pj-fst; pj-snd; pjT; splitP)
-open import Once.LinCore.Bridge.IR.Translate fmt using (lf; ⟪⟫-TI)
-open import Once.LinCore.Bridge.IR.Translate fmt using (⟪⌊⌋⟫-flat)
-open import Once.LinCore.Bridge.IR.PassMeaning fmt ans using (ev; evB)
-open import Once.LinCore.Bridge.IR.Casts fmt ans using (casts)
+open import Once.LinCore.Bridge.Expr.Translate fmt using (IsPj; pj-id; pj-fst; pj-snd; splitP)
 open import Once.LinCore.Bridge.IR.Translate fmt using (⟪_⟫; grade)
 import Once.LinCore.Bridge.IR.PassSyntax
-open import Once.LinCore.Bridge.IR.PassSyntax fmt using (copyIn)
 open import Once.LinCore.Core.GradeMeaning fmt ans using (blk-coh)
 open import Once.IRTy using (IRTy)
 import Once.IRTy as I
 open import Once.LinCore.Bridge.IR.Relation fmt ans using (W)
 open import Once.LinCore.Events.Bisimilarity fmt ans using (_≈_; ret-bind; ≈-refl; ≈-trans; ≈-sym; >>=-cong; _≈[_]_; ret≈R; >>=-congR; ≈-≈R; ≈R-≈; module _≈_; module _≈[_]_)
-open _≈[_]_ using (blockR)
-open _≈_ using (block≈)
 open import Data.Sum using (inj₁; inj₂)
 
 ------------------------------------------------------------------------
@@ -142,12 +133,6 @@ module _ {L : Cx} (δ : Env L) where
   rt-pure {E = E} (rdrop {A = A})           = p-drop {E = E} {A = A}
   rt-pure {E = E} (rdup {A = A} _)          = p-dup {E = E} {A = A}
 
-  -- ★ D494: a projection, a half read beside the whole, and the fork's routing
-  p-pjT : ∀ {m E} {A B : Ty m} {mp : Map A B} (p : IsPj mp) → Pure (pjT {L} {E = E} p) (pjv p)
-  p-pjT pj-id  e x = ≈-refl
-  p-pjT pj-fst e x = bind-pure (≈-trans ret-bind ret-bind)
-  p-pjT pj-snd e x = bind-pure (≈-trans ret-bind ret-bind)
-
   -- (each case proved on its own term: a composite's value functions are not
   -- solved by unification once `Lᶜ` has run the term)
   p-splitP : ∀ {m E} {A Af Ag : Ty m} {pf : Map A Af} {pg : Map A Ag} (p : IsPj pf) (q : IsPj pg)
@@ -170,9 +155,6 @@ module _ (ρ : CallEnv) where
 
   PureI : ∀ {A B} → M.IR A B → (⟦ A ⟧ᴰᴵ → ⟦ B ⟧ᴰᴵ) → Set
   PureI t v = ∀ x → evalᴰ fmt ρ t x ≈ return∞ (v x)
-
-  q-id : ∀ {A} → PureI (M.id {A}) (λ x → x)
-  q-id x = ≈-refl
 
   q-∘ : ∀ {A B C} {f : M.IR B C} {g : M.IR A B} {u v} → PureI f u → PureI g v → PureI (f M.∘ g) (λ x → u (v x))
   q-∘ pf pg x = ≈-trans (bind-pure (pg x)) (pf _)
@@ -213,17 +195,6 @@ module _ (ρ : CallEnv) (am : M.AllocMode) where
 ------------------------------------------------------------------------
 -- 5. THE ROUTING: `carryL` and `mixL` return at once.
 ------------------------------------------------------------------------
-
-module _ {L : Cx} (δ : Env L) {E : LTy} where
-
-  carry-pure : ∀ {X Y Z} (e : ⟦ E ⟧) (v : ⟦ (X ⊗t Y) ⊗t Z ⟧)
-             → Lᶜ δ (carryL {L} {E} {X} {Y} {Z}) e v ≈ return∞ ((fst (fst v) , snd v) , snd (fst v))
-  carry-pure e ((l , r) , a) = bind-pure (≈-trans ret-bind (≈-trans ret-bind ret-bind))
-
-  mix-pure : ∀ {X Y Z U} (e : ⟦ E ⟧) (v : ⟦ (X ⊗t Y) ⊗t (Z ⊗t U) ⟧)
-           → Lᶜ δ (mixL {L} {E} {X} {Y} {Z} {U}) e v ≈ return∞ ((fst (fst v) , fst (snd v)) , (snd (fst v) , snd (snd v)))
-  mix-pure e ((x , y) , (z , w)) =
-    bind-pure (≈-trans ret-bind (≈-trans ret-bind (bind-pure (bind-pure (≈-trans ret-bind (≈-trans ret-bind ret-bind))))))
 
 ------------------------------------------------------------------------
 -- 6. ★ RELATED TERMS: a core term and an IR term mean related
@@ -334,4 +305,3 @@ module RelClo {L : Cx} (δ : Env L) (ρ : CallEnv) where
     ret≈R (λ {a} {a′} wa → ≈-≈R (≈-sym (blk-coh δ γ x a)) (rb w wa))
   rel-cloL G.eff γ rb = mkRel λ {x} {x′} w →
     ret≈R (λ {a} {a′} wa → rb w wa)
-

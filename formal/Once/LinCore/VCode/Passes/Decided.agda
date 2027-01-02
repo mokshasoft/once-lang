@@ -61,7 +61,6 @@ import Once.CCC.Label
 import Once.LinCore.Lower
 import Relation.Nullary.Decidable.Core
 import Data.Bool
-import Data.List.Base
 import Data.Nat
 open import Data.List.Base using ([]; _∷_)
 open import Data.Maybe.Base using (nothing)

@@ -67,7 +67,6 @@ import Once.LinCore.VCode.Arm.TreeWrite.HoleWaits
 import Once.LinCore.VCode.Arm.TreeWrite.CopyAlloc
 import Once.LinCore.VCode.Arm.TreeWrite.PruneSetup
 import Once.LinCore.VCode.Arm.TreeWrite.PruneMean
-import Once.LinCore.VCode.Arm.TreeWrite.PruneOut
 import Once.LinCore.VCode.Arm.TreeWrite.PruneBody
 import Once.LinCore.VCode.Arm.TreeWrite.PruneCut
 import Once.LinCore.VCode.Machine.AddrCell
@@ -78,7 +77,7 @@ import Once.LinCore.VCode.Trace.Residue
 import Once.LinCore.Events.Semantics
 
 private
-  module MP = Data.List.Membership.Propositional.Properties
+  module MP = Data.List.Membership.Propositional.Properties using (∈-map⁺)
 
   -- (the other side)
   other : ∀ {a b : Bool} → ¬ a ≡ b → a ≡ not b
@@ -124,13 +123,13 @@ module PC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG LS using (TV)
     open Once.LinCore.VCode.Arm.TreeWalk.Steps.TS fmt ans bw {FS} U ncty wordOf ldConst fr P using (steps-∘)
     open Once.LinCore.VCode.Arm.Recursion.Cells.TC fmt ans bw {FS} U ncty wordOf ldConst fr P fG using (tids; vv-tlive)
-    module BR = Once.LinCore.VCode.Arm.TreeWrite.PruneBody.PB.Run fmt ans bw {FS} U ncty wordOf ldConst fr P C frm bl st S θ hp₀ al₀
+    module BR = Once.LinCore.VCode.Arm.TreeWrite.PruneBody.PB.Run fmt ans bw {FS} U ncty wordOf ldConst fr P C frm bl st S θ hp₀ al₀ using (KT; cutB; tr-∘; xlt; module KT; module OR; module TK)
     open BR using (KT; module KT; module TK; module OR; cutB; tr-∘)
     open OR using (popC; testC)
     module FA′ = Once.LinCore.VCode.Arm.TreeWalk.PruneFree.PF.At fmt ans bw {FS} U ncty wordOf ldConst fr P
-                   fG x wC p qs kE nE wlen offP frm bl st freeL popL f0 f1 f2 f3
+                   fG x wC p qs kE nE wlen offP frm bl st freeL popL f0 f1 f2 f3 using (startC; module Run)
     module CC = Once.LinCore.VCode.Arm.TreeWrite.PruneCut.PCt.Cut fmt ans bw {FS} U ncty wordOf ldConst fr P frm bl st t h freeL FA′.startC
-                  (λ e → Data.Nat.Properties.<-irrefl (sym e) (Data.Nat.Properties.+-monoˡ-< x (s≤s (s≤s (s≤s (s≤s z≤n))))))
+                  (λ e → Data.Nat.Properties.<-irrefl (sym e) (Data.Nat.Properties.+-monoˡ-< x (s≤s (s≤s (s≤s (s≤s z≤n)))))) using (COut; cut-run; cutC; module COut)
 
     null : W
     null = SV-Tag nullTag
@@ -223,7 +222,7 @@ module PC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         apartT y ny = subst (All _) (sym SM′) (Data.List.Relation.Unary.All.tabulate (λ {b} bm e → ny (tidsCs (subst (_∈ map θ (tids v)) (sym e) bm))))
 
         -- ★ the free, in line, then the jump to the pop
-        module FR = FA′.Run θ h₂ alc a₀ M (λ y e → e) size (λ pv′ nv′ → KC.csL-kids fG noAns (λ _ _ n → n) mone fG pv′ nv′) e₂ (treeW θ v)
+        module FR = FA′.Run θ h₂ alc a₀ M (λ y e → e) size (λ pv′ nv′ → KC.csL-kids fG noAns (λ _ _ n → n) mone fG pv′ nv′) e₂ (treeW θ v) using (FOut; free-at; module FOut)
         opaque
           FO : FR.FOut rs m₂ v
           FO = FR.free-at i pv nv tvc m₂ rs ex₂ refl (λ _ → refl) St₂ cutCells
@@ -259,7 +258,7 @@ module PC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               (csK : ∀ pv nv → csL fG pv ≡ css (kidsN pv nv))
               (nxt : AllocState.next-heap-ref a₀ ≡ AllocState.next-heap-ref al₀) where
       open Once.LinCore.VCode.Arm.TreeWrite.PruneMean.PM.Mean.PMeaning Mn
-      module OA = OR.At θ′ ansOf ansW Good Mn a₀ size csK
+      module OA = OR.At θ′ ansOf ansW Good Mn a₀ size csK using (AnsV; HoleI; Out; module HoleI)
       open OA using (AnsV; HoleI; module HoleI; Out)
       open FreeAt a₀ size nxt using (module Free)
 
@@ -297,7 +296,7 @@ module PC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         v = mmu i (minr pv)
         ci : Id
         ci = place θ i
-        module NA = NodeAt vvp at nv
+        module NA = NodeAt vvp at nv using (module ND)
         tv : TV θ hp₀ al₀ vn
         tv = vcons vvp at lb
         holeE : hl₀ ≡ cellLoc (HoleI.hi Hh) (HoleI.hk Hh)
@@ -307,7 +306,7 @@ module PC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         offH bm e = Data.List.Relation.Unary.All.lookup hoff bm (cong (ref-of {FS}) (trans holeE e))
 
         -- ★ the test, on to the cut block
-        module TKI = TK ci NA.ND.H (syms pv nv) NA.ND.sym-ok
+        module TKI = TK ci NA.ND.H (syms pv nv) NA.ND.sym-ok using (test-cut)
         opaque
           T₁ : KT cutB e₀ m NA.ND.H
           T₁ = TKI.test-cut (m-tst i pv nv gd) (other sdc) e₀ m ex (λ ow → trans (ag _ (here refl)) (NA.ND.hO ow)) (Stk.hlt St)
@@ -345,7 +344,7 @@ module PC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           ; e₂ = e₂ ; m₂ = m₂ ; al₂ = al₂ ; h₂-tree = h₂-tree
           ; ex₂ = trans (set-miss e₁ t null x (λ e → Data.Nat.Properties.<-irrefl e (Data.Nat.Properties.m<n+m x (Data.Nat.Properties.0<1+n {2}))))
                         (trans (KT.keepE T₁ x BR.xlt) ex)
-          ; St₂ = CC.COut.stk C₂ })
+          ; St₂ = CC.COut.stk C₂ }) using (FO; FZ; NF; RUNF; SM′; TRF; apartT; e₃; fd; m₃; tidsCs; module FR)
         open FF using (SM′; tidsCs; apartT; FZ; m₃; e₃; fd; NF; RUNF; TRF)
 
         -- ★ the result

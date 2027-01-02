@@ -112,7 +112,7 @@ module RegForms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
   open Once.LinCore.VCode.Compile.Emit.Emit.InFun fmt ldConst k ro owner B fb col us
     using (toRegsP; fromRegsP; dropSame; bufPairs; regPairs; namesToRegs; regsToNames; toBuf; fromBuf)
   private
-    module PM = PMove ldConst k ro B
+    module PM = PMove ldConst k ro B using (movesL-all)
 
   toRegs-allg : ∀ {Q : AbstractInstr → Set} → LSQ Q → ∀ o ns c
               → All Q (if c then movesL (pmSeq (dropSame (toRegsP o ns))) else (toBuf 0 ns ++ movesL (bufPairs o 0 (length ns))))
@@ -132,7 +132,7 @@ module RegForms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
 
 module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   private
-    module RF = RegForms ldConst k ro B owner fb col us
+    module RF = RegForms ldConst k ro B owner fb col us using (fromRegs-all; toRegs-all)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem)
   open Rel ldConst using (MemRel; cur; module Names)
   open Names k B using (rdC)
@@ -141,11 +141,11 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   open OpStep ldConst k ro B owner fb col us using (LSQ; module LSQ; toBuf-all; fromBuf-all; fromBuf-core)
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt; keep-step)
   open Sets {FlatState} {StoredValue FS} rdC col using (setsE; sets-step)
-  module E = Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro
+  module E = Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (Loc; allM; backL; eqLoc; inMs; isLo; lo; loOK; lr; ls; movesL; pmOK; pmSeq; rdOK; srcOf; stepB; tgtOf; tmpL; module InFun)
   open E using (lr; ls; eqLoc; movesL; pmSeq; pmOK; backL; stepB; tgtOf; srcOf; tmpL; allM; inMs; rdOK; loOK; isLo)
   open E.InFun owner B fb col us using (toRegsP; fromRegsP; dropSame; bufPairs; regPairs; namesToRegs; regsToNames; locOf; toBuf; fromBuf; toSlot; inReg)
   private
-    module PM = PMove ldConst k ro B
+    module PM = PMove ldConst k ro B using (AllF; AllT; Defd; FitsL; NL; PostS; allF; allT⊤; back-unw; eqLoc-eq; fitC; locC; locC-inj; locC-nl; locC-notB; locC-tmp; movesL-to; mvSeq; rdC-L; rdL; tgt-notB; module PostS)
   open JumpStep ldConst k ro B owner fb col us using (rd-mem; PVal; bindAll)
 
   W = StoredValue FS

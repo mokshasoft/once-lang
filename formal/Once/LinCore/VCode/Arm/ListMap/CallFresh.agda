@@ -89,8 +89,8 @@ module MCF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
               (b2 : blockAt (VFun.blocks F) 2 ≡ just (vblock [] (seqI stepC (vld xN xN cellLink ⨾ brt xN 3 [] 1 []))))
               (b3 : blockAt (VFun.blocks F) 3 ≡ just (vblock [] (vtag t nullTag ⨾ vst m cellLink t ⨾ ret (r ∷ []))))
               (b4 : blockAt (VFun.blocks F) 4 ≡ just (vblock [] (ret (xN ∷ [])))) where
-    module WN = Wrap F g xN fF
-    module WC = Wrap F g r fF
+    module WN = Wrap F g xN fF using (wrap)
+    module WC = Wrap F g r fF using (wrap)
 
     record Res (frm₀ : ℕ) (bl₀ : List (VBlock ℕ)) (cK : VCode ℕ) (st₀ : List Susp) (e₀ : Env) (m₀ : Mem) (as : List ℕ) (r₀ : ℕ)
                (xw : W) (xs : List S) : Set where

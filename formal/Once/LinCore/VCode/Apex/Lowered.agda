@@ -35,7 +35,6 @@ open import Once.LinCore.VCode.Syntax (fs-numerics Mach) using (VFun; module VFu
 open import Once.Spec.Name using (CanonicalName)
 import Data.List.Relation.Unary.All
 import Data.Nat
-import Once.LinCore.Events.BudgetSound
 import Once.LinCore.VCode.Check.Program
 import Once.LinCore.VCode.Check.Soundness
 import Once.LinCore.VCode.Compile.Emit
@@ -77,15 +76,15 @@ module L (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (free : EntryId →
   fr = Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.frOf (fs-numerics Mach) ldConst k ro H free
 
   private
-    module FP = Once.LinCore.VCode.Image.FramedProgram.FramedProgram (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst (Once.LinCore.VCode.Image.EveryInstruction.ld-loader (fs-numerics Mach) {Mach}) k ro H free
-    module FS = Once.LinCore.VCode.Image.FramedSimulation.Simulation (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst (Once.LinCore.VCode.Image.EveryInstruction.ld-loader (fs-numerics Mach) {Mach}) nf-lit k ro H free I kg mainF VP
+    module FP = Once.LinCore.VCode.Image.FramedProgram.FramedProgram (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst (Once.LinCore.VCode.Image.EveryInstruction.ld-loader (fs-numerics Mach) {Mach}) k ro H free using (code≡; emit≡)
+    module FS = Once.LinCore.VCode.Image.FramedSimulation.Simulation (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst (Once.LinCore.VCode.Image.EveryInstruction.ld-loader (fs-numerics Mach) {Mach}) nf-lit k ro H free I kg mainF VP using (C; stepSim)
 
     -- the plain program, as the map of the two has it (`FramedProgram.code≡`: `progC`)
     plain : AbstractTrace
     plain = FS.C
 
-    module St = Once.LinCore.VCode.Emit.Start.Start (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr VP k ro H plain mainF entry-frame entry-regs
-    module SW = Once.LinCore.VCode.Emit.StepSimulationWindowed (fs-numerics Mach) (fs-ffi Mach) bw
+    module St = Once.LinCore.VCode.Emit.Start.Start (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr VP k ro H plain mainF entry-frame entry-regs using (fs₁; start-fs; v₀)
+    module SW = Once.LinCore.VCode.Emit.StepSimulationWindowed (fs-numerics Mach) (fs-ffi Mach) bw using (EmitSimG; emitSimG)
 
   -- ★ the two starts: the flat machine's, the VCode machine's at main
   fs₀ : FlatMachine.FlatState {Mach}
@@ -143,9 +142,3 @@ module L (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (free : EntryId →
     lowered : Lowered {Mach} ds f W σ₀
     lowered = Once.LinCore.VCode.LayersWindowed.lowered-ofG (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr lit-log VT
                 (subst₂ (λ P v → SW.EmitSimG {Mach} ldConst fr P v image fs₀) (sym vp) (sym vs) E)
-
-    lowered-image : Lowered.image lowered ≡ image
-    lowered-image = refl
-
-    lowered-start : Lowered.start-fs lowered ≡ fs₀
-    lowered-start = refl

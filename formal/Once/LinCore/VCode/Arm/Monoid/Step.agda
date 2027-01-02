@@ -69,7 +69,6 @@ open import Once.CCC.Label using (e-fn)
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Step.FoldCall
 import Once.LinCore.VCode.Trace.Residue
-import Once.LinCore.VCode.Arm.Monoid.ImageRun
 
 -- the placement stays injective on fewer held ids
 inj-less : ∀ {θ : Id → ℕ} {h h′ : Heap} → Inj θ h → (∀ i → h′ i ≤ h i) → Inj θ h′

@@ -194,8 +194,8 @@ jmps-kin (_∷_ {y = y} s pw) = trans (cong (λ mj → jmp mj _) (jmp-kin s)) (c
 
 module Syms (bs : List Once.Arith.Machine.IR.ArithBlock) (b : ℕ) {T T′ : AbstractTrace} (f : Fz T T′) where
   private
-    module I  = Once.LinCore.ImageSyms.Inv (fs-numerics FS) (fs-ffi FS) bw {FS} bs b T
-    module I′ = Once.LinCore.ImageSyms.Inv (fs-numerics FS) (fs-ffi FS) bw {FS} bs b T′
+    module I  = Once.LinCore.ImageSyms.Inv (fs-numerics FS) (fs-ffi FS) bw {FS} bs b T using (RefI; SymInv; image; module SymInv)
+    module I′ = Once.LinCore.ImageSyms.Inv (fs-numerics FS) (fs-ffi FS) bw {FS} bs b T′ using (RefI; SymInv; image)
 
     ifz : Fz I.image I′.image
     ifz = fz-∷ f
@@ -330,7 +330,7 @@ module _ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
       t = ImageCore.tail C
       F = fz-shaped b t
       E = ImageCore.emitted C
-      module R = Run o (ArchSim.slot-size A) (ArchSim.word-eq A) F (Emitted.em-image E) (Emitted.em-guard E)
+      module R = Run o (ArchSim.slot-size A) (ArchSim.word-eq A) F (Emitted.em-image E) (Emitted.em-guard E) using (ctrls-same; events-same; rel-start; sound-fwd)
       rc = reach-start (ArchSim.start A) (ArchSim.entry-like A) refl (ImageCore.flat-sound C)
 
   -- its image is the rewrite of the record's

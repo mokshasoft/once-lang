@@ -39,7 +39,6 @@ open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
 open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm)
 open import Once.LinCore.Image.Configurations fmt bw using (Slots; []ᵉ; vw; ln; Stk; []ˢ; _∷ˢ_)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret; frm)
-open import Once.LinCore.Image.Holds fmt ans bw using (Within)
 open import Once.LinCore.Image.Universe fmt bw using (module ProgramW; univ)
 open import Once.LinCore.VCode.Syntax fmt using (VFun)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (Nm)
@@ -118,10 +117,6 @@ module F {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
              (live-at i _ e lb))
       where e = ag i (self i (cnt p i))
 
-  -- a held value's ids keep their places where the placement changes only off the held ids
-  agree-of : ∀ {θ θ′ : Id → ℕ} {h} → (∀ i → 1 ≤ h i → θ′ i ≡ θ i) → ∀ {A} (w : MV A) → Within (cnt w) h → Agree θ θ′ w
-  agree-of ag w wi i p = ag i (wi i p)
-
 ------------------------------------------------------------------------
 -- the configuration's names and the frames, kept
 ------------------------------------------------------------------------
@@ -158,4 +153,3 @@ module K {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     kr-grow o (kr-while ρ L wl sz w kr) = kr-while ρ L wl sz w (kr-grow o kr)
     kr-grow {r = frm k es os r} (ae , as , ar) (kr-call ρ L e₁ e₂ e₃ pe po c rf be bs bl kr) =
       kr-call ρ L e₁ e₂ e₃ (envN-grow _ es ae pe) (stkN-grow _ os as po) c rf be bs bl (kr-grow ar kr)
-

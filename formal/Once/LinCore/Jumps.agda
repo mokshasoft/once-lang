@@ -16,21 +16,16 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _⊔_)
-open import Data.Bool using (true; false; if_then_else_)
+open import Data.Nat.Base using (ℕ)
 open import Data.List using (List; []; _∷_; _++_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
 import Data.List.Relation.Unary.All
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
-open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (Maybe; just; nothing)
-open import Data.Product.Base using (_,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
-open import Data.Unit.Base using (⊤; tt)
-open import Data.Empty using (⊥)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base)
@@ -104,10 +99,6 @@ module Closed {FS : FrameSemantics} where
     subst (All (λ l → l ∈ Labs (xs ++ ys) ⊎ l ∈ E)) (sym (Jmps-++ xs ys))
       (++⁺ (widenL (λ {l} p → subst (l ∈_) (sym (Labs-++ xs ys)) (∈-++⁺ˡ p)) cx)
            (widenL (λ {l} p → subst (l ∈_) (sym (Labs-++ xs ys)) (∈-++⁺ʳ (Labs xs) p)) cy))
-
-  -- two stretches covered by the same labels
-  cov-app : ∀ {L E} xs ys → Cov L E xs → Cov L E ys → Cov L E (xs ++ ys)
-  cov-app {L} {E} xs ys cx cy = subst (All (λ l → l ∈ L ⊎ l ∈ E)) (sym (Jmps-++ xs ys)) (++⁺ cx cy)
 
   -- a stretch's labels are its whole's
   in-pre : ∀ xs ys {l} → l ∈ Labs xs → l ∈ Labs (xs ++ ys)

@@ -78,7 +78,7 @@ module LO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               (rx : ∀ h a m → IntW h → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
                   → RegX s (argsOf hFirst h a) m)
               (rint : ∀ h a → IntW h → IntW a → IntW (rAns s (argsOf hFirst h a))) where
-    open Arm s hFirst wE g kW IntW fsF rx rint using (ne; gen; accOf; gset; steps-then)
+    open Arm s hFirst wE g kW IntW fsF rx rint using (ne; gen; accOf; gset)
 
     -- the names, as `LentOpCode` numbers them
     a₀ cl₀ a₁ cl₁ h₁ n₁ r₁ a₂ : ℕ

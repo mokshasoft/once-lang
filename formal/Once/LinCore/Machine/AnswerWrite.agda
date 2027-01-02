@@ -16,7 +16,7 @@ open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _⊔_; _<_; _≤_; 
 import Data.Nat.Properties as NP
 open import Data.List.Base using (List; []; _∷_; _++_; length; replicate)
 open import Data.List.Properties using (length-++; length-replicate)
-open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Maybe.Base using (Maybe; just)
 open import Data.Bool.Base using (Bool; true)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
@@ -67,12 +67,6 @@ module Keep {FS : FrameSemantics} where
   zeros-heap zero    f k s = refl
   zeros-heap (suc n) f k s = zeros-heap n f (suc k) (writeLoc s (AtStack f k) zero-word)
 
-  zeros-frame : ∀ n (f : Frame) k (s : LocState FS) f′ j → ¬ f ≡ f′
-              → stackMem (writeZeros n (AtStack f k) s) f′ j ≡ stackMem s f′ j
-  zeros-frame zero    f k s f′ j ne = refl
-  zeros-frame (suc n) f k s f′ j ne =
-    trans (zeros-frame n f (suc k) (writeLoc s (AtStack f k) zero-word) f′ j ne) (store-frame s f k zero-word f′ j ne)
-
   zeros-out : ∀ n (f : Frame) k (s : LocState FS) j → (j < k ⊎ k + n ≤ j)
             → stackMem (writeZeros n (AtStack f k) s) f j ≡ stackMem s f j
   zeros-out zero    f k s j o = refl
@@ -97,22 +91,6 @@ module Keep {FS : FrameSemantics} where
     trans (zeros-heap ((tsize A₁ ⊔ tsize B₁) ∸ tsize A₁) f (suc (tsize A₁) + k) (writeTyped A₁ x (AtStack f (suc k)) (writeLoc s (AtStack f k) (SV-Tag 0)))) (wt-heap a x f (suc k) (writeLoc s (AtStack f k) (SV-Tag 0)))
   wt-heap (ST.b-+ {A = A₁} {B = B₁} a b) (inj₂ y) f k s =
     trans (zeros-heap ((tsize A₁ ⊔ tsize B₁) ∸ tsize B₁) f (suc (tsize B₁) + k) (writeTyped B₁ y (AtStack f (suc k)) (writeLoc s (AtStack f k) (SV-Tag 1)))) (wt-heap b y f (suc k) (writeLoc s (AtStack f k) (SV-Tag 1)))
-
-  wt-frame : ∀ {A} (b : ST.Base ST.∅ₖ A) v (f : Frame) k (s : LocState FS) f′ j → ¬ f ≡ f′
-           → stackMem (writeTyped A v (AtStack f k) s) f′ j ≡ stackMem s f′ j
-  wt-frame (ST.b-var {i = ()} _) v f k s f′ j ne
-  wt-frame ST.b-Unit    v f k s f′ j ne = refl
-  wt-frame ST.b-Void    () f k s f′ j ne
-  wt-frame ST.b-Int     v f k s f′ j ne = store-frame s f k _ f′ j ne
-  wt-frame ST.b-Float   v f k s f′ j ne = store-frame s f k _ f′ j ne
-  wt-frame (ST.b-* {A = A₁} a b) (x , y) f k s f′ j ne =
-    trans (wt-frame b y f (tsize A₁ + k) (writeTyped A₁ x (AtStack f k) s) f′ j ne) (wt-frame a x f k s f′ j ne)
-  wt-frame (ST.b-+ {A = A₁} {B = B₁} a b) (inj₁ x) f k s f′ j ne =
-    trans (zeros-frame ((tsize A₁ ⊔ tsize B₁) ∸ tsize A₁) f (suc (tsize A₁) + k) (writeTyped A₁ x (AtStack f (suc k)) (writeLoc s (AtStack f k) (SV-Tag 0))) f′ j ne)
-          (trans (wt-frame a x f (suc k) (writeLoc s (AtStack f k) (SV-Tag 0)) f′ j ne) (store-frame s f k _ f′ j ne))
-  wt-frame (ST.b-+ {A = A₁} {B = B₁} a b) (inj₂ y) f k s f′ j ne =
-    trans (zeros-frame ((tsize A₁ ⊔ tsize B₁) ∸ tsize B₁) f (suc (tsize B₁) + k) (writeTyped B₁ y (AtStack f (suc k)) (writeLoc s (AtStack f k) (SV-Tag 1))) f′ j ne)
-          (trans (wt-frame b y f (suc k) (writeLoc s (AtStack f k) (SV-Tag 1)) f′ j ne) (store-frame s f k _ f′ j ne))
 
   private
     -- a sum's parts: the tag at `k`, the payload of `t` words after it, the padding to `M`
@@ -160,24 +138,6 @@ module Keep {FS : FrameSemantics} where
     where
       M = tsize A₁ ⊔ tsize B₁
       tM = NP.m≤n⊔m (tsize A₁) (tsize B₁)
-
-
-  -- ★ the sigop's store at a destination in a frame (`sigop-store-at`, an answer in memory)
-  st-heap : ∀ {A} (b : ST.Base ST.∅ₖ A) (mb : Bool) → mb ≡ true → ∀ (ma : Maybe (Once.Semantics.Machine.Value.⟦ A ⟧)) (f : Frame) k (s : LocState FS)
-          → heapMem (sigop-store-at {B = A} mb (just (AtStack f k)) ma s) ≡ heapMem s
-  st-heap b .true refl (just v) f k s = wt-heap b v f k s
-  st-heap b .true refl nothing  f k s = refl
-
-  st-frame : ∀ {A} (b : ST.Base ST.∅ₖ A) (mb : Bool) → mb ≡ true → ∀ (ma : Maybe (Once.Semantics.Machine.Value.⟦ A ⟧)) (f : Frame) k (s : LocState FS) f′ j
-           → ¬ f ≡ f′ → stackMem (sigop-store-at {B = A} mb (just (AtStack f k)) ma s) f′ j ≡ stackMem s f′ j
-  st-frame b .true refl (just v) f k s f′ j ne = wt-frame b v f k s f′ j ne
-  st-frame b .true refl nothing  f k s f′ j ne = refl
-
-  st-out : ∀ {A} (b : ST.Base ST.∅ₖ A) (mb : Bool) → mb ≡ true → ∀ (ma : Maybe (Once.Semantics.Machine.Value.⟦ A ⟧)) (f : Frame) k (s : LocState FS) j
-         → (j < k ⊎ k + tsize A ≤ j)
-         → stackMem (sigop-store-at {B = A} mb (just (AtStack f k)) ma s) f j ≡ stackMem s f j
-  st-out b .true refl (just v) f k s j o = wt-out b v f k s j o
-  st-out b .true refl nothing  f k s j o = refl
 
 module Wr {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
           (w-int   : ∀ (n : ⟦ int ⟧b)   → wordOf {int} n ≡ SV-Lit fits-int n)

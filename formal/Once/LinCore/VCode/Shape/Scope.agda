@@ -20,20 +20,20 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.VCode.Shape.Scope (fmt : TargetNum) where
 
-open import Data.Nat using (ℕ; zero; suc; _≡ᵇ_; _+_)
+open import Data.Nat using (ℕ; zero; suc; _≡ᵇ_)
 open import Data.Bool using (Bool; true; false; _∨_)
-open import Data.List.Base using (List; []; _∷_; _++_; map; length)
+open import Data.List.Base using (List; []; _∷_; _++_; map)
 open import Data.Maybe using (Maybe; just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; VCode; _⨾_; jmp; brt; ret; leave)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; none; module Walk; blockAt; lookupL; paramsOf; livesF)
+open import Once.LinCore.VCode.Syntax fmt using (VBlock; module VBlock; VCode; _⨾_; jmp; brt; ret; leave)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; none; module Walk; blockAt; lookupL; paramsOf)
 open import Once.LinCore.VCode.Emit.Names fmt using (minus-mem)
-open import Once.LinCore.VCode.Check.LivenessRounds fmt using (stepL; rounds-ind)
-open import Once.LinCore.VCode.Check.DefinedBeforeUse fmt using (Sub; Closed)
+open import Once.LinCore.VCode.Check.LivenessRounds fmt using (stepL)
+open import Once.LinCore.VCode.Check.DefinedBeforeUse fmt using (Sub)
 open import Once.LinCore.VCode.Check.Valid fmt using (mem-union′; mem-++ˡ; mem-++ʳ)
 
 private
@@ -87,22 +87,6 @@ Sc S D (brt t l₀ a₀ l₁ a₁) = memN t D ≡ true × (a₀ ⊆ D × S l₀ 
 Sc S D (ret xs)            = xs ⊆ D
 Sc S D leave               = ⊤
 
--- a larger `D` keeps a code scoped
-sc-weak : ∀ S {D D′} c → Sub D D′ → Sc S D c → Sc S D′ c
-sc-weak S {D} {D′} (i ⨾ c) w (⟨ u ⟩ , r) = ⟨ (λ n m → w n (u n m)) ⟩ , sc-weak S c w′ r
-  where
-    w′ : Sub (defI i ++ D) (defI i ++ D′)
-    w′ n m = go (mem-++′ n (defI i) D m)
-      where
-        go : (memN n (defI i) ≡ true) ⊎ (memN n D ≡ true) → memN n (defI i ++ D′) ≡ true
-        go (inj₁ q) = mem-++ˡ n (defI i) D′ q
-        go (inj₂ q) = mem-++ʳ n (defI i) D′ (w n q)
-sc-weak S (jmp l as)          w (⟨ a ⟩ , ⟨ s ⟩) = ⟨ (λ n m → w n (a n m)) ⟩ , ⟨ (λ n m → w n (s n m)) ⟩
-sc-weak S (brt t l₀ a₀ l₁ a₁) w (m , (⟨ a₀s ⟩ , ⟨ s₀ ⟩) , (⟨ a₁s ⟩ , ⟨ s₁ ⟩)) =
-  w t m , (⟨ (λ n m → w n (a₀s n m)) ⟩ , ⟨ (λ n m → w n (s₀ n m)) ⟩) , (⟨ (λ n m → w n (a₁s n m)) ⟩ , ⟨ (λ n m → w n (s₁ n m)) ⟩)
-sc-weak S (ret xs)            w ⟨ r ⟩ = ⟨ (λ n m → w n (r n m)) ⟩
-sc-weak S leave               w r = tt
-
 -- ★ a name's place in a list, and containments from places (each goal solved by unification)
 data _∈ₙ_ (x : ℕ) : List ℕ → Set where
   ∈h : ∀ {xs} → x ∈ₙ (x ∷ xs)
@@ -116,10 +100,6 @@ data _∈ₙ_ (x : ℕ) : List ℕ → Set where
     orR : ∀ a {b} → b ≡ true → a ∨ b ≡ true
     orR true  _ = refl
     orR false e = e
-
-∈-++ʳ : ∀ {x} ys {xs} → x ∈ₙ xs → x ∈ₙ (ys ++ xs)
-∈-++ʳ []       p = p
-∈-++ʳ (y ∷ ys) p = ∈t (∈-++ʳ ys p)
 
 -- a name `memN` finds, placed
 mem-∈ₙ : ∀ x xs → memN x xs ≡ true → x ∈ₙ xs
@@ -154,14 +134,6 @@ mem-∈ₙ x (y ∷ xs) m = go (∨-split (x ≡ᵇ y) m)
 
 ⊆-++ʳ : ∀ ys {xs D} → xs ⊆ D → xs ⊆ (ys ++ D)
 ⊆-++ʳ ys {xs} {D} ⟨ q ⟩ = ⟨ (λ n m → mem-++ʳ n ys D (q n m)) ⟩
-
--- an append, into one with a name between
-⊆-ins : ∀ xs c as → (xs ++ as) ⊆ (xs ++ c ∷ as)
-⊆-ins xs c as = ⟨ (λ n m → go {n} (mem-++′ n xs as m)) ⟩
-  where
-    go : ∀ {n} → (memN n xs ≡ true) ⊎ (memN n as ≡ true) → memN n (xs ++ c ∷ as) ≡ true
-    go {n} (inj₁ q) = mem-++ˡ n xs (c ∷ as) q
-    go {n} (inj₂ q) = mem-++ʳ n xs (c ∷ as) (∈ₙ-mem {n} (∈t {y = c} (mem-∈ₙ n as q)))
 
 ----------------------------------------------------------------------
 -- ★ a scoped code's live-in names are defined, given every block's live-in names among its
@@ -264,14 +236,3 @@ module Rounds (S : ℕ → List ℕ) (bs : List (VBlock ℕ)) (B : BlocksSc S bs
          → memN n (S l) ≡ true
       go (inj₁ e)           = t≢f (trans (sym m) (cong (memN n) e))
       go (inj₂ (_ , _ , e)) = t≢f (trans (sym m) (cong (memN n) e))
-
--- ★★ a scoped function is closed
-closed-of : ∀ (f : VFun ℕ) (S : ℕ → List ℕ) → BlocksSc S (VFun.blocks f) → Sc S (VFun.params f) (VFun.entry f)
-          → Closed (lookupL (livesF f)) f
-closed-of f S B E =
-  walk-sc S (paramsOf bs) (lookupL (livesF f)) iv (VFun.params f) (VFun.entry f) E
-  where
-    bs = VFun.blocks f
-    open Rounds S bs B using (InvL; keep; start)
-    iv : InvL (livesF f)
-    iv = rounds-ind bs InvL keep (suc (suc (length bs + length bs))) (map (λ _ → []) bs) start

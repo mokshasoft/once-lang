@@ -13,7 +13,6 @@
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_)
 import Data.Nat
-import Data.Nat.Properties
 open import Data.Bool.Base using (Bool; true; false)
 open import Data.List using (List; []; _∷_)
 open import Data.Maybe.Base using (Maybe; just; nothing)

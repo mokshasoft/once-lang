@@ -18,9 +18,7 @@ open import Data.List using (List; []; _∷_; _++_; map; filterᵇ)
 open import Data.Bool.ListAction using (any)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 import Data.Maybe.Base
-import Data.List.Properties
 import Data.List.Membership.Propositional.Properties
-import Data.Empty
 import Data.Bool.Base
 import Relation.Nullary.Decidable.Core
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
@@ -51,7 +49,6 @@ open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms; σS)
 open import Once.LinCore.VCode.Arm.TreeWalk.Own fmt ans bw using (readsT; keepS; keep-out; mt-keep; has-∈; reads-own; has-++ˡ)
 open import Once.LinCore.VCode.Arm.TreeWalk.Env fmt bw using (envB; below-envB; module EC)
-import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Trace.Residue
 import Once.LinCore.VCode.Arm.Recursion.Expr
@@ -268,7 +265,7 @@ module CR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         σ₀ = vstate frm bl (ldsC x flds wC L (seqI is Kv)) e₀ m st
         xlt : x < flds
         xlt = Data.Nat.Properties.m<n+m x (Data.Nat.Properties.0<1+n {5})
-        module LD′ = Loads frm bl st x flds wC i H xlt
+        module LD′ = Loads frm bl st x flds wC i H xlt using (LOut; keep; loads-run; module LOut)
         open LD′ using (LOut; module LOut)
         rL : ∀ {k} → k ∈ L → OwnF ks n k
         rL km = rown-e e ow (filt-sub (λ i′ → not (any (i′ ≡ᵇ_) have)) (readsF e []) km)

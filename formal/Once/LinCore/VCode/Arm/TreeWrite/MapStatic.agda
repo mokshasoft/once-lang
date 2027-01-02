@@ -18,7 +18,6 @@ open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_; _∨_
 open import Data.Bool.ListAction using (all)
 import Relation.Nullary.Decidable.Core
 open import Data.List.Base using (List; []; _∷_; _++_; length; map; filterᵇ; upTo; foldl)
-import Data.List.Base
 import Data.List.Properties
 open import Data.List.Membership.Propositional using (_∈_)
 import Data.List.Membership.Propositional.Properties
