@@ -40,8 +40,8 @@ open import Once.LinCore.Events.Semantics fmt ans bw using (cnt; δ; δ-same)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
 import Once.LinCore.VCode.Sim.Names
-open import Once.LinCore.Image.Configurations fmt bw using (Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; Cfg; module Cfg; _∥_)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (Nm; Nms; _∥ₙ_)
+open import Once.LinCore.Image.Configurations fmt bw using (Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (Nm)
 
 module F {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
   open Rel {FS} U wordOf using (W; At)
@@ -149,7 +149,3 @@ module N {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
     stkN-frame : ∀ {e S} (ns : All (λ _ → Nm) S) (os : Stk S) → OffS θ L os → StkN (θ , H , al) e ns os → StkN (θ , H′ , al′) e ns os
     stkN-frame []       []ˢ        _        _       = tt
     stkN-frame (n ∷ ns) (v ∷ˢ os)  (o , ob) (p , q) = valN-frame n o p , stkN-frame ns os ob q
-
-    cfgN-frame : ∀ {e sh} (nm : Nms sh) (m : Cfg sh) → OffE θ L (Cfg.envs m) × OffS θ L (Cfg.opds m)
-               → CfgN (θ , H , al) e nm m → CfgN (θ , H′ , al′) e nm m
-    cfgN-frame (en ∥ₙ on) (es ∥ os) (oe , os′) (p , q) = envN-frame en es oe p , stkN-frame on os os′ q

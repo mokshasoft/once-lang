@@ -82,7 +82,7 @@ module B2V (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
     mtsN : Mts ss nodes avN
     mtsN = eN
 
-    module SPm = SP U ncty own x wC 1 (i ∷ l ∷ []) g nils nodes ss ky
+    module SPm = SP U ncty own x wC 1 (i ∷ l ∷ []) g nils nodes ss ky using (split-mt)
     module XH = XS ss TR.b₀
 
     -- ★ the split: the held words `H`, the answer's expressions over them
@@ -102,8 +102,8 @@ module B2V (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
     ------------------------------------------------------------------
     -- ★ J₀: the held words cut at child 0 (over the node's symbols, the cuts from `b₀`)
     ------------------------------------------------------------------
-    module CK0 = CK U ncty own x wC 1 (i ∷ l ∷ []) g nils nodes ss false 0 (TR.b₀ + 0)
-    module X0 = XS ss (TR.b₀ + 0)
+    module CK0 = CK U ncty own x wC 1 (i ∷ l ∷ []) g nils nodes ss false 0 (TR.b₀ + 0) using (cutsK-mt)
+    module X0 = XS ss (TR.b₀ + 0) using (CutsR; Ext; module CutsR)
 
     cut0 : List SV × List SV
     cut0 = TR.cutsK false 0 (TR.b₀ + 0) (proj₂ TR.split) []
@@ -129,7 +129,7 @@ module B2V (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
     -- ★ J₁: the answer's expressions cut at child 1 (over the node's symbols with the held ones, the cuts from
     -- `b₀ + nR`, `nR` the held names')
     ------------------------------------------------------------------
-    module CK1 = CK U ncty own x wC 1 (i ∷ l ∷ []) g nils nodes (XH.Ext H) true 1 (TR.b₀ + nR)
+    module CK1 = CK U ncty own x wC 1 (i ∷ l ∷ []) g nils nodes (XH.Ext H) true 1 (TR.b₀ + nR) using (cutsK-mt)
     module X1 = XS (XH.Ext H) (TR.b₀ + nR)
 
     -- (`rets`: the answer's expressions cut, `TreeRecCode.cutsK`)

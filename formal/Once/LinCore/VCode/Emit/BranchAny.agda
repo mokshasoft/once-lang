@@ -22,7 +22,6 @@ open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.List.Relation.Unary.All using (All; []; _∷_; tail)
 import Data.Nat
 import Data.Nat.Properties
-import Data.Maybe
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
 open import Data.List.Relation.Unary.All.Properties using (++⁺; ++⁻ˡ; ++⁻ʳ)
 import Data.List.Properties
@@ -85,7 +84,7 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; movesL; pmSeq; pmOK; ls)
   open InFun owner B fb col us using (toBuf; fromBuf; differ; jumpTo; codeC; lab; gp; sl; movesTo; bufMoves; pairsA; pairsL; testC; br; inReg; goto; brtK)
   private
-    module PM = PMove ldConst k ro B
+    module PM = PMove ldConst k ro B using (allT⊤; movesL-all; movesL-to)
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt; keep-step)
   open BufStep ldConst k ro B owner fb col us using (BufW; module BufW; toBuf-core)
   open OpStep ldConst k ro B owner fb col us using (LSQ; module LSQ; lea-eqF; toBuf-all; fromBuf-all)

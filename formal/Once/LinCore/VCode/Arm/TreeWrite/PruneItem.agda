@@ -19,8 +19,6 @@ open import Data.List using (List; []; _∷_; _++_; map)
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
-import Data.List.Relation.Unary.All.Properties
-import Data.List.Relation.Unary.AllPairs
 import Data.List.Membership.Propositional.Properties
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (Maybe; just)
@@ -54,7 +52,6 @@ import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
 import Once.LinCore.VCode.Arm.TreeWalk.Steps
 import Once.LinCore.VCode.Arm.TreeWrite.HoleWaits
 import Once.LinCore.VCode.Arm.TreeWrite.HoleTake
-import Once.LinCore.VCode.Arm.TreeWrite.PushFacts
 import Once.LinCore.VCode.Arm.TreeWrite.PruneSetup
 import Once.LinCore.VCode.Arm.TreeWrite.PruneMean
 import Once.LinCore.VCode.Arm.TreeWrite.PruneOut
@@ -64,7 +61,7 @@ import Once.LinCore.VCode.Sim.FrameAt
 import Once.LinCore.VCode.Trace.Residue
 
 private
-  module MP = Data.List.Membership.Propositional.Properties
+  module MP = Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-map⁻)
 
 module PI {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -96,9 +93,9 @@ module PI {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG LS using (TV)
     open Once.LinCore.VCode.Arm.TreeWalk.Steps.TS fmt ans bw {FS} U ncty wordOf ldConst fr P using (steps-∘)
     open Once.LinCore.VCode.Arm.TreeWrite.HoleWaits.HW fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (Heap; Pend; stkH)
-    module OR = Once.LinCore.VCode.Arm.TreeWrite.PruneOut.PO.Run fmt ans bw {FS} U ncty wordOf ldConst fr P C frm bl st S θ hp₀ al₀
+    module OR = Once.LinCore.VCode.Arm.TreeWrite.PruneOut.PO.Run fmt ans bw {FS} U ncty wordOf ldConst fr P C frm bl st S θ hp₀ al₀ using (popC; testC; module At)
     open OR using (popC; testC)
-    module TKm = Once.LinCore.VCode.Arm.TreeWrite.HoleTake.HT.Take fmt ans bw {FS} U ncty wordOf ldConst fr P frm bl st x h endL takeL testC
+    module TKm = Once.LinCore.VCode.Arm.TreeWrite.HoleTake.HT.Take fmt ans bw {FS} U ncty wordOf ldConst fr P frm bl st x h endL takeL testC using (TOut; take-run; module TOut)
     open TKm using (take-run; TOut; module TOut)
 
     tr-∘ : ∀ a b (σ τ : VState) → stepsS P a σ ≡ τ → Tr a σ → Tr b τ → Tr (a + b) σ
@@ -110,7 +107,7 @@ module PI {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               (a₀ : AllocState {FS}) (size : ∀ y → AllocState.block-size a₀ y ≡ AllocState.block-size al₀ y)
               (csK : ∀ pv nv → csL fG pv ≡ css (kidsN pv nv)) where
       open Once.LinCore.VCode.Arm.TreeWrite.PruneMean.PM.Mean.PMeaning Mn using (m-cells)
-      module OA = OR.At θ′ ansOf ansW Good Mn a₀ size csK
+      module OA = OR.At θ′ ansOf ansW Good Mn a₀ size csK using (AnsV; HoleI; Out; RL; RT; module HoleI; module Out)
       open OA using (AnsV; HoleI; module HoleI; Out; module Out; RT; RL)
 
       -- ★ no pending hole: the pop at once

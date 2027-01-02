@@ -79,7 +79,7 @@ module PK (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       (kyH i₀ p n eN ky rN nR r0 r1) 1 (TR.b₀ + nR)
       (A.XH.CutsR.mts A.SR) r1 [] [] cv[]
     where
-      module A = At i₀ p n eN ky rN nR r0 r1
+      module A = At i₀ p n eN ky rN nR r0 r1 using (SR; module XH)
 
   -- ★★ the test's: the stages' last cuts
   R1T : ∀ nR → R1F (cutT nR) nR

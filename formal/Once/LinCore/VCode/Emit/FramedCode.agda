@@ -19,7 +19,7 @@ open import Data.Nat.Base using (ℕ; _≤_; _<ᵇ_; _≤ᵇ_; _∸_)
 open import Data.Nat.Properties using (≤-refl)
 open import Data.Bool.Base using (Bool; false; true; _∧_; if_then_else_)
 open import Data.List.Base using ([]; _∷_)
-open import Data.Product.Base using (Σ; _,_; proj₁; proj₂)
+open import Data.Product.Base using (proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Name using (CanonicalName)
@@ -45,8 +45,8 @@ open import Once.LinCore.VCode.Compile.Emit fmt using (module EmitAt)
 open EmitAt ldConst k ro H using (viaF; rF)
 open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; flat-exec-instr)
 open FlatState using (floc; falloc)
-open LocState using (regs; halted)
-open AllocState using (current-frame; frame-slots)
+open LocState using (halted)
+open AllocState using (frame-slots)
 
 -- (writes below the frame's register)
 Low : AbstractReg → Set
@@ -189,28 +189,6 @@ one {A} {fs} (o-bit d _)        up h sl b = via _ refl (str (λ _ _ → refl) re
 one {A} {fs} (o-sig si as d _)  up h sl b = via _ refl (str (λ _ _ → refl) refl) (sigop-up {A} {fs} si as d up h)
 one {A} {fs} (o-slot₀ r lt _)   up h sl b = via _ refl (str (λ _ _ → refl) refl) (addr-via b r (subst (λ n → (0 <ᵇ n) ≡ true) (sym sl) lt) refl refl)
 one {A} {fs} (o-call si _ _ q)  up h sl b = via _ (call-one si q) (str (λ _ _ → refl) refl) (call-up {A} {fs} si up h)
-
--- (the instruction `viaF` gives, whatever the state)
-as-one : ∀ {i} → One i → Σ AbstractInstr λ i′ → viaF i ≡ i′ ∷ []
-as-one (o-get j r _ _)   = _ , refl
-as-one (o-put r j _)     = _ , refl
-as-one (o-reg r′ r _)    = _ , refl
-as-one (o-tag n r _)     = _ , refl
-as-one (o-const p v r _) = _ , refl
-as-one (o-code ℓ r _)    = _ , refl
-as-one (o-addr r′ j r _) = _ , refl
-as-one (o-ld r′ j r _)   = _ , refl
-as-one (o-st r r′ j)     = _ , refl
-as-one (o-alloc r n _)   = _ , refl
-as-one (o-bumpt r n _)   = _ , refl
-as-one (o-chain n f l)   = _ , refl
-as-one o-z               = _ , refl
-as-one o-fits            = _ , refl
-as-one (o-room n)        = _ , refl
-as-one (o-bit d _)       = _ , refl
-as-one (o-sig si as d _) = _ , refl
-as-one (o-slot₀ r _ _)   = _ , refl
-as-one (o-call si _ _ q) = _ , call-one si q
 
 ----------------------------------------------------------------------
 -- a push, a pop, the return: no step of a chain carried (`FramedPush` steps them); a pop writes below the frame register

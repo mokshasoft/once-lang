@@ -133,7 +133,7 @@ open import Once.Spec.Type using (_⇒[_]_; ∅ₖ)
 open import Once.LinCore.Core.Syntax fmt using (Gr; act)
 open import Once.LinCore.Bridge.IR.Translate fmt using (grade)
 import Once.LinCore.Bridge.Program.Build
-module ET = Once.LinCore.Bridge.Program.Build fmt
+module ET = Once.LinCore.Bridge.Program.Build fmt using (Bridged; Found; FoundRef; Graded; GradedBodies; GradedRef; MainFound; MainGraded; SrcsDecl; dcCod; dcDom; dcGr; dcIR; exprTable; extendR-at; irE; srcOrder; tblOf; _≟Gr_; module ETProg)
 open import Once.LinCore.Bridge.Program.Build fmt using (TypeIn; NamesOK; TypedBodies)
 open import Once.Contract using (ISig)
 open import Once.TypeCheck.Scope using (lookupImport)

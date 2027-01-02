@@ -14,34 +14,29 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; z≤n; s≤s)
+open import Data.Nat using (ℕ; _+_; _≤_; _<_)
 import Data.Nat
 import Data.Nat.Properties
-import Data.Empty
-open import Data.Bool.Base using (Bool; true; false; if_then_else_)
+open import Data.Bool.Base using (Bool; false)
 import Data.Bool.Base
-import Data.Bool.ListAction
-open import Data.List using (List; []; _∷_; _++_; length; map; foldr)
+open import Data.List using (List; []; _∷_; _++_; map)
 import Data.List.Properties
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 import Data.List.Relation.Unary.All.Properties
-import Data.List.Relation.Unary.AllPairs
 import Data.List.Membership.Propositional.Properties
-open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; ↭-sym; ↭-refl; ↭-trans; ↭-reflexive)
+open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; ↭-refl; ↭-trans; ↭-reflexive)
 import Data.List.Relation.Binary.Permutation.Propositional.Properties
-import Data.Sum
-open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe.Base using (Maybe; just; nothing)
-open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Data.Maybe.Base using (Maybe; just)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (¬_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
-open import Once.Memory.HeapAddress using (HeapLocation; heap-loc; mkHeapRef)
+open import Once.Memory.HeapAddress using (HeapLocation)
 open import Once.CCC.Codegen.AllocExpandRen using (ref-of)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; LocState; module LocState; AllocState; module AllocState)
@@ -55,17 +50,16 @@ open import Once.LinCore.Events.Semantics fmt ans bw using (cnt)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layIn; kidsOf)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; VCode; VIns; vld; vpop; brt; _⨾_; module Step; module Machine)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; VCode; VIns; brt; _⨾_; module Step; module Machine)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW; ordW)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; lay-null)
-open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; Syms)
+open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat)
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (module SlotsOf)
-open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs; uniq-↭; uniq-l; uniq-hd)
+open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs)
 import Once.LinCore.VCode.Arm.Recursion.Expr
 import Once.LinCore.VCode.Arm.Recursion.Push
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
-import Once.LinCore.VCode.Arm.TreeWalk.NodeLent
 import Once.LinCore.VCode.Arm.TreeWalk.NodeOwn
 import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
 import Once.LinCore.VCode.Arm.TreeWalk.Loads
@@ -73,14 +67,13 @@ import Once.LinCore.VCode.Arm.TreeWalk.TermRun
 import Once.LinCore.VCode.Arm.TreeWrite.ChildK
 import Once.LinCore.VCode.Arm.TreeWrite.Writes
 import Once.LinCore.VCode.Arm.TreeWrite.Waits
-import Once.LinCore.VCode.Arm.TreeWrite.NodeMap
 import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Sim.FreeKeepsWords
 import Once.LinCore.VCode.Trace.Residue
 
 private
-  module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties
+  module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties using (++-comm; ++⁺ʳ)
 
 mp : ∀ (θ : Id → ℕ) (X Y : List Id) → Unique (map θ (X ++ Y)) → Unique (map θ X ++ map θ Y)
 mp θ X Y = subst Unique (Data.List.Properties.map-++ θ X Y)
@@ -91,13 +84,9 @@ inL θ X Y bm = subst (_ ∈_) (sym (Data.List.Properties.map-++ θ X Y)) (Data.
 inR : ∀ (θ : Id → ℕ) (X Y : List Id) {b} → b ∈ map θ Y → b ∈ map θ (X ++ Y)
 inR θ X Y bm = subst (_ ∈_) (sym (Data.List.Properties.map-++ θ X Y)) (Data.List.Membership.Propositional.Properties.∈-++⁺ʳ (map θ X) bm)
 
-inLR : ∀ (θ : Id → ℕ) (X Y : List Id) {b} → b ∈ map θ (X ++ Y) → (b ∈ map θ X) Data.Sum.⊎ (b ∈ map θ Y)
-inLR θ X Y bm = Data.List.Membership.Propositional.Properties.∈-++⁻ (map θ X) (subst (_ ∈_) (Data.List.Properties.map-++ θ X Y) bm)
-
 sw : ∀ (xs ys zs : List Id) → xs ++ (ys ++ zs) ↭ ys ++ (xs ++ zs)
 sw xs ys zs = ↭-trans (↭-reflexive (sym (Data.List.Properties.++-assoc xs ys zs)))
                (↭-trans (PP′.++⁺ʳ zs (PP′.++-comm xs ys)) (↭-reflexive (Data.List.Properties.++-assoc ys xs zs)))
-
 
 module LM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -201,7 +190,6 @@ module LM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     frm-of : ∀ {h h′ : Heap} (L : List ℕ) → (∀ hl → ¬ ref-of {FS} hl ∈ L → h′ hl ≡ h hl) → Frm h h′ al₀ al₀ L
     frm-of L q = record { h-miss = λ hl na → q hl (Data.List.Relation.Unary.All.Properties.All¬⇒¬Any na)
                         ; a-size = λ _ → refl ; a-next = refl ; a-free = λ _ _ → refl }
-
 
     css-pushK : ∀ ks′ pend → css (pushK ks′ pend) ↭ css ks′ ++ css pend
     css-pushK []                            pend = ↭-refl

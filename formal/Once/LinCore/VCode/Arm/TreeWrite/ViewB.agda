@@ -63,7 +63,7 @@ module VB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
   -- ★ the moves: child slot `q` of the answer reads the walked child at `src q`; `inv` undoes it
   module MDb = Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty (Once.LinCore.VCode.Arm.TreeWrite.CoverRead.CR.ofNB fmt ans bw U ncty C)
-  module IV = Once.LinCore.VCode.Arm.TreeWrite.Walked.Inv MDb.src (kidsOf G 0)
+  module IV = Once.LinCore.VCode.Arm.TreeWrite.Walked.Inv MDb.src (kidsOf G 0) using (inv; inv-in; inv-src; inv-↭; src-inv)
 
   UQs : Unique (map MDb.src (kidsOf G 0))
   UQs = Once.LinCore.VCode.Arm.TreeWalk.Visited.uniq-↭ fmt ans bw (Once.LinCore.VCode.Arm.TreeWrite.CopyStatic.kids-uniq fmt ans bw G 0) (↭-sym MDb.permK)
@@ -71,14 +71,14 @@ module VB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   m∈ : ∀ {k} → k ∈ kidsOf G 0 → k ∈ map MDb.src (kidsOf G 0)
   m∈ = Data.List.Relation.Binary.Permutation.Propositional.Properties.∈-resp-↭ (↭-sym MDb.permK)
 
-  module RPi = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG IV.inv (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw)
+  module RPi = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG IV.inv (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) using (AgP; Moves; moves-of; relabP)
 
   mvsI : ∀ p′ → RPi.Moves (SlotsOf.slots {G} fG p′)
   mvsI = RPi.moves-of (λ m → IV.inv-in (m∈ m)) MDb.kin
 
-  module MPi = Once.LinCore.VCode.Arm.TreeWrite.MapRen.MR.P fmt ans bw {FS} U ncty wordOf ldConst fr P fG IV.inv
-  module MPPi = MPi.Perm mvsI (IV.inv-↭ UQs MDb.permK)
-  module MR = Once.LinCore.VCode.Arm.TreeWrite.MapRen.MR fmt ans bw {FS} U ncty wordOf ldConst fr P fG
+  module MPi = Once.LinCore.VCode.Arm.TreeWrite.MapRen.MR.P fmt ans bw {FS} U ncty wordOf ldConst fr P fG IV.inv using (ag-relabP; relab-relabP; module Perm)
+  module MPPi = MPi.Perm mvsI (IV.inv-↭ UQs MDb.permK) using (cnt-relabP)
+  module MR = Once.LinCore.VCode.Arm.TreeWrite.MapRen.MR fmt ans bw {FS} U ncty wordOf ldConst fr P fG using (Ag)
 
   -- ★ the core's answer: of the walked tree's shape, its children moved
   w : MV (μt (Kone ⊕f G))

@@ -38,7 +38,6 @@ open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; cty; al
 open import Once.LinCore.Image.Machine fmt bw using (Key; kfold; kbfold; bsig)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; walkOn; genOf; verdictOf; recOn; recGate)
-import Once.LinCore.VCode.Image.Ops
 import Once.LinCore.VCode.Image.EveryInstruction
 open import Once.LinCore.VCode.Syntax fmt using (VIns; VCode; module VBlock; vblock)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat)
@@ -76,7 +75,7 @@ module TWP {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     open Code x wC p qs fs FO using (lds; childK-ok)
     open CodeB x wC p qs fs FO using (push-ok)
     module P = Prune t inr
-    module PB = PruneB t inr
+    module PB = PruneB t inr using (pruneBFun; module W)
 
     way-ok : ∀ i g k c → AllC OI (way i g k c)
     way-ok true  g k c = _

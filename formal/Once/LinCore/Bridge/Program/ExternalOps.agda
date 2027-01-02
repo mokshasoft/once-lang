@@ -24,7 +24,7 @@ open import Data.Nat.Base using (ℕ)
 module Once.LinCore.Bridge.Program.ExternalOps (fmt : TargetNum) (bw : Base → ℕ) where
 
 open import Agda.Builtin.Equality using (_≡_; refl)
-open import Data.Unit.Base using (⊤; tt)
+open import Data.Unit.Base using (tt)
 open import Data.Product.Base using (_×_; _,_)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -32,9 +32,8 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.IR.Semantics.Trace using (T)
 open Sig using (info)
-open import Once.LinCore.Image.Universe fmt bw using (univ; tabOps; module Univ)
-open Univ using (ops)
-open import Once.LinCore.Bridge.Program.OpsDeclared fmt bw using (OK; DefsOK; ε; _▸₁_; univ-ok; table-ok)
+open import Once.LinCore.Image.Universe fmt bw using (tabOps; module Univ)
+open import Once.LinCore.Bridge.Program.OpsDeclared fmt bw using (OK; DefsOK; ε; _▸₁_; table-ok)
 open import Once.LinCore.Bridge.Program.ExternalNames using (ExtOK; ext-declared; ext-as-block)
 
 ------------------------------------------------------------------------
@@ -64,7 +63,6 @@ open import Once.Spec.Type using (Ty)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Once.LinCore.Bridge.Expr.Routing fmt using (Rw; rid; _∘r_; _⊗r_; rρ; rρ⁻; rul; rul⁻; rassoc; rassoc⁻; rswap; rdup; rdrop; ⟦_⟧ʳ)
 open import Data.Bool.Base using (false)
-open import Once.LinCore.Bridge.IR.PassSyntax fmt using (copyIn)
 
 open import Data.Empty using (⊥-elim)
 open import Data.String.Base using (String)
@@ -129,12 +127,6 @@ module Ops (Σι : ISig) where
   ok-opL {L} {E} si d = ok-cast {L} {E} (Relation.Binary.PropositionalEquality.sym (⟪⌊⌋⟫-flat (SigOpInfo.baseA si)))
                                    (Relation.Binary.PropositionalEquality.sym (⟪⌊⌋⟫-flat (SigOpInfo.conB si)))
                                    {t = lop (sig (as-block si))} (ext-as-block si d)
-
-  ok-apω : ∀ {L E g A B} → OK De (apω {L} {E} {g} {A} {B})
-  ok-apω = _
-
-  ok-dist : ∀ {L E X A B} → OK De (dist {L} {E} {X} {A} {B})
-  ok-dist = _
 
   -- ★ D522: a direct call moved along a coercion's equation needs what the call needs
   ok-fnCast : ∀ {L g g′ X X′ Y Y′} (e : Fn many g X Y ≡ Fn many g′ X′ Y′) {t : LTm L X Y} → OK De t → OK De (fnCast e t)
@@ -337,7 +329,6 @@ module Ops (Σι : ISig) where
     ok-bind0 : ∀ {m n} {Γ : Ctx m n} {A : Ty m} (P : PUse (Γ SC.▸ A)) (h : hdP P ≡ nothing) → OK De (bind0 rs {Γ = Γ} P h)
     ok-bind0 (nothing ∷ P) refl = tt
 
-
     -- ★ D522: β's body has what its lambda's closure has
     ok-atEmpty⊗ : ∀ {m A B} (P : PUse {m} SC.∅) {t : LTm L _ B} → OK De t → OK De (atEmpty⊗ rs {A = A} P t)
     ok-atEmpty⊗ [] o = o
@@ -379,7 +370,6 @@ module Ops (Σι : ISig) where
              → OK De b → (∀ d → OK De (rt d)) → OK De (lamOr rs π b β md rt kt)
     ok-lamOr π nothing  ob or = ok-clo ob
     ok-lamOr π (just d) ob or = ok-clo ((tt , (tt , tt)) , (or d , tt))
-
 
     -- ★ D494: an arm's keep and its run
     ok-armOf : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {π} (f : S.Expr Γ Ψ (A ST.⇒[ G.mk-kind G.Many π ] B))
@@ -536,7 +526,7 @@ open import Once.Compile.Main using (EffUU)
 module Table (Σι : ISig) where
   open Ops Σι
   private
-    module ET = Once.LinCore.Bridge.Program.Build fmt
+    module ET = Once.LinCore.Bridge.Program.Build fmt using (MainFound; SrcsDecl; dc; exprTable; mainCore; val; module ETProg)
   open import Once.Spec.Sub using (_<:_; sub-arr; sub-unit; sub-void)
   open import Once.Spec.Type using (Type; _⇒[_]_)
   import Once.Spec.Type as ST
@@ -581,12 +571,6 @@ module Table (Σι : ISig) where
   ok-main rs (sub-arr {π = π} a sub-unit g) n = ok-callM (rs (bare "main") I.Unit I.Unit (grade π)) n
   ok-main rs (sub-arr {π = π} a sub-void g) n = tt , ok-callM (rs (bare "main") I.Unit I.Void (grade π)) n
   ok-main rs sub-void n                      = tt , ok-callM (rs (bare "main") I.Unit I.Void act) n
-
-  -- ★★ the bridge's program's external ops are named as declared: no block's symbol
-  ext-ok : ∀ cs → ET.SrcsDecl Σι cs → ∀ {T : Type} (pm : T <: EffUU) → ET.MainFound (ET.ETProg.rs (ET.exprTable cs)) pm
-         → ∀ {s} → s ∈ ops (univ (ET.ETProg.defs (ET.exprTable cs)) (ET.mainCore (ET.ETProg.rs (ET.exprTable cs)) pm)) → De s
-  ext-ok cs ok pm n = univ-ok De (ET.ETProg.defs (ET.exprTable cs)) (ET.mainCore (ET.ETProg.rs (ET.exprTable cs)) pm)
-                            (ok-table cs ok) (ok-main (ET.ETProg.rs (ET.exprTable cs)) pm n)
 
   -- (D809) …every op of its table
   ext-tab : ∀ cs → ET.SrcsDecl Σι cs → ∀ {T : Type} (pm : T <: EffUU) → ET.MainFound (ET.ETProg.rs (ET.exprTable cs)) pm

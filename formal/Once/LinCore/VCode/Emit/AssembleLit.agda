@@ -41,8 +41,6 @@ open import Once.LinCore.VCode.Compile.Slot using (slot; slot-past)
 
 module Once.LinCore.VCode.Emit.AssembleLit (fmt : TargetNum) {FS : FrameSemantics} where
 
-import Once.LinCore.VCode.Emit.Placed
-import Once.LinCore.VCode.Compile.Check
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; VCode; vlit; vop; _⨾_)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; none; module Walk)

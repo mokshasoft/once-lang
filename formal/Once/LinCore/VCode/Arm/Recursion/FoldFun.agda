@@ -234,7 +234,7 @@ module FF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     ansW : MV E → MV (μt (Kone ⊕f G)) → ℕ → W
     ansW e v n = wordOf {int} (er (RecOut.w (rec-run ds′ pa alg I e v n)))
 
-    module GT = Gen fG ansW true
+    module GT = Gen fG ansW true using (GRun; ZRun; module Run)
 
     GRun : CanonicalName → Set
     GRun = GT.GRun

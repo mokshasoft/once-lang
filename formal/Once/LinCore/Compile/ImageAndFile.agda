@@ -24,7 +24,6 @@ open import Once.Compile.Source using (CompiledSrc; module CompiledSrc)
 import Once.Compile.Source
 import Once.Spec.Name
 import Data.Nat
-import Data.Maybe
 open import Data.Maybe using (Maybe)
 import Once.LinCore.VCode.Syntax
 open import Once.CCC.Machine.SMCore using (AbstractTrace)
@@ -47,7 +46,6 @@ import Data.List
 open import Data.List using (List; []; _∷_)
 import Once.LinCore.CoreOpt.Pipeline
 import Once.LinCore.Core.Syntax
-import Once.SigOp.Info
 import Data.Bool
 open import Data.Bool using (Bool; true; false)
 open import Relation.Binary.PropositionalEquality using (refl; _≡_)

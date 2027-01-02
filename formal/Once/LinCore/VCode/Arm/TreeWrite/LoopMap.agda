@@ -73,7 +73,7 @@ import Once.LinCore.VCode.Sim.FreeKeepsWords
 import Once.LinCore.VCode.Trace.Residue
 
 private
-  module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties
+  module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties using (All-resp-↭; map⁺; ∈-resp-↭)
 
 module LR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -105,7 +105,7 @@ module LR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (tag-tree)
     open Once.LinCore.VCode.Arm.TreeWalk.Steps.TS fmt ans bw {FS} U ncty wordOf ldConst fr P using (steps-∘; pop-runL)
     module NMN = Once.LinCore.VCode.Arm.TreeWrite.NodeMap.NM.Node fmt ans bw {FS} U ncty wordOf ldConst fr P {G} lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀})
-                   frm bl st x wC p qs fs n ks popL 1 waitL
+                   frm bl st x wC p qs fs n ks popL 1 waitL using (NOut; node-mapG; module NOut)
     open NMN using (NOut; module NOut; node-mapG)
 
     module At {B : LTy} (θ′ : Id → ℕ) (ansOf : MV T × ℕ → MV B) (Good : MV T × ℕ → Set) (Mn : Meaning θ′ ansOf Good)
@@ -183,7 +183,7 @@ module LR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         ; keepE = λ y lt nt nx → trans (Out.keepE IH2 y lt nt nx) (trans (Out.keepE IH1 y lt nt nx) (NOut.keepE O y lt nt nx)) ; off = OFF ; got = ANS ; stk = Out.stk IH2
         ; log = trans (Out.log IH2) (trans (Out.log IH1) (NOut.log O)) ; tr = TR }
         where
-          module NA = NodeAt vvp at nv
+          module NA = NodeAt vvp at nv using (module ND; module WS)
           ci : Id
           ci = place θ i
           ok = m-ok vvp at nv

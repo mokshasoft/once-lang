@@ -39,7 +39,6 @@ import Data.Nat
 import Data.Maybe.Base
 import Once.LinCore.VCode.Emit.FramedPush
 import Once.LinCore.VCode.Emit.FramedCells
-import Data.Nat.Properties
 open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Product.Base using (_,_; proj₁; proj₂)
 open import Data.Unit.Base using (tt)
@@ -78,7 +77,7 @@ open Calls ldConst fr VP k ro H C using (FunP; module FunP)
 open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; pushM; pushzM; pushIf; faultM)
 open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS)
 open Once.LinCore.VCode.Emit.Placed fmt using (pos-tail)
-module PL = Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP
+module PL = Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP using (At)
 
 -- ★ the relation past a push, `x` the word, `r` the registers as left
 push-rel : ∀ (i : VIns ℕ) x r {c frm bl e m m₁ st A fs₀} (L : Live (vstate frm bl (i ⨾ c) e m st) fs₀) (G : Grown (falloc fs₀) A)

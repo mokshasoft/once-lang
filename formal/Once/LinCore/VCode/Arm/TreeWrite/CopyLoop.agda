@@ -20,11 +20,7 @@ import Data.Unit.Base
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; length; map)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-import Data.List.Relation.Unary.All
-import Data.List.Relation.Unary.All.Properties
 import Data.List.Relation.Unary.AllPairs
-import Data.List.Relation.Unary.Unique.Propositional
-import Data.List.Membership.Propositional.Properties
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (Maybe; just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
@@ -39,7 +35,6 @@ open import Once.CCC.Codegen.AllocExpandRen using (ref-of)
 open import Once.Memory.HeapAddress using (HeapLocation)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; LocState; module LocState; AllocState; module AllocState)
-import Once.CCC.Machine.SMCore
 
 module Once.LinCore.VCode.Arm.TreeWrite.CopyLoop (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 

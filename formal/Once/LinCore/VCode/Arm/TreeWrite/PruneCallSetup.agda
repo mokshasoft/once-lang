@@ -42,7 +42,6 @@ open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOutW)
 open import Once.LinCore.VCode.Arm.Walk.CoreRun fmt ans bw using (NotFn)
 open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum fmt ans bw using (wCT)
 import Once.LinCore.VCode.Arm.TreeWrite.CoverPrune
-import Once.LinCore.VCode.Arm.TreeWrite.CoverRead
 import Once.LinCore.VCode.Arm.TreeWrite.MapMeaning
 import Once.LinCore.VCode.Arm.TreeWrite.PruneCode
 import Once.LinCore.VCode.Arm.TreeWrite.PruneSetup
@@ -73,9 +72,9 @@ module PCS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   open Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK fmt bw U ncty x wC p qs fs using (ckI; ck-eq; kid-p; kid-q)
   open Once.LinCore.VCode.Arm.TreeWalk.Loads.LD fmt ans bw {FS} U ncty wordOf ldConst fr P using (ldsC)
   module IP = Once.LinCore.VCode.Arm.TreeWalk.Loads.LD.InPlace fmt ans bw {FS} U ncty wordOf ldConst fr P x wC p qs fs
-  module CU = Once.LinCore.VCode.Shape.CodeUp.CU fmt bw U ncty
-  module CW = Once.LinCore.VCode.Shape.CodeUp.CU.W fmt bw U ncty x wC p qs fs
-  module PCo = Once.LinCore.VCode.Arm.TreeWrite.PruneCode.PC fmt ans bw U ncty x wC p qs fs tst inr
+  module CU = Once.LinCore.VCode.Shape.CodeUp.CU fmt bw U ncty using (svCE-up)
+  module CW = Once.LinCore.VCode.Shape.CodeUp.CU.W fmt bw U ncty x wC p qs fs using (inPlace-up)
+  module PCo = Once.LinCore.VCode.Arm.TreeWrite.PruneCode.PC fmt ans bw U ncty x wC p qs fs tst inr using (module At)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (Susp; blockAt)
   open Once.LinCore.VCode.Arm.TreeWrite.MapMeaning.MM fmt ans bw {FS} U ncty wordOf ldConst fr P ds′ pa alg x C
     (Once.LinCore.VCode.Arm.TreeWrite.CoverPrune.CP.CovP.nilS CP) (Once.LinCore.VCode.Arm.TreeWrite.CoverPrune.CP.CovP.nodeT CP) nA e using (mapCode)
@@ -112,12 +111,12 @@ module PCS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
             (oV : Once.LinCore.VCode.Arm.Recursion.Expr.EX.OpC fmt ans bw {FS} U ncty wordOf ldConst fr P)
             (j : ℕ) (ps : List ℕ) where
     module A = PCo.At j ps rs rg ts g is u
-    module B = A.MB {FS} ldConst fr
+    module B = A.MB {FS} ldConst fr using (b1; b2; bc; be; bf0; bf1; bf2; bf3; blockAt-++; bp; bt)
     F : VFun ℕ
     F = A.Fn
     bl : List (VBlock ℕ)
     bl = A.bl
-    module Du = A.Du
+    module Du = A.Du using (nextC; module Apart)
 
     nodeC : VCode ℕ
     nodeC = seqI is Du.nextC
@@ -130,7 +129,7 @@ module PCS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     K = vaddr h x (cellOff wC p) ⨾ ckI x p ⨾ brt x A.popL [] 1 []
 
     module WS (st : List Susp) where
-      module PW = Once.LinCore.VCode.Arm.TreeWrite.PruneWaits.PW.Waits fmt ans bw {FS} U ncty wordOf ldConst fr P {G} (fr F) bl st x u wC p qs fs K
+      module PW = Once.LinCore.VCode.Arm.TreeWrite.PruneWaits.PW.Waits fmt ans bw {FS} U ncty wordOf ldConst fr P {G} (fr F) bl st x u wC p qs fs K using (module H)
       open PW.H using (wts; WB)
 
       -- ★ the waits, each child's word by `childK`

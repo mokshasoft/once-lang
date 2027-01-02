@@ -14,7 +14,6 @@
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_)
 import Data.Nat
-import Data.Nat.Properties
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; map)
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -120,7 +119,7 @@ module CCE {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     open TreeNames x using (t; acc; d)
     open Once.LinCore.VCode.Arm.TreeWalk.Steps.TS fmt ans bw {FS} U ncty wordOf ldConst fr P using (steps-∘)
     open Once.LinCore.VCode.Arm.TreeWrite.HoleWaits.HW fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (hpOf)
-    module WA = Wrap F g acc fF
+    module WA = Wrap F g acc fF using (wrap)
 
 
     -- ★ the end: the null stop popped, to the end block, the root's copy popped, the frontier checked against the limit

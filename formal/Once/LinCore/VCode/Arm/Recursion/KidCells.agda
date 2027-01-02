@@ -13,7 +13,6 @@
 
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _≤_; z≤n; s≤s)
 open import Data.List.Base using (List; []; _∷_; _++_; map; concatMap)
-import Data.List.Properties
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)

@@ -114,7 +114,7 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; named; run; withI; faultM)
   open AbstractExec {FS} using (exec-abstract)
   private
-    module VRP (P : VProg) = Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P
+    module VRP (P : VProg) = Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; VResR; frozens; steps-+)
 
   -- ★ the state is a fused pair's head
   Fz : VState → Set

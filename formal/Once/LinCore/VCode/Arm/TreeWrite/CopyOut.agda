@@ -11,19 +11,17 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_)
+open import Data.Nat using (ℕ; _+_; _≤_; _<_)
 import Data.Nat
 import Data.Nat.Properties
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_; _++_; length; map)
+open import Data.List using (List; []; _∷_; _++_; map)
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 import Data.List.Relation.Unary.All.Properties
-import Data.List.Membership.Propositional.Properties
-open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (Maybe; just)
-open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (¬_)
 open import Once.Spec.Numerics using (TargetNum)
@@ -57,8 +55,8 @@ import Once.LinCore.VCode.Arm.TreeWrite.PushFacts
 import Once.LinCore.VCode.Arm.TreeWrite.CopyAlloc
 import Once.LinCore.VCode.Arm.TreeWrite.CopyWaits
 import Once.LinCore.VCode.Arm.TreeWrite.HoleWaits
-import Once.LinCore.VCode.Arm.TreeWrite.CopySteps
 import Once.LinCore.VCode.Arm.TreeWrite.HoleTake
+import Once.LinCore.VCode.Arm.TreeWrite.CopySteps
 import Once.LinCore.VCode.Sim.FreeKeepsWords
 import Once.LinCore.VCode.Trace.Residue
 import Once.LinCore.VCode.Arm.Monoid.Loop
@@ -104,8 +102,8 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     x≢d = Data.Nat.Properties.m≢1+n+m x {4}
 
     open Once.LinCore.VCode.Arm.TreeWrite.CopySteps.CS fmt ans bw {FS} U ncty wordOf ldConst fr P using (module Blocks)
-    module BK = Blocks frm bl st x acc d wC endL takeL nodeL nodeB d≢acc x≢d
-    module TK = Once.LinCore.VCode.Arm.TreeWrite.HoleTake.HT.Take fmt ans bw {FS} U ncty wordOf ldConst fr P frm bl st x d endL takeL visitC
+    module BK = Blocks frm bl st x acc d wC endL takeL nodeL nodeB d≢acc x≢d using (headC; popT; Hole; module Hole; head-run; HOut; module HOut; fill-run; FOut; module FOut)
+    module TK = Once.LinCore.VCode.Arm.TreeWrite.HoleTake.HT.Take fmt ans bw {FS} U ncty wordOf ldConst fr P frm bl st x d endL takeL visitC using (take-run; TOut; module TOut)
     open BK using (headC; popT; Hole)
 
     popC : VCode ℕ
@@ -169,9 +167,6 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           kept : Kept m m′
           stk  : ∀ f j → LocState.stackMem (Mem.loc m′) f j ≡ LocState.stackMem (Mem.loc m) f j
           tr   : Tr N (vstate frm bl cd e₀ m st)
-
-      VOut : ∀ {i} {pv : MV (LF∙ G T)} {wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp)) (nv : ℕ) (e₀ : Env) (m : Mem) → Set
-      VOut vvp at nv e₀ m = VOutAt vvp at nv e₀ m visitC headC popC
 
       -- (a node's run from `cd`, on to `kC` kept, to `cC` cut: a visit's, the root's test's)
       VRunAt : (cd kC cC : VCode ℕ) → Set

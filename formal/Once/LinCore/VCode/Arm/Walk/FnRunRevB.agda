@@ -23,7 +23,6 @@ import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; _++_; map; length; upTo)
 import Data.List.Properties
 open import Data.List.Membership.Propositional using (_∈_)
-import Data.List.Membership.Propositional.Properties
 open import Data.List.Relation.Unary.All using (All)
 import Data.List.Relation.Unary.All
 import Data.List.Relation.Unary.All.Properties
@@ -139,7 +138,7 @@ module FB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       where
         open PushReadAt (CovR.R C)
         xN = wsz E
-        module K = CodeR b false xN
+        module K = CodeR b false xN using (walkRB; module AW)
         acc = K.AW.acc
         pac : acc ≡ xN + 5
         pac = lift 3 xN 2
@@ -189,11 +188,11 @@ module FB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
         -- ★ the call
         F = accNamed (idx q) K.walkRB
-        module CRm = Once.LinCore.VCode.Arm.Walk.CallReuse.CR fmt ans bw {FS} U ncty wordOf ldConst fr Pv
+        module CRm = Once.LinCore.VCode.Arm.Walk.CallReuse.CR fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (module CallL)
         module CL = CRm.CallL F (nameA (idx q)) xN (suc xN) (2 + xN) (K.AW.flds + 0) acc
                       (dist xN (x0 xN) pm (λ ())) (dist xN pm pfb (λ ())) (dist xN pac pfb (λ ())) (dist xN pac pm (λ ()))
                       (dist xN (x0 xN) pac (λ ())) (dist xN (x0 xN) pfb (λ ())) (dist xN pac (x0 xN) (λ ())) (dist xN pac pt (λ ()))
-                      (fPa q (accRB {pa = pa} {p = p} C)) refl refl refl
+                      (fPa q (accRB {pa = pa} {p = p} C)) refl refl refl using (callRunL)
         CALL = CL.callRunL frm₀ bl₀ cK st₀ e₀ m₀ as c ((wl ++ we) ++ wa ∷ []) (heads vl) isL {xw} {wa} eg EX EA SG BL (proj₂ CT) hm
         N = proj₁ CALL
         mF = proj₁ (proj₂ CALL)

@@ -22,7 +22,6 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.List.Relation.Unary.All using (All)
 import Data.List.Relation.Unary.All
-import Data.Bool.Properties
 open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Bool.Base using (Bool; true; false; not; _∧_)
 open import Data.Empty using (⊥-elim)
@@ -30,7 +29,6 @@ open import Data.Maybe.Base using (is-just)
 open import Relation.Nullary using (Dec; yes; no; ¬_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst; sym; trans)
 import Data.Nat
-import Data.Nat.Properties
 open import Once.IR.Semantics.Trace using (Interp)
 open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)
@@ -54,9 +52,6 @@ open import Once.LinCore.Machine.OpStep (fs-numerics Mach) (fs-ffi Mach) bw usin
 open import Once.LinCore.Machine.Literals Mach bw using (ldConst; wordOf)
 open import Once.LinCore.VCode.Compile.Lower (fs-numerics Mach) bw using (module Lowering)
 import Once.LinCore.Events.BudgetSound
-import Once.LinCore.VCode.Sim.Relation
-import Once.LinCore.VCode.Lowering.PointLowering
-import Once.LinCore.VCode.Sim.Base.Relation
 import Once.LinCore.VCode.Sim.Base.Assembly
 import Once.LinCore.VCode.Apex.Instance
 import Once.LinCore.VCode.Sim.Base.AccSite
@@ -86,15 +81,13 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
                    → Agree.OpHalt {Mach} (Program.U ds f) wordOf s x (evsOf tp) fs)
              (entry-frame : FrameSemantics.Frame Mach) (entry-regs : Registers Mach) (image : AbstractTrace) where
   private
-    module PW = ProgramW ds f (univ ds f) refl
-    module VR = Once.LinCore.VCode.Sim.Relation.R (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf
-    module BR = Once.LinCore.VCode.Sim.Base.Relation.BR (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf
+    module PW = ProgramW ds f (univ ds f) refl using (U; ncty)
 
   AccLandsI : Set
   AccLandsI = Once.LinCore.VCode.Sim.Base.Assembly.BB.AccLands (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf ι (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′}) (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.m₀ Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fP Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fL Mach bw ds f k ro entry-frame entry-regs image)
 
   private
-    module SA = Once.LinCore.VCode.Sim.Base.AccSite.SA (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)
+    module SA = Once.LinCore.VCode.Sim.Base.AccSite.SA (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) using (Owes; SiteOwed; land-acc)
 
   -- ★★ what the walk's proof owes, at a program with an entry: each key's core run, the machine's call of its entry,
   -- an answer of no cell (`Sim.Base.AccSite.SiteOwed`)
@@ -108,10 +101,10 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
   private
     frI = Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image
     PvI = Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image
-    module CVm = Once.LinCore.VCode.Arm.Walk.Cover.CV (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI
-    module CFm = Once.LinCore.VCode.Arm.Walk.CoverFacts.CF (fs-numerics Mach) (fs-ffi Mach) bw {Mach} PW.U PW.ncty ldConst
-    module EXM = Once.LinCore.VCode.Arm.Recursion.Expr.EX (fs-numerics Mach) (fs-ffi Mach) bw {Mach} PW.U PW.ncty wordOf ldConst frI PvI
-    module LWm = Lowering PW.U PW.ncty
+    module CVm = Once.LinCore.VCode.Arm.Walk.Cover.CV (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI using (module Owe)
+    module CFm = Once.LinCore.VCode.Arm.Walk.CoverFacts.CF (fs-numerics Mach) (fs-ffi Mach) bw {Mach} PW.U PW.ncty ldConst using (Cov; allM; cov?)
+    module EXM = Once.LinCore.VCode.Arm.Recursion.Expr.EX (fs-numerics Mach) (fs-ffi Mach) bw {Mach} PW.U PW.ncty wordOf ldConst frI PvI using (OpC)
+    module LWm = Lowering PW.U PW.ncty using (accFn₀; accNamed)
 
     -- the world's contract at a returning op: `o-op` at no event (`Shape.OwedArmLands`'s)
     oV : EXM.OpC
@@ -124,7 +117,7 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
                         (sym (Once.LinCore.VCode.Apex.Instance.I.Pv-def Mach bw ds f k ro entry-frame entry-regs image))
                         (Once.LinCore.VCode.Sim.Owed.Function.F.find-accP (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf p q)
 
-    module OW = CVm.Owe (Once.LinCore.VCode.Apex.Instance.I.o-lit Mach bw ds f k ro entry-frame entry-regs image) (λ {s} {x} {y₀} → oV {s} {x} {y₀}) fPa
+    module OW = CVm.Owe (Once.LinCore.VCode.Apex.Instance.I.o-lit Mach bw ds f k ro entry-frame entry-regs image) (λ {s} {x} {y₀} → oV {s} {x} {y₀}) fPa using (siteOwed; siteOwedB)
 
   -- ★★ (the narrowing) where every key is covered — no entry, or a covered list walk (`Arm.Walk.Cover`) — what is
   -- owed is proved

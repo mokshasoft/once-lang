@@ -56,8 +56,8 @@ module T (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
          (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics Mach) (Interp.sig (FrameSemantics.fs-interp Mach)) tbl ir) where
 
   private
-    module ML = Once.LinCore.Machine.Literals Mach bw
-    module XO = Once.LinCore.VCode.Apex.OptimisedFlat.ExprApexO Mach bw tbl ir bf ML.wordOf ML.w-int ML.w-float
+    module ML = Once.LinCore.Machine.Literals Mach bw using (w-float; w-int; wordOf)
+    module XO = Once.LinCore.VCode.Apex.OptimisedFlat.ExprApexO Mach bw tbl ir bf ML.wordOf ML.w-int ML.w-float using (declO; flat-ir; flat-sound)
 
   -- ★ the optimised core's ops are declared (`VCode.Apex.OptimisedFlat.declO`), at the image's spelling of it
   declT : ∀ {s} → s ∈ Once.LinCore.Image.Universe.Univ.ops (Once.LinCore.Image.Universe.Program.U (fs-numerics Mach) bw (Once.LinCore.CoreOpt.Pipeline.coreDefs (fs-numerics Mach) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics Mach) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf)))) (Once.LinCore.CoreOpt.Pipeline.coreTm (fs-numerics Mach) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics Mach) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics Mach) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics Mach) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))))

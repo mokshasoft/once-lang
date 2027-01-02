@@ -22,11 +22,11 @@ open import Once.Target.Backend using (Backend)
 
 module Once.LinCore.Apex.Arch.ZfJoin {o : CanonicalName} {B : Backend} (A : ArchSim o B) where
 
-open import Data.Bool.Base using (Bool; true; false)
+open import Data.Bool.Base using (Bool)
 open import Data.Nat.Base using (ℕ; suc; _≤_)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
-open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (Σ; _×_; _,_)
 open import Data.Unit.Base using (tt)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
@@ -34,19 +34,18 @@ open import Data.List.Relation.Binary.Pointwise using (Pointwise; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.AllPairs using (AllPairs)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Once.CCC.Label using (LabelId; EntryId; e-fn; e-thunk)
+open import Once.CCC.Label using (LabelId; e-fn; e-thunk)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
 open import Once.CCC.Machine.FnCall using (FnCall; fc-fn; fc-top)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.CCC.Codegen.LabelSeg using (once-label-of)
 open import Once.IR.Semantics.Trace using (module Interp)
 open import Once.Denotation.Program using (IRFun; irProgram)
 open import Once.LinCore.Compile.Loader using (bw)
 open import Once.LinCore.Apex.ImageInterface using (ImageCore; module ImageCore; shaped)
-open import Once.LinCore.VCode.Compile.ZfJoin using (zfJoin; zfFrom; NotZfI)
+open import Once.LinCore.VCode.Compile.ZfJoin using (zfJoin; zfFrom)
 import Once.CCC.Machine.LeafPoints
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
 import Once.CCC.Codegen.AllocExpandEmitted
@@ -68,12 +67,12 @@ private
   FS = ArchSim.FS A
   M  = FrameSemantics.fs-memop FS
 
-open FlatMachine {FS} using (fetch; find-entry; find-fn; find-thunk; find-label; label-of?; entry-of?)
+open FlatMachine {FS} using (fetch; find-entry; find-label; label-of?; entry-of?)
 open import Once.CCC.Machine.ZeroFlag using (ZfGuard; after)
 open Once.LinCore.VCode.Compile.ZfJoinLaws {FS}
   using (Same; same-≡; same-zf; zfFrom-pw; zfJoin-pw; fetch-back; fetch-fwd; fetch-pair; all-pw; sig-back; zfJoin-guard; module Run)
-open Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS (ArchSim.slot-size A) (ArchSim.word-eq A) using (Emitted; module Emitted; GuardAt)
-open Once.CCC.Machine.LeafPoints {FS} using (Leaves; module Leaves; Falls; Words; wd-push; wd-pop)
+open Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS (ArchSim.slot-size A) (ArchSim.word-eq A) using (Emitted; module Emitted)
+open Once.CCC.Machine.LeafPoints {FS} using (Leaves; module Leaves; Falls; wd-push; wd-pop)
 open import Once.CCC.Machine.FrameStep {FS} using (p-push; p-keep; p-at)
 open Once.LinCore.LabelsC (fs-numerics FS) (fs-ffi FS) bw using (module LabsC)
 open LabsC {FS} using (Labs; lab; Ents; ent)
@@ -189,8 +188,8 @@ jmps-pw (_∷_ {y = y} s pw)    = trans (cong (λ mj → jmp mj _) (jmp-same s))
 
 module Syms (bs : List Once.Arith.Machine.IR.ArithBlock) (b : ℕ) {T T′ : AbstractTrace} (pw : Pointwise (Same M) T T′) where
   private
-    module I  = Once.LinCore.ImageSyms.Inv (fs-numerics FS) (fs-ffi FS) bw {FS} bs b T
-    module I′ = Once.LinCore.ImageSyms.Inv (fs-numerics FS) (fs-ffi FS) bw {FS} bs b T′
+    module I  = Once.LinCore.ImageSyms.Inv (fs-numerics FS) (fs-ffi FS) bw {FS} bs b T using (RefI; SymInv; image; module SymInv)
+    module I′ = Once.LinCore.ImageSyms.Inv (fs-numerics FS) (fs-ffi FS) bw {FS} bs b T′ using (RefI; SymInv; image)
 
     ipw : Pointwise (Same M) I.image I′.image
     ipw = same-≡ ∷ pw
@@ -322,7 +321,3 @@ module _ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
     ; core-fit   = all-pw (λ _ _ _ → tt) (joinCore-pw (ImageCore.budget C) (ImageCore.tail C)) (ImageCore.core-fit C)
     ; alloc-to   = all-pw (λ _ _ _ → tt) (joinCore-pw (ImageCore.budget C) (ImageCore.tail C)) (ImageCore.alloc-to C)
     }
-
-  -- its image is the rewrite of the record's
-  joinCore-image : ∀ {inl} (C : ImageCore A tbl ir bf inl) → ImageCore.image (joinCore C) ≡ zfJoin M (ImageCore.image C)
-  joinCore-image C = refl

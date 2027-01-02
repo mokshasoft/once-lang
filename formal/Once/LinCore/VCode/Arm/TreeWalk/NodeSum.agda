@@ -53,7 +53,7 @@ open import Once.Spec.Word using (module Width)
 open Width (TargetNum.int-bits fmt) using (Word; _⊕_; norm)
 
 private
-  module M = CommutativeMonoid (wordMonoid plus)
+  module M = CommutativeMonoid (wordMonoid plus) using (trans)
 
   ∧-l : ∀ a {b} → a ∧ b ≡ true → a ≡ true
   ∧-l true  e = refl
@@ -247,7 +247,7 @@ module WS {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone �
 
   open NVG fG ansF cntF e using (mapY; mapN)
 
-  module IG = InductionG ds pa alg fG kids nilS (proj₁ (layIn G 0)) (layInSyms fG 0) (λ y → mt-layIn fG 0 y (layInSyms fG 0 y) (λ m → m)) nodeT e
+  module IG = InductionG ds pa alg fG kids nilS (proj₁ (layIn G 0)) (layInSyms fG 0) (λ y → mt-layIn fG 0 y (layInSyms fG 0 y) (λ m → m)) nodeT e using (mapL; module MapOut)
 
   -- the run's map: the layer of the children's answers, at the counters
   map-eqG : ∀ {H} (fH : Flat H) (x : MV (LF∙ H T)) n → (mapY fH x n ≡ IG.MapOut.y (IG.mapL fH x n)) × (mapN fH x n ≡ IG.MapOut.n′ (IG.mapL fH x n))

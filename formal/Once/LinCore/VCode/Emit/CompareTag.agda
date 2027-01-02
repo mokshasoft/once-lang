@@ -22,7 +22,6 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺; ++⁻ʳ)
 open import Data.Integer using (+_)
 import Data.Nat
-import Data.Nat.Properties
 import Data.Maybe
 import Data.Bool.Properties
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst; subst₂)
@@ -207,7 +206,7 @@ module JointTagOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
       t≢f : true ≡ false → ⊥
       t≢f ()
       module KR = KnownRd (vlit {b = int} d (+ n)) d (vop s as (a ∷ []) ⨾ c₁) frm bl e m st fs Rn K as
-                          (λ y my → mem-unionˡ y as (minusN (proj₁ (walk c₁)) (a ∷ [])) my)
+                          (λ y my → mem-unionˡ y as (minusN (proj₁ (walk c₁)) (a ∷ [])) my) using (rd-c₁; rdm)
 
   -- ★★ the flag's VCode step on the comparison's word: the opposite one's flag, when flipped; the registers alone change
   flag-step : ∀ {t a′ z T} → TagI t a′ z T → ∀ o n₁ n₂ (e : Env) m → e a′ ≡ just (bitW (cmp-word bits o n₁ n₂))

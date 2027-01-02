@@ -12,7 +12,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≡ᵇ_)
+open import Data.Nat using (ℕ; suc; _≡ᵇ_)
 import Data.Bool.Base
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 import Data.Nat
@@ -81,11 +81,6 @@ module HF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   data KidsW (hp : Heap) (ci : Id) (wC : ℕ) (wd : MV T × ℕ → W) : List ℕ → List (MV T × ℕ) → Set where
     kw[] : KidsW hp ci wC wd [] []
     kw∷  : ∀ {q qs kv ks} → hp (cellLoc ci (cellOff wC q)) ≡ just (wd kv) → KidsW hp ci wC wd qs ks → KidsW hp ci wC wd (q ∷ qs) (kv ∷ ks)
-
-  -- (at the tree's word at `φ`: `KidsAt`)
-  kw-at : ∀ {hp ci wC} φ {qs ks} → KidsW hp ci wC (λ kv → treeW φ (proj₁ kv)) qs ks → KidsAt hp ci φ wC qs ks
-  kw-at φ kw[]      = ka[]
-  kw-at φ (kw∷ e K) = ka∷ e (kw-at φ K)
 
   module H (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (x m u t wC : ℕ) (K : VCode ℕ) (ld : ℕ → VCode ℕ → VCode ℕ) (c : Id) where
     open Once.LinCore.VCode.Arm.TreeWrite.HoleWaits.HW.Wait fmt ans bw {FS} U ncty wordOf ldConst fr P {G} frm bl st x m u t wC K ld using (pushH)

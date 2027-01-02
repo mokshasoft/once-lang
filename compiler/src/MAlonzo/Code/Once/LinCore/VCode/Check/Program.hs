@@ -755,7 +755,7 @@ du_framedOK_704 v0 v1 v2 v3 v4 v5 v6 v7
             MAlonzo.Code.Data.Bool.Base.d__'8743'__24
             (coe ltInt (coe (1 :: Integer)) (coe v3))
             (coe
-               MAlonzo.Code.Once.LinCore.VCode.Emit.FramedTwin.du_bodyB_526
+               MAlonzo.Code.Once.LinCore.VCode.Emit.FramedTwin.du_bodyB_536
                (coe v1) (coe v3) (coe v4)
                (coe
                   MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.d_frOf_3166 (coe v0)

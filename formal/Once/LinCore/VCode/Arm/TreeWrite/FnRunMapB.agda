@@ -15,7 +15,6 @@
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; z≤n; s≤s; _<ᵇ_)
 import Data.Nat
-import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; _++_; map; length; upTo)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe.Base using (Maybe; just)
@@ -98,11 +97,11 @@ module FRMB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         CB = Once.LinCore.VCode.Arm.TreeWrite.CoverRead.CR.ofNBc fmt ans bw U ncty C
 
         -- ★ the copy's walk: the view at the answer's names (`ViewB`), read at the walked tree's words
-        module VW = Once.LinCore.VCode.Arm.TreeWrite.ViewB.VB fmt ans bw {FS} U ncty wordOf ldConst fr Pv C nA e v n
-        module VI = Once.LinCore.VCode.Arm.TreeWrite.CopyRunAt.CRA.View fmt ans bw {FS} ds f ldConst fr wordOf Pv fG θ v VW.v° VW.w vT VW.AGv VW.REL VW.CNT U1
+        module VW = Once.LinCore.VCode.Arm.TreeWrite.ViewB.VB fmt ans bw {FS} U ncty wordOf ldConst fr Pv C nA e v n using (AGv; BACK; CNT; REL; v°; w; module MDb)
+        module VI = Once.LinCore.VCode.Arm.TreeWrite.CopyRunAt.CRA.View fmt ans bw {FS} ds f ldConst fr wordOf Pv fG θ v VW.v° VW.w vT VW.AGv VW.REL VW.CNT U1 using (REN; vT°; θ°; ρ)
 
         -- ★ the core at the view's subtrees, its answer at the walk the core's
-        module RB = MRFB ds′ pa {p} alg nA fG (CNB.CovNB.nilS C) (CNB.CovNB.nodeT C) e VI.ρ
+        module RB = MRFB ds′ pa {p} alg nA fG (CNB.CovNB.nilS C) (CNB.CovNB.nodeT C) e VI.ρ using (core; node-mt)
         open Once.LinCore.VCode.Arm.TreeWrite.CopyCore.CA fmt ans bw U ncty (Once.LinCore.VCode.Arm.TreeWrite.CoverRead.CR.ofNB fmt ans bw U ncty C) RB.core nA
           (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) using (ansOf)
         ANS : ansOf (VW.v° , n) ≡ VW.w

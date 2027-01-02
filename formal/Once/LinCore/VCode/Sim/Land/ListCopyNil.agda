@@ -163,7 +163,7 @@ module LL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                       frm bl sk (hd na) (CopyAt.r₀ CA) (CopyAt.c CA) x (CopyAt.xs CA)
                       (CopyAt.lN CA) (CopyAt.lF CA) (CopyAt.lL CA) (CopyAt.lX CA)
                       (CopyAt.f CA) (CopyAt.pv CA) (CopyAt.s CA) (brt (CopyAt.s CA) (CopyAt.lE CA) (CopyAt.f CA ∷ []) (CopyAt.lS CA) (CopyAt.f CA ∷ CopyAt.pv CA ∷ CopyAt.s CA ∷ []))
-                      cw cX
+                      cw cX using (start; module H)
         lxs : length (CopyAt.xs CA) ≤ cw
         lxs = subst (_≤ cw) (sym (CopyAt.lenX CA)) (m≤n⊔m 1 (w ∸ 1))
         rdX : ∀ e₀ ws₀ → length ws₀ ≡ length (CopyAt.xs CA) → gets (sets e₀ (CopyAt.xs CA) ws₀) (CopyAt.xs CA) ≡ just ws₀
@@ -172,7 +172,7 @@ module LL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         a<c : hd na < cL
         a<c = hd-below e na bn ga
         module EH = EE.H (blk (CopyAt.lN CA) (CopyAt.bN CA)) (blk (CopyAt.lF CA) (CopyAt.bF CA)) (blk (CopyAt.lL CA) (CopyAt.bL CA))
-                         (blk (CopyAt.lX CA) (CopyAt.bX CA)) (below-all (CopyAt.xs CA) a<c (CopyAt.geX CA)) (CopyAt.cxs CA) rdX lxs
+                         (blk (CopyAt.lX CA) (CopyAt.bX CA)) (below-all (CopyAt.xs CA) a<c (CopyAt.geX CA)) (CopyAt.cxs CA) rdX lxs using (first-nil; first-nil-tr; nilEnv)
         σ≡ : σ ≡ EE.start e m
         σ≡ = cong (λ z → vstate frm bl z e m sk) (trans hc (CopyAt.at CA))
         j : Id

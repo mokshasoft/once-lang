@@ -19,10 +19,9 @@
 open import Data.Nat using (ℕ; suc; _+_; _*_; _≤_; s≤s)
 open import Data.Nat.Properties using (≤-trans; *-monoʳ-≤; *-assoc; +-monoʳ-≤; n≤1+n)
 open import Data.Bool using (Bool; true; false)
-open import Data.Empty using (⊥)
 open import Data.List.Base using (List)
-open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.IR.Semantics.Event using (SigOpEvent)
@@ -79,31 +78,10 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) w
       K     : ℕ
       match : ∀ N → TrAt fr P N v₀ → Matched fr fr′ P P′ v₀ v₀′ K N
 
-  -- ★ passes compose: the factors multiply
-  pass-trans : ∀ {fr₁ fr₂ fr₃ P₁ P₂ P₃ v₁ v₂ v₃} → PassSim fr₁ fr₂ P₁ P₂ v₁ v₂ → PassSim fr₂ fr₃ P₂ P₃ v₂ v₃ → PassSim fr₁ fr₃ P₁ P₃ v₁ v₃
-  pass-trans {fr₁} {fr₂} {fr₃} {P₁} {P₂} {P₃} {v₁} {v₂} {v₃} A B = record { K = K₂ + K₁ * suc K₂ ; match = go }
-    where
-      K₁ = PassSim.K A
-      K₂ = PassSim.K B
-      go : ∀ N → TrAt fr₁ P₁ N v₁ → Matched fr₁ fr₃ P₁ P₃ v₁ v₃ (K₂ + K₁ * suc K₂) N
-      go N t = matched (Matched.M b) (trans (Matched.obs b) (Matched.obs a))
-                 (≤-trans (Matched.ctrl a)
-                   (subst (λ x → suc K₁ * CtrlsAt fr₂ P₂ (Matched.M a) v₂ ≤ x) (sym (*-assoc (suc K₁) (suc K₂) (CtrlsAt fr₃ P₃ (Matched.M b) v₃)))
-                          (*-monoʳ-≤ (suc K₁) (Matched.ctrl b))))
-                 (Matched.tr b)
-        where
-          a = PassSim.match A N t
-          b = PassSim.match B (Matched.M a) (Matched.tr a)
-
-  -- ★ a pass that changes nothing
-  pass-refl : ∀ {fr P v} → PassSim fr fr P P v v
-  pass-refl {fr} {P} {v} = record { K = 0 ; match = λ N t → matched N refl
-                                      (subst (λ x → CtrlsAt fr P N v ≤ x) (sym (Data.Nat.Properties.+-identityʳ (CtrlsAt fr P N v))) Data.Nat.Properties.≤-refl) t }
-
 module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr fr′ : VFun ℕ → ℕ) where
   private
-    module M  = Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr
-    module M′ = Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr′
+    module M  = Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (stepsS)
+    module M′ = Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr′ using (VState; stepsS)
     module L = Once.LinCore.VCode.Layers fmt ans bw
     module Y where
       locOf   = L.locOf {FS} ldConst fr
@@ -117,7 +95,7 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       VEndLeft = L.VEndLeft {FS} ldConst fr′
       VLowered = L.VLowered {FS} ldConst fr′
     module T  = Once.LinCore.VCode.Trace.LoweredWithTrace.T fmt ans bw {FS} ldConst fr
-    module T′ = Once.LinCore.VCode.Trace.LoweredWithTrace.T fmt ans bw {FS} ldConst fr′
+    module T′ = Once.LinCore.VCode.Trace.LoweredWithTrace.T fmt ans bw {FS} ldConst fr′ using (VLoweredT)
 
   -- ★★ THE JOINT
   module _ {Γ} {ds : Defs Γ} {f : LTm Γ One One} {W : World} {σ₀ : World.WSt W}
@@ -127,9 +105,9 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       V  = T.VLoweredT.V VT
       P  = Y.VLowered.vprog V
       v₀ = Y.VLowered.v-start V
-      module S = PassSim S
+      module S = PassSim S using (K; match)
 
-      module R = Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P
+      module R = Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; before)
 
       Tr : ℕ → Set
       Tr N = R.Tr N v₀

@@ -282,8 +282,6 @@ module CL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           m₅  = Round.m₅ RD
           al₅ : Mem.alloc m₅ ≡ alA cw (Mem.alloc m)
           al₅ = Round.al RD
-          p<nx : p < nx
-          p<nx = pnx
           old₅ : OldH m₅
           old₅ hl lt = trans (Round.hot RD hl (λ e′ → <⇒≢ (<-≤-trans lt (≤-trans le (<⇒≤ pnx))) e′)
                                               (ref-ne hl (λ e′ → <⇒≢ (<-≤-trans lt le) e′)))

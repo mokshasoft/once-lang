@@ -52,7 +52,7 @@ module SL {Γ} (ds : Defs Γ) {E : LTy} {G : LF} (pa : SrcPath) {p : lentOn ≡ 
 
   open NVG fG ansF cntF e using (mapY; mapN)
 
-  module IB = InductionBG ds pa {p} alg fG nilS (proj₁ (layIn G 0)) (layInSymsS fG 0) (λ y → mt-layInS fG 0 y (layInSymsS fG 0 y) (λ m → m)) nodeT e
+  module IB = InductionBG ds pa {p} alg fG nilS (proj₁ (layIn G 0)) (layInSymsS fG 0) (λ y → mt-layInS fG 0 y (layInSymsS fG 0 y) (λ m → m)) nodeT e using (foldB; mapLB; module MapOutB)
 
   private
     id-S : ∀ i (y : MV (Bt int)) → layInSymsS f-id i y ≡ layInSyms f-id i y

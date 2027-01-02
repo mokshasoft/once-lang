@@ -373,7 +373,7 @@ ledgers : Setoid 0ℓ 0ℓ
 ledgers = ℕ →-setoid ℕ
 
 private
-  module Endo = Function.Endo.Setoid ledgers
+  module Endo = Function.Endo.Setoid ledgers using (Endo; ∘-id-monoid)
 
 -- a trace acts on ledgers
 tact : Trace → Endo.Endo

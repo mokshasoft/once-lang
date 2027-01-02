@@ -11,21 +11,20 @@
 open import Data.Nat.Base using (ℕ)
 open import Data.Bool.Base using (true)
 open import Data.Product.Base using (Σ; _×_; _,_)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
 open import Once.Spec.Numerics using (TargetNum; module TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers; ret)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit; int)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; StoredValue)
 open import Data.List.Base using (List; []; _∷_)
-open import Data.List.Membership.Propositional using (_∈_)
 open import Once.SigOp.Info using (SigOpSem; mk-info')
 open import Once.Spec.Type using (b-Int; b-*)
 import Once.Spec.Type
 
 module Once.LinCore.VCode.Arm.TreeWalk.Add (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Syntax fmt using (Sig; sig; sdom; scod; ⌜_⌝; toF; Bt; ⟦_⟧f)
+open import Once.LinCore.Core.Syntax fmt using (Sig; sig; sdom; scod; ⌜_⌝; toF; ⟦_⟧f)
 open import Once.LinCore.Image.Universe fmt bw using (Univ)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.Core.Meaning fmt ans using (opF)
@@ -34,7 +33,7 @@ open import Once.LinCore.Events.Semantics fmt ans bw using (er)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd)
 open import Once.LinCore.CoreOpt.IsAdd fmt using (IsAdd; add-01; add-10; isAdd-inv)
 open import Once.LinCore.Lower fmt bw using (cmpOf)
-open import Once.LinCore.VCode.Arm.Recursion.Expr fmt ans bw using (module PL; isW)
+open import Once.LinCore.VCode.Arm.Recursion.Expr fmt ans bw using (module PL)
 open import Once.Spec.Word using (module Width)
 open Width (TargetNum.int-bits fmt) using (_⊕_; norm)
 import Data.Nat.Properties
@@ -45,15 +44,6 @@ import Once.LinCore.VCode.Syntax
 module AD {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) where
   open PL {FS} ldConst using (plainS)
   open Once.LinCore.VCode.Syntax.Step fmt {FS} {ℕ} Data.Nat._≟_ ldConst using (pureW)
-
-  -- ★ an add is a plain word op
-  add-plain : ∀ (s : Sig) → isAdd s ≡ true → plainS s ≡ true
-  add-plain (sig (mk-info' n e bA cB)) q = go e (isAdd-inv e q) bA cB
-    where
-      go : ∀ {A B} (e : SigOpSem A B) → IsAdd e → (bA : Once.Spec.Type.Base Once.Spec.Type.∅ₖ A) (cB : Once.Spec.Type.Base Once.Spec.Type.∅ₖ B)
-         → plainS (sig (mk-info' n e bA cB)) ≡ true
-      go _ add-01 (b-* b-Int b-Int) b-Int = refl
-      go _ add-10 (b-* b-Int b-Int) b-Int = refl
 
   -- its parts, as `Arm.Recursion.Expr.EX.Run.op-run` takes them
   add-cmp : ∀ (s : Sig) → isAdd s ≡ true → cmpOf s ≡ Data.Maybe.Base.nothing

@@ -45,7 +45,7 @@ module B {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ)) where
   open Rel {FS} U wordOf using (W; cellPtr)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; module Mem; set; sets; gets)
-  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepsS; blockAt)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; stepsS; blockAt)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-miss; set-hit)
   open Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns)
   open RegAns ldConst using (RegX; rAns)
@@ -99,16 +99,15 @@ module B {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
         , set-hit e a₂ z
         , freed-nil (kept-refl m hm)
       toNil (h ∷ hs) (i ∷ is) e m {x} {z} ez ex iz (ih ∷ ihs) gi sg@(refl , _) C hm al =
-        suc (loopN hs + 2) , proj₁ ER′ , proj₁ ER
-        , step+ (loopN hs + 2) (vstate frm bl headBody e m st) σ₁
-            (trans (brt-step frm bl st cl₀ nilL (a₀ ∷ []) consL (a₀ ∷ cl₀ ∷ cl₀ ∷ []) e m ex refl hm)
-                   (jump-eq (vstate frm bl headBody e m st) consL (a₀ ∷ cl₀ ∷ cl₀ ∷ []) bc (gets3 e {a₀} {cl₀} {cl₀} ez ex ex)))
-            (trans (steps-+ (loopN hs) 2 σ₁)
-                   (trans (cong (stepsS P 2) (proj₁ (proj₂ (proj₂ LO)))) (proj₁ (proj₂ ER))))
-        , set-hit (proj₁ LO) a₂ (accOf z (map gen (h ∷ hs)))
+        suc (loopN hs + 2) , e₂ , proj₁ ER
+        , step+ (loopN hs + 2) σ₀ σ₁ HD (proj₁ (proj₂ ER))
+        , set-hit eL a₂ (accOf z (map gen (h ∷ hs)))
         , kept-freed KL (proj₂ (proj₂ ER))
         where
+          e₁ : Env
           e₁ = sets e (a₁ ∷ cl₁ ∷ f₁ ∷ []) (z ∷ cellPtr i ∷ cellPtr i ∷ [])
+          σ₀ σ₁ : VState
+          σ₀ = vstate frm bl headBody e m st
           σ₁ = vstate frm bl consBody e₁ m st
           LO : Out e₁ m hs is i h z (cellPtr i)
           LO = loop hs is {i} {h} {z} {cellPtr i} e₁ m iz ih ihs
@@ -118,13 +117,21 @@ module B {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
                  (trans (set-miss (set (set e a₁ z) cl₁ (cellPtr i)) f₁ (cellPtr i) cl₁ (ne (λ ()))) (set-hit (set e a₁ z) cl₁ (cellPtr i)))
                  (set-hit (set (set e a₁ z) cl₁ (cellPtr i)) f₁ (cellPtr i))
                  sg hm al
+          eL : Env
           eL = proj₁ LO
+          mL : Mem
           mL = proj₁ (proj₂ LO)
           KL : Kept m mL
           KL = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ LO)))))
-          ER = endRun g eL mL i hs is h (proj₁ (proj₂ (proj₂ (proj₂ LO)))) (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ LO)))))
+          -- the head's branch, to the loop's block
+          HD : stepS P σ₀ ≡ σ₁
+          HD = trans (brt-step frm bl st cl₀ nilL (a₀ ∷ []) consL (a₀ ∷ cl₀ ∷ cl₀ ∷ []) e m ex refl hm)
+                     (jump-eq σ₀ consL (a₀ ∷ cl₀ ∷ cl₀ ∷ []) bc (gets3 e {a₀} {cl₀} {cl₀} ez ex ex))
+          e₂ : Env
+          e₂ = set eL a₂ (accOf z (map gen (h ∷ hs)))
+          -- the loop, then the end block: the last cell's chain freed, on to the nil block
+          ER = end-then g (loopN hs) σ₁ eL mL i hs is h (proj₁ (proj₂ (proj₂ LO)))
+                 (proj₁ (proj₂ (proj₂ (proj₂ LO)))) (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ LO)))))
                  (trans (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ LO)))))) (cong (λ j → just (cellPtr j)) (last-eq i is)))
                  (lsegG-stable g (Kept.k-heap KL) (h ∷ hs) (i ∷ is) sg)
                  (cells-eq (Kept.k-al KL) C) (Kept.k-hlt KL)
-          ER′ : Σ Env λ e′ → e′ ≡ set eL a₂ (accOf z (map gen (h ∷ hs)))
-          ER′ = set eL a₂ (accOf z (map gen (h ∷ hs))) , refl

@@ -37,7 +37,6 @@ module Once.LinCore.VCode.Sim.Names
 open import Once.LinCore.Core.Syntax fmt using (LTy)
 open import Once.LinCore.Core.Values fmt bw using (MV; mpair; mct; wsz)
 open import Once.LinCore.Image.Universe fmt bw using (Univ)
-open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW; ordW; lastW; initW)
 open import Once.LinCore.VCode.Syntax fmt using (module Step)
 open import Once.LinCore.Image.Configurations fmt bw using (Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; tailˢ; seeAt; Cfg; _∥_)
@@ -380,7 +379,3 @@ module V {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
             → StkN rd e ns os → StkN rd (sets e ds ws) ns os
   stkN-sets c ds ws []       []ˢ       _        ge _       = tt
   stkN-sets c ds ws (n ∷ ns) (v ∷ˢ os) (b , bs) ge (p , q) = valN-sets c ds ws n b ge p , stkN-sets c ds ws ns os bs ge q
-
-  cfgN-sets : ∀ {rd e sh} c ds ws (nm : Nms sh) (m : Cfg sh) → BelowN c nm → All (c ≤_) ds
-            → CfgN rd e nm m → CfgN rd (sets e ds ws) nm m
-  cfgN-sets c ds ws (en ∥ₙ on) (es ∥ os) (be , bo) ge (p , q) = envN-sets c ds ws en es be ge p , stkN-sets c ds ws on os bo ge q

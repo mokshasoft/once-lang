@@ -30,11 +30,8 @@ open import Once.LinCore.Apex.ExternalMiss using (BlockEnvSound)
 import Once.IR
 import Once.IRTy
 import Once.CCC.Codegen.AllocExpandClasses
-import Once.LinCore.Core.Syntax
 import Once.LinCore.VCode.Emit.RegisterResidue
 import Once.LinCore.Bridge.Program.Build
-import Once.LinCore.Compile.ImageAndFile
-import Once.LinCore.VCode.Apex.Image
 import Once.LinCore.VCode.Top.FlatFacts
 import Once.LinCore.VCode.Top.FileFacts
 open import Relation.Nullary.Negation.Core using (¬_)

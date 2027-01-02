@@ -12,8 +12,7 @@
 open import Data.Nat.Base using (ℕ; zero; _<ᵇ_; _≤ᵇ_; _∸_)
 open import Data.Nat.Properties using (<ᵇ⇒<; ≤ᵇ⇒≤)
 open import Data.Bool.Base using (Bool; false; true; _∧_; not; T)
-open import Data.List.Base using ([]; _∷_)
-open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.List.Relation.Unary.All using (All)
 open import Data.Unit.Base using (tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst)
 open import Once.Spec.Numerics using (TargetNum)
@@ -96,7 +95,3 @@ one-ok (instr-sigop {B = B} si)             e = o-call si (not-t (∧-l (not (in
                                                 (not-t (∧-r (FrameSemantics.fs-sclob FS ≤ᵇ k ∸ 1) (∧-r (not (in-memory? B)) e)))
 -- (the forms refused: the check is false)
 one-ok (instr-store r (p-rec j))            ()
-
-ones : ∀ {t} → All (λ i → oneB i ≡ true) t → All One t
-ones []       = []
-ones (e ∷ es) = one-ok _ e ∷ ones es

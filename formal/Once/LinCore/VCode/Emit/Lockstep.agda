@@ -20,14 +20,14 @@ open import Once.Memory.HeapAddress using (sucHL)
 
 module Once.LinCore.VCode.Emit.Lockstep {FS : FrameSemantics} (C R : AbstractTrace) where
 
-open import Data.Nat.Base using (ℕ; suc; _≡ᵇ_)
+open import Data.Nat.Base using (suc; _≡ᵇ_)
 open import Data.Bool.Base using (true; false; _∧_)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Type using (fits-int; fits-float)
-open import Once.CCC.Label using (EntryId; e-fn)
+open import Once.CCC.Label using (e-fn)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (pc-step)
 open import Once.LinCore.VCode.Emit.Frames {FS} using (step-fret)
 open import Once.LinCore.Machine.JumpOf using (jump-of)
@@ -65,16 +65,6 @@ ret-back b fs = back (fret fs) refl
     back : ∀ rl → fret fs ≡ rl → halted (floc (do-ret b rl fs)) ≡ false → fret fs ≡ fpc (do-ret b rl fs) ∷ fret (do-ret b rl fs)
     back []       q h = ⊥-elim (t≢f h)
     back (p ∷ rl) q h = land (by-call (marks (falloc fs)) ∧ (b ≡ᵇ frame-slots (falloc fs))) p rl q h
-
--- a jump and a branch keep the return addresses
-jump-fret : ∀ m fs → fret (do-jump m fs) ≡ fret fs
-jump-fret (just _) fs = refl
-jump-fret nothing  fs = refl
-
-branch-fret : ∀ t l P fs → fret (do-branch-test t l P fs) ≡ fret fs
-branch-fret (just true)  l P fs = jump-fret (find-label P l) fs
-branch-fret (just false) l P fs = refl
-branch-fret nothing      l P fs = refl
 
 module _ (labels : ∀ l → find-label R l ≡ find-label C l) (entries : ∀ e → find-entry R e ≡ find-entry C e) where
 

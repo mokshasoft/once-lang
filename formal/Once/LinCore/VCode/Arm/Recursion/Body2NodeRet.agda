@@ -12,19 +12,13 @@
 
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _<_; _≤_; _<ᵇ_)
 import Data.Nat
-import Data.Nat.Properties
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 import Data.Bool.Base
-import Data.Unit
 open import Data.List.Base using (List; []; _∷_; _++_; length; map; upTo)
-import Data.List.Properties
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-applyUpTo⁺; ∈-applyUpTo⁻)
 open import Data.List.Relation.Unary.All using (All)
-import Data.List.Relation.Unary.All
-import Data.List.Relation.Unary.All.Properties
 open import Data.List.Relation.Unary.Any using (Any)
-import Data.List.Relation.Unary.Any
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Nullary using (¬_)
@@ -62,42 +56,21 @@ open import Once.LinCore.VCode.Arm.Recursion.Expr fmt ans bw using (module EX)
 import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Arm.Recursion.NodeRun
 import Once.LinCore.VCode.Arm.Recursion.NodeVal
-import Once.LinCore.VCode.Arm.Recursion.Slots
-import Once.LinCore.VCode.Arm.Recursion.Join
-import Once.LinCore.VCode.Arm.Recursion.Last
-import Once.LinCore.VCode.Arm.Recursion.FoldFun
-import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Arm.Recursion.Body2
 open import Once.LinCore.VCode.Arm.Recursion.NodeVal fmt ans bw using (FoldI; module FoldI)
-import Once.LinCore.VCode.Arm.Recursion.Body2J0
-import Once.LinCore.VCode.Arm.Recursion.Body2C0
 import Once.LinCore.VCode.Arm.Recursion.Body2J1
 import Once.LinCore.VCode.Arm.Recursion.Body2Val
-import Once.LinCore.VCode.Arm.Recursion.Body2Fld
 import Once.LinCore.VCode.Arm.Recursion.Kids
-import Once.LinCore.VCode.Arm.Recursion.KidCells
-import Once.LinCore.VCode.Arm.Recursion.NodeCells
-import Once.LinCore.VCode.Arm.Recursion.Body2S1C
-import Once.LinCore.VCode.Arm.Recursion.NodeRange
 import Once.LinCore.VCode.Arm.Recursion.Worded
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 import Once.LinCore.VCode.Arm.Recursion.BHWord
 import Once.LinCore.VCode.Arm.Recursion.Seg
 import Once.LinCore.VCode.Arm.Recursion.Body2Ret
-import Once.LinCore.VCode.Arm.Recursion.Body2S1N
-import Once.LinCore.VCode.Arm.Recursion.Body2Mid
 import Once.LinCore.VCode.Arm.Recursion.Body2Node
 import Once.LinCore.VCode.Arm.Recursion.Body2NodeMid
-import Once.LinCore.VCode.Arm.Recursion.Body2M
-import Once.LinCore.VCode.Arm.Recursion.Body2S0N
-import Once.LinCore.VCode.Arm.Recursion.Body2S0C
 import Once.LinCore.VCode.Arm.Recursion.Sunk
-import Once.LinCore.VCode.Arm.Recursion.Body2C1
-import Once.LinCore.VCode.Arm.Monoid.Segment
-import Once.LinCore.VCode.Sim.FreeKeepsWords
 open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (cutSyms; BH)
 open import Data.Empty using (⊥; ⊥-elim)
-import Data.Sum.Base
 open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁻)
 
@@ -123,7 +96,7 @@ module B2NR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
            (k2 : kidsOf G 0 ≡ i ∷ l ∷ []) where
     open FoldI FI using (z; c)
     open Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes tl lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) using (module N2; module TR; module At; module SO; field-at)
-    module C = Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes tl lok (λ {s} {x} {y₀} → oV {s} {x} {y₀})
+    module C = Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes tl lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) using (ansW; module FG; module NRG)
     open TC {FS} U ncty wordOf ldConst fr Pv fG using (tids; wC)
     open Lowering U ncty using (cellOff)
 

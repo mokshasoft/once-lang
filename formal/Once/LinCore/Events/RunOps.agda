@@ -134,9 +134,6 @@ module _ (D : Sig → Set) where
   vok-~ (~fn p)       (l , x)  = l , vok-~ p x
   vok-~ (~nu p)       v        = vok-~ p v
 
-  tag-ok : ∀ {l X} F (x : MV (LF∙ F X)) → VOk x → VOk (tag {l = l} F x)
-  tag-ok = pw-tag vokAt
-
   mvF-ok : ∀ a (y : ⟦ a ⟧f) → VOk (mvF a y)
   mvF-ok funit    y        = tt
   mvF-ok fvoid    ()

@@ -10,7 +10,6 @@
 ------------------------------------------------------------------------
 
 open import Data.Nat.Base using (ℕ)
-import Data.Nat.Properties
 open import Data.Bool.Base using (Bool; true; false; if_then_else_; not)
 open import Data.List.Base using (List; []; _∷_; _++_; foldr; filterᵇ)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)

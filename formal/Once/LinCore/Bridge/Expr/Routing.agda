@@ -25,12 +25,12 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.Bridge.Expr.Routing (fmt : TargetNum) where
 
-open import Data.Bool using (Bool; true; false; _∨_; not; T)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Bool using (Bool; false; _∨_; T)
+open import Data.Product using (_,_; proj₁; proj₂)
+open import Data.Unit using (tt)
 
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.Linearity.CopyFree fmt using (CF; cells; NC; not-∨ˡ; not-∨ʳ)
+open import Once.LinCore.Linearity.CopyFree fmt using (cells)
 
 infixr 9 _∘r_
 infixr 7 _⊗r_
@@ -106,35 +106,3 @@ cpC (f ⊗r g)           = cpC f ∨ cpC g
 cpC (rdup {A = A} _)   = cells A
 {-# CATCHALL #-}
 cpC _                  = false
-
-module _ (lc : LTy → Bool) where
-
-  -- ★ without such a copy it is copy-free
-  cf-rt : ∀ {d L E A B} (r : Rw d A B) → T (not (cpC r)) → CF lc {L} {E} ⟦ r ⟧ʳ
-  cf-rt rid      t = tt
-  cf-rt (f ∘r g) t = cf-rt f (not-∨ˡ {cpC f} {cpC g} t) , cf-rt g (not-∨ʳ {cpC f} {cpC g} t)
-  cf-rt (f ⊗r g) t = cf-rt f (not-∨ˡ {cpC f} {cpC g} t) , cf-rt g (not-∨ʳ {cpC f} {cpC g} t)
-  cf-rt rρ       t = tt
-  cf-rt rρ⁻      t = tt
-  cf-rt rul      t = tt
-  cf-rt rul⁻     t = tt
-  cf-rt rassoc   t = tt
-  cf-rt rassoc⁻  t = tt
-  cf-rt rswap    t = tt
-  cf-rt rdrop    t = tt
-  cf-rt (rdup _) t = t
-
-  -- ★ a move is copy-free
-  cf-mv : ∀ {L E A B} (r : Mv A B) → CF lc {L} {E} ⟦ r ⟧ʳ
-  cf-mv rid      = tt
-  cf-mv (f ∘r g) = cf-mv f , cf-mv g
-  cf-mv (f ⊗r g) = cf-mv f , cf-mv g
-  cf-mv rρ       = tt
-  cf-mv rρ⁻      = tt
-  cf-mv rul      = tt
-  cf-mv rul⁻     = tt
-  cf-mv rassoc   = tt
-  cf-mv rassoc⁻  = tt
-  cf-mv rswap    = tt
-  cf-mv rdrop    = tt
-  cf-mv (rdup ())

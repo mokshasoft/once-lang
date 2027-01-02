@@ -445,7 +445,7 @@ module JointVop (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open Once.LinCore.VCode.Emit.View.View fmt ldConst k ro owner B fb col us using (seqI)
   open VopStep ldConst k ro B owner fb col us using (ArgOK; AnsOK; AnsEx; WordOK; vop-step; vop-env; vop-dn; vop-hns)
   private
-    module VV = Step {FS} {ℕ} Data.Nat._≟_ ldConst
+    module VV = Step {FS} {ℕ} Data.Nat._≟_ ldConst using (kind; pureW)
   open OpStep ldConst k ro B owner fb col us using (Frame; LSQ; toBuf-all; argC-all; ansC-all; outC-all; KeptC)
 
   -- (D788) a name at a colour a buffer SigOp keeps

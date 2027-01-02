@@ -29,7 +29,6 @@ open import Data.Nat using (ℕ; _+_; _≤_)
 import Data.Nat
 open import Data.Bool.Base using (Bool; true; false)
 open import Data.List using (List; []; _∷_; _++_; map)
-import Data.List.Relation.Unary.All
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe.Base using (just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)

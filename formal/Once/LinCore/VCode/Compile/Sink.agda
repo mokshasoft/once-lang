@@ -20,7 +20,7 @@ module Once.LinCore.VCode.Compile.Sink (fmt : TargetNum) where
 
 open import Data.Nat using (ℕ; _≡ᵇ_)
 open import Data.Bool using (Bool; true; false; not; _∧_; _∨_; if_then_else_)
-open import Data.List using (List; []; _∷_; _++_; map; length; filterᵇ)
+open import Data.List using (List; []; _∷_; _++_; length; filterᵇ)
 import Data.List
 import Data.Bool.ListAction
 open import Data.Bool.ListAction using (any)
@@ -143,12 +143,3 @@ sinkC ks leave                 = leave
 sinkT ks (i ⨾ c) = i ⨾ (if loadI i then sinkT ks c else sinkC ks c)
 {-# CATCHALL #-}
 sinkT ks c       = sinkC ks c
-
-sinkB : List ℕ → VBlock ℕ → VBlock ℕ
-sinkB ks b = vblock (VBlock.params b) (sinkC ks (VBlock.body b))
-
-sinkG : VFun ℕ → List ℕ → VFun ℕ
-sinkG f ks = vfun (VFun.name f) (VFun.frame f) (VFun.params f) (sinkC ks (VFun.entry f)) (map (sinkB ks) (VFun.blocks f)) (VFun.retw f)
-
-sinkF : VFun ℕ → VFun ℕ
-sinkF f = sinkG f (constK (VFun.entry f) ++ Data.List.concatMap (λ b → constK (VBlock.body b)) (VFun.blocks f))

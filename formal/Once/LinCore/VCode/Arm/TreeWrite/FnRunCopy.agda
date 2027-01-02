@@ -127,7 +127,7 @@ module FRC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         c′ = proj₁ (copy v n)
         U1 : ∀ i → cnt c′ i ≤ 1
         U1 = copy-once v n
-        module MDb = Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty R
+        module MDb = Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty R using (kin; module RPm)
 
         -- ★ the core: the copy
         M : MapCore fG mone (CR.CovR.c R)
@@ -137,9 +137,9 @@ module FRC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 (Once.LinCore.VCode.Arm.TreeWrite.CopyRun.CPR.node-mt fmt ans bw nA fG)
 
         -- ★ the view: the copy, of the walked tree's shape at its own names (`relabP` at the identity)
-        module RPI = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG (λ i → i) (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw)
-        module SI = RPI.Self MDb.kin (λ _ → refl)
-        module MPi = Once.LinCore.VCode.Arm.TreeWrite.MapRen.MR.P fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG (λ i → i)
+        module RPI = Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG (λ i → i) (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) using (AgP; relabP; module Self)
+        module SI = RPI.Self MDb.kin (λ _ → refl) using (agP-self; relabP-self)
+        module MPi = Once.LinCore.VCode.Arm.TreeWrite.MapRen.MR.P fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG (λ i → i) using (ag-relabP; relab-relabP)
         AGI : RPI.AgP c′ (er v)
         AGI = subst (RPI.AgP c′) (copy-er v n) (SI.agP-self c′)
         selfI : RPI.relabP c′ (er v) ≡ c′
@@ -148,10 +148,10 @@ module FRC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         AGv = subst (λ z → Once.LinCore.VCode.Arm.TreeWrite.MapRen.MR.Ag fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG z (er v)) selfI (MPi.ag-relabP c′ (er v) AGI)
         REL : Once.LinCore.VCode.Arm.TreeWrite.Relab.RL.relab fmt ans bw fG c′ (er v) ≡ c′
         REL = subst (λ z → Once.LinCore.VCode.Arm.TreeWrite.Relab.RL.relab fmt ans bw fG z (er v) ≡ z) selfI (MPi.relab-relabP c′ (er v) AGI)
-        module VI = Once.LinCore.VCode.Arm.TreeWrite.CopyRunAt.CRA.View fmt ans bw {FS} ds f ldConst fr wordOf Pv fG θ v c′ c′ vT AGv REL (λ i → refl) U1
+        module VI = Once.LinCore.VCode.Arm.TreeWrite.CopyRunAt.CRA.View fmt ans bw {FS} ds f ldConst fr wordOf Pv fG θ v c′ c′ vT AGv REL (λ i → refl) U1 using (vT°; θ°)
 
         -- ★ the copy's answer at the view: the copy (the identity fields keep each child in place)
-        module SM = MDb.RPm.Self MDb.kin (src-id C)
+        module SM = MDb.RPm.Self MDb.kin (src-id C) using (relabP-self)
         open Once.LinCore.VCode.Arm.TreeWrite.CopyCore.CA fmt ans bw U ncty R M nA (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) using (ansOf)
         ANS : ansOf (c′ , n) ≡ c′
         ANS = trans (cong (λ r → MDb.RPm.relabP c′ (er (r c′ n))) (run-subst (sym (CovCopy.c≡ C)) (Once.LinCore.VCode.Arm.TreeWrite.CopyRun.CPR.core fmt ans bw nA fG)))

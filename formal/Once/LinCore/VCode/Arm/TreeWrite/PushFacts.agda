@@ -43,7 +43,7 @@ open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 
 private
-  module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties
+  module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties using (++-comm; ++⁺ʳ)
 
   sw : ∀ {X : Set} (xs ys zs : List X) → xs ++ (ys ++ zs) ↭ ys ++ (xs ++ zs)
   sw xs ys zs = ↭-trans (↭-reflexive (sym (Data.List.Properties.++-assoc xs ys zs)))

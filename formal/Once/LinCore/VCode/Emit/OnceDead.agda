@@ -12,7 +12,6 @@ open import Data.Nat using (ℕ)
 open import Data.Bool using (Bool; true; false; if_then_else_; _∨_)
 open import Data.List using (List; []; _∷_)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
-import Data.Nat
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; cong; subst; subst₂)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
@@ -39,7 +38,7 @@ module OnceDeadJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open Calls ldConst fr VP k ro H image using (FunP; module FunP)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (countN; usesF)
   private
-    module UO = Once.LinCore.VCode.Check.UsedOnce.Gen fmt {FS} ldConst k ro
+    module UO = Once.LinCore.VCode.Check.UsedOnce.Gen fmt {FS} ldConst k ro using (module H)
 
   module _ (P : FunP) {h : ℕ} (on : CE.once P h ≡ true) where
     private

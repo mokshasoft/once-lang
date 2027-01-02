@@ -41,7 +41,6 @@ open import Once.LinCore.Compile.Loader using (bw; ldConst)
 open import Once.LinCore.Compile.Driver using (setting; vcode; settingImage)
 open import Once.LinCore.Resources.StackBound {FS} using (Seg; Inv; module Steps)
 import Once.LinCore.Core.Syntax
-import Once.LinCore.Image.Universe
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.CoreOpt.Pipeline
 import Once.LinCore.Inline.Defs
@@ -78,10 +77,10 @@ module G {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
   C = compiled ds f k ro
 
   module SS = Once.LinCore.VCode.Image.StackSegments.F (fs-numerics FS) (fs-ffi FS) bw {FS}
-                ldConst (Once.LinCore.VCode.Image.EveryInstruction.ld-loader (fs-numerics FS) {FS}) k ro (Compiled.H C) (Compiled.free C)
+                ldConst (Once.LinCore.VCode.Image.EveryInstruction.ld-loader (fs-numerics FS) {FS}) k ro (Compiled.H C) (Compiled.free C) using (module At)
 
   module PV = Once.LinCore.VCode.Image.ProgramVia.Image (fs-numerics FS) (fs-ffi FS) bw {FS}
-                ldConst (Once.LinCore.VCode.Image.EveryInstruction.ld-loader (fs-numerics FS) {FS}) k ro (Compiled.H C) (Compiled.free C)
+                ldConst (Once.LinCore.VCode.Image.EveryInstruction.ld-loader (fs-numerics FS) {FS}) k ro (Compiled.H C) (Compiled.free C) using (via)
 
   -- ★ a push-covered program's image (`imageR`: `progR` of its functions) has segments: its functions' names apart and
   -- their targets checked, `ProgOK`'s

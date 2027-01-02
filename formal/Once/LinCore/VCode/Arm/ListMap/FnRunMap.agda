@@ -153,7 +153,7 @@ module FM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         -- the step: `h`'s code between the element's load and its store
         drx : ¬ suc xN ≡ xN
         drx e′ = Data.Nat.Properties.<⇒≢ (Data.Nat.Properties.n<1+n xN) (sym e′)
-        module WD = Once.LinCore.VCode.Arm.ListMap.StepRun.MS.Word fmt ans bw {FS} U ncty wordOf ldConst fr Pv
+        module WD = Once.LinCore.VCode.Arm.ListMap.StepRun.MS.Word fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (Ok; gw; hw; stepC; stepM)
         F = named j (inPlace j xN ps (stepM xN isC vC) frC)
         flc : fl + 0 < fl + 2
         flc = Data.Nat.Properties.+-monoʳ-< fl (s≤s z≤n)
@@ -175,7 +175,7 @@ module FM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                       stepW fF refl refl
                       (cong (λ cd → just (vblock [] (vld (fl + 0) xN 1 ⨾ cd)))
                             (seqI-++ (isC ++ vst xN 1 vC ∷ []) _ _))
-                      refl refl
+                      refl refl using (callRun; module Res)
 
         -- the call's words: the list's the parameter `xN`'s
         EX : sets ∅ ps (wsE ++ xw ∷ []) xN ≡ just xw

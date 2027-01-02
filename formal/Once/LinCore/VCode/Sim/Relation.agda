@@ -71,7 +71,7 @@ open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw
 open import Once.LinCore.VCode.Lowering.PointLowering fmt bw
 import Once.LinCore.VCode.Sim.Names
 open import Once.LinCore.VCode.Compile.While fmt bw using (uniqN)
-module VNames = Once.LinCore.VCode.Sim.Names fmt ans bw
+module VNames = Once.LinCore.VCode.Sim.Names fmt ans bw using (module V)
 
 module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -88,14 +88,12 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; module VState; Susp; module Susp; susp)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; Mem; module Mem)
 
-
   ----------------------------------------------------------------------
   -- 1. ★ NAMES: each entry's and operand's names hold its value's words
   ----------------------------------------------------------------------
 
   -- a value at names (`VCode.Sim.Names.V.ValN`)
   open VNames.V {FS} U wordOf ldConst using (ValN; EnvN; StkN; CfgN; BelowA; BelowN)
-
 
   ----------------------------------------------------------------------
   -- 2. ROOTS: main and each key's block, with their final builder states
@@ -356,16 +354,8 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
      → FrameKeep σ τ
   fk a b c d e g = fkG a b c d (Data.Nat.Properties.≤-reflexive (sym e)) (λ x le → g x (subst (_≤ x) e le))
 
-  keep-refl : ∀ {σ} → FrameKeep σ σ
-  keep-refl = fk refl refl refl refl refl (λ _ _ → refl)
-
   keep-by : ∀ {σ τ τ′} → τ ≡ τ′ → FrameKeep σ τ′ → FrameKeep σ τ
   keep-by refl k = k
-
-  keep-trans : ∀ {σ τ υ} → FrameKeep σ τ → FrameKeep τ υ → FrameKeep σ υ
-  keep-trans (fkG a b c d e g) (fkG a′ b′ c′ d′ e′ g′) =
-    fkG (trans a′ a) (trans b′ b) (trans c′ c) (trans d′ d) (Data.Nat.Properties.≤-trans e e′)
-        (λ x le → trans (g′ x le) (g x (Data.Nat.Properties.≤-trans e′ le)))
 
   frame-keep : ∀ {σ τ} → FrameKeep σ τ → FrameOK σ → FrameOK τ
   frame-keep (fkG a b c d e g) ((o , z) , p , q) =

@@ -168,15 +168,15 @@ module JointRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   LK = record { q-ld = kp-load ; q-st = kp-store ; q-sig = λ si → keeps-of (instr-sigop si) (λ _ _ → refl) (λ _ _ → refl) }
 
   -- the caller's side, under its own parameters
-  module CJ (P : FunP) = Joint ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.Bl P) (FunP.gpfit P) (FunP.slfit P)
+  module CJ (P : FunP) = Joint ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.Bl P) (FunP.gpfit P) (FunP.slfit P) using (FallAt; Flat; Run; SlotsOK; fall-++; fits; slots-al; slots-ᵇ; slotsOK; straight-flat; module Flat)
   private
     module CO (P : FunP) = OpStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
-    module CN (P : FunP) = Names k (FunP.B P)
-    module CF (P : FunP) = FromBufFrames ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
-    module CS (P : FunP) = Sets {FlatState} {StoredValue FS} (CN.rdC P) (FunP.col P)
-  module CE (P : FunP) = InFun (FunP.owner P) (FunP.B P) (FunP.fb P) (FunP.col P) (FunP.us P)
+    module CN (P : FunP) = Names k (FunP.B P) using (rdC)
+    module CF (P : FunP) = FromBufFrames ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) using (fromBuf-free; fromBuf-freeB; fromBuf-nps)
+    module CS (P : FunP) = Sets {FlatState} {StoredValue FS} (CN.rdC P) (FunP.col P) using (sets-step; setsE)
+  module CE (P : FunP) = InFun (FunP.owner P) (FunP.B P) (FunP.fb P) (FunP.col P) (FunP.us P) using (callBack; codeC; fromBuf; fromSlot; inReg; regsToNames)
   private
-    module CW (P : FunP) = Walk none (FunP.LI P) (FunP.Pm P)
+    module CW (P : FunP) = Walk none (FunP.LI P) (FunP.Pm P) using (walk)
 
   private
     bt : ∀ m n → (m <ᵇ n) ≡ true → m < n
@@ -192,7 +192,7 @@ module JointRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   ----------------------------------------------------------------------
 
   private
-    module TB = ToBufFrames ldConst k ro B owner fb col us
+    module TB = ToBufFrames ldConst k ro B owner fb col us using (toBuf-free)
 
   -- ★ the VCode step of a return
   ret-veq : ∀ xs frm bl e m sp st fs {ws} (Rn : Run (vstate frm bl (ret xs) e m (sp ∷ st)) fs) → gets e xs ≡ just ws → frm ≡ FR

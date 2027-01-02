@@ -12,7 +12,6 @@
 open import Data.Nat using (ℕ; zero; suc; _+_; _≡ᵇ_)
 import Data.Nat
 import Data.Nat.Properties
-import Data.Bool.Base
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; length; map)
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
@@ -47,7 +46,6 @@ import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Arm.TreeWrite.CopyWaits
 import Once.LinCore.VCode.Arm.TreeWrite.HoleWaits
 import Once.LinCore.VCode.Arm.TreeWrite.HoleFill
-import Data.Empty
 
 module CH {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)

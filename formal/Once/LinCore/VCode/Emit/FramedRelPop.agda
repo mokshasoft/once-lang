@@ -36,7 +36,6 @@ module Once.LinCore.VCode.Emit.FramedRelPop (fmt : TargetNum) (ans : FFIAnswers)
   (Bk : List ℕ → Set) where
 
 import Data.Nat
-import Data.Maybe.Base
 import Data.Nat.Properties
 open import Data.Sum.Base using (inj₁)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
@@ -76,7 +75,6 @@ open Calls ldConst fr VP k ro H C using (FunP; module FunP)
 open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (mem; set; outOf)
 open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS)
 open Once.LinCore.VCode.Emit.Placed fmt using (pos-tail)
-module PL = Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP
 
 -- a word was pushed since the function's entry
 Pushed : ∀ {al A} → Grown al A → Set

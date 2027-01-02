@@ -221,7 +221,7 @@ module OR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
           rk true  q = cong₂ _∧_ k (proj₂ (f (mem-kind conB q)))
           rk false q = cong (_∧ true) k
           module SA = Once.LinCore.Machine.ReadLocal.Sig {FS} si s (record s { regs = r }) e (λ q → proj₁ (f (mem-kind conB q))) refl
-                        (λ loc _ i _ → rdR s r (offsetLoc loc i)) (rk (in-memory? B) refl)
+                        (λ loc _ i _ → rdR s r (offsetLoc loc i)) (rk (in-memory? B) refl) using (answer)
 
   answerOff : ∀ σ ws {m m′} → Off m m′ → Fit σ ws (Mem.alloc m)
             → AbstractExec.sigop-answer {FS} (Sig.info σ) (Mem.loc (atOp σ ws m)) ≡ AbstractExec.sigop-answer {FS} (Sig.info σ) (Mem.loc (atOp σ ws m′))

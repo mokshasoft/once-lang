@@ -36,7 +36,6 @@ open import Once.LinCore.Core.Syntax fmt using (LF)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VCode; VIns; vld; vst; vmov; vtag; vaddr; vfreec; brt; vpush; vpop; jmp; ret; _⨾_; module Machine)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; nullTag)
 import Once.LinCore.VCode.Arm.TreeWrite.ChildK
-import Once.LinCore.VCode.Arm.TreeWrite.PruneWaits
 
 module PC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (x wC p : ℕ) (qs : List ℕ) (fs : List SV)
           (tv : SV) (inr : Bool) where
@@ -44,12 +43,12 @@ module PC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   open TreeNames x using (t; l; r)
   open TreeWrite x wC p qs fs using (src; childK; off; m; h; module Prune; pushAt; pushAddr; way)
   open Once.LinCore.VCode.Arm.TreeWrite.ChildK.CK fmt bw U ncty x wC p qs fs using (ckI; ck-eq)
-  module PR = Prune tv inr
+  module PR = Prune tv inr using (cutL; freeL; nullL′; pruneFun; rcutL; tests; module D; module F)
 
   -- ★ the function's blocks, at the codes the cover gives
   module At (j : ℕ) (ps : List ℕ) (rs : List (VIns ℕ)) (rg : ℕ) (ts : List (VIns ℕ)) (g : ℕ) (is : List (VIns ℕ)) (u : ℕ) where
     module Du = PR.D u
-    module F = PR.F
+    module F = PR.F using (endL; headL; nextC; nodeL; popC; popL)
 
     Fn : VFun ℕ
     Fn = PR.pruneFun j ps rs rg ts g (is , u)

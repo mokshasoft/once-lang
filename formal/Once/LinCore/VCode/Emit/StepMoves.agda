@@ -36,7 +36,7 @@ import Once.LinCore.VCode.Emit.Placed
 import Once.LinCore.VCode.Emit.RunningFunction
 open Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP using (Stays)
 open import Once.LinCore.VCode.Emit.RunningFunction fmt {FS} ldConst fr VP using (RunsAt; stay; back)
-module RF = Once.LinCore.VCode.Emit.RunningFunction fmt {FS} ldConst fr VP
+module RF = Once.LinCore.VCode.Emit.RunningFunction fmt {FS} ldConst fr VP using (into)
 open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS)
 
 moves : ∀ c → Stays c ⊎ (kindC c ≡ into) ⊎ Σ (List ℕ) λ xs → c ≡ ret xs

@@ -163,7 +163,7 @@ module PBV {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
         module ND = NodeAt.ND vvp at nv (VRelW.place {FS} U wordOf θ i)
         module Wy = WY {FS} U ncty wordOf ldConst fr P lok (λ {s} {x = x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x flds wC
                       (proj₂ (layIn G 0)) (kidsOf G 0)
-                      (VRelW.place {FS} U wordOf θ i) ND.H xlt
+                      (VRelW.place {FS} U wordOf θ i) ND.H xlt using (way-run; module TS)
         cutB = vtag x nullTag ⨾ k
         T = Wy.way-run (SM.LayerSem.syms (CCode.LS Cd) pv nv) ND.sym-ok tst inr (PMm.tagOf pv nv (PMm.SPL i pv nv)) tOwn tpl
               c tE tfl lk lc bk bc′ e₀ m ex (λ {k} ow → trans (nodeI _) (ND.hO ow)) hm

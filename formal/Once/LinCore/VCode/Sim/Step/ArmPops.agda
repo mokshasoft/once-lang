@@ -8,7 +8,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; _+_; _≤_)
+open import Data.Nat using (ℕ; _+_)
 import Data.Nat
 open import Data.Nat.Properties using (≤-reflexive)
 open import Data.Bool using (Bool; true; false)
@@ -17,9 +17,7 @@ import Data.List.Base
 open import Data.List.Properties using (++-identityʳ)
 open import Data.List.Relation.Unary.All using (All; _∷_)
 import Data.List.Relation.Unary.All
-import Data.List.Relation.Unary.All.Properties
 open import Data.List.Relation.Unary.All.Properties using (++⁻ˡ; ++⁻ʳ)
-open import Function.Base using (case_of_)
 open import Data.Product using (Σ; _,_; proj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong)
@@ -49,10 +47,8 @@ open import Once.LinCore.VCode.Compile.While fmt bw using (Pops; p0; p1; popsC; 
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (Nms; Nm; _∥ₙ_; Kont; module Lowering)
 open import Once.LinCore.Image.Universe fmt bw using (module ProgramW; univ; module In)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine)
-import Once.LinCore.VCode.Compile.While
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Names
-import Once.LinCore.VCode.Sim.Base.Relation
 import Once.IR.Semantics.Event
 
 ------------------------------------------------------------------------
@@ -155,7 +151,3 @@ module AE {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   belowE-pops : ∀ {c Es Es′} (q : Pops Es Es′) (en : All (λ _ → Nm) Es) → BelowA c en → BelowA c (popE q en)
   belowE-pops p0       en       b       = b
   belowE-pops (p1 _ q) (n ∷ en) (_ , b) = belowE-pops q en b
-
-  sizedE-pops : ∀ {Es Es′} (q : Pops Es Es′) (en : All (λ _ → Nm) Es) → SizedA en → SizedA (popE q en)
-  sizedE-pops p0       en       z       = z
-  sizedE-pops (p1 _ q) (n ∷ en) (_ , z) = sizedE-pops q en z

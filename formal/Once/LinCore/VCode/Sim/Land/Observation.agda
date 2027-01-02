@@ -20,7 +20,6 @@ open import Data.Nat.Properties using (m≤n+m; m≤m+n; ≤-trans; ≤-reflexiv
 open import Data.List using (List; []; _∷_; length)
 open import Data.List.Properties using (++-identityʳ)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-import Data.List.Relation.Unary.All
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe.Base using (Maybe; just)
 open import Data.Product.Base using (_,_; proj₁; proj₂)

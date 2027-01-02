@@ -25,7 +25,6 @@ open import Data.Unit.Base using (tt)
 open import Data.List.Base using (List)
 open import Data.String.Base using (String)
 open import Data.Maybe.Base using (just)
-import Data.Nat
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; subst; sym)
 open import Once.Spec.Trace using (_⊑ᵗ⟨_⟩_)
 open import Once.Adequacy.MachineTrace using (module Machine)
@@ -44,7 +43,6 @@ import Once.IRTy
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Compile.ImageAndFile
 import Once.CCC.Codegen.AllocExpandClasses
-import Data.Nat
 open import Once.CCC.Codegen.ImageExterns using (image-externs)
 open import Once.LinCore.Apex.ImageInterface using (ImageCore)
 

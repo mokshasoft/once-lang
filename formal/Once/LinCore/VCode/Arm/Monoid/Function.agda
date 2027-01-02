@@ -248,7 +248,7 @@ module C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
                  (be : blockAt bl endL ≡ just (vblock (a₃ ∷ f₃ ∷ l₃ ∷ []) endBody))
                  (bn : blockAt bl 3 ≡ just (vblock (a₂ ∷ []) (nilEnd′ c))) where
       open Go bc be bn using (toNil)
-      open Arm s hFirst wE g kW IntW fsF rx rint using (steps-+)
+      open Arm s hFirst wE g kW IntW fsF rx rint using ()
       a₀ cl₀ : ℕ
       a₀ = wE + 2 ; cl₀ = wE + 3
 
@@ -396,7 +396,7 @@ module C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
               (be : blockAt (VFun.blocks F) 2 ≡ just (vblock (wE + 10 ∷ wE + 11 ∷ wE + 12 ∷ []) (vfreec (wE + 11) (wE + 12) wC ⨾ jmp 3 (wE + 10 ∷ []))))
               (bn : blockAt (VFun.blocks F) 3 ≡ just (vblock (wE + 13 ∷ []) (NC.nilEnd′ s hFirst wE u litW c))) where
     open NC s hFirst wE u litW using (nilAns; nilRes)
-    open Arm s hFirst wE g (litOf litW g) IntW (fr F) rx rint using (accOf; gen; steps-+)
+    open Arm s hFirst wE g (litOf litW g) IntW (fr F) rx rint using (accOf; gen)
 
     Answer : List W → W
     Answer hs = nilAns c (accOf (litW {int} u) hs)

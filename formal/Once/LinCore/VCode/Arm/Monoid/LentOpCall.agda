@@ -22,9 +22,9 @@ import Data.Nat
 import Data.Nat.Properties
 open import Data.Integer.Base using (ℤ; +_; -[1+_])
 open import Data.Bool using (Bool; true; false)
-open import Data.List using (List; []; _∷_; map; upTo)
+open import Data.List using (List; []; _∷_; map)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Maybe.Base using (just; nothing)
+open import Data.Maybe.Base using (just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; subst)
@@ -92,7 +92,7 @@ module LOC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     -- (the owned function's entry, nil block and their lemmas; its chain-free width unread)
     open Fn s hFirst wE u g IntW fsF rx rint litW lit-out lit-kept ilit frm bl st 0 c using (kW; lit-step; nilRun; nilTr; acc-int; entryC; Entered; module Entered; enter; NilOut)
     open LArm s hFirst wE g kW IntW fsF rx rint using (headBody; consBody; consL; nilL; a₀; cl₀; a₁; cl₁; a₂; module Loop)
-    open Arm s hFirst wE g kW IntW fsF rx rint using (ne; gen; accOf; gset; steps-+)
+    open Arm s hFirst wE g kW IntW fsF rx rint using (ne; gen; accOf; gset)
 
     x z : ℕ
     x = wE
@@ -207,7 +207,7 @@ module LOC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
               (bc : blockAt (VFun.blocks F) 1 ≡ just (vblock (wE + 4 ∷ wE + 5 ∷ []) (LArm.consBody s hFirst wE g (litOf litW g) IntW (fr F) rx rint)))
               (bn : blockAt (VFun.blocks F) 2 ≡ just (vblock (wE + 13 ∷ []) (NC.nilEnd′ s hFirst wE u litW c))) where
     open NC s hFirst wE u litW using (nilAns; nilRes)
-    open Arm s hFirst wE g (litOf litW g) IntW (fr F) rx rint using (accOf; gen; steps-+)
+    open Arm s hFirst wE g (litOf litW g) IntW (fr F) rx rint using (accOf; gen)
 
     Answer : List W → W
     Answer hs = nilAns c (accOf (litW {int} u) hs)
@@ -266,9 +266,6 @@ module LOC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
 
     lent-entry : ∀ o hf → VFun.entry (lentFoldFun j wE (mfold c g s hf)) ≡ vlit {b = int} (wE + 1) (unitLit o) ⨾ genEntry wE g (jmp 0 (wE + 1 ∷ wE ∷ []))
     lent-entry plus hf = refl
-
-    lent-params : ∀ hf → VFun.params (lentFoldFun j wE (mfold c g s hf)) ≡ wE ∷ upTo wE
-    lent-params hf = refl
 
     lent-head : ∀ hf → blockAt (VFun.blocks (lentFoldFun j wE (mfold c g s hf))) 0
                   ≡ just (vblock (wE + 2 ∷ wE + 3 ∷ []) (brt (wE + 3) 2 (wE + 2 ∷ []) 1 (wE + 2 ∷ wE + 3 ∷ [])))

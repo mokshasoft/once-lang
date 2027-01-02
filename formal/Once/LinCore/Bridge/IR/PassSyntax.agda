@@ -11,14 +11,9 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Agda.Builtin.Equality using (_≡_; refl)
-open import Relation.Binary.PropositionalEquality using (sym; cong; cong₂; subst)
-open import Agda.Builtin.Sigma using (Σ; _,_)
-open import Data.Product using (_×_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Agda.Builtin.Sigma using (_,_)
 open import Data.Unit using (⊤; tt)
 open import Once.Spec.Numerics using (TargetNum)
-open import Once.LinCore.Core.FlatTypes using (Base; FTy; funit; fvoid; fw; _f*_; _f+_)
 
 module Once.LinCore.Bridge.IR.PassSyntax (fmt : TargetNum) where
 
@@ -228,13 +223,3 @@ infixl 4 _▹_∣_
 data Prog : Cx → Set where
   ε     : Prog ε
   _▹_∣_ : ∀ {Γ g A B} → Prog Γ → (f : IR Γ A B) → GdIR Γ g f → Prog (Γ ▸ sg once g One A B)
-
--- each definition, a label whose body is its translation
-tr-def : ∀ g {Γ A B} {f : IR Γ A B} → GdIR Γ g f → Gd g (tr f ∘l lul)
-tr-def act φ = k-∘ (tr-blk φ) k-lul
-tr-def eff _ = tt
-
-trP : ∀ {Γ} → Prog Γ → Defs Γ
-trP ε                       = ε
-trP (_▹_∣_ {g = g} P f γ) = trP P ▸ b1 (tr f ∘l lul) (tr-def g γ)
-

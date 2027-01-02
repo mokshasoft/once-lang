@@ -98,7 +98,7 @@ module FT {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       where
         open PushReadAt (CovT.R C)
         xN = wsz E
-        module K = CodeT false xN
+        module K = CodeT false xN using (module AW)
         acc = K.AW.acc
         h = K.AW.flds + 1
         pac : acc ≡ xN + 6
@@ -135,12 +135,12 @@ module FT {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
         -- ★ the call
         F = accNamed (idx q) (walkTB xN)
-        module TCm = Once.LinCore.VCode.Arm.Walk.TreeCall.TC fmt ans bw {FS} U ncty wordOf ldConst fr Pv
+        module TCm = Once.LinCore.VCode.Arm.Walk.TreeCall.TC fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (module CallT)
         module CL = TCm.CallT F (nameA (idx q)) xN (suc xN) (2 + xN) h acc
                       (dist xN (x0 xN) pm (λ ())) (dist xN pm ph (λ ())) (dist xN pac ph (λ ())) (dist xN pac pm (λ ()))
                       (dist xN (x0 xN) pac (λ ())) (dist xN (x0 xN) ph (λ ())) (dist xN pac (x0 xN) (λ ())) (dist xN pac pt (λ ()))
                       (dist xN (x0 xN) pt (λ ()))
-                      (fPa q (accTB′ {pa = pa} {p = p} C)) refl refl refl refl refl refl
+                      (fPa q (accTB′ {pa = pa} {p = p} C)) refl refl refl refl refl refl using (callRunT)
         CALL = CL.callRunT θ frm₀ bl₀ cK st₀ e₀ m₀ as c ((wl ++ we) ++ wa ∷ []) v eg EX EA vT (proj₂ CT) hm
         N = proj₁ CALL
         mF = proj₁ (proj₂ CALL)

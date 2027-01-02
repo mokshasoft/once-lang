@@ -67,13 +67,13 @@ module CLs {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
     PvI = Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image
     module VR = Once.LinCore.VCode.Sim.Relation.R (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf
     module BR = Once.LinCore.VCode.Sim.Base.Relation.BR (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf
-    module OF = Once.LinCore.VCode.Sim.Owed.Function.F (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf
-    module EXM = Once.LinCore.VCode.Arm.Recursion.Expr.EX (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) NCTY wordOf ldConst frI PvI
-    module OM = Once.LinCore.VCode.Apex.OwedMachine.M Mach bw (univ ds f) NCTY frI PvI
-    module CCm = Once.LinCore.VCode.Arm.TreeWrite.CopyCover.CC (fs-numerics Mach) (fs-ffi Mach) bw U NCTY
-    module CLm = Once.LinCore.VCode.Arm.TreeWrite.CopyLand.CPL (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI
-    module LW = Once.LinCore.VCode.Compile.Lower.Lowering (fs-numerics Mach) bw U NCTY
-    module CR = Once.LinCore.VCode.Arm.TreeWrite.CoverRead.CR (fs-numerics Mach) (fs-ffi Mach) bw U NCTY
+    module OF = Once.LinCore.VCode.Sim.Owed.Function.F (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf using (find-prog)
+    module EXM = Once.LinCore.VCode.Arm.Recursion.Expr.EX (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) NCTY wordOf ldConst frI PvI using (plainE)
+    module OM = Once.LinCore.VCode.Apex.OwedMachine.M Mach bw (univ ds f) NCTY frI PvI using (lit-ok)
+    module CCm = Once.LinCore.VCode.Arm.TreeWrite.CopyCover.CC (fs-numerics Mach) (fs-ffi Mach) bw U NCTY using (CovCopy; block-copy; covCopy?; module CovCopy)
+    module CLm = Once.LinCore.VCode.Arm.TreeWrite.CopyLand.CPL (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI using (land-tcopy)
+    module LW = Once.LinCore.VCode.Compile.Lower.Lowering (fs-numerics Mach) bw U NCTY using (module TreeWrite)
+    module CR = Once.LinCore.VCode.Arm.TreeWrite.CoverRead.CR (fs-numerics Mach) (fs-ffi Mach) bw U NCTY using (module CopyCode; module CovCp; module CovR)
 
   module Lands (arm-lands-owed : Once.LinCore.VCode.Shape.ArmOwed.AO.Owed Mach bw ds f k ro entry-frame entry-regs image) where
     -- ★ a covered copy's name finds its function, at the program `Pv` is (moved along the opaque `Pv-def`)

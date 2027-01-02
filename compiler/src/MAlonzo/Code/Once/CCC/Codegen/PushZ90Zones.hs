@@ -80,12 +80,9 @@ du_inPlain_28 v0
                 MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'reg_3742 v4
                   -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
                 MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'word_3744 v4
-                  -> case coe v4 of
-                       MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'at_3736 v5 v6
-                         -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
-                       MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'rec_3738 v5
-                         -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
-                       _ -> coe v1
+                  -> coe seq (coe v4) (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
+                MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'addr'45'slot_3746 v4
+                  -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
                 MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'addr'45'at_3748 v4 v5
                   -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
                 MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'tag_3750 v4
@@ -94,12 +91,7 @@ du_inPlain_28 v0
                   -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
                 _ -> coe v1
          MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'store_3764 v2 v3
-           -> case coe v3 of
-                MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'at_3736 v4 v5
-                  -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
-                MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'rec_3738 v4
-                  -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
-                _ -> coe v1
+           -> coe seq (coe v3) (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
          MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'reg'45'op_3778 v2
            -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
          MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_3780 v2
@@ -216,36 +208,37 @@ d_anyBump'45'at_50 = erased
 -- Once.CCC.Codegen.PushZones._.ProI
 d_ProI_74 a0 a1 a2 a3 a4 a5 = ()
 data T_ProI_74
-  = C_pro'45'entry_80 | C_pro'45'room_82 |
-    C_pro'45'lroom_86 MAlonzo.Code.Data.Nat.Base.T__'8804'__22 |
-    C_pro'45'open_88
+  = C_pro'45'entry_82 MAlonzo.Code.Data.Nat.Base.T__'8804'__22 |
+    C_pro'45'room_84 |
+    C_pro'45'lroom_88 MAlonzo.Code.Data.Nat.Base.T__'8804'__22 |
+    C_pro'45'open_90
 -- Once.CCC.Codegen.PushZones._.InI
-d_InI_90 ::
+d_InI_92 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760] ->
   (Integer -> T_Zone_18) ->
   (Integer -> Integer) ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 -> ()
-d_InI_90 = erased
+d_InI_92 = erased
 -- Once.CCC.Codegen.PushZones._.OutI
-d_OutI_142 ::
+d_OutI_152 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760] ->
   (Integer -> T_Zone_18) ->
   (Integer -> Integer) ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 -> ()
-d_OutI_142 = erased
+d_OutI_152 = erased
 -- Once.CCC.Codegen.PushZones._.NotProI
-d_NotProI_148 ::
+d_NotProI_158 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760] ->
   (Integer -> T_Zone_18) ->
   (Integer -> Integer) ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 -> ()
-d_NotProI_148 = erased
+d_NotProI_158 = erased
 -- Once.CCC.Codegen.PushZones._.notPro
-d_notPro_156 ::
+d_notPro_166 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760] ->
   (Integer -> T_Zone_18) ->
@@ -254,11 +247,11 @@ d_notPro_156 ::
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   Integer ->
   T_ProI_74 -> MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20
-d_notPro_156 = erased
+d_notPro_166 = erased
 -- Once.CCC.Codegen.PushZones._.ZoneRules
-d_ZoneRules_158 a0 a1 a2 a3 = ()
-data T_ZoneRules_158
-  = C_constructor_244 (Integer ->
+d_ZoneRules_168 a0 a1 a2 a3 = ()
+data T_ZoneRules_168
+  = C_constructor_254 (Integer ->
                        MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
                        Integer ->
                        MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
@@ -277,18 +270,18 @@ data T_ZoneRules_158
                        MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
                        MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 -> AgdaAny)
 -- Once.CCC.Codegen.PushZones._.ZoneRules.z-fall
-d_z'45'fall_206 ::
-  T_ZoneRules_158 ->
+d_z'45'fall_216 ::
+  T_ZoneRules_168 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_z'45'fall_206 = erased
+d_z'45'fall_216 = erased
 -- Once.CCC.Codegen.PushZones._.ZoneRules.z-jump
-d_z'45'jump_216 ::
-  T_ZoneRules_158 ->
+d_z'45'jump_226 ::
+  T_ZoneRules_168 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 ->
   MAlonzo.Code.Once.CCC.Label.T_LabelId_6 ->
@@ -297,61 +290,61 @@ d_z'45'jump_216 ::
   AgdaAny ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_z'45'jump_216 = erased
+d_z'45'jump_226 = erased
 -- Once.CCC.Codegen.PushZones._.ZoneRules.z-entry
-d_z'45'entry_224 ::
-  T_ZoneRules_158 ->
+d_z'45'entry_234 ::
+  T_ZoneRules_168 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
   Integer ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30
-d_z'45'entry_224 v0
+d_z'45'entry_234 v0
   = case coe v0 of
-      C_constructor_244 v3 v4 v5 v6 -> coe v3
+      C_constructor_254 v3 v4 v5 v6 -> coe v3
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.PushZones._.ZoneRules.z-out-i
-d_z'45'out'45'i_230 ::
-  T_ZoneRules_158 ->
+d_z'45'out'45'i_240 ::
+  T_ZoneRules_168 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_z'45'out'45'i_230 v0
+d_z'45'out'45'i_240 v0
   = case coe v0 of
-      C_constructor_244 v3 v4 v5 v6 -> coe v4
+      C_constructor_254 v3 v4 v5 v6 -> coe v4
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.PushZones._.ZoneRules.z-pro-i
-d_z'45'pro'45'i_236 ::
-  T_ZoneRules_158 ->
+d_z'45'pro'45'i_246 ::
+  T_ZoneRules_168 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 -> T_ProI_74
-d_z'45'pro'45'i_236 v0
+d_z'45'pro'45'i_246 v0
   = case coe v0 of
-      C_constructor_244 v3 v4 v5 v6 -> coe v5
+      C_constructor_254 v3 v4 v5 v6 -> coe v5
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.PushZones._.ZoneRules.z-in-i
-d_z'45'in'45'i_242 ::
-  T_ZoneRules_158 ->
+d_z'45'in'45'i_252 ::
+  T_ZoneRules_168 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 -> AgdaAny
-d_z'45'in'45'i_242 v0
+d_z'45'in'45'i_252 v0
   = case coe v0 of
-      C_constructor_244 v3 v4 v5 v6 -> coe v6
+      C_constructor_254 v3 v4 v5 v6 -> coe v6
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.PushZones.clears
-d_clears_246 ::
+d_clears_256 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 -> Bool
-d_clears_246 ~v0 v1 = du_clears_246 v1
-du_clears_246 ::
+d_clears_256 ~v0 v1 = du_clears_256 v1
+du_clears_256 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 -> Bool
-du_clears_246 v0
+du_clears_256 v0
   = let v1 = coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8 in
     coe
       (case coe v0 of
@@ -362,7 +355,7 @@ du_clears_246 v0
                 _ -> coe v1
          _ -> coe v1)
 -- Once.CCC.Codegen.PushZones._.OwedX
-d_OwedX_260 ::
+d_OwedX_270 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760] ->
   (Integer -> T_Zone_18) ->
@@ -370,9 +363,9 @@ d_OwedX_260 ::
   (Integer -> Bool) ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 -> ()
-d_OwedX_260 = erased
+d_OwedX_270 = erased
 -- Once.CCC.Codegen.PushZones._.OwedI
-d_OwedI_274 ::
+d_OwedI_284 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760] ->
   (Integer -> T_Zone_18) ->
@@ -380,12 +373,12 @@ d_OwedI_274 ::
   (Integer -> Bool) ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 -> ()
-d_OwedI_274 = erased
+d_OwedI_284 = erased
 -- Once.CCC.Codegen.PushZones.PushCert
-d_PushCert_286 a0 a1 = ()
-data T_PushCert_286
-  = C_constructor_318 (Integer -> T_Zone_18) (Integer -> Integer)
-                      T_ZoneRules_158 (Integer -> Bool)
+d_PushCert_296 a0 a1 = ()
+data T_PushCert_296
+  = C_constructor_328 (Integer -> T_Zone_18) (Integer -> Integer)
+                      T_ZoneRules_168 (Integer -> Bool)
                       (Integer ->
                        MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 ->
                        MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
@@ -393,109 +386,109 @@ data T_PushCert_286
                         MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20) ->
                        MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14)
 -- Once.CCC.Codegen.PushZones.PushCert.zone
-d_zone_304 :: T_PushCert_286 -> Integer -> T_Zone_18
-d_zone_304 v0
+d_zone_314 :: T_PushCert_296 -> Integer -> T_Zone_18
+d_zone_314 v0
   = case coe v0 of
-      C_constructor_318 v1 v2 v3 v4 v5 -> coe v1
+      C_constructor_328 v1 v2 v3 v4 v5 -> coe v1
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.PushZones.PushCert.cred
-d_cred_306 :: T_PushCert_286 -> Integer -> Integer
-d_cred_306 v0
+d_cred_316 :: T_PushCert_296 -> Integer -> Integer
+d_cred_316 v0
   = case coe v0 of
-      C_constructor_318 v1 v2 v3 v4 v5 -> coe v2
+      C_constructor_328 v1 v2 v3 v4 v5 -> coe v2
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.PushZones.PushCert.rules
-d_rules_308 :: T_PushCert_286 -> T_ZoneRules_158
-d_rules_308 v0
+d_rules_318 :: T_PushCert_296 -> T_ZoneRules_168
+d_rules_318 v0
   = case coe v0 of
-      C_constructor_318 v1 v2 v3 v4 v5 -> coe v3
+      C_constructor_328 v1 v2 v3 v4 v5 -> coe v3
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.PushZones.PushCert.owed
-d_owed_310 :: T_PushCert_286 -> Integer -> Bool
-d_owed_310 v0
+d_owed_320 :: T_PushCert_296 -> Integer -> Bool
+d_owed_320 v0
   = case coe v0 of
-      C_constructor_318 v1 v2 v3 v4 v5 -> coe v4
+      C_constructor_328 v1 v2 v3 v4 v5 -> coe v4
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.PushZones.PushCert.o-rules
-d_o'45'rules_316 ::
-  T_PushCert_286 ->
+d_o'45'rules_326 ::
+  T_PushCert_296 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   (MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
    MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20) ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_o'45'rules_316 v0
+d_o'45'rules_326 v0
   = case coe v0 of
-      C_constructor_318 v1 v2 v3 v4 v5 -> coe v5
+      C_constructor_328 v1 v2 v3 v4 v5 -> coe v5
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.PushZones.CredKeep
-d_CredKeep_320 ::
+d_CredKeep_330 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760] ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 -> ()
-d_CredKeep_320 = erased
+d_CredKeep_330 = erased
 -- Once.CCC.Codegen.PushZones.CredTo
-d_CredTo_332 ::
+d_CredTo_342 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760] ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 ->
   Integer -> ()
-d_CredTo_332 = erased
+d_CredTo_342 = erased
 -- Once.CCC.Codegen.PushZones.Rules._.cred
-d_cred_354 :: T_PushCert_286 -> Integer -> Integer
-d_cred_354 v0 = coe d_cred_306 (coe v0)
+d_cred_364 :: T_PushCert_296 -> Integer -> Integer
+d_cred_364 v0 = coe d_cred_316 (coe v0)
 -- Once.CCC.Codegen.PushZones.Rules._.o-rules
-d_o'45'rules_356 ::
-  T_PushCert_286 ->
+d_o'45'rules_366 ::
+  T_PushCert_296 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   (MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
    MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20) ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_o'45'rules_356 v0 = coe d_o'45'rules_316 (coe v0)
+d_o'45'rules_366 v0 = coe d_o'45'rules_326 (coe v0)
 -- Once.CCC.Codegen.PushZones.Rules._.owed
-d_owed_358 :: T_PushCert_286 -> Integer -> Bool
-d_owed_358 v0 = coe d_owed_310 (coe v0)
+d_owed_368 :: T_PushCert_296 -> Integer -> Bool
+d_owed_368 v0 = coe d_owed_320 (coe v0)
 -- Once.CCC.Codegen.PushZones.Rules._.rules
-d_rules_360 :: T_PushCert_286 -> T_ZoneRules_158
-d_rules_360 v0 = coe d_rules_308 (coe v0)
+d_rules_370 :: T_PushCert_296 -> T_ZoneRules_168
+d_rules_370 v0 = coe d_rules_318 (coe v0)
 -- Once.CCC.Codegen.PushZones.Rules._.zone
-d_zone_362 :: T_PushCert_286 -> Integer -> T_Zone_18
-d_zone_362 v0 = coe d_zone_304 (coe v0)
+d_zone_372 :: T_PushCert_296 -> Integer -> T_Zone_18
+d_zone_372 v0 = coe d_zone_314 (coe v0)
 -- Once.CCC.Codegen.PushZones.Rules._.z-entry
-d_z'45'entry_366 ::
-  T_PushCert_286 ->
+d_z'45'entry_376 ::
+  T_PushCert_296 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
   Integer ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30
-d_z'45'entry_366 v0
-  = coe d_z'45'entry_224 (coe d_rules_308 (coe v0))
+d_z'45'entry_376 v0
+  = coe d_z'45'entry_234 (coe d_rules_318 (coe v0))
 -- Once.CCC.Codegen.PushZones.Rules._.z-fall
-d_z'45'fall_368 ::
-  T_PushCert_286 ->
+d_z'45'fall_378 ::
+  T_PushCert_296 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_z'45'fall_368 = erased
+d_z'45'fall_378 = erased
 -- Once.CCC.Codegen.PushZones.Rules._.z-in-i
-d_z'45'in'45'i_370 ::
-  T_PushCert_286 ->
+d_z'45'in'45'i_380 ::
+  T_PushCert_296 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 -> AgdaAny
-d_z'45'in'45'i_370 v0
-  = coe d_z'45'in'45'i_242 (coe d_rules_308 (coe v0))
+d_z'45'in'45'i_380 v0
+  = coe d_z'45'in'45'i_252 (coe d_rules_318 (coe v0))
 -- Once.CCC.Codegen.PushZones.Rules._.z-jump
-d_z'45'jump_372 ::
-  T_PushCert_286 ->
+d_z'45'jump_382 ::
+  T_PushCert_296 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 ->
   MAlonzo.Code.Once.CCC.Label.T_LabelId_6 ->
@@ -504,40 +497,40 @@ d_z'45'jump_372 ::
   AgdaAny ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_z'45'jump_372 = erased
+d_z'45'jump_382 = erased
 -- Once.CCC.Codegen.PushZones.Rules._.z-out-i
-d_z'45'out'45'i_374 ::
-  T_PushCert_286 ->
+d_z'45'out'45'i_384 ::
+  T_PushCert_296 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_z'45'out'45'i_374 v0
-  = coe d_z'45'out'45'i_230 (coe d_rules_308 (coe v0))
+d_z'45'out'45'i_384 v0
+  = coe d_z'45'out'45'i_240 (coe d_rules_318 (coe v0))
 -- Once.CCC.Codegen.PushZones.Rules._.z-pro-i
-d_z'45'pro'45'i_376 ::
-  T_PushCert_286 ->
+d_z'45'pro'45'i_386 ::
+  T_PushCert_296 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 -> T_ProI_74
-d_z'45'pro'45'i_376 v0
-  = coe d_z'45'pro'45'i_236 (coe d_rules_308 (coe v0))
+d_z'45'pro'45'i_386 v0
+  = coe d_z'45'pro'45'i_246 (coe d_rules_318 (coe v0))
 -- Once.CCC.Codegen.PushZones.Rules.t≢f
-d_t'8802'f_380 ::
+d_t'8802'f_390 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760] ->
-  T_PushCert_286 ->
+  T_PushCert_296 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 -> () -> AgdaAny
-d_t'8802'f_380 ~v0 ~v1 ~v2 ~v3 ~v4 = du_t'8802'f_380
-du_t'8802'f_380 :: AgdaAny
-du_t'8802'f_380 = MAlonzo.RTE.mazUnreachableError
+d_t'8802'f_390 ~v0 ~v1 ~v2 ~v3 ~v4 = du_t'8802'f_390
+du_t'8802'f_390 :: AgdaAny
+du_t'8802'f_390 = MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.PushZones.Rules.out-fall
-d_out'45'fall_386 ::
+d_out'45'fall_396 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760] ->
-  T_PushCert_286 ->
+  T_PushCert_296 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
@@ -546,12 +539,12 @@ d_out'45'fall_386 ::
    T_ProI_74 -> MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20) ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_out'45'fall_386 = erased
+d_out'45'fall_396 = erased
 -- Once.CCC.Codegen.PushZones.Rules._.go
-d_go_406 ::
+d_go_416 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760] ->
-  T_PushCert_286 ->
+  T_PushCert_296 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
@@ -562,12 +555,12 @@ d_go_406 ::
   T_Zone_18 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_go_406 = erased
+d_go_416 = erased
 -- Once.CCC.Codegen.PushZones.Rules.out-jump
-d_out'45'jump_422 ::
+d_out'45'jump_432 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760] ->
-  T_PushCert_286 ->
+  T_PushCert_296 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 ->
   MAlonzo.Code.Once.CCC.Label.T_LabelId_6 ->
@@ -577,12 +570,12 @@ d_out'45'jump_422 ::
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_out'45'jump_422 = erased
+d_out'45'jump_432 = erased
 -- Once.CCC.Codegen.PushZones.Rules._.pro
-d_pro_446 ::
+d_pro_456 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760] ->
-  T_PushCert_286 ->
+  T_PushCert_296 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 ->
   MAlonzo.Code.Once.CCC.Label.T_LabelId_6 ->
@@ -594,12 +587,12 @@ d_pro_446 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 ->
   T_ProI_74 ->
   AgdaAny -> MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20
-d_pro_446 = erased
+d_pro_456 = erased
 -- Once.CCC.Codegen.PushZones.Rules._.go
-d_go_450 ::
+d_go_460 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760] ->
-  T_PushCert_286 ->
+  T_PushCert_296 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 ->
   MAlonzo.Code.Once.CCC.Label.T_LabelId_6 ->
@@ -611,47 +604,47 @@ d_go_450 ::
   T_Zone_18 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_go_450 = erased
+d_go_460 = erased
 -- Once.CCC.Codegen.PushZones.Rules.out-entry
-d_out'45'entry_464 ::
+d_out'45'entry_474 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760] ->
-  T_PushCert_286 ->
+  T_PushCert_296 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
   Integer ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_out'45'entry_464 = erased
+d_out'45'entry_474 = erased
 -- Once.CCC.Codegen.PushZones.Rules._.go
-d_go_478 ::
+d_go_488 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760] ->
-  T_PushCert_286 ->
+  T_PushCert_296 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
   Integer ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_go_478 = erased
+d_go_488 = erased
 -- Once.CCC.Codegen.PushZones.Rules.out-push
-d_out'45'push_488 ::
+d_out'45'push_498 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760] ->
-  T_PushCert_286 ->
+  T_PushCert_296 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20
-d_out'45'push_488 = erased
+d_out'45'push_498 = erased
 -- Once.CCC.Codegen.PushZones.Rules._.pro
-d_pro_506 ::
+d_pro_516 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760] ->
-  T_PushCert_286 ->
+  T_PushCert_296 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
@@ -661,12 +654,12 @@ d_pro_506 ::
   T_ProI_74 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20
-d_pro_506 = erased
+d_pro_516 = erased
 -- Once.CCC.Codegen.PushZones.Rules._.go
-d_go_522 ::
+d_go_526 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760] ->
-  T_PushCert_286 ->
+  T_PushCert_296 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
@@ -675,23 +668,23 @@ d_go_522 ::
   T_Zone_18 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20
-d_go_522 = erased
+d_go_526 = erased
 -- Once.CCC.Codegen.PushZones.Rules.out-start
-d_out'45'start_536 ::
+d_out'45'start_540 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760] ->
-  T_PushCert_286 ->
+  T_PushCert_296 ->
   Integer ->
   Integer ->
   Integer ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_out'45'start_536 = erased
+d_out'45'start_540 = erased
 -- Once.CCC.Codegen.PushZones.Rules._.pro
-d_pro_552 ::
+d_pro_556 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760] ->
-  T_PushCert_286 ->
+  T_PushCert_296 ->
   Integer ->
   Integer ->
   Integer ->
@@ -700,26 +693,26 @@ d_pro_552 ::
   T_ProI_74 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20
-d_pro_552 = erased
+d_pro_556 = erased
 -- Once.CCC.Codegen.PushZones.Rules._.f≢t
-d_f'8802't_556 ::
+d_f'8802't_560 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760] ->
-  T_PushCert_286 ->
+  T_PushCert_296 ->
   Integer ->
   Integer ->
   Integer ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 -> () -> AgdaAny
-d_f'8802't_556 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 ~v7 ~v8
-  = du_f'8802't_556
-du_f'8802't_556 :: AgdaAny
-du_f'8802't_556 = MAlonzo.RTE.mazUnreachableError
+d_f'8802't_560 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 ~v7 ~v8
+  = du_f'8802't_560
+du_f'8802't_560 :: AgdaAny
+du_f'8802't_560 = MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.PushZones.Rules._.go
-d_go_560 ::
+d_go_564 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760] ->
-  T_PushCert_286 ->
+  T_PushCert_296 ->
   Integer ->
   Integer ->
   Integer ->
@@ -727,4 +720,4 @@ d_go_560 ::
   T_Zone_18 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_go_560 = erased
+d_go_564 = erased

@@ -29,8 +29,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _*_; _≤_; s≤s)
-open import Data.Nat.Properties using (≤-trans; *-monoʳ-≤)
+open import Data.Nat using (ℕ; zero; suc; _+_; _*_; _≤_)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
@@ -171,18 +170,3 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       endLeft f-halt {N} {fs′} o (N₀ , h₀ , e) =
         let (M₀ , fs₁ , ch₀ , o₀ , _) = match N₀
         in fs₁ , suc M₀ , ch₀ , trans (halted-of o₀) h₀ , trans (ending-of o) (trans e (sym (ending-of o₀)))
-
-    -- ★★ the register path's `Lowered`, of its two layers
-    lowered-of : Lowered {FS} ds f W σ₀
-    lowered-of = record
-      { image = image ; start-fs = fs₀
-      ; start-ending = EmitSim.start-ending E ; start-log = EmitSim.start-log E
-      ; ends = λ run w fin →
-          let (N , h , lg , el) = VLowered.ends V run w fin
-              (M , fs′ , ch , o , _) = match N
-          in suc M , fs′ , ch , trans (halted-of o) h , trans (log-of o) lg , endLeft fin o el
-      ; rate = VLowered.rate V
-      ; from-startC = λ run w →
-          let (N , lg , lp) = VLowered.from-startC V run w
-              (M , fs′ , ch , o , c) = match N
-          in M , fs′ , ch , trans (log-of o) lg , ≤-trans lp (*-monoʳ-≤ (suc (VLowered.rate V)) (s≤s c)) }

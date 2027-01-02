@@ -14,15 +14,15 @@ open import Once.Spec.Numerics using (TargetNum)
 module Once.LinCore.CoreOpt.Recognise.LentInversion (fmt : TargetNum) where
 
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Bool.Base using (Bool; true)
+open import Data.Bool.Base using (Bool)
 open import Once.LinCore.Core.FlatTypes using (int)
 open import Function.Base using (case_of_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; natFold?)
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; BLIST; BOOL; NAT; CaseAlg; MonoidAlg; NatAlg; monoid-case; monoid-inv; nat-inv; monoidFold-inv; natFold-inv)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (g-lit)
-open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (LentV; is-blist; is-list; is-nat; lent?; lentVia; lentRead; foldVerdict; forward-monoid; verdict-lent)
+open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (LentV; is-blist; is-list; is-nat; lent?; lentVia; lentRead)
 
 -- ★ a lent fold read as an arm: the case form over `BLIST`, the op form over `LIST b`
 data LentInv {Γ E} (ds : Defs Γ) : ∀ F {A} → Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A → MonoidFold → Set where

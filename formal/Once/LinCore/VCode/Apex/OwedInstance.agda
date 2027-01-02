@@ -16,60 +16,43 @@
 {-# OPTIONS --guardedness #-}
 
 import Once.Spec.Name
-open import Data.Nat using (ℕ; suc; _+_; _≤_; _<_; _⊔_; _<ᵇ_; z≤n; s≤s)
+open import Data.Nat using (ℕ; z≤n; s≤s)
 import Data.Nat
-import Data.Bool
-open import Data.Nat.Properties using (≤-trans; ≤-refl; ≤-reflexive; ⊔-lub; m≤m⊔n; m≤n⊔m; m≤m+n; n≤1+n; <⇒<ᵇ; 1+n≰n)
-open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.List.Base using (List; []; _∷_; length)
-open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.List.Relation.Unary.All.Properties using (++⁺)
-open import Data.Maybe.Base using (Maybe; just; nothing)
-open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Bool using (Bool; true; false)
+open import Data.List.Base using (List; [])
+open import Data.List.Relation.Unary.All using (All; [])
+open import Data.Maybe.Base using (Maybe; nothing)
+open import Data.Product.Base using (_,_)
 open import Data.Unit.Base using (tt)
-open import Relation.Nullary.Negation.Core using (¬_)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.CCC.Label using (e-fn; EntryId)
 open import Once.SigOp.Info using (SigOpSem; mk-info')
 open import Once.Type using (fits-int)
 open import Data.List.Membership.Propositional using (_∈_)
 import Once.Spec.Type as ST
-open import Once.Arith.Type using (NInt)
-open import Once.Arith.Machine.IR using (numtype-as-type)
 
 module Once.LinCore.VCode.Apex.OwedInstance
   (fmt : TargetNum) (ans : FFIAnswers)
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Sig; sig; LF∙; μt)
-open import Once.LinCore.Core.Values fmt bw using (wsz)
-import Once.LinCore.VCode.Compile.FrameSize
-open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VBlock; module VBlock; _⨾_; jmp; brt; ret; leave; vmov; vld; vst; vaddr; valloc; vfree; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc; vfreec; module Step; vcallt; vpush; vpop; vpushz; vkeep; vtake; vgive; vbump; vbumpt; vfits; vroom)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (needC; needB; needOp; module Lowering; module ProgramV; cellW; muLay; flatK?)
-open import Once.LinCore.Image.Universe fmt bw using (allK; univ; module ProgramW; module In; Univ; module Univ; cty)
-open import Once.SourcePath using (SrcPath)
-open import Once.LinCore.Image.Machine fmt bw using (Key; bsig; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
-open import Once.LinCore.Lower fmt bw using (nameOf)
-open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; mfold; mcase)
-open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
+open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Sig; sig)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; module Step)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (module ProgramV)
+open import Once.LinCore.Image.Universe fmt bw using (univ; Univ; module Univ; cty)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Entry; plus)
 open import Once.LinCore.CoreOpt.Recognise.Table fmt using (isOp; isOp-inv)
 open import Once.LinCore.CoreOpt.IsAdd fmt using (IsAdd; add-01; add-10)
 open import Once.LinCore.VCode.Layers fmt ans bw using (locOf)
-import Once.LinCore.VCode.Compile.Emit
-import Once.LinCore.VCode.Machine.FrameCoversCode
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Base.MainEnd
 import Once.LinCore.VCode.Emit.Start
 import Once.LinCore.VCode.Compile.Lower
-import Once.LinCore.VCode.Emit.RegisterResidue
 import Once.LinCore.VCode.Emit.RegisterSigop
 import Once.LinCore.VCode.Arm.Monoid.Op
 import Once.LinCore.VCode.Arm.Monoid.Loop
@@ -124,11 +107,6 @@ module Start {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   o-fs₀ : FrameOK (vstart m₀)
   o-fs₀ = (s≤s z≤n , λ x _ → refl) , refl , tt
-
-  -- the same of any start memory with these facts
-  fs₀-of : ∀ (m : Mem) → Ctr (Mem.alloc m) → AllocState.frame-slots (Mem.alloc m) ≡ fr mainV
-         → AllocState.saved-frames (Mem.alloc m) ≡ [] → FrameOK (vstart m)
-  fs₀-of m c e s = c , e , tt
 
 ------------------------------------------------------------------------
 -- ★ arch's register add (`VCode.Sim.Step.FoldCall.MonoidArch.rx`): a word SigOp, at any frame (route 1)

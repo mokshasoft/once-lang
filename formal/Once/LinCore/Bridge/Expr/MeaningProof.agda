@@ -110,7 +110,6 @@ open import Once.LinCore.Bridge.IR.Relation fmt ans using (W)
 open import Function.Base using (case_of_)
 open import Once.LinCore.Events.Bisimilarity fmt ans using (≈retR; _≈_; ret-bind; bind-return; bind-assoc; ≈-refl; ≈-trans; ≈-sym; >>=-cong; _≈[_]_; ret≈R; >>=-congR; ≈-≈R; ≈R-≈; ≈haltR; iter-congR; module _≈_; module _≈[_]_)
 open _≈[_]_ using (blockR)
-open _≈_ using (block≈)
 open import Data.Sum using (inj₁; inj₂)
 
 open import Once.LinCore.Bridge.Expr.Meaning fmt ans
@@ -135,7 +134,7 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   open RelGen δ ρ am
   open RelClo δ ρ
   open Laws rs δ ρ am
-  open RelU δ ρ am using (RelG; mkRelG; relGOf; RelU; rel-∘G; rel-pairU; rel-restrictU; rel-agreeU)
+  open RelU δ ρ am using (RelG; mkRelG; relGOf; RelU; rel-∘G; rel-pairU; rel-restrictU)
   open PathOK rs δ ρ am using (path-ok)
   open Once.LinCore.Bridge.Expr.Conversion.Conversion fmt ans δ ρ am
 
@@ -153,7 +152,7 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
 
   -- (what uses nothing of the context returns at once, over these references)
   module NC {m} = NCl.Closed ρ am {m} {Ps = SigOK} {Pc = RefOK} {Pp = RefOK}
-                    (λ name c sn → now-sigOp ρ name c sn) (λ _ _ p → proj₂ p) (λ _ _ p → proj₂ p)
+                    (λ name c sn → now-sigOp ρ name c sn) (λ _ _ p → proj₂ p) (λ _ _ p → proj₂ p) using (cn-at; fda-at)
 
   -- what evaluates at once does so in the IR
   open Once.LinCore.Bridge.Expr.Now.AtOnce.AtOnce fmt ans ρ am {Ps = SigOK} {Pc = RefOK} (λ _ _ p → proj₂ p)
@@ -312,8 +311,8 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
                  (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂)) (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))) rf rx)
 
   private
-    module P = Once.LinCore.Bridge.IR.PassSyntax fmt
-    module BP = Once.LinCore.Bridge.IR.Proof fmt ans
+    module P = Once.LinCore.Bridge.IR.PassSyntax fmt using (BlkIR; IR; apply; i-apply)
+    module BP = Once.LinCore.Bridge.IR.Proof fmt ans using (module Casts)
 
   -- the core's term and the pass's, moved along the same equal types
   subst₂-ev : ∀ {X X′ Y Y′} (p : X ≡ X′) (q : Y ≡ Y′) {t : LTm L X Y} {c : P.IR L X Y}
@@ -414,9 +413,6 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
     rel-ref T@ST.Int       f = rel-∘ (rel-call f I.Unit ⌊ T ⌋ act) rel-drop
     rel-ref T@ST.Float     f = rel-∘ (rel-call f I.Unit ⌊ T ⌋ act) rel-drop
     rel-ref T@(ST.var _)   f = rel-∘ (rel-call f I.Unit ⌊ T ⌋ act) rel-drop
-
-    ok-closure : ∀ {m n} {Γ : Ctx m n} {A : Ty m} (name : String) → Goal (closure {Γ = Γ} {A = A} name)
-    ok-closure {A = A} name = rel-∘G (rel-ref A (bare name)) rel-dropG
 
     ok-poly : ∀ {m n} {Γ : Ctx m n} (name : String) (T : Ty m) → Goal (poly {Γ = Γ} name T)
     ok-poly name T = rel-∘G (rel-ref T (bare name)) rel-dropG
@@ -536,17 +532,6 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   dv : ∀ {X A B : IRTy} → ⟦ ⟪ X ⟫ ⊗t (⟪ A ⟫ ⊕t ⟪ B ⟫) ⟧ → ⟦ (⟪ X ⟫ ⊗t ⟪ A ⟫) ⊕t (⟪ X ⟫ ⊗t ⟪ B ⟫) ⟧
   dv (x , inj₁ a) = inj₁ (x , a)
   dv (x , inj₂ b) = inj₂ (x , b)
-
-  dist-pure : ∀ {X A B : IRTy} → Pure δ (dist {L} {One} {⟪ X ⟫} {⟪ A ⟫} {⟪ B ⟫}) (dv {X} {A} {B})
-  dist-pure {X} {A} {B} e (x , inj₁ a) = ≈-refl
-  dist-pure {X} {A} {B} e (x , inj₂ b) = ≈-refl
-
-  rel-dist : ∀ {X A B : IRTy} → Rel (dist {L} {One} {⟪ X ⟫} {⟪ A ⟫} {⟪ B ⟫}) (distribute {X} {A} {B} am)
-  rel-dist {X} {A} {B} = rel-pure (dist-pure {X} {A} {B}) (distribute-pure {X} {A} {B}) dW
-    where
-      dW : ∀ {x x′} → W (X I.* (A I.+ B)) x x′ → W ((X I.* A) I.+ (X I.* B)) (dv {X} {A} {B} x) (dv′ {X} {A} {B} x′)
-      dW {_ , inj₁ _} {_ , inj₁ _} (wx , Data.Sum.Relation.Binary.Pointwise.inj₁ wa) = Data.Sum.Relation.Binary.Pointwise.inj₁ (wx , wa)
-      dW {_ , inj₂ _} {_ , inj₂ _} (wx , Data.Sum.Relation.Binary.Pointwise.inj₂ wb) = Data.Sum.Relation.Binary.Pointwise.inj₂ (wx , wb)
 
   -- a case against `case`
   ok-coerce : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} (p : A <: B) (f : Expr Γ Ψ A) → Goal f → Goal (coerce p f)
@@ -1260,7 +1245,6 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   ok-ana {Γ = Γ} {Ψ} {F} {A = A} {π₀} {φ} wf c rc =
     rel-∘G (rel-cloG π₀ _ (UF.rel-unfold F wf A φ)) (rel-restrictU (agree c) (agree (ana {π₀ = π₀} wf c)) (⊑ᵘ-*Many Ψ) rc)
 
-
   -- ★ D518: a projection of a path is a path (its slot moved out); else the projection after the term
   Lfst-ok : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} (p : Expr Γ Ψ (A Once.Spec.Type.* B)) (md : Maybe (Pth (fst' p)))
           → Goal p → RelU (agree-or md (agree p)) (Lfst rs p md) (elaborate am (fst' p))
@@ -1346,7 +1330,6 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
       subst (λ v → Lᶜ δ (Rt rs d (⊑ᵖ-hdw (pu e))) (x , u) tt ≈[ W ⌊ B ⌋ ] evalᴰ fmt ρ (elaborate am e) v)
             (rv-refl {Γ = Γ SC.▸ A} (G.Many ∷ Ψ) (x′ , u′))
             (read-ok d (⊑ᵖ-hdw (pu e)) (hdw-many (pu e) (agree e)) (⊑ᵘ-refl (G.Many ∷ Ψ)) rre (hdw-many-W (pu e) (agree e) w wu))
-
 
   -- a let's body and its binding: the body's share kept, the bound term on its share
   ok-let : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} {q : G.Quantity}

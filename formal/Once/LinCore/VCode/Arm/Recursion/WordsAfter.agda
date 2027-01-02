@@ -48,7 +48,7 @@ module WA {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Rel {FS} U wordOf using (cellLoc)
   open Lowering U ncty using (cellOff)
   open SL {FS} U ncty wordOf ldConst fr Pv using (module RO)
-  module Wd = SW.Words {FS} U ncty wordOf ldConst fr Pv own xT wC w ks g nils nodes fb ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss hs Rd
+  module Wd = SW.Words {FS} U ncty wordOf ldConst fr Pv own xT wC w ks g nils nodes fb ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss hs Rd using (WOut; WPre; module WOut; module WPre)
   open Wd using (WPre; module WPre; WOut; module WOut)
 
   -- ★ the precondition after a run, at any later first fresh name `fr″`

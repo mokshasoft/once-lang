@@ -10,7 +10,7 @@
 -- `Arm.Recursion.FoldFun.FF.Run` takes).
 ------------------------------------------------------------------------
 
-open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _≡ᵇ_; _<ᵇ_; _<_; _≤_; _∸_)
+open import Data.Nat.Base using (ℕ; _+_; _*_; _≡ᵇ_; _<ᵇ_; _<_; _≤_; _∸_)
 import Data.Nat.Properties
 import Data.List.Properties
 open import Data.Bool.ListAction using (any)
@@ -30,20 +30,19 @@ module Once.LinCore.VCode.Arm.Recursion.Form (fmt : TargetNum) (bw : Base → �
 
 open import Once.LinCore.CoreOpt.Recognise.ListWrite fmt using (listWrite?)
 
-open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF; LF∙; μt; Bt; LTy; _⊗t_; shapeF; lentOn)
+open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF; LF∙; μt; Bt; _⊗t_; shapeF; lentOn)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Image.Machine fmt bw using (kfold; kbfold)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
-open import Once.LinCore.Lower fmt bw using (nameOf; nameR)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VIns; _⨾_; vcall; ret; brt; vld)
+open import Once.LinCore.Lower fmt bw using (nameR)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; vblock; VIns; _⨾_; vcall; ret; brt; vld)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; normal; envOf; pureSig; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-hidden; sv-lit; sv-op;
   sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct; sv-in; sv-cond; sv-app)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Recursion; module Recursion; recursion; recursion?; module Layer; straight; Answer; rets; pick; picked; picked-pick; pickParts; pick-cs)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layerOf; layIn; treeFold?; kidsOf)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; general; forward-monoid; store-map)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; recOn; recGate; genOf; verdictOf; cellW; muLay; treeOf)
-open import Once.CCC.Label using (e-fn)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 
@@ -201,11 +200,6 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   ShapeG : ∀ {Γ′} (own : Bool) (wE : ℕ) (ps : List ℕ) (ds′ : Defs Γ′) (F : LF) {E X} (alg : Tm Γ′ E X (Bt int)) (j : ℕ) (fs : List (VFun ℕ)) → Set
   ShapeG own wE ps ds′ F alg j fs = ShapeT rets own wE ps ds′ F alg j fs
 
-  -- (what the recogniser read is a pick: a node's answer one word of two by a test, plan 0.159's height (b); its code
-  -- the recursion's with a branch at the end, its proof owed (the decisions take it as uncovered))
-  Picked : ∀ {Γ′} (ds′ : Defs Γ′) (F : LF) {E X A} (alg : Tm Γ′ E X A) → Set
-  Picked ds′ F alg = Σ Recursion λ r → (recursion? ds′ F alg ≡ just r) × (Recursion.given r ≡ pick)
-
   private
     rets≢pick : rets ≡ pick → ⊥
     rets≢pick ()
@@ -359,7 +353,6 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
           byTree nothing et qa = absurd (subst (λ t′ → treeAt own j wE ps F 1 (z ∷ []) (nodesOf tl c) tl wC t′ ≡ just fs) et qa)
             where absurd : nothing ≡ just fs → ShapeT tl own wE ps ds′ F alg j fs
                   absurd ()
-
 
   -- the owned fold's: the environment's names, then the tree's
   Shape : ∀ {Γ′} (ds′ : Defs Γ′) (F : LF) {E X} (alg : Tm Γ′ E X (Bt int)) (j : ℕ) (fs : List (VFun ℕ)) → Set

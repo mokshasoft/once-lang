@@ -51,10 +51,6 @@ open import Once.LinCore.VCode.Arm.TreeWrite.LoopSetup fmt ans bw using (module 
 import Once.LinCore.VCode.Arm.Recursion.Push
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Arm.TreeWalk.Steps
-import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
-import Once.LinCore.VCode.Arm.TreeWrite.ChildK
-import Once.LinCore.VCode.Arm.TreeWrite.Waits
-import Once.LinCore.VCode.Arm.TreeWrite.LoopMap
 import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Arm.Walk.CallReuse
 import Once.LinCore.VCode.Machine.LoadCell
@@ -112,7 +108,7 @@ module PCl {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
 
   -- ★ the frame's end, at a variable count (a numeral's `stepsS` would run the machine in conversion)
   module End (F : VFun ℕ) (g : CanonicalName) (fF : findFn P (e-fn g) ≡ just F) (rg : ℕ) where
-    module WA = Wrap F g rg fF
+    module WA = Wrap F g rg fF using (wrap)
     finish : ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ as r₀ ws {xw Bs} {Q : (HeapLocation → Maybe W) → (ℕ → Bool) → Set}
            → gets e₀ as ≡ just ws → LocState.halted (Mem.loc m₀) ≡ false
            → ∀ N₁ e′ m′ (M′ : ℕ → Bool) → stepsS P N₁ (vstate (fr F) (VFun.blocks F) (VFun.entry F) (sets ∅ (VFun.params F) ws) (enterM (fr F) m₀) (susp frm₀ bl₀ e₀ cK (r₀ ∷ []) ∷ st₀))
@@ -155,8 +151,8 @@ module PCl {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
     m = acc
     h : ℕ
     h = Lowering.TreeWrite.h U ncty x (wCT G) (CovP.p CP) (CovP.qs CP) (CovP.fs CP)
-    module E = End F (nameOf j) fF m
-    module WR = Wrap F (nameOf j) x fF
+    module E = End F (nameOf j) fF m using (finish)
+    module WR = Wrap F (nameOf j) x fF using (wrap)
 
     -- ★ a nil root: its word returned
     nilRun : ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ as r₀ ws (θ : Id → ℕ) i₀

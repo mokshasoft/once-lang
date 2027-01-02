@@ -748,13 +748,13 @@ d_pushIm_144 v0 v1 v2 v3 v4 v5 v6 v7 v8
       MAlonzo.Code.Once.CCC.Codegen.RoomChecks.d_room'45'checks_232
       (coe v2)
       (coe
-         MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.du_expandV_216
+         MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.du_expandV_220
          (coe v8) (coe v7)
          (coe
-            MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.du_joinV_226
+            MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.du_joinV_230
             (coe v1)
             (coe
-               MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_imageAtV_200
+               MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_imageAtV_204
                (coe
                   MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234 (coe v0))
                (coe
@@ -809,12 +809,12 @@ d_pushLn_166 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
                (coe
                   du_pushYN_160
                   (coe
-                     MAlonzo.Code.Once.CCC.Codegen.PushCheck.d_pushOK'63'_1338 (coe v0)
+                     MAlonzo.Code.Once.CCC.Codegen.PushCheck.d_pushOK'63'_1366 (coe v0)
                      (coe
                         d_pushIm_144 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
                         (coe v6) (coe v7) (coe v8)))
                   (coe
-                     MAlonzo.Code.Once.CCC.Codegen.PushCheck.d_pushWhy_1712 (coe v0)
+                     MAlonzo.Code.Once.CCC.Codegen.PushCheck.d_pushWhy_1740 (coe v0)
                      (coe
                         d_pushIm_144 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
                         (coe v6) (coe v7) (coe v8))))

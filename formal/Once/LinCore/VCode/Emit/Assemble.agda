@@ -31,7 +31,6 @@ open import Data.Unit.Base using (tt)
 import Once.LinCore.VCode.Check.QuietOps
 import Once.LinCore.VCode.Emit.View
 import Once.LinCore.VCode.Emit.Placed
-import Once.LinCore.VCode.Compile.Check
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Once.Type using (FitsInReg; fits-int; fits-float)
@@ -50,7 +49,6 @@ open import Once.LinCore.VCode.Compile.Slot using (slot; slot-past)
 module Once.LinCore.VCode.Emit.Assemble (fmt : TargetNum) {FS : FrameSemantics} where
 
 import Once.LinCore.VCode.Compile.Emit
-import Once.LinCore.VCode.Emit.Jump
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; vmov; vld; vaddr; valloc; vbumpt; vfits; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vroom)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS)
 open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (Keeps; runS-keeps; pushedB; pushed-kept; anyB; any-kept)
@@ -256,11 +254,9 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
 
   module CJ (P : FunP) = Joint ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.Bl P) (FunP.gpfit P) (FunP.slfit P)
   module CFu (P : FunP) = Once.LinCore.VCode.Emit.View.View fmt ldConst k ro (FunP.owner P) (FunP.B P) (FunP.fb P) (FunP.col P) (FunP.us P)
-  module CF (P : FunP) = Forms ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
+  module CF (P : FunP) = Forms ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) using (SynI; s-addr; s-alloc; s-bumpt; s-code; s-free; s-ld; s-lit; s-mov; s-nz; s-tag; s-z; syn-free; syn-freeB; syn-nps; synQ; base-r)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun)
   module CE (P : FunP) = InFun (FunP.owner P) (FunP.B P) (FunP.fb P) (FunP.col P) (FunP.us P)
-  private
-    module CD (P : FunP) = Defd (FunP.LI P) (FunP.Pm P)
 
   -- (plan 0.159 arm 2) the words the running function pushed: slot 0 of its pushed frames, the same in the VCode
   -- memory and the flat one (no part of `MemRel`)
@@ -622,7 +618,7 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       go false h = subst (λ y → Frames b a bd st (if y then fs else do-nz (readReg (LocState.regs (floc fs)) Output) fs)) (sym h) (nzv (readReg (LocState.regs (floc fs)) Output) h)
 
   private
-    module CZ (P : FunP) = NzStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
+    module CZ (P : FunP) = NzStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) using (vnzF)
 
   -- the step's frame and stack, when it runs: the clause's
   step-frame : ∀ P {σ₀ X : VState} → stepS VP σ₀ ≡ (if LocState.halted (Mem.loc (VState.vmem σ₀)) then σ₀ else X)

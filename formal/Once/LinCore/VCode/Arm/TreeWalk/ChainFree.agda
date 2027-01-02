@@ -44,7 +44,7 @@ open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs
 import Once.LinCore.VCode.Arm.Monoid.Loop
 
 private
-  module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties
+  module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties using (All-resp-↭; map⁺; ∈-resp-↭)
 
 module CF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)

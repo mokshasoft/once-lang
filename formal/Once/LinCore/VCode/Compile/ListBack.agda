@@ -97,8 +97,8 @@ module Walk (cell : Cell) (x n c₀ : ℕ) (Ts : List ℕ) (fr : ℕ) (nils cons
   nilB = 5 ; consB = nilB + length (VFun.blocks nils)
 
   -- (an empty list goes straight to nil's answer, the cell before it null)
-  module N = Place nilB (λ zs → when whole (vmov a m) (brt m 4 zs 2 (round m x zs)))
-  module C = Place consB (λ rs → brt q 3 rs 2 (round q x rs))
+  module N = Place nilB (λ zs → when whole (vmov a m) (brt m 4 zs 2 (round m x zs))) using (blocks; code)
+  module C = Place consB (λ rs → brt q 3 rs 2 (round q x rs)) using (blocks; code)
 
   loads : VCode ℕ → VCode ℕ
   loads k = foldr (λ i c → vld (c₀ + i) x (suc i) ⨾ c) k (upTo n)

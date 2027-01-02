@@ -14,18 +14,18 @@
 open import Data.Nat using (ℕ; zero; suc; _≡ᵇ_; _<ᵇ_)
 import Data.Nat
 open import Data.Bool using (Bool; true; false; if_then_else_; _∧_)
-open import Data.List.Base using (List; []; _∷_; length)
+open import Data.List.Base using (List; []; length)
 open import Data.Maybe.Base using (Maybe; just; nothing; maybe′)
 open import Data.Empty using (⊥)
 open import Data.Unit.Base using (⊤)
 open import Once.SigOp.Info using (module SigOpInfo)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; subst₂)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
+open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.Type using (fits-int; fits-float)
 
@@ -73,9 +73,6 @@ module RO {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
     field
       r-off : Off (proj₂ p) (proj₂ q)
       r-env : running (proj₂ p) → ∀ y → proj₁ p y ≡ proj₁ q y
-
-  off≡ : ∀ {s r al} → Off (mem s al) (mem (record s { regs = r }) al)
-  off≡ = off refl refl refl refl refl refl refl refl
 
   fault-off : ∀ {m m′} → Off m m′ → Off (faultM m) (faultM m′)
   fault-off (off a s h _ l f _ r) = off a s h refl l f refl r
@@ -152,10 +149,6 @@ module RO {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
 
     keepR : ∀ e {m m′} → Off m m′ → Res (e , m) (e , m′)
     keepR e o = res o (λ _ _ → refl)
-
-    -- a word pushed unless null; the last one popped
-    pshF : ∀ x (s : LocState FS) r₁ r₂ (al : AllocState {FS}) → Off (pushM x (mem (record s { regs = r₁ }) al)) (pushM x (mem (record s { regs = r₂ }) al))
-    pshF x s r₁ r₂ al = same
 
     pshIfF : ∀ t mw (s : LocState FS) r₁ r₂ (al : AllocState {FS}) → Off (pushIf t mw (mem (record s { regs = r₁ }) al)) (pushIf t mw (mem (record s { regs = r₂ }) al))
     pshIfF (just true)  w s r₁ r₂ al        = same

@@ -15,7 +15,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<ᵇ_)
+open import Data.Nat using (ℕ; zero; suc; _<ᵇ_)
 open import Data.Bool using (Bool; true; false; if_then_else_; _∧_; _∨_)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
@@ -54,7 +54,7 @@ module PMove (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)
-  module E = Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro
+  module E = Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (Loc; allM; backL; eqLoc; inMs; isLo; lo; loOK; lr; ls; moveL; movesL; rdOK; srcOf; stepB; tgtOf; tmpL)
   open E using (lr; ls; lo; isLo; loOK; eqLoc; moveL; movesL; stepB; backL; srcOf; rdOK)
 
   W = StoredValue FS
@@ -132,11 +132,6 @@ module PMove (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
   trk-kept true  lo     (ls _) (lr _) c e = refl
   trk-kept true  lo     (ls _) lo     c e = refl
   trk-kept true  lo     (ls _) (ls _) () e
-
-  eqLoc-refl : ∀ x → eqLoc x x ≡ true
-  eqLoc-refl (lr i) = refl-ᵇ i
-  eqLoc-refl (ls j) = refl-ᵇ j
-  eqLoc-refl lo     = refl
 
   eqLoc-eq : ∀ x y → eqLoc x y ≡ true → x ≡ y
   eqLoc-eq (lr i) (lr j) e = cong lr (≡ᵇ⇒≡′ e)
@@ -419,14 +414,6 @@ module PMove (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       go : ∀ b → Brk (if b then E.tmpL ms else ls 0)
       go true  = tmpL-brk ms
       go false = b-buf
-
-  -- it fits the frame where the buffer's first slot does
-  brk-fits : ∀ al (a : AllocState {FS}) → (0 <ᵇ AllocState.frame-slots a) ≡ true → FitsL (E.tmpL al) a
-  brk-fits al a f = go (tmpL-brk al)
-    where
-      go : ∀ {z} → Brk z → FitsL z a
-      go b-out = tt
-      go b-buf = f
 
   -- D812: …or where a slot source does — the first slot is the breaker only beside a pair of slots, and below any
   -- slot (so a function with no slot source needs no frame for it: a bare one has none)

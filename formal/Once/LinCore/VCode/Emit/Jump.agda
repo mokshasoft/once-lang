@@ -376,7 +376,7 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; movesL; pmSeq; pmOK; backL; tgtOf; srcOf; tmpL; eqLoc; allM; inMs; rdOK; loOK; isLo; ls)
   open InFun owner B fb col us using (differ; toBuf; fromBuf; jumpTo; codeC; lab; movesTo; bufMoves; goto; pairsA; pairsL; locOf)
   private
-    module PM = PMove ldConst k ro B
+    module PM = PMove ldConst k ro B using (AllT; Defd; FitsL; NL; allF; back-unw; brk-src; eqLoc-eq; fitC; locC-inj; locC-nl; locC-notB; locC-tmp; movesL-all; mvSeq; rdC-L; rdL; tgt-notB; module PostS)
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt; keep-step)
   open BufStep ldConst k ro B owner fb col us using (Rd; BufW; module BufW; toBuf-core; toBuf-bf)
   open OpStep ldConst k ro B owner fb col us using (LSQ; toBuf-all; fromBuf-all; fromBuf-core; fromBuf-bf; gets-rd; gets-len; sets-eq; sets-def; sets-other; sets-ns)

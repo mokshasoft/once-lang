@@ -78,19 +78,19 @@ module _ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
   private
     V = Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f
     module W  = Once.LinCore.Image.Universe.ProgramW (fs-numerics FS) bw ds f V refl
-    module PO = Once.LinCore.VCode.Image.ProgramOps.P (fs-numerics FS) (fs-ffi FS) bw {FS} ds f V refl
-    module S  = Once.LinCore.VCode.Arm.Recursion.Ops.RO.Src (fs-numerics FS) bw {FS} V W.ncty W.blocks-in
+    module PO = Once.LinCore.VCode.Image.ProgramOps.P (fs-numerics FS) (fs-ffi FS) bw {FS} ds f V refl using (AccOps; ArmOps; low-ops)
+    module S  = Once.LinCore.VCode.Arm.Recursion.Ops.RO.Src (fs-numerics FS) bw {FS} V W.ncty W.blocks-in using (rec-arm)
     module I  = Once.LinCore.Image.Universe.In (fs-numerics FS) bw V
-    module CSm = Once.LinCore.VCode.Arm.TreeWalk.CoverSum.CS (fs-numerics FS) (fs-ffi FS) bw V W.ncty
-    module CNm = Once.LinCore.VCode.Arm.TreeWrite.Cover.CN (fs-numerics FS) (fs-ffi FS) bw V W.ncty
-    module TOm = Once.LinCore.VCode.Arm.TreeWalk.Ops.TO (fs-numerics FS) (fs-ffi FS) bw {FS} V W.ncty W.blocks-in ldConst
-    module TWOm = Once.LinCore.VCode.Arm.TreeWrite.Ops.TWO (fs-numerics FS) (fs-ffi FS) bw {FS} V W.ncty W.blocks-in
-    module TWOBm = Once.LinCore.VCode.Arm.TreeWrite.OpsB.TWOB (fs-numerics FS) (fs-ffi FS) bw {FS} V W.ncty W.blocks-in
-    module CNBm = Once.LinCore.VCode.Arm.TreeWrite.CoverB.CNB (fs-numerics FS) (fs-ffi FS) bw V W.ncty
-    module CPm = Once.LinCore.VCode.Arm.TreeWrite.CoverPrune.CP (fs-numerics FS) (fs-ffi FS) bw V W.ncty
-    module TWPm = Once.LinCore.VCode.Arm.TreeWrite.OpsPrune.TWP (fs-numerics FS) (fs-ffi FS) bw {FS} V W.ncty W.blocks-in
-    module TWCm = Once.LinCore.VCode.Arm.TreeWrite.OpsCopy.TWC (fs-numerics FS) (fs-ffi FS) bw {FS} V W.ncty W.blocks-in
-    module FOm = Once.LinCore.VCode.Arm.TreeWalk.FreeOps.FO (fs-numerics FS) bw {FS} V W.ncty
+    module CSm = Once.LinCore.VCode.Arm.TreeWalk.CoverSum.CS (fs-numerics FS) (fs-ffi FS) bw V W.ncty using (CovT; covT?)
+    module CNm = Once.LinCore.VCode.Arm.TreeWrite.Cover.CN (fs-numerics FS) (fs-ffi FS) bw V W.ncty using (CovN; covN?)
+    module TOm = Once.LinCore.VCode.Arm.TreeWalk.Ops.TO (fs-numerics FS) (fs-ffi FS) bw {FS} V W.ncty W.blocks-in ldConst using (walk-arm; walk-armB)
+    module TWOm = Once.LinCore.VCode.Arm.TreeWrite.Ops.TWO (fs-numerics FS) (fs-ffi FS) bw {FS} V W.ncty W.blocks-in using (map-arm)
+    module TWOBm = Once.LinCore.VCode.Arm.TreeWrite.OpsB.TWOB (fs-numerics FS) (fs-ffi FS) bw {FS} V W.ncty W.blocks-in using (map-armB)
+    module CNBm = Once.LinCore.VCode.Arm.TreeWrite.CoverB.CNB (fs-numerics FS) (fs-ffi FS) bw V W.ncty using (CovNB; covNB?)
+    module CPm = Once.LinCore.VCode.Arm.TreeWrite.CoverPrune.CP (fs-numerics FS) (fs-ffi FS) bw V W.ncty using (CovP; covP?)
+    module TWPm = Once.LinCore.VCode.Arm.TreeWrite.OpsPrune.TWP (fs-numerics FS) (fs-ffi FS) bw {FS} V W.ncty W.blocks-in using (prune-arm; prune-armB)
+    module TWCm = Once.LinCore.VCode.Arm.TreeWrite.OpsCopy.TWC (fs-numerics FS) (fs-ffi FS) bw {FS} V W.ncty W.blocks-in using (copy-arm)
+    module FOm = Once.LinCore.VCode.Arm.TreeWalk.FreeOps.FO (fs-numerics FS) bw {FS} V W.ncty using (free-arm)
 
     one : ∀ {σ} (κ : Once.LinCore.Image.Machine.Key (fs-numerics FS) bw σ) → Once.LinCore.VCode.Shape.NoArm.RecArm (fs-numerics FS) (fs-ffi FS) bw κ
         → I.BAIn (σ , κ) → PO.ArmOps (σ , κ)
@@ -106,9 +106,6 @@ module _ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
     go : ∀ {xs} → All (λ x → Once.LinCore.VCode.Shape.NoArm.RecArm (fs-numerics FS) (fs-ffi FS) bw (proj₂ x)) xs → All I.BAIn xs → All PO.ArmOps xs
     go {[]}            []       []       = []
     go {(σ , κ) ∷ xs} (r ∷ rs) (b ∷ bs) = one κ r b ∷ go rs bs
-
-  arm-ops : Once.LinCore.VCode.Shape.NoArm.RecArms (fs-numerics FS) (fs-ffi FS) bw V → All PO.ArmOps (Once.LinCore.Image.Universe.allK (fs-numerics FS) bw V)
-  arm-ops ra = go ra W.algs-all
 
   -- ★ (plan 0.159 arm 5 B) a key the map's cover reads (`Arm.ListMap.Cover.CM.covM?`)
   data CovK : ∀ {σ} → Once.LinCore.Image.Machine.Key (fs-numerics FS) bw σ → Set where
@@ -321,7 +318,7 @@ module _ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
   mapArms? = allM (λ x → mapArm? (proj₂ x)) (Once.LinCore.Image.Universe.allK (fs-numerics FS) bw V)
 
   private
-    module LO = Once.LinCore.VCode.Arm.ListMap.Ops.LO (fs-numerics FS) bw {FS} V W.ncty W.blocks-in
+    module LO = Once.LinCore.VCode.Arm.ListMap.Ops.LO (fs-numerics FS) bw {FS} V W.ncty W.blocks-in using (map-arm; map-armB)
 
     oneM : ∀ {σ} (κ : Once.LinCore.Image.Machine.Key (fs-numerics FS) bw σ) → MapArm κ → I.BAIn (σ , κ) → PO.ArmOps (σ , κ)
     oneM κ (inj₁ r)              ba = one κ r ba

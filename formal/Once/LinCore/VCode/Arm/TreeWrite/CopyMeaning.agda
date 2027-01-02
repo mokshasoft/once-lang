@@ -22,7 +22,6 @@ import Data.Empty
 open import Data.Bool.Base using (Bool; true; false; _∧_)
 open import Data.Bool.ListAction using (all)
 open import Data.List using (List; []; _∷_; _++_; length; map)
-import Once.LinCore.VCode.Arm.TreeWrite.ChildK
 open import Once.LinCore.VCode.Arm.TreeWrite.Walked using (wks)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
@@ -75,9 +74,7 @@ import Once.LinCore.VCode.Arm.Recursion.KidCells
 import Once.LinCore.VCode.Arm.TreeWalk.ChainFree
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
-import Once.LinCore.VCode.Arm.TreeWrite.MapFields
 import Once.LinCore.VCode.Arm.TreeWrite.Shape
-import Data.List.Membership.Propositional.Properties
 
 private
   ∧-l : ∀ {a b} → a ∧ b ≡ true → a ≡ true
@@ -116,7 +113,7 @@ module CM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
             (plWB : all (λ w → plainE (proj₂ w)) words ≡ true)
             {frm : ℕ} {bl : List (VBlock ℕ)} {st} (S : CSetup (ccA lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) LS A) frm bl st)
             (θ : Id → ℕ) (hp₀ : HeapLocation → Maybe (Rel.W {FS} U wordOf)) (al₀ : AllocState {FS}) where
-    module LP = Loop {ccA lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) LS A} {frm} {bl} {st} S θ hp₀ al₀
+    module LP = Loop {ccA lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) LS A} {frm} {bl} {st} S θ hp₀ al₀ using (src; ansW; module NodeAt)
     open LP
     open VRelW {FS} U wordOf using (VV; vnil; vcons; vmuC; place; LiveB)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG LS using (TV)
@@ -147,18 +144,20 @@ module CM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     module Mean (φ : Id → ℕ) (alF : AllocState {FS}) (φ0 : ∀ j → θ j ≡ 0 → φ j ≡ 0) (φ1 : ∀ j → 1 ≤ φ j → 1 ≤ θ j)
                 (nmK : ∀ i pv nv → CcArgs.keep A i pv nv ≡ true → NodeMt Mc i pv nv) where
       -- the copy's cell: the answer's node (`CopyNode`), its children's words the answers' (`ansW`)
-      MNodeC : Set
-      MNodeC = ∀ {i pv wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : Rel.At {FS} U wordOf hp₀ (place θ i) 0 (ordW wp)) nv (h H₀ : HeapLocation → Maybe (Rel.W {FS} U wordOf))
-             → (kk : CcArgs.keep A i pv nv ≡ true) → TV θ hp₀ al₀ (mmu i (minr pv) , nv)
-             → (∀ k → (∀ {q} → q ∈ p ∷ qs → ¬ k ≡ cellOff wC q)
-                    → h (Rel.cellLoc {FS} U wordOf (place φ i) k)
-                      ≡ NodeAt.CO.wrC vvp at nv (place φ i) H₀ (NodeAt.CO.cwrs vvp at nv (place φ i) (OkAt.cwok vvp at nv (place φ i) (nmK i pv nv kk) words (λ m → m)))
-                          (Rel.cellLoc {FS} U wordOf (place φ i) k))
-             → KidsW h (place φ i) wC (ansW φ) (p ∷ qs) (wks (p ∷ qs) (map src (p ∷ qs)) (SM.LayerSem.kidsN LS pv nv))
-             → All (λ kv → VV (φ , h , alF) (ansOf kv) (ansW φ kv ∷ [])) (SM.LayerSem.kidsN LS pv nv)
-             → (∀ {kv kv′} → kv ∈ SM.LayerSem.kidsN LS pv nv → kv′ ∈ SM.LayerSem.kidsN LS pv nv → proj₁ kv ≡ proj₁ kv′ → ansW φ kv ≡ ansW φ kv′)
-             → LiveB alF (φ i) wC
-             → VV (φ , h , alF) (ansOf (mmu i (minr pv) , nv)) (treeW φ (mmu i (minr pv)) ∷ [])
+      -- (a record: met through two module copies it is compared by its arguments, never unfolded)
+      record MNodeC : Set where
+        field
+          node-vv : ∀ {i pv wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : Rel.At {FS} U wordOf hp₀ (place θ i) 0 (ordW wp)) nv (h H₀ : HeapLocation → Maybe (Rel.W {FS} U wordOf))
+                 → (kk : CcArgs.keep A i pv nv ≡ true) → TV θ hp₀ al₀ (mmu i (minr pv) , nv)
+                 → (∀ k → (∀ {q} → q ∈ p ∷ qs → ¬ k ≡ cellOff wC q)
+                        → h (Rel.cellLoc {FS} U wordOf (place φ i) k)
+                          ≡ NodeAt.CO.wrC vvp at nv (place φ i) H₀ (NodeAt.CO.cwrs vvp at nv (place φ i) (OkAt.cwok vvp at nv (place φ i) (nmK i pv nv kk) words (λ m → m)))
+                              (Rel.cellLoc {FS} U wordOf (place φ i) k))
+                 → KidsW h (place φ i) wC (ansW φ) (p ∷ qs) (wks (p ∷ qs) (map src (p ∷ qs)) (SM.LayerSem.kidsN LS pv nv))
+                 → All (λ kv → VV (φ , h , alF) (ansOf kv) (ansW φ kv ∷ [])) (SM.LayerSem.kidsN LS pv nv)
+                 → (∀ {kv kv′} → kv ∈ SM.LayerSem.kidsN LS pv nv → kv′ ∈ SM.LayerSem.kidsN LS pv nv → proj₁ kv ≡ proj₁ kv′ → ansW φ kv ≡ ansW φ kv′)
+                 → LiveB alF (φ i) wC
+                 → VV (φ , h , alF) (ansOf (mmu i (minr pv) , nv)) (treeW φ (mmu i (minr pv)) ∷ [])
 
 -- ★★ THE LENT MAP'S (and a tree's copy's): every node kept, the core's node form at every node, the identity relabelling
 module CMap {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
@@ -177,10 +176,8 @@ module CMap {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
   open Once.LinCore.VCode.Arm.Recursion.Expr.EX fmt ans bw {FS} U ncty wordOf ldConst fr P using (OpC; plainE)
   open CSU {FS} U ncty wordOf ldConst fr P using (CCode; CSetup; module Loop)
   open Once.LinCore.VCode.Arm.TreeWrite.CopyRd.RD.At fmt ans bw U ncty C wordOf ldConst fr P using (CcArgs; ccA)
-  module CMk = CM {FS} U ncty wordOf ldConst fr P C Mc nA (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw)
-
-  module MDc = Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty C
-  module MRP = Once.LinCore.VCode.Arm.TreeWrite.MapRen.MR.P.Perm fmt ans bw {FS} U ncty wordOf ldConst fr P fG MDc.src MDc.mvs MDc.permK
+  module MDc = Once.LinCore.VCode.Arm.TreeWrite.Moved.MD fmt ans bw U ncty C using (mvs; permK; src)
+  module MRP = Once.LinCore.VCode.Arm.TreeWrite.MapRen.MR.P.Perm fmt ans bw {FS} U ncty wordOf ldConst fr P fG MDc.src MDc.mvs MDc.permK using (cnt-relabP)
 
   -- ★ the copy's choices: every node kept, its visit the head, nothing loaded before the node block
   args : (popL takeL endL : ℕ) → CcArgs
@@ -199,15 +196,16 @@ module CMap {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
             (plWB : all (λ w → plainE (proj₂ w)) words ≡ true)
             {frm : ℕ} {bl : List (VBlock ℕ)} {st} (S : CSetup (copyCode lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) popL takeL endL) frm bl st)
             (θ : Id → ℕ) (hp₀ : HeapLocation → Maybe (Rel.W {FS} U wordOf)) (al₀ : AllocState {FS}) where
-    module AG = CMk.At lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) (args popL takeL endL) plWB S θ hp₀ al₀
-    open AG.LP
+    module AG = CM.At {FS} U ncty wordOf ldConst fr P C Mc nA (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) (args popL takeL endL) plWB S θ hp₀ al₀ using (module LP; module Mean; module OkAt)
+    open AG.LP using (module NodeAt)
+    open Loop S θ hp₀ al₀ using (CMeaning; ansW-all; module AllKept)
     open VRelW {FS} U wordOf using (VV; vnil; vcons; vmuC; place; LiveB)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG LS using (TV)
     open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW)
 
     module Mean (φ : Id → ℕ) (alF : AllocState {FS}) (φ0 : ∀ j → θ j ≡ 0 → φ j ≡ 0) (φ1 : ∀ j → 1 ≤ φ j → 1 ≤ θ j)
                 (nmt : ∀ i pv nv → NodeMt Mc i pv nv) where
-      open AG.Mean φ alF φ0 φ1 (λ i pv nv _ → nmt i pv nv) using (MNodeC)
+      open AG.Mean φ alF φ0 φ1 (λ i pv nv _ → nmt i pv nv) using (MNodeC; module MNodeC)
 
       -- ★★ what the node's writes mean
       meaning : (∀ pv nv → TCs.csL fG fG pv ≡ TCs.css fG (SM.LayerSem.kidsN LS pv nv)) → MNodeC → CMeaning φ ansOf (TV θ hp₀ al₀) alF
@@ -215,8 +213,8 @@ module CMap {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
         { mc-ok    = λ {i} {pv} vvp at nv c _ → AG.OkAt.cwok vvp at nv c (nmt i pv nv) words (λ m → m)
         ; mc-nil   = λ { j nv h (vnil q) → vnil (φ0 j q) }
         ; mc-cut   = λ { i pv nv h () gd }
-        ; mc-node  = λ vvp at nv h H₀ kk tv he KW as live → mnode vvp at nv h H₀ kk tv he KW as
-                       (λ {kv} {kv′} _ _ e → trans (AG.LP.ansW-all (λ _ _ _ → refl) φ kv) (trans (cong (treeW φ) e) (sym (AG.LP.ansW-all (λ _ _ _ → refl) φ kv′)))) live
+        ; mc-node  = λ vvp at nv h H₀ kk tv he KW as live → MNodeC.node-vv mnode vvp at nv h H₀ kk tv he KW as
+                       (λ {kv} {kv′} _ _ e → trans (ansW-all (λ _ _ _ → refl) φ kv) (trans (cong (treeW φ) e) (sym (ansW-all (λ _ _ _ → refl) φ kv′)))) live
         ; mc-kids  = λ { i pv nv kk (vcons vvp at lb) → proj₂ (NodeAt.ND.kids-at vvp at nv (place θ i) p qs kE (SM.LayerSem.kids-len LS pv nv))
                        ; i pv nv kk (vmuC () _ _ _) }
         ; mc-cells = λ { (v , n′) tv j c1 t1 →

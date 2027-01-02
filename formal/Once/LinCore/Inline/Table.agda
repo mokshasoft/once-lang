@@ -92,11 +92,11 @@ import Once.Metatheory.EffectSoundness.Fundamental as F
 import Once.Metatheory.EffectSoundness.World as W
 
 private
-  module ET = Once.LinCore.Bridge.Program.Build fmt
+  module ET = Once.LinCore.Bridge.Program.Build fmt using (dcCod; dcDom; dcIR; irE; srcOrder; tblOf)
   φ = pureHalf ι
   σ : ISig
   σ = Interp.sig ι
-  module TC = Once.Adequacy.TableCall fmt φ
+  module TC = Once.Adequacy.TableCall fmt φ using (tableEnv-hit; tableEnv-skip)
 
 -- a table's call environment
 Env : List CompiledSrc → CallEnv
@@ -363,7 +363,7 @@ step bs {acc} {accᵢ} s (mkCompiledSrc n T (src {Γ = ∅} {Ψ = []} refl am o 
     c  = mkCompiledSrc (bare y) T (src refl am false e)
     cᵢ = mkCompiledSrc (bare y) T (src refl am false (inl bs (rootOf c) e))
 
-    module SimA = Once.LinCore.Inline.Sim fmt (Env accᵢ) (Env acc) (proj₂ (Inv.re inv))
+    module SimA = Once.LinCore.Inline.Sim fmt (Env accᵢ) (Env acc) (proj₂ (Inv.re inv)) using (eval-sim; s-sem; s-∘; sim-refl)
     module S = Once.LinCore.Inline.Step fmt (Env accᵢ) (Env acc) (Inv.re inv)
     module K = RefsKept (DeclIn σ) (λ {m} → TypeIn accᵢ {m}) (λ {m} → TypeIn accᵢ {m})
 

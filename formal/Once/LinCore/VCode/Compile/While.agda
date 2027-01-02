@@ -22,14 +22,13 @@ module Once.LinCore.VCode.Compile.While
   where
 
 open import Data.List using (List; []; _∷_)
-open import Data.Product using (_×_; _,_)
+open import Data.Product using (_×_)
 import Data.Product
 open import Data.Bool using (Bool; true; false; _∧_; not)
 import Once.LinCore.VCode.Compile.Alloc
 open import Once.LinCore.VCode.Compile.WordSig fmt using (pureB)
 open import Once.SigOp.Info using (effect)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (wordsOnly)
-open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.LinCore.Core.TypeEquality fmt using (eqT)
 open import Once.LinCore.Core.Syntax fmt
@@ -262,16 +261,3 @@ roundOK rno           = false
 
 module Cov (U : Univ) where
   open In U
-
-  cinPre : ∀ {sh sh′ T} (p : Pre sh sh′) {c : Codeᴵ sh′ T} → CIn (p ▹ c) → CIn (p ▹ end) × CIn c
-  cinPre []      e        = tt , e
-  cinPre (i ∷ p) (ei , e) = let r = cinPre p e in (ei , Data.Product.proj₁ r) , Data.Product.proj₂ r
-
-  cinPops : ∀ {Es Es′ O} (pp : Pops Es Es′) → CIn (popsC {O = O} pp)
-  cinPops p0     = tt
-  cinPops (p1 _ q) = tt , cinPops q
-
-  -- the arm without its injection
-  cinArm : ∀ {sh sh′ T T′} (q : Pre sh sh′) {c : Codeᴵ sh′ T} {c′ : Codeᴵ sh′ T′} → CIn (q ▹ c) → CIn c′ → CIn (q ▹ c′)
-  cinArm []      e        e′ = e′
-  cinArm (i ∷ q) (ei , e) e′ = ei , cinArm q e e′

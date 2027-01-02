@@ -21,7 +21,6 @@ open import Data.Bool.ListAction using (all)
 open import Data.List using (List; []; _∷_; _++_; length; map)
 import Data.List.Properties
 open import Data.List.Relation.Unary.All using (All)
-import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; ↭-sym; ↭-trans; ↭-reflexive)
 import Data.List.Relation.Binary.Permutation.Propositional.Properties
@@ -69,7 +68,6 @@ import Once.LinCore.VCode.Arm.TreeWalk.Steps
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
 import Once.LinCore.VCode.Arm.TreeWalk.LoopOwn
-import Once.LinCore.VCode.Arm.TreeWalk.TermsRun
 import Once.LinCore.VCode.Arm.TreeWalk.Free
 import Once.LinCore.VCode.Arm.TreeWalk.ChainFree
 import Once.LinCore.VCode.Arm.Recursion.Cells
@@ -82,7 +80,7 @@ import Once.LinCore.VCode.Sim.Words
 import Once.LinCore.VCode.Trace.Residue
 
 private
-  module M = CommutativeMonoid (wordMonoid plus)
+  module M = CommutativeMonoid (wordMonoid plus) using (identityʳ; trans)
 
   -- two words in range, the same in range: the same
   exact : ∀ {a b : Word} → norm a ≡ a → norm b ≡ b → norm a ≡ norm b → a ≡ b

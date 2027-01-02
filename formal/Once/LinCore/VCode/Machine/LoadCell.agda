@@ -144,9 +144,6 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   tagM : Mem → ℕ → Mem
   tagM m t = mem (record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Output (SV-Tag t) }) (Mem.alloc m)
 
-  tag-run : ∀ t s al → run (instr-load-tag-lit t) (mem s al) ≡ tagM (mem s al) t
-  tag-run t s al = refl
-
   -- ★★ a cell's words, from offset `o`, into the names `ds`
   ldN-run : ∀ frm bl c st p i o ds ws (e : Env) m → e p ≡ just (cellPtr i) → All (λ d → ¬ p ≡ d) ds
           → At (LocState.heapMem (Mem.loc m)) i o ws → length ds ≡ length ws → LocState.halted (Mem.loc m) ≡ false

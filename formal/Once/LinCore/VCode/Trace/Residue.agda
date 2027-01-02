@@ -43,7 +43,7 @@ open import Once.CCC.Machine.Locations using (AtDynamic)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Label using (LabelId; e-thunk)
 open import Once.Memory.HeapAddress using (HeapLocation; offsetHL)
-open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect; EffectShape; Pure)
+open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect)
 open import Once.Semantics.Machine using (module Value)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 import Once.Spec.Type as ST
@@ -57,7 +57,6 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VIns; VCode;
 open import Once.LinCore.VCode.Machine.Straight fmt using (Straight; module Straight; Headed; hd-call; hd-callt; hd-callc; hd-straight; headed)
 import Once.LinCore.VCode.Check.Soundness
 import Once.LinCore.VCode.Emit.Stop
-import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Machine.RegsOff
 import Data.Maybe.Properties
 open Value using (⟦_⟧)
@@ -333,14 +332,6 @@ module VR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
   res-at : ∀ σ {i c} → VState.code σ ≡ i ⨾ c → ResI i c (VState.env σ) (VState.vmem σ) → VRes σ
   res-at σ {i} {c} e r = subst (λ cd → ResC cd (VState.env σ) (VState.vmem σ)) (sym e) r
 
-  -- nothing is owed where the code is not an instruction, or a plain one
-  res-ctrl : ∀ σ → (∀ i c → VState.code σ ≡ i ⨾ c → PlainI i c) → VRes σ
-  res-ctrl (vstate frm bl (i ⨾ c) e m st) pl = plain-res i c (pl i c refl) e m
-  res-ctrl (vstate frm bl (jmp _ _) e m st) _ = tt
-  res-ctrl (vstate frm bl (brt _ _ _ _ _) e m st) _ = tt
-  res-ctrl (vstate frm bl (ret _) e m st) _ = tt
-  res-ctrl (vstate frm bl leave e m st) _ = tt
-
   private
     tr-str : ∀ is K frm bl e m st → Str is K → Tr (length is) (vstate frm bl (pre is K) e m st)
     tr-strB : ∀ i is K frm bl e m st → PlainI i (pre is K) → Str is K
@@ -362,8 +353,3 @@ module VR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
   -- ★★ a straight stretch: its trace from its code alone
   tr-straight : ∀ is K σ → VState.code σ ≡ pre is K → Str is K → Tr (length is) σ
   tr-straight is K (vstate frm bl _ e m st) refl str = tr-str is K frm bl e m st str
-
-  -- ★ a stretch then one instruction `i` whose residue at its own state is given (e.g. a load before a sigop)
-  tr-straight′ : ∀ is i K σ → VState.code σ ≡ pre is (i ⨾ K) → Str is (i ⨾ K)
-               → VResR (stepsS P (length is) σ) → Tr (length is + 1) σ
-  tr-straight′ is i K σ e str r = tr-+ (tr-straight is (i ⨾ K) σ e str) (tr-step r tr-0)

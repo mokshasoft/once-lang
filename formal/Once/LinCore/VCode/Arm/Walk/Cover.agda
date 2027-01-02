@@ -12,13 +12,10 @@ open import Data.Nat using (ℕ)
 import Data.Nat
 open import Data.List using (List; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
-import Data.List.Membership.DecPropositional
 open import Data.List.Relation.Unary.All using (All)
-import Data.List.Relation.Unary.All
 open import Data.Maybe.Base using (Maybe; just; nothing; _>>=_; is-just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Bool.Base using (Bool; true; false)
-import Data.Bool.Properties
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥-elim)
 open import Relation.Nullary using (Dec; yes; no)

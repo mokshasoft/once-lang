@@ -16,20 +16,20 @@ open import Data.Nat.Base using (ℕ)
 
 module Once.LinCore.CoreOpt.LentOpsKept (fmt : TargetNum) (bw : Base → ℕ) where
 
-open import Data.List.Base using (List; []; _++_)
+open import Data.List.Base using (List)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Binary.Subset.Propositional using (_⊆_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
-open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (_×_; _,_)
 open import Data.Unit.Base using (tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 import Data.Bool
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.CoreOpt.Rewrite fmt using (gd?; blk?; KEnv; kid; k⊗; sub; WalkV; wv-L; wv-N; wv-no; walkV; reroundL; reroundN)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (gd?; blk?; kid; k⊗; sub; WalkV; wv-L; wv-N; wv-no; walkV; reroundL; reroundN)
 open import Once.LinCore.CoreOpt.Lifted fmt using (Known; known?; opt; optDefs; lamP; lamωP; lamωᶜP; iterP; body1P; bodyωP)
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM)
-open import Once.LinCore.CoreOpt.OpsKept fmt bw using (P; ps-ds; KP; go-ok; KnownOps; known-ok; l⊆; r⊆; ⊆++; ⊆[]; ops-opt; ops-tab; walkL-nc; walkL-st; walkN-nc; walkN-st; evL-ok; evN-ok; keepL-ok; keepN-ok)
+open import Once.LinCore.CoreOpt.OpsKept fmt bw using (P; ps-ds; go-ok; KnownOps; known-ok; l⊆; r⊆; ⊆++; ⊆[]; ops-tab; walkL-nc; walkL-st; walkN-nc; walkN-st; evL-ok; evN-ok; keepL-ok; keepN-ok)
 open import Once.LinCore.CoreOpt.Pipeline fmt using (coreDefs; coreTm)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; store-map)
 open import Once.LinCore.CoreOpt.LentArm fmt
@@ -88,7 +88,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
               (candC-ops a p (steps cap (cand alg q)) (steps-ops cap (cand alg q) (l⊆ {xs = P ds alg} h , r⊆ {xs = P ds alg} h)))
 
   -- (plan 0.159 arm 3, foldl) a lent list's fold applied at once, its call beside it: the call rule keeps the ops
-  module LK = Once.LinCore.CoreOpt.LeafInvariant.Leaves fmt {Γ} (KOk ds {Z}) (λ _ _ → tt) (λ _ _ → tt)
+  module LK = Once.LinCore.CoreOpt.LeafInvariant.Leaves fmt {Γ} (KOk ds {Z}) (λ _ _ → tt) (λ _ _ → tt) using (EOk; evW-ok)
 
   accL-ops : ∀ {E A B C} (f : Tm Γ E B C) (g : Tm Γ E A B) (m : Maybe (Ev lv-id f g)) → OkM LK.EOk m
            → P ds f ⊆ Z → P ds g ⊆ Z → P ds (accL f g m) ⊆ Z

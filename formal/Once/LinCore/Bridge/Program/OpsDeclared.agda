@@ -157,7 +157,6 @@ open import Once.Spec.Type using (Ty)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Once.LinCore.Bridge.Expr.Routing fmt using (Rw; rid; _∘r_; _⊗r_; rρ; rρ⁻; rul; rul⁻; rassoc; rassoc⁻; rswap; rdup; rdrop; ⟦_⟧ʳ)
 open import Data.Bool.Base using (false)
-open import Once.LinCore.Bridge.IR.PassSyntax fmt using (copyIn)
 
 module Ops (Σι : ISig) where
   -- declared (D450), and canonical: a block named by its digest, a
@@ -219,12 +218,6 @@ module Ops (Σι : ISig) where
                                    (Relation.Binary.PropositionalEquality.sym (⟪⌊⌋⟫-flat (SigOpInfo.conB si)))
                                    {t = lop (sig (as-block si))} (as-block-declared Σι si d , as-block-canonical si)
 
-  ok-apω : ∀ {L E g A B} → OK Dc (apω {L} {E} {g} {A} {B})
-  ok-apω = _
-
-  ok-dist : ∀ {L E X A B} → OK Dc (dist {L} {E} {X} {A} {B})
-  ok-dist = _
-
   -- ★ D522: a direct call moved along a coercion's equation needs what the call needs
   ok-fnCast : ∀ {L g g′ X X′ Y Y′} (e : Fn many g X Y ≡ Fn many g′ X′ Y′) {t : LTm L X Y} → OK Dc t → OK Dc (fnCast e t)
   ok-fnCast refl o = o
@@ -236,14 +229,6 @@ module Ops (Σι : ISig) where
   module _ {I : Set} {C : I → CanonicalName → IRTy → IRTy → Set} {i : I} where
     Lv : ∀ {A B} → M.IR A B → Set
     Lv = Leaves C i (Declared Σι)
-
-    ok-numL : ∀ {L E m A U k} (h : Has A U) (o : Sym U k) → Lv (numIR {m} h o) → OK Dc (numL {L} {E} {m} h o)
-    ok-numL {L} {E} {A = Th.int} {k = Th.unary} h o d = ok-opL {L} {E} (numInfo h o) d
-    ok-numL {L} {E} {A = Th.int} {k = Th.binary} h o d = ok-opL {L} {E} (numInfo h o) d
-    ok-numL {L} {E} {A = Th.int} {k = Th.compare} h o d = ok-opL {L} {E} (numInfo h o) d
-    ok-numL {L} {E} {A = Th.float} {k = Th.unary} h o d = ok-opL {L} {E} (numInfo h o) d
-    ok-numL {L} {E} {A = Th.float} {k = Th.binary} h o d = ok-opL {L} {E} (numInfo h o) d
-    ok-numL {L} {E} {A = Th.float} {k = Th.compare} h o d = ok-opL {L} {E} (numInfo h o) d
 
   -- a closure runs its body's ops (`OK (llamωᶜ b₀ γ) = OK b₀`, D480; stated
   -- over a plain `P`, so `b₀` is never inferred through `OK`, which is not injective)
@@ -439,7 +424,6 @@ module Ops (Σι : ISig) where
     ok-bind0 : ∀ {m n} {Γ : Ctx m n} {A : Ty m} (P : PUse (Γ SC.▸ A)) (h : hdP P ≡ nothing) → OK Dc (bind0 rs {Γ = Γ} P h)
     ok-bind0 (nothing ∷ P) refl = tt
 
-
     -- ★ D522: β's body has what its lambda's closure has
     ok-atEmpty⊗ : ∀ {m A B} (P : PUse {m} SC.∅) {t : LTm L _ B} → OK Dc t → OK Dc (atEmpty⊗ rs {A = A} P t)
     ok-atEmpty⊗ [] o = o
@@ -481,7 +465,6 @@ module Ops (Σι : ISig) where
              → OK Dc b → (∀ d → OK Dc (rt d)) → OK Dc (lamOr rs π b β md rt kt)
     ok-lamOr π nothing  ob or = ok-clo ob
     ok-lamOr π (just d) ob or = ok-clo ((tt , (tt , tt)) , (or d , tt))
-
 
     -- ★ D494: an arm's keep and its run
     ok-armOf : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {π} (f : S.Expr Γ Ψ (A ST.⇒[ G.mk-kind G.Many π ] B))
@@ -639,7 +622,7 @@ open import Once.Compile.Main using (EffUU)
 module Table (Σι : ISig) where
   open Ops Σι
   private
-    module ET = Once.LinCore.Bridge.Program.Build fmt
+    module ET = Once.LinCore.Bridge.Program.Build fmt using (SrcsDecl; dc; exprTable; mainCore; val; module ETProg)
   open import Once.Spec.Sub using (_<:_; sub-arr; sub-unit; sub-void)
   open import Once.Spec.Type using (Type; _⇒[_]_)
   import Once.Spec.Type as ST

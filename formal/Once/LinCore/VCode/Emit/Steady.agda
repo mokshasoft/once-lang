@@ -12,7 +12,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat.Base using (ℕ; zero; suc; _+_; _≤_; z≤n; s≤s)
+open import Data.Nat.Base using (ℕ; zero; _+_; _≤_; z≤n; s≤s)
 open import Data.Nat.Properties using (+-assoc; +-mono-≤; n≤0⇒n≡0; ≤-trans; m≤n+m; m≤m+n)
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.Unit.Base using (⊤; tt)
@@ -211,7 +211,6 @@ private
   by-cross true  x y = x
   by-cross false x y = y
 
-
 -- an instruction that moves no frame is neither
 push-shift : ∀ i → shift-of i ≡ 0 → (push-of i ≡ 0) × (crosses i ≡ false)
 push-shift (instr-ctrl (c-push _))              ()
@@ -250,17 +249,6 @@ steady-unpushed (_∷_ {i = i} _ rest) z = cong₂ _+_ (proj₁ (push-shift i (h
 
 steady-tame : ∀ {prog n a b} (ch : FlatSteps prog n a b) → shifts ch ≡ 0 → Tame ch
 steady-tame ch z = unpushed-tame ch (steady-unpushed ch z)
-
-tame-one-then : ∀ {prog n a b c} (xs : FlatSteps prog 1 a b) {ys : FlatSteps prog n b c} → shifts ys ≡ 0 → Tame (FlatSteps-++ xs ys)
-tame-one-then (_∷_ {i = i} _ []) {ys} z = by-cross (crosses i) (steady-unpushed ys z) (steady-tame ys z)
-
-tame-one : ∀ {prog a b} (ch : FlatSteps prog 1 a b) → Tame ch
-tame-one (_∷_ {i = i} _ []) = by-cross (crosses i) refl tt
-
-tame-after : ∀ {prog n m a b c} (xs : FlatSteps prog n a b) {ys : FlatSteps prog m b c} → shifts xs ≡ 0 → Tame ys → Tame (FlatSteps-++ xs ys)
-tame-after []                   z t = t
-tame-after (_∷_ {i = i} _ rest) {ys} z t =
-  subst (λ b → if b then pushes (FlatSteps-++ rest ys) ≡ 0 else Tame (FlatSteps-++ rest ys)) (sym (proj₂ (push-shift i (head-0 z)))) (tame-after rest (tail-0 {shift-of i} z) t)
 
 ----------------------------------------------------------------------
 -- ★ the entries: a call's chain has one, no other step's any

@@ -79,7 +79,7 @@ module MC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               (b1 : blockAt (VFun.blocks F) 1 ≡ just (vblock [] (seqI stepC (vld x x cellLink ⨾ brt x 2 [] 1 []))))
               (b2 : blockAt (VFun.blocks F) 2 ≡ just (vblock [] (ret (r ∷ []))))
               (b3 : blockAt (VFun.blocks F) 3 ≡ just (vblock [] (ret (x ∷ [])))) where
-    module WN = Wrap F g x fF
+    module WN = Wrap F g x fF using (wrap)
     module WC = Wrap F g r fF
 
     record Res (frm₀ : ℕ) (bl₀ : List (VBlock ℕ)) (cK : VCode ℕ) (st₀ : List Susp) (e₀ : Env) (m₀ : Mem) (as : List ℕ) (r₀ : ℕ)

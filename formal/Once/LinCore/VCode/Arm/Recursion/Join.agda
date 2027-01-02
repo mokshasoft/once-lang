@@ -11,16 +11,15 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat.Base using (ℕ; zero; suc; _+_; _<_; _≤_)
+open import Data.Nat.Base using (ℕ; _+_; _<_; _≤_)
 import Data.Nat
-import Data.Nat.Properties
-open import Data.Bool.Base using (Bool; true; false)
-open import Data.List.Base using (List; []; _∷_; _++_; length; map)
+open import Data.Bool.Base using (Bool; true)
+open import Data.List.Base using (List; []; _++_; length; map)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 import Data.Maybe.Base
-open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (Σ; _×_; _,_)
 open import Relation.Nullary using (¬_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
@@ -47,7 +46,6 @@ import Once.LinCore.VCode.Arm.Recursion.SunkWords
 import Once.LinCore.VCode.Arm.Recursion.Expr
 import Once.LinCore.VCode.Trace.Residue
 import Once.LinCore.VCode.Machine.LoadCell
-import Once.LinCore.VCode.Arm.Recursion.Push
 
 module JN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -59,19 +57,12 @@ module JN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (LitOK)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr; tr-+; steps-+)
   open Once.LinCore.VCode.Arm.Recursion.Moves.MV fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (movC; moves′-eq; MovesOut; moves-run)
-  module SLM = Once.LinCore.VCode.Arm.Recursion.Sunk.SL fmt ans bw {FS} U ncty wordOf ldConst fr Pv
-  module SWM = Once.LinCore.VCode.Arm.Recursion.SunkWords.SW fmt ans bw {FS} U ncty wordOf ldConst fr Pv
+  module SLM = Once.LinCore.VCode.Arm.Recursion.Sunk.SL fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (RO; VWs; ro-hlt; ro-refl; ro-trans)
+  module SWM = Once.LinCore.VCode.Arm.Recursion.SunkWords.SW fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (module Words)
   open SLM using (RO; ro-trans; ro-refl; VWs)
 
   W : Set
   W = StoredValue FS
-
-  gets-len′ : ∀ (e : Env) ns {ws′} → gets e ns ≡ just ws′ → length ws′ ≡ length ns
-  gets-len′ e [] refl = refl
-  gets-len′ e (n ∷ ns) q = byG (Once.LinCore.VCode.Arm.Recursion.Push.PP.gets-inv fmt ans bw {FS} U ncty wordOf ldConst fr Pv e n ns q)
-    where
-      byG : (Σ W λ w′ → Σ (List W) λ ws″ → (_ ≡ w′ ∷ ws″) × (e n ≡ just w′) × (gets e ns ≡ just ws″)) → _
-      byG (w′ , ws″ , refl , _ , eg) = cong suc (gets-len′ e ns eg)
 
   module _ (own : Bool) (xT wC w : ℕ) (ks : List ℕ) (g : CanonicalName) (nils nodes : List SV) where
     module TR = TreeRecCode own xT wC w ks g nils nodes

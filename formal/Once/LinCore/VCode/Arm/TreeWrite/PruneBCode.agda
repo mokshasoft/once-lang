@@ -16,7 +16,6 @@ open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _≡ᵇ_)
 import Data.Nat
 import Data.Nat.Properties
 open import Data.Bool.Base using (Bool; true; false; not; _xor_)
-import Data.Bool.Base
 open import Data.List using (List; []; _∷_; _++_; map; length)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
@@ -75,9 +74,9 @@ module PBC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   open Lowering U ncty using (readsF; envF; module TreeNames; module TreeWrite)
   open TreeNames x using (flds)
   module PB = TreeWrite.PruneB x wC p qs fs tst inr
-  module CU = Once.LinCore.VCode.Shape.CodeUp.CU fmt bw U ncty
-  module RDc = Once.LinCore.VCode.Arm.TreeWrite.CopyRd.RD fmt ans bw U ncty C
-  module PMm = Once.LinCore.VCode.Arm.TreeWrite.PruneCore.PCR fmt ans bw U ncty CP M nA nodeC
+  module CU = Once.LinCore.VCode.Shape.CodeUp.CU fmt bw U ncty using (svCE-up)
+  module RDc = Once.LinCore.VCode.Arm.TreeWrite.CopyRd.RD fmt ans bw U ncty C using (nE)
+  module PMm = Once.LinCore.VCode.Arm.TreeWrite.PruneCore.PCR fmt ans bw U ncty CP M nA nodeC using (keep; SPL; nmK; tagOf; module CAp)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (Susp; blockAt)
   open CSU {FS} U ncty wordOf ldConst fr P using (CCode; CSetup)
 

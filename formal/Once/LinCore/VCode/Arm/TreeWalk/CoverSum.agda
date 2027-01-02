@@ -31,7 +31,6 @@ module Once.LinCore.VCode.Arm.TreeWalk.CoverSum (fmt : TargetNum) (ans : FFIAnsw
 
 open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF; LF∙; μt; Bt; Kone; Idf; Kb; _⊕f_; _⊗f_; Sig; _⊗t_; shapeF; lentOn)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (TreeFold; tsum; treeFold?; sumOf; layIn; kidsOf; flatL; layerOf; addends; isKid)
-import Once.LinCore.CoreOpt.Recognise.Tree
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; normal; envOf; sv-unit; sv-inl; sv-inr; sv-var)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; cty; module In)
 open import Once.LinCore.Core.Values fmt bw using (wsz)

@@ -18,7 +18,6 @@ import Data.Nat.Properties
 import Data.Empty
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; length; map)
-import Data.List.Properties
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Membership.Propositional.Properties
@@ -67,7 +66,7 @@ import Once.LinCore.VCode.Arm.TreeWalk.TermRun
 import Once.LinCore.VCode.Arm.TreeWrite.CopyWord
 
 private
-  module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties
+  module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties using (∈-resp-↭)
 
   -- (a run's blocks within another's)
   rng-sub : ∀ {N k N′ k′ b} → N′ ≤ N → N + k ≤ N′ + k′ → b ∈ rng N k → b ∈ rng N′ k′
@@ -161,9 +160,9 @@ module CSU {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
 
     -- ★ a node's words, and its copy's writes at the copy's cell `c`
     module NodeAt {i} {pv : MV (LF∙ G T)} {wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp)) (nv : ℕ) (c : Id) where
-      module ND = Node vvp at (trans (vv-len vvp) wlen) nv
+      module ND = Node vvp at (trans (vv-len vvp) wlen) nv using (ci; H; hO; sym-ok; kids-at)
       module CO = Once.LinCore.VCode.Arm.TreeWrite.CopyWord.CR.Copy fmt ans bw {FS} U ncty wordOf ldConst fr P
-                    lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x wC p qs fs n ks ND.ci ND.H (syms pv nv) ND.sym-ok c
+                    lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x wC p qs fs n ks ND.ci ND.H (syms pv nv) ND.sym-ok c using (CWOk; c[]; c∷; cwrs; wrC; wrC-miss)
 
     -- ★ the order the copies are allocated in, from block `N`, `K` of them: a kept node, its first child's tree, the
     -- pushed children's; a cut node none

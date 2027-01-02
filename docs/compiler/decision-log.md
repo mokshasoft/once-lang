@@ -34153,3 +34153,28 @@ memory, so no proof sees the word. TO TIGHTEN: an instruction printed as several
 line writes. The fix is the count (6, which changes the checks of every program that calls a SigOp, on all three
 targets), or a divide that needs no push. Not fixed on this branch (an inherited problem; the emitted code of every such
 program would change); the user decides when.
+
+### D927 — Plan 0.159 4b/4c: the dead code out, the slow and large modules under the cap (no emitted change) (2027-01-02)
+
+WHY BEFORE `Certified`: it and the merge gates check every module again, so what is dead or slow is paid for each time.
+
+OUT (4b, `formal/Once/LinCore` only): four modules no root imports (`Image/NoCellPart`, `Image/ProgramPoints`,
+`VCode/Check/FromShape`, `VCode/Check/LivenessConverges`), 252 definitions nothing reaches, about 1600 imports nothing
+uses. Found by a scan of names, not by the AST dump: the dump (4 h) runs once, at the merge gates, on the final code.
+`Passes/{Decided,NodeDecided,WalkDecided}` are no root's but `decided-check`'s: kept.
+
+SLOW AND LARGE (4c). The causes, each now a rule in PERFORMANCE.md:
+- One thing SPELLED TWO WAYS, met where Agda must unfold both. `Monoid.Body.toNil`: two runs joined at a literal count
+  across two copies of the machine, so the block was run to compare them; now joined in `Monoid.Loop.End.end-then`, where
+  it has one spelling (68 s to 5 s). `CopyMeaning.MNodeC`: a page of hypotheses as a definition, now a record.
+- The same proof over two concrete terms: the copy's and the prune's calls to the caller's answer are one proof over
+  variables, `TreeWrite/CallAnswer` (NEW), `CopyRunAt` and `PruneRunAt` its instances.
+- Whole modules COPIED to read a few names: about 550 `module X = M args` limited by `using`.
+Alone: PruneRoot 245 s / 5.0 GB to 105 s / 3.6 GB, CopyRunAt 133 to 57 s, CopyMeaning 125 to 67 s, AssembleCtrl 4.2 to
+2.4 GB; `Passes/Owed`'s cone peaks at 3.9 GB (5.2).
+
+LEFT, time only (under 1.3 GB): `Emit/Joint` (115 s of processor time, spread over many small proofs; under nearly every
+module, so a change there rechecks them all) and `Events/BudgetSound` (142 s; `soundIterV`). A later branch.
+
+VERIFIED (2027-01-02): the roots `Adequacy/VCodeCorrect/{X86-32,RiscV64,X86-64}` exit 0 (4.9, 4.2, 4.7 GB); extraction sync;
+the assembly of every test program on the three targets, plain and `--inline`, equal to the landed compiler's (972 of 972).

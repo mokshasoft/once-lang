@@ -10,7 +10,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; _+_)
+open import Data.Nat using (ℕ)
 import Data.Nat
 open import Data.List.Base using (List; []; _∷_; length)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -31,7 +31,7 @@ import Once.LinCore.VCode.Trace.Residue
 module SL {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ))
           (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
   open Lowering U ncty using (seqI)
-  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (pre; Str; Tr; VResR; tr-straight; tr-straight′)
+  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (pre; Str; Tr; VResR; tr-straight)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; module VState; stepsS)
 
   seqI-pre : ∀ is K → seqI is K ≡ pre is K
@@ -41,7 +41,3 @@ module SL {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
   -- ★ a straight stretch in the lowering's sequencing
   tr-seq : ∀ is K σ → VState.code σ ≡ seqI is K → Str is K → Tr (length is) σ
   tr-seq is K σ e str = tr-straight is K σ (trans e (seqI-pre is K)) str
-
-  tr-seq′ : ∀ is i K σ → VState.code σ ≡ seqI is (i ⨾ K) → Str is (i ⨾ K)
-          → VResR (stepsS P (length is) σ) → Tr (length is + 1) σ
-  tr-seq′ is i K σ e str r = tr-straight′ is i K σ (trans e (seqI-pre is (i ⨾ K))) str r

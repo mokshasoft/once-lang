@@ -15,20 +15,17 @@ import Once.Spec.Name
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; z≤n; s≤s; _<ᵇ_; _⊔_; _∸_)
 import Data.Bool
 import Once.LinCore.VCode.Compile.Emit
-import Once.LinCore.VCode.Compile.Alloc
 import Once.LinCore.VCode.Compile.Check
 import Once.LinCore.VCode.Emit.Placed
 import Once.LinCore.VCode.Check.Soundness
 import Once.LinCore.Machine.LabelCount
 import Once.LinCore.VCode.Emit.Vop
 import Once.LinCore.VCode.Emit.Jump
-import Once.LinCore.VCode.Emit.Joint
 open import Data.Bool using (Bool; true; false; if_then_else_; _∧_)
 open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
-import Data.Empty
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
 open import Relation.Nullary.Negation.Core using (¬_)
@@ -70,8 +67,6 @@ open import Once.LinCore.VCode.Emit.SuspendedCallers fmt using (module Calls)
 open import Once.LinCore.VCode.Emit.RegisterSigop fmt using (module RegAns)
 open import Once.LinCore.VCode.Emit.CmpSeg fmt using (module CmpSegJ)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN)
-import Once.LinCore.VCode.Check.UsedOnce
-import Once.LinCore.VCode.Emit.Names
 
 module Segments {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
              (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace)

@@ -22,8 +22,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _*_; _∸_; _⊔_; _≡ᵇ_; _<ᵇ_)
-open import Data.Nat.Show using (charsInBase)
-open import Once.Spec.Name using (CanonicalName; canonical)
+open import Once.Spec.Name using (CanonicalName)
 open import Data.Maybe using (Maybe; just; nothing; _<∣>_)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Bool.ListAction using (any)
@@ -31,10 +30,8 @@ open import Data.List.Membership.Propositional using (_∈_; mapWith∈)
 open import Data.List using (List; []; _∷_; _++_; length; replicate)
 import Data.List
 import Data.Maybe
-import Data.String
 import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.List.Relation.Unary.Any using (here; there)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 import Relation.Binary.PropositionalEquality
 open import Data.Unit using (tt)
@@ -66,7 +63,7 @@ import Once.LinCore.VCode.Compile.Sink
 open import Once.LinCore.CoreOpt.Silent fmt using (silent)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (wordsOnly)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
-open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; monoidWhy; lent-no-arm)
+open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-var; sv-lit; sv-unit; sv-pair; sv-op)
 open import Once.LinCore.CoreOpt.Recognise.Store fmt using (StoreMap; walk-back)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (TreeFold; tsum; tnode; treeFold?; layIn; kidsOf; flatL)
@@ -74,7 +71,7 @@ open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd; isMul)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Recursion; recursion; recursion?; Answer; rets; pick)
 open import Once.LinCore.CoreOpt.Recognise.ListWrite fmt using (ListWrite; lwrite; lwork; Work; write; branch; listWrite?; headOf; headT)
 open import Once.LinCore.CoreOpt.Recognise.Accumulate fmt using (Step; word; build; Accum; accum?)
-open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; store-map; foldVerdict; monoidVerdict)
+open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; store-map; foldVerdict)
 open import Once.SourcePath using (SrcPath)
 import Data.Bool
 open import Once.SigOp.Info using (module SigOpInfo)
@@ -1584,13 +1581,6 @@ module Lowering (U : Univ)
   lentArmOr ds j F {E} {pa = pa} p alg ev (just (store-map m)) = lentBackOr j (wsz E) m (lowBlock j (kbfold {at = pa} ds F p alg) ev)
   lentArmOr ds j F {pa = pa} p alg ev nothing             = lowBlock j (kbfold {at = pa} ds F p alg) ev
 
-  -- the same, by what `Recognise.Verdict.lentRead` read: the proofs case on `lentRead`, and `blockFun` of a lent
-  -- fold unfolds to this at `lentRead ds F alg`
-  lentFoldOr : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} {pa : SrcPath} (p : lentOn ≡ Data.Bool.true)
-               (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) → CIn (blockᴵ (kbfold {at = pa} ds F p alg))
-             → Maybe MonoidFold → VFun ℕ
-  lentFoldOr ds j F p alg ev m = lentArmOr ds j F p alg ev (just (monoidVerdict m lent-no-arm))
-
   -- ★ plan 0.159 SHAPE 1 (bench/cata/hand/tree-common.s, `freeT` at CHAIN): A TREE FREED, for any null-ended node of
   -- two or more recursive fields beside words alone. Each node is met once: its waiting children (every recursive
   -- field but the first) pushed where they are not null, the node linked to the one met before it at its link's
@@ -1611,12 +1601,6 @@ module Lowering (U : Univ)
   code1 (just (is , (r ∷ []) , fr)) k = k is r fr
   {-# CATCHALL #-}
   code1 m                           k = nothing
-
-  -- two accumulators' names
-  env2 : ℕ → ℕ → ℕ → Maybe ℕ
-  env2 a b zero          = just a
-  env2 a b (suc zero)    = just b
-  env2 a b (suc (suc n)) = nothing
 
   -- field `i`'s name, the words loaded from `w` on
   envF : ℕ → ℕ → Maybe ℕ

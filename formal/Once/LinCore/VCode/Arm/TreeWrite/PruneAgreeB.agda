@@ -51,7 +51,7 @@ module PAB (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
   -- ★ the lent run at the view's subtrees (at the kept form), the prune at it
   module RB = MRFB ds′ pa {p} alg nA fG nilS nodeT e ρ
   Mk = RB.coreAt (Once.LinCore.VCode.Arm.TreeWrite.CoverRead.CR.CovR.c (Once.LinCore.VCode.Arm.TreeWrite.CoverPrune.CP.ofP fmt ans bw U ncty CP))
-  module PCm = Once.LinCore.VCode.Arm.TreeWrite.PruneCore.PCR fmt ans bw U ncty CP Mk nA RB.node-mt
+  module PCm = Once.LinCore.VCode.Arm.TreeWrite.PruneCore.PCR fmt ans bw U ncty CP Mk nA RB.node-mt using (SPL)
   module AG = Once.LinCore.VCode.Arm.TreeWrite.AgreeCore.AGC fmt ans bw U ncty (Once.LinCore.VCode.Arm.TreeWrite.CoverPrune.CP.ofP fmt ans bw U ncty CP)
                 {e = e} Mk nA RB.yOf RB.nOf (λ pv n → refl) (λ z n → refl) (λ {b} h n → h , refl) (λ fa fb a b n → refl)
   open Once.LinCore.VCode.Arm.TreeWrite.RelabP.RP fmt ans bw fG AG.src cutP using (T; AgP; agp-nil)

@@ -79,12 +79,12 @@ module NewImageX (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
   -- (the compiler's choice of allocator, `--alloc`)
   module _ (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) where
     private
-      module XS = Once.Adequacy.ArchCorrectness.ExpandSim o A
-      module PL = Once.CCC.Codegen.AllocClassFacts.Choice a image
-      module CL = Once.CCC.Codegen.AllocExpandClasses
-      module CLF = Once.CCC.Codegen.AllocClassFacts.Fetch {FS}
-      module CD = Once.CCC.Codegen.AllocExpandEmitted.Code {FS} PL.C PL.small PL.in-range PL.fits
-      module EM = Once.CCC.Codegen.AllocExpandEmitted {FS}
+      module XS = Once.Adequacy.ArchCorrectness.ExpandSim o A using (sim-exp)
+      module PL = Once.CCC.Codegen.AllocClassFacts.Choice a image using (C; fits; in-range; small; uniform)
+      module CL = Once.CCC.Codegen.AllocExpandClasses using (Sz)
+      module CLF = Once.CCC.Codegen.AllocClassFacts.Fetch {FS} using (sz-alloc; sz-chain; sz-free)
+      module CD = Once.CCC.Codegen.AllocExpandEmitted.Code {FS} PL.C PL.small PL.in-range PL.fits using (exp-all; exp-sig; list-gen)
+      module EM = Once.CCC.Codegen.AllocExpandEmitted {FS} using (room-sig; ∈-room)
 
     imageˣ : AbstractTrace
     imageˣ = Once.CCC.Codegen.AllocExpand.expand PL.C image

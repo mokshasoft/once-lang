@@ -18,7 +18,6 @@ open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; z≤n; s≤s)
 import Data.Nat
 import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; _++_; map; length; upTo)
-import Data.List.Properties
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
 import Data.List.Relation.Unary.All
@@ -215,9 +214,9 @@ module FMB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         mnf = dist xN pm (lift 6 xN 0) (λ ())
 
         -- the step: `h`'s code between the element's load and its store into the fresh cell
-        module WD = Once.LinCore.VCode.Arm.ListMap.StepRunB.MSB fmt ans bw {FS} U ncty wordOf ldConst fr Pv
+        module WD = Once.LinCore.VCode.Arm.ListMap.StepRunB.MSB fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (module WordB)
         module W0 = WD.WordB lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) 0 [] [] xN (suc xN) (2 + xN) (3 + xN) 2 fl (fl + 2) d-rx d-mx d-tx d-rm d-rt d-mt (s≤s (s≤s z≤n))
-                      {b₁} {b₂} h isC vC frC (CovMB.hC C) pl flc xlt rlt mlt xnf rnf mnf
+                      {b₁} {b₂} h isC vC frC (CovMB.hC C) pl flc xlt rlt mlt xnf rnf mnf using (Ok; gw; hw; stepC)
         F = named j (freshFun j xN ps (stepB xN isC vC) frC)
         stepW : ∀ frm bl st → _
         stepW frm bl st = WD.WordB.stepF lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st xN (suc xN) (2 + xN) (3 + xN) 2 fl (fl + 2) d-rx d-mx d-tx d-rm d-rt d-mt (s≤s (s≤s z≤n))
@@ -227,7 +226,7 @@ module FMB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                       stepW
                       fF refl refl refl
                       (cong (λ cd → just (vblock [] (vld (fl + 0) xN 1 ⨾ cd))) (seqI-++ (isC ++ vst (2 + xN) 1 vC ∷ []) _ _))
-                      refl refl
+                      refl refl using (callRun; module Res)
 
         -- the list's segment, below the counter
         isL = map (place θ) (ids vl)

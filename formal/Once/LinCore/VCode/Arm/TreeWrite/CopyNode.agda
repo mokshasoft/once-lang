@@ -24,7 +24,6 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
-import Data.List.Relation.Unary.AllPairs
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (tt)
@@ -73,7 +72,6 @@ open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt)
 import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Arm.Recursion.Expr
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
-import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
 import Once.LinCore.VCode.Arm.TreeWrite.MapFields
 import Once.LinCore.VCode.Arm.TreeWrite.CopyRd
 import Once.LinCore.VCode.Arm.TreeWrite.HoleFill
@@ -154,7 +152,7 @@ module CN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
              (θ : Id → ℕ) (hp₀ : HeapLocation → Maybe W) (al₀ : AllocState {FS})
              (φ : Id → ℕ) (alF : AllocState {FS}) (φ0 : ∀ j → θ j ≡ 0 → φ j ≡ 0) (φ1 : ∀ j → 1 ≤ φ j → 1 ≤ θ j)
              (nmK : ∀ i pv nv → CcArgs.keep A i pv nv ≡ true → NodeMt Mc i pv nv) where
-    module AA = At lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) A plWB S θ hp₀ al₀
+    module AA = At lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) A plWB S θ hp₀ al₀ using (module LP; module Mean; module OkAt)
     open AA.LP using (module NodeAt)
     open AA.Mean φ alF φ0 φ1 nmK using (MNodeC)
 
@@ -186,7 +184,7 @@ module CN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
       module WS = WL {FS} (λ j → cellLoc c (cellOff wC j))
                     (λ {a} {b} q → off-inj {U} {ncty} wC a b (cong HeapLocation.heap-offset q))
-                    CO.wrC (λ _ _ → refl) (λ _ _ _ _ _ → refl)
+                    CO.wrC (λ _ _ → refl) (λ _ _ _ _ _ → refl) using (wr-hit)
 
       uqW : Unique (map proj₁ WR)
       uqW = subst Unique (sym (cwrs-fst ok₀)) uniq-words
@@ -240,4 +238,4 @@ module CN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
     -- ★★ the copy's cell: the answer's node
     mnode : MNodeC
-    mnode {i} {pv} vvp at nv h H₀ kk tv hW KA kidsV wId lv = NodeW.Cell.res vvp at nv (nmK i pv nv kk) h H₀ tv hW KA kidsV wId lv
+    mnode = record { node-vv = λ {i} {pv} vvp at nv h H₀ kk tv hW KA kidsV wId lv → NodeW.Cell.res vvp at nv (nmK i pv nv kk) h H₀ tv hW KA kidsV wId lv }

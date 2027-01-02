@@ -116,11 +116,6 @@ wks-pw {ks = []}    (y ∷ ys) pw[]      sub = Data.Empty.⊥-elim (no∈ (sub (
         no∈ ()
 wks-pw {ks = k ∷ ks} ys       (pw∷ h r) sub = pw-walk k ys (pw∷ h r) sub
 
--- (each child walked at its own field: the children)
-wks-self : ∀ {X : Set} js (ks : List X) → Unique js → length js ≡ length ks → wks js js ks ≡ ks
-wks-self js []       u l = refl
-wks-self js (k ∷ ks) u l = find-self k js (k ∷ ks) u l
-
 -- ★ `f` one to one over distinct values
 uniq-map-inj : ∀ {f : ℕ → ℕ} {xs a b} → Unique (map f xs) → a ∈ xs → b ∈ xs → f a ≡ f b → a ≡ b
 uniq-map-inj {f} {x ∷ xs} u (here refl) (here refl) e = refl

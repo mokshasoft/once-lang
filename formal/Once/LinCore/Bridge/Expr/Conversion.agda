@@ -33,15 +33,13 @@ open import Once.Denotation.ValueDomain using (⟦_⟧ᴰᴵ)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.IR.Semantics.Iterative using (T∞; _>>=∞_)
 open import Once.LinCore.Core.Meaning fmt ans
-open Sem using (Lᶜ; cataC; travC)
+open Sem using (Lᶜ)
 open import Once.LinCore.Bridge.Expr.Translate fmt using (ty; apω; cast; coeL; coeR)
 open import Once.LinCore.Bridge.IR.Translate fmt using (⟪_⟫; grade)
 open import Once.IRTy using (IRTy; _⇛[_]_)
 import Once.IRTy as I
 open import Once.LinCore.Bridge.IR.Relation fmt ans using (W)
 open import Once.LinCore.Events.Bisimilarity fmt ans using (_≈_; ≈-blk; ret-bind; bind-return; bind-assoc; ≈-refl; ≈-trans; ≈-sym; >>=-cong; _≈[_]_; ret≈R; >>=-congR; ≈-≈R; ≈R-≈; module _≈_; module _≈[_]_)
-open _≈[_]_ using (blockR)
-open _≈_ using (block≈)
 open import Data.Sum using (inj₁; inj₂)
 
 open import Once.LinCore.Bridge.Expr.Meaning fmt ans
@@ -156,12 +154,6 @@ module Conversion {L : Cx} (δ : Env L) (ρ : CallEnv) (am : M.AllocMode) where
     where
       sub-id : ∀ {Z Y Y′ : IRTy} (e : Y ≡ Y′) (t : M.IR Z Y) z → (evalᴰ fmt ρ t z >>=∞ evalᴰ fmt ρ (subst (M.IR Y) e M.id)) ≈ evalᴰ fmt ρ (subst (M.IR Z) e t) z
       sub-id refl t z = bind-return
-
-  rel-coeR : ∀ {m} {Z : IRTy} {A B : Ty m} (p : A <: B) (d : Dec (VoidFree p)) {t : LTm L ⟪ Z ⟫ (ty A)} {t′ : M.IR Z ⌊ A ⌋}
-           → Rel t t′ → Rel (coeR p d t) (runCoe-dec p d t′)
-  rel-coeR p (yes vf) r = rel-cod (erase-eq p vf) r
-  rel-coeR p (no _)   r = rel-∘ (rel-coeL p) r
-
 
   -- ★ D518: the same over any input relation (a restricted context)
 

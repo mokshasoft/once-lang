@@ -94,8 +94,8 @@ module NO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               -- (the walk's base label: 0 for a function's walk, the prune's free its `freeL`)
               (b : ℕ) where
     open TreeNames x using (acc; flds; l)
-    module R = TreeRead true x wC p qs [] noLeaf (acc ∷ [])
-    module RD = R.D′ b
+    module R = TreeRead true x wC p qs [] noLeaf (acc ∷ []) using (module D′)
+    module RD = R.D′ b using (headL; inLines; nextC; popL)
 
     -- the walk's node and pop labels
     hL pL : ℕ

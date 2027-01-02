@@ -37,7 +37,7 @@ open import Once.Spec.Name using (CanonicalName)
 
 module Once.LinCore.VCode.Arm.Recursion.Cut (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Syntax fmt using (Sig; sig; sdom; scod; ⌜_⌝; LTy; Bt)
+open import Once.LinCore.Core.Syntax fmt using (sig; scod; ⌜_⌝; LTy; Bt)
 open import Once.LinCore.Core.Values fmt bw using (MV; mbase)
 open import Once.LinCore.Events.Semantics fmt ans bw using (er)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-hidden; sv-lit; sv-op;
@@ -47,7 +47,7 @@ open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-unit; m-
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms; σS; σS₀; atW)
-open import Once.LinCore.VCode.Arm.Recursion.Range fmt ans using (IsBin; bin-01; bin-10; binView; binS; IsCmp; is-cmp; cmpView; cmpS; rngS)
+open import Once.LinCore.VCode.Arm.Recursion.Range fmt ans using (IsBin; bin-01; bin-10; binView; IsCmp; is-cmp; cmpView; cmpS; rngS)
 open import Once.Arith.Prim using (p-cmp)
 open import Once.LinCore.VCode.Arm.Recursion.Fold0 fmt ans bw using (rngE; ∧₁; ∧₂)
 
@@ -175,10 +175,6 @@ data Mts (ss : Syms) : List SV → List (Σ LTy MV) → Set where
   []  : Mts ss [] []
   _∷_ : ∀ {e es A v avs} → Mt (σS ss) e A v → Mts ss es avs → Mts ss (e ∷ es) ((A , v) ∷ avs)
 
-mts-mono : ∀ {ss ss′ : Syms} → (∀ {x} → x ∈ ss → x ∈ ss′) → ∀ {es avs} → Mts ss es avs → Mts ss′ es avs
-mts-mono s [] = []
-mts-mono s (d ∷ ds) = mt-mono s d ∷ mts-mono s ds
-
 rngL : List SV → Bool
 rngL []       = true
 rngL (e ∷ es) = rngE e ∧ rngL es
@@ -228,7 +224,6 @@ module XS (ss : Syms) (bs : ℕ) where
     in record { vs = bh ∷ [] ; cv = cv-snoc cv d ebh
               ; mt = m-var (0 , bh , ∈-++⁺ʳ ss (subst (λ n → (n , bh) ∈ cutSyms bs (us ++ bh ∷ [])) (cong (bs +_) (sym (cv-len cv))) (cut-last bs us bh))
                            , atW-of A v ebh) }
-
 
 -- (H6) ★ no comparison held whole: `cut`'s holds, each a word (decided: a truth is no held word); `const`, `early`
 -- the tree recursion's (`TreeRecCode`)
@@ -291,7 +286,6 @@ module CK (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
 
     nck : ∀ {e} → TR.wordV (TR.nilOf k e) ≡ true → NotCmp e
     nck qw = nckO qw , λ { refl → ff qw }
-
 
   mutual
     cutK-mt : ∀ {e A v} (d : Mt (σS ss) e A v) → rngE e ≡ true → ∀ cs us → CV ss cs us → CutR cs us (TR.cutK hb k bs e cs) v

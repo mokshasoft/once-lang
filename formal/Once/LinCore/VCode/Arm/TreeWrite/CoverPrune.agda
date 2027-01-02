@@ -17,7 +17,6 @@ open import Data.List using (List; []; _∷_; _++_; length; filterᵇ; upTo)
 open import Once.LinCore.VCode.Arm.TreeWrite.Walked using (isPerm)
 open import Data.Bool.ListAction using (all)
 open import Data.Maybe.Base using (Maybe; just; nothing; _>>=_; map)
-import Data.Maybe.Base
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong)

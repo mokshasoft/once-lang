@@ -22,10 +22,8 @@ import Data.Nat.Properties
 open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_; if_then_else_)
 open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-import Data.List.Relation.Unary.All.Properties
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe.Base using (Maybe; just; nothing; maybe′; is-nothing)
-import Data.Maybe.Properties
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (tt)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -40,7 +38,6 @@ open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.SigOp.Info using (SigOpSem; SigOpInfo; module SigOpInfo; mk-info'; primV)
 open import Once.Spec.Type using (Int; _*_; b-Int; b-*; b-+; b-Unit)
-import Once.Spec.Word
 
 module Once.LinCore.VCode.Arm.Recursion.Expr (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 

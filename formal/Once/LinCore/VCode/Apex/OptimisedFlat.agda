@@ -66,8 +66,8 @@ module ExprApexO (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
                  (w-int   : ∀ (n : ⟦ int ⟧b)   → wordOf {int} n ≡ SV-Lit fits-int n)
                  (w-float : ∀ (n : ⟦ float ⟧b) → wordOf {float} n ≡ SV-Lit fits-float n) where
   private
-    module XL = Once.LinCore.Apex.FlatTheorem.ExprApexL Mach bw tbl ir bf wordOf w-int w-float
-    module CO = Once.LinCore.CoreOpt.AtApex Mach bw
+    module XL = Once.LinCore.Apex.FlatTheorem.ExprApexL Mach bw tbl ir bf wordOf w-int w-float using (declT; ds; f₀; o-bridge; obsᴹ)
+    module CO = Once.LinCore.CoreOpt.AtApex Mach bw using (decl-opt; obs-opt)
 
   -- the core the lowering receives (`Compile.ImageAndFile.imageT`'s)
   dsO = coreDefs XL.ds
@@ -84,7 +84,7 @@ module ExprApexO (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
   module _ (Lw : Lowered {Mach} dsO fO Wι []) where
     open FlatEventTrace {Mach} using (flat-events; flat-ctrls)
     private
-      module G = Gen dsO fO Lw (Linked.o-uncut dsO fO wordOf w-int w-float declO)
+      module G = Gen dsO fO Lw (Linked.o-uncut dsO fO wordOf w-int w-float declO) using (flat-top; o-sound)
 
     -- ★★ THE FLAT THEOREM AT MASTER'S MEANING of the original program, of the
     -- optimised program's lowering (`ExprApexL.flat-ir`'s type)

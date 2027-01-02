@@ -91,8 +91,8 @@ module FramedProgram (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC l
   open EmitAt ldConst k ro H using (colOf; regFramed; setF)
   open EmitAt.Prog ldConst k ro H free using (funC; funsC; progC; funR; funsR; progR; frOf; bodyR)
   private
-    module S = F ldConst ld k ro H free
-    module FT (n : ℕ) = Once.LinCore.VCode.Emit.FramedTwin fmt {FS} ldConst k ro H n
+    module S = F ldConst ld k ro H free using (bodyF; bodyOwn; funCl; funOwn; saveF; module IF)
+    module FT (n : ℕ) = Once.LinCore.VCode.Emit.FramedTwin fmt {FS} ldConst k ro H n using (bodyB)
   open S using (bodyF; saveF; bodyOwn; funOwn; funCl; module IF)
 
   open import Once.LinCore.VCode.Compile.EntryCode fmt ldConst k ro H using (paramsR)

@@ -35,9 +35,6 @@ module Once.LinCore.VCode.Emit.FramedRelOperand (fmt : TargetNum) (ans : FFIAnsw
   (Bk : List ℕ → Set) where
 
 import Data.Nat
-import Data.Maybe.Base
-import Once.LinCore.VCode.Emit.FramedPush
-import Once.LinCore.VCode.Emit.FramedCells
 import Data.Nat.Properties
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (tt)
@@ -48,7 +45,6 @@ open import Once.LinCore.VCode.Compile.Slot using (slot)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (fetch-++ˡ)
 open import Once.LinCore.VCode.Emit.RegsKept {FS} using (Kept; kept-refl; above-write)
 open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
-import Once.LinCore.VCode.Emit.Placed
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
 open import Once.LinCore.VCode.Emit.FramedStep fmt {FS} using (Frames; module Frames; onto)
 open import Once.LinCore.VCode.Emit.Steady {FS} using (shifts)
@@ -67,7 +63,6 @@ open AllocState using (current-frame; frame-slots)
 open Assemble ldConst fr VP k ro H C using (Live; module Live; module CJ; module CFu; module CE)
 open Calls ldConst fr VP k ro H C using (FunP; module FunP)
 open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (vstate)
-module PL = Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP
 
 -- the registers as an operand's code leaves them: the names' and the frame register's as they were
 record Left (P : FunP) (fs : FlatState) (r : Registers FS) : Set where

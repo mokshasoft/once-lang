@@ -41,7 +41,7 @@ open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
 open Assemble ldConst fr VP k ro H C using (LitC)
 import Once.LinCore.VCode.Emit.Placed
 open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; module VState; stepS; stepsS)
-module PL = Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP
+module PL = Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP using (At; Stays; stay)
 
 -- ★ its code
 data FBody : VCode ℕ → Set where

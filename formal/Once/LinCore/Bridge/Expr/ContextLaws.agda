@@ -34,7 +34,7 @@ open import Once.LinCore.Bridge.Expr.PathUse
   using (LU; whole; onlyL; onlyR; bothLR; rt; _∪_; _⊑ₗ_; ⊑w; ⊑L; ⊑LB; ⊑R; ⊑RB; ⊑B; PC; here; inL; inR; snocL; snocR; plug; pathAt;
          PUse; []; _∷_; _⊑ₘ_; ⊑none; ⊑just; _⊑ᵖ_; _↾⁺_; Agree; ag-zero; ag-one; ag-many; _+ᵖ_; hdP; tlP)
 open import Once.LinCore.Bridge.Expr.Translate fmt
-  using (ty; Co⁺; pfstT; psndT; cutS; wkS; weak⁺; spW; spS; split⁺; vatP; navO; bindP; bind0; Rs; pathRd; Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; pvar; pcOf; agree-path; navC; lvNav; pu; agree; Rp; Rt; pthS; lentS; scrutA; scrutL; pairL; Lq; Rd; cast; pathPU; apω; readB; readClo; eraseL⁺; eraseR; fnCast)
+  using (ty; Co⁺; pfstT; wkS; weak⁺; split⁺; vatP; navO; bindP; bind0; Rs; pathRd; Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; pvar; pcOf; agree-path; navC; lvNav; pu; agree; Rp; Rt; pthS; lentS; scrutA; scrutL; pairL; Lq; Rd; cast; pathPU; apω; readB; readClo; eraseL⁺; eraseR; fnCast)
 import Once.LinCore.Bridge.Expr.PathUse as PU
 open import Once.Surface.Syntax using (Expr; app)
 open import Once.Surface.Elaborate using (elaborate; projUsed; bindEnv; eraseCtx)
@@ -78,7 +78,7 @@ module Laws {L : Cx} (rs : Rs L) (δ : Env L) (ρ : CallEnv) (am : M.AllocMode) 
   open PathOK rs δ ρ am using (projUsed-pure; pthv-eq)
 
   -- the theorem's relation (an importer opens `ContextParts.RelU`/`PathOK` itself)
-  open RelU δ ρ am using (RelG; mkRelG; relGOf; RelU; rel-∘G; rel-pairU; rel-restrictU; rel-agreeU)
+  open RelU δ ρ am using (RelG; mkRelG; relGOf; RelU; rel-∘G; rel-pairU; rel-restrictU)
   open PathOK rs δ ρ am using (path-ok)
 
   -- related terms in sequence, through any middle relation
@@ -142,7 +142,6 @@ module Laws {L : Cx} (rs : Rs L) (δ : Env L) (ρ : CallEnv) (am : M.AllocMode) 
               {B : IRTy} {t : LTm L (Co⁺ (Γ SC.▸ A) P) ⟪ B ⟫} {t′ : M.IR ⌊ ⟦ Γ ↾ Ψ ⟧ᶜ ⌋ B}
           → RelU a t t′ → RelU (PU.agree-tl a) (t ∘l bind0 rs {Γ = Γ} P h) t′
   bind0-U (nothing ∷ P) refl (ag-zero ∷ a) r = mkRelG λ w → ≈-≈R ret-bind (relGOf r w)
-
 
   -- ★ THE SPLIT (any results on each side): each side on its share of the parts
   rel-pairUR : ∀ {m n} (Γ : Ctx m n) (P Q : PUse Γ) {Σᵘ Ψ₁ Ψ₂ : Usage n}

@@ -60,9 +60,9 @@ module Places (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst)
   open Entries ldConst ld k ro H free fr using (bodyNE; restNE)
   open Once.LinCore.VCode.Image.SymbolsAny.F fmt ans bw {FS} ldConst ld k ro H free using (bodyF; saveF)
   private
-    module FM = Once.LinCore.VCode.Emit.FramedMap fmt {FS} ldConst k ro H
-    module FT (n : ℕ) = Once.LinCore.VCode.Emit.FramedTwin fmt {FS} ldConst k ro H n
-    module L (C R : AbstractTrace) = Once.LinCore.VCode.Emit.FramedLock fmt {FS} ldConst k ro H C R
+    module FM = Once.LinCore.VCode.Emit.FramedMap fmt {FS} ldConst k ro H using (Bd; En; Framed; Hd; Ok; Piece; Pl; Spot; base; code; emit; fr; framed; map; pl; spot; module Framed)
+    module FT (n : ℕ) = Once.LinCore.VCode.Emit.FramedTwin fmt {FS} ldConst k ro H n using (bodyB)
+    module L (C R : AbstractTrace) = Once.LinCore.VCode.Emit.FramedLock fmt {FS} ldConst k ro H C R using (Go; Map; module Map)
 
     gP : VFun ℕ → FM.Piece
     gP f = pieceOf f (regFramed f)

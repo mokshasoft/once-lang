@@ -16,7 +16,7 @@ import Data.Nat
 import Data.Nat.Properties
 import Data.Empty
 import Once.CCC.Machine.SMCore
-open import Data.List using (List; []; _∷_; map)
+open import Data.List using (List; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe.Base using (just)
 open import Data.Product.Base using (Σ; _×_; _,_)
@@ -40,14 +40,13 @@ open import Once.Spec.Name using (CanonicalName)
 
 module Once.LinCore.VCode.Arm.Recursion.NodeRun (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF; LF∙; μt; Bt; Kone; _⊕f_)
+open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF∙; μt; Bt; Kone; _⊕f_)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Values fmt bw using (MV; Id; mmu; minl; minr; mpair)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VIns; VCode; _⨾_; vcall; vcallt; ret; module Machine; module Step)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; f-id; f-one; f-b; f-pair; RecInv)
-open import Once.LinCore.VCode.Arm.Recursion.Cells fmt ans bw using (module TC)
 open import Once.LinCore.VCode.Arm.Recursion.Worded fmt ans bw using (Worded)
 import Once.LinCore.VCode.Arm.Recursion.FoldFun
 import Once.LinCore.VCode.Arm.Monoid.Loop
@@ -70,7 +69,7 @@ module NR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-hit)
   open Once.LinCore.VCode.Arm.Monoid.Trace.T fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (tr-at; tr-then)
   open Once.LinCore.VCode.Arm.Recursion.Expr.EX fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (gets-1)
-  module FFM = Once.LinCore.VCode.Arm.Recursion.FoldFun.FF fmt ans bw {FS} U ncty wordOf ldConst fr Pv
+  module FFM = Once.LinCore.VCode.Arm.Recursion.FoldFun.FF fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (ansW; if-map; module Frame; module Gen)
   open Once.LinCore.VCode.Sim.Words.VRelW fmt ans bw {FS} U wordOf using (VV; place)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr; tr-1; steps-+)
 
@@ -83,9 +82,6 @@ module NR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
   cur : Mem → Frame
   cur m = AllocState.current-frame (Mem.alloc m)
-
-  sk-refl : ∀ c₀ m → SK c₀ m m
-  sk-refl c₀ m f k _ = refl
 
   sk-trans : ∀ {c₀ m₀ m₁ m₂} → SK c₀ m₀ m₁ → SK c₀ m₁ m₂ → SK c₀ m₀ m₂
   sk-trans a b f k nf = trans (b f k nf) (a f k nf)
@@ -130,18 +126,6 @@ module NR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   -- ★★ (L1) GENERIC in the mode (`own`) and the answer (`ansW`), as `FoldFun.FF.Gen`
   module Gen {G E} (fG : Flat G) (ansW : MV E → MV (μt (Kone ⊕f G)) → ℕ → W) (own : Bool) (g : CanonicalName) where
     open FFM.Gen fG ansW own using (GRun; frees; CellsO)
-
-    -- ★ `GRun g` at one node `mmu i (minr p)`
-    GAt : Id → MV (LF∙ G (μt (Kone ⊕f G))) → Set
-    GAt i p = ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ a c xw (θ : Id → ℕ) (e : MV E) n
-            → e₀ a ≡ just xw
-            → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) (mmu {F = Kone ⊕f G} i (minr p)) (xw ∷ [])
-            → CellsO m₀ θ (mmu i (minr p))
-            → LocState.halted (Mem.loc m₀) ≡ false
-            → Σ ℕ λ N → Σ Mem λ m′ → stepsS Pv N (vstate frm₀ bl₀ (vcall g (a ∷ []) (c ∷ []) ⨾ cK) e₀ m₀ st₀)
-                 ≡ vstate frm₀ bl₀ cK (set e₀ c (ansW e (mmu i (minr p)) n)) m′ st₀
-                 × Freed m₀ m′ (frees θ (mmu i (minr p)))
-                 × Tr N (vstate frm₀ bl₀ (vcall g (a ∷ []) (c ∷ []) ⨾ cK) e₀ m₀ st₀)
 
     -- ★ the same, by either call, the caller's frames kept (what a call made while words are pushed needs)
     GAtS : Bool → Id → MV (LF∙ G (μt (Kone ⊕f G))) → Set
@@ -228,10 +212,7 @@ module NR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   -- the owned fold's
   module _ {Γ′} (ds′ : Defs Γ′) {G E} (fG : Flat G) (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
            (I : RecInv ds′ (Kone ⊕f G) alg) (g : CanonicalName) where
-    module GN = Gen fG (FFM.ansW ds′ fG pa alg I) true g
-
-    GAt : Id → MV (LF∙ G (μt (Kone ⊕f G))) → Set
-    GAt = GN.GAt
+    module GN = Gen fG (FFM.ansW ds′ fG pa alg I) true g using (GAtS; KidsIH; module Call; module Ind)
 
     GAtS : Bool → Id → MV (LF∙ G (μt (Kone ⊕f G))) → Set
     GAtS = GN.GAtS

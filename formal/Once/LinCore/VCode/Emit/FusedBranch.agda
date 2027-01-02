@@ -11,22 +11,15 @@
 
 import Once.Spec.Name
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; z≤n; s≤s; _<ᵇ_; _⊔_; _∸_)
-import Data.Bool
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Compile.Alloc
-import Once.LinCore.VCode.Compile.Check
 import Once.LinCore.VCode.Emit.Placed
 import Once.LinCore.VCode.Check.Soundness
-import Once.LinCore.Machine.LabelCount
-import Once.LinCore.VCode.Emit.Vop
-import Once.LinCore.VCode.Emit.Jump
-import Once.LinCore.VCode.Emit.Joint
 open import Data.Bool using (Bool; true; false; if_then_else_; _∧_)
 open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
-import Data.Empty
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
 open import Relation.Nullary.Negation.Core using (¬_)
@@ -73,7 +66,6 @@ open import Once.LinCore.VCode.Emit.AssembleCmp fmt using (module AssembleCmpJ)
 open import Once.LinCore.VCode.Emit.OnceDead fmt using (self; module OnceDeadJ)
 import Once.LinCore.VCode.Emit.Segment
 import Once.LinCore.VCode.Emit.FusedLoadBranch
-import Once.LinCore.VCode.Emit.Names
 
 module FusedBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
              (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace)
@@ -91,7 +83,7 @@ module FusedBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abst
   open AssembleBrt {FS} ldConst fr VP k ro H image using (step-brt; step-leave; module CBK)
   open AssembleTagJ {FS} ldConst fr VP k ro H image using (step-tagJ; module CT)
   private
-    module OD = OnceDeadJ {FS} ldConst fr VP k ro H image
+    module OD = OnceDeadJ {FS} ldConst fr VP k ro H image using (dead-arms)
   open CmpSegJ {FS} ldConst fr VP k ro H image using (module CmpSeg; RShape)
   open CmpSegLitJ {FS} ldConst fr VP k ro H image using (module CmpSegL)
   open AssembleCmpJ {FS} ldConst fr VP k ro H image using (CmpOut; module CmpOut; module CC)
@@ -114,7 +106,7 @@ module FusedBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abst
     fn = FunP.fn P
     bls = VFun.blocks fn
     private
-      module TA = CT.TagAt P d t d′ l₀ a₀ l₁ a₁ frm bl e m st fs Rn dd
+      module TA = CT.TagAt P d t d′ l₀ a₀ l₁ a₁ frm bl e m st fs Rn dd using (D′; a; dfn; dq; e′; jdBy; l; m′; s₁; s₂)
     pos = proj₂ (Live.place L)
     tg : Once.LinCore.VCode.Check.Soundness.codeT fmt bls (brt d′ l₀ a₀ l₁ a₁) ≡ true
     tg = Once.LinCore.VCode.Check.Soundness.codeT-pos fmt fn pos (FunP.tgts P)

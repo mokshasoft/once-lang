@@ -35,8 +35,8 @@ open import Once.LinCore.VCode.Image.ThroughRegister {FS} rF using (Sw; same; sw
 open FlatMachine {FS} using (fetch)
 
 private
-  module FT (n : ℕ) = Once.LinCore.VCode.Emit.FramedTwin fmt {FS} ldConst k ro H n
-  module FC (n : ℕ) = Once.LinCore.VCode.Emit.FramedCode fmt {FS} ldConst k ro H n
+  module FT (n : ℕ) = Once.LinCore.VCode.Emit.FramedTwin fmt {FS} ldConst k ro H n using (Form; body-ok; s-br; s-jmp; s-lab; s-mv; s-one)
+  module FC (n : ℕ) = Once.LinCore.VCode.Emit.FramedCode fmt {FS} ldConst k ro H n using (Move; One; call-one; m-at; m-keep; m-pop; m-push; m-ret; o-addr; o-alloc; o-bit; o-bumpt; o-call; o-chain; o-code; o-const; o-fits; o-get; o-ld; o-put; o-reg; o-room; o-sig; o-slot₀; o-st; o-tag; o-z)
 
   -- one instruction for one, through the register
   Thru : AbstractInstr → Set

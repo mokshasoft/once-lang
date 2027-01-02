@@ -68,7 +68,6 @@ open import Once.LinCore.Image.LabelNames {FS} using (names; fetch-split)
 import Once.LinCore.VCode.Compile.Emit
 import Data.Nat
 import Data.List
-import Data.Bool.ListAction
 open import Once.CCC.Machine.FrameStep {FS} using (p-push; p-keep; p-at)
 import Once.LinCore.VCode.Compile.FrameSize
 import Once.LinCore.VCode.Image.SymbolsAny
@@ -315,9 +314,9 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   private
     module FO = Forms ldConst ld k ro H free using (bodyO; restO)
   private
-    module EE = E ldConst ld k ro H free
+    module EE = E ldConst ld k ro H free using (em-start; module EN)
   private
-    module GD = Once.LinCore.VCode.Image.Guarded.G fmt {FS} ldConst ld k ro H free
+    module GD = Once.LinCore.VCode.Image.Guarded.G fmt {FS} ldConst ld k ro H free using (em-guard)
 
   A : ℕ
   A = RegOps.align-1 ro

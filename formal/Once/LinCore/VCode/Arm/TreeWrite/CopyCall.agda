@@ -15,8 +15,6 @@
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_)
 import Data.Nat
-import Data.Nat.Properties
-import Data.Empty
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; map)
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -36,7 +34,6 @@ open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; LocState;
 import Once.CCC.Machine.Flat
 open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Label using (e-fn)
-import Data.List.Relation.Unary.All
 
 module Once.LinCore.VCode.Arm.TreeWrite.CopyCall (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
@@ -60,9 +57,7 @@ open import Once.LinCore.VCode.Arm.TreeWrite.CopyCallNode fmt ans bw using (modu
 import Once.LinCore.VCode.Arm.Recursion.Push
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Arm.TreeWalk.Steps
-import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
 import Once.LinCore.VCode.Arm.TreeWrite.CopyAlloc
-import Once.LinCore.VCode.Arm.TreeWrite.HoleWaits
 import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Arm.Walk.CallReuse
 import Once.LinCore.VCode.Machine.LoadCell
@@ -115,8 +110,8 @@ module CC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open TCs fG using (cs; csL; css)
     open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW)
     open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (tag-tree)
-    module WR = Wrap F g x fF
-    module ND = CCN.Node {FS} U ncty wordOf ldConst fr P C F g fF afterL rootL eF b0 ba be SC rootC br vr rr
+    module WR = Wrap F g x fF using (wrap)
+    module ND = CCN.Node {FS} U ncty wordOf ldConst fr P C F g fF afterL rootL eF b0 ba be SC rootC br vr rr using (In; module In; nodeRun)
     open ND using (In; module In; nodeRun)
 
     -- ★★ THE CALL, at a meaning of the copy's writes at the allocator the call ends at, `K` copies allocated

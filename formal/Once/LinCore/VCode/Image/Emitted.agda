@@ -6,7 +6,7 @@
 -- shape facts): ★ `RunContext.Emitted (progC mainF VP)` for ANY main and
 -- program (no program evaluated, D700), from the VCode's facts:
 --   * each function's targets and calls checked (`targetsF`, `callsF`: the
---     lowering's `Shape`, `VCode.Check.FromShape.P.Shape`, so the root's `Shape` evidence gives them);
+--     lowering's `Shape`, the root's evidence gives them);
 --   * each cell's size one word at least (`AllF SzI`) and each code word's
 --     label a trampoline of the program (`AllF (CodeP VP)`): the VCode's
 --     own, decided (`VCode.Check.Program`).
@@ -44,9 +44,9 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
 module Em (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool) where
   open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog (fs-numerics FS) ldConst k ro H free using (progC; frOf)
   private
-    module EE = E ldConst ld k ro H free
+    module EE = E ldConst ld k ro H free using (em-image; em-start; em-zero; em-zf; module Facts)
   private
-    module GG = G ldConst ld k ro H free
+    module GG = G ldConst ld k ro H free using (em-guard)
 
   -- ★ the VCode's facts `Emitted` reads, per function
   record VFacts (VP : List (VFun ℕ)) (f : VFun ℕ) : Set where

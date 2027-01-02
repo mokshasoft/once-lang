@@ -82,8 +82,8 @@ import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Trace.Residue
 
 private
-  module M = CommutativeMonoid (wordMonoid plus)
-  module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties
+  module M = CommutativeMonoid (wordMonoid plus) using (identityʳ; identityˡ; sym; trans; ∙-congʳ; ∙-congˡ)
+  module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties using (++-comm; ++⁺ʳ; ++⁺ˡ; map⁺; shift)
 
   -- (the reorderings the walk makes of its cells)
   sw : ∀ (xs ys zs : List Id) → xs ++ (ys ++ zs) ↭ ys ++ (xs ++ zs)
@@ -300,7 +300,7 @@ module LO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       ; chain = subst (Chain θ (LocState.heapMem (Mem.loc (Out.m′ IH2)))) EQ (Out.chain IH2)
       ; stk = Out.stk IH2 ; log = trans (Out.log IH2) (trans (Out.log IH1) (NOut.log O)) ; tr = TR }
       where
-        module ND = Node vvp at (trans (vv-len vvp) wlen) nv
+        module ND = Node vvp at (trans (vv-len vvp) wlen) nv using (H; ci; hO; kids-at; sym-ok)
         NS = node-sum i pv nv
         ws : List Word
         ws = proj₁ NS

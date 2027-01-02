@@ -38,8 +38,8 @@ open import Once.LinCore.Core.Meaning fmt ans
 open Sem using (Lᶜ; Lᴮ)
 open import Once.LinCore.Core.GradeMeaning fmt ans using (blk-coh; emb-bind)
 open import Once.LinCore.Events.Bisimilarity fmt ans using (_≈_; ≈-refl; ≈-trans; ≈-sym; >>=-cong; ret-bind; bind-assoc; bind-return)
-open import Once.LinCore.CoreOpt.MonadLaws fmt ans using (fmap-bind; bind-fmap; fmap-ret)
-open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; blk?; sub; evL; evN; reroundL; reroundN)
+open import Once.LinCore.CoreOpt.MonadLaws fmt ans using (fmap-bind; bind-fmap)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; blk?; sub; evN; reroundN)
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM; m1-ok; m2-ok; okTriv)
 open import Once.LinCore.CoreOpt.Laws fmt ans using (KT; sub-sound)
 open import Once.LinCore.CoreOpt.KnownClosure fmt
@@ -413,30 +413,6 @@ module _ {Γ : Cx} (ρ : Env Γ) where
   module _ {X g A B} {n : Tm Γ X One (Fn many g A B)} {nc : Tm Γ X (One ⊗t A) B} (cn : Calls ρ n nc) (βn : Blk nc) where
 
     -- a list
-    module _ {b} {k : Tm Γ X (Bt b ⊗t Fn many g A B) (Fn many g A B)} {st : Tm Γ X ((Bt b ⊗t One) ⊗t A) A}
-             (ck : Steps (pr here) k st) (βs : Blk st) where
-
-      -- the arms' closures, nested
-      valL : ⟦ X ⟧ → Mu (Kone ⊕f (Kb b ⊗f Idf)) → ⟦ Fn many g A B ⟧
-      valL z (inμ (inj₁ u))       = val cn z tt
-      valL z (inμ (inj₂ (h , t))) = sval ck z (h , valL z t)
-
-      foldL-ret : ∀ {pa : SrcPath} z l → Lᶜ ρ (lcata (Kone ⊕f (Kb b ⊗f Idf)) {at = pa} owns (lcase n k)) z l ≈ return∞ (valL z l)
-      foldL-ret z (inμ (inj₁ u)) = ≈-trans (>>=-cong ret-bind (λ _ → ≈-refl)) (≈-trans ret-bind (at-ret cn z tt))
-      foldL-ret {pa} z (inμ (inj₂ (h , t))) =
-        ≈-trans (>>=-cong (≈-trans (>>=-cong (≈-trans ret-bind (≈-trans (>>=-cong (foldL-ret {pa} z t) (λ _ → ≈-refl)) ret-bind)) (λ _ → ≈-refl)) ret-bind) (λ _ → ≈-refl))
-          (≈-trans ret-bind (st-ret ck z (h , valL z t)))
-
-      walkL-up : ∀ z l a → up g (valL z l a) ≈ emb (walkL (Lᴮ ρ βn z) (Lᴮ ρ βs z) l a)
-      walkL-up z (inμ (inj₁ u)) a       = ≈-trans (at-up cn z tt a) (blk-coh ρ βn z (tt , a))
-      walkL-up z (inμ (inj₂ (h , t))) a =
-        ≈-trans (st-up ck (valL z t) z (h , tt) a)
-          (≈-trans (>>=-cong (blk-coh ρ βs z ((h , tt) , a)) (walkL-up z t))
-            (emb-bind (Lᴮ ρ βs z ((h , tt) , a)) (walkL (Lᴮ ρ βn z) (Lᴮ ρ βs z) t)))
-
-      foldL-s : ∀ {pa : SrcPath} → Calls ρ (lcata (Kone ⊕f (Kb b ⊗f Idf)) {at = pa} owns (lcase n k)) (liter _ (k-roundL βn βs))
-      foldL-s {pa} = record { val = valL ; at-ret = foldL-ret {pa}
-                       ; at-up = λ z l a → ≈-trans (walkL-up z l a) (≈-sym (blk-coh ρ (k-walkL {βn = βn} {βs}) z (l , a))) }
 
     -- a counter
     module _ {k : Tm Γ X (Fn many g A B) (Fn many g A B)} {st : Tm Γ X (One ⊗t A) A} (ck : Steps here k st) (βs : Blk st) where
@@ -480,13 +456,6 @@ module _ {Γ : Cx} (ρ : Env Γ) where
     loopB-s E pa (just w) h = lent-s h
     loopB-s E pa nothing  h = tt
 
-    roundL-s : ∀ {X b g A B} pa {n : Tm Γ X One (Fn many g A B)} {k : Tm Γ X (Bt b ⊗t Fn many g A B) (Fn many g A B)}
-               {nc : Tm Γ X (One ⊗t A) B} {st : Tm Γ X ((Bt b ⊗t One) ⊗t A) A} → Calls ρ n nc → Steps (pr here) k st
-             → (mn : Maybe (Blk nc)) (ms : Maybe (Blk st)) → OkM (Calls ρ (lcata (Kone ⊕f (Kb b ⊗f Idf)) {at = pa} owns (lcase n k))) (evL mn ms)
-    roundL-s pa cn ck (just βn) (just βs) = foldL-s cn βn ck βs
-    roundL-s pa cn ck (just βn) nothing   = tt
-    roundL-s pa cn ck nothing   ms        = tt
-
     roundN-s : ∀ {X g A B} pa {n : Tm Γ X One (Fn many g A B)} {k : Tm Γ X (Fn many g A B) (Fn many g A B)}
                {nc : Tm Γ X (One ⊗t A) B} {st : Tm Γ X (One ⊗t A) A} → Calls ρ n nc → Steps here k st
              → (mn : Maybe (Blk nc)) (ms : Maybe (Blk st)) → OkM (Calls ρ (lcata (Kone ⊕f Idf) {at = pa} owns (lcase n k))) (evN mn ms)
@@ -494,24 +463,12 @@ module _ {Γ : Cx} (ρ : Env Γ) where
     roundN-s pa cn ck (just βn) nothing   = tt
     roundN-s pa cn ck nothing   ms        = tt
 
-    armsL-s : ∀ {X b g A B} E pa {n : Tm Γ X One (Fn many g A B)} {k : Tm Γ X (Bt b ⊗t Fn many g A B) (Fn many g A B)} mn ms
-            → OkM (Calls ρ n) mn → OkM (Steps (pr here) k) ms
-            → OkM (Loop {F = Kone ⊕f (Kb b ⊗f Idf)} E pa (lcase n k)) (loopR l-list mn (m1 (castP l-list (Fn many g A B) (μt (Kone ⊕f (Kb b ⊗f Idf)))) ms))
-    armsL-s E pa (just nc) (just st) cn ck = loopB-s E pa (reroundL nc st) (roundL-s pa cn ck (blk? nc) (blk? st))
-    armsL-s E pa (just nc) nothing   cn ck = tt
-    armsL-s E pa nothing   ms        cn ck = tt
-
     armsN-s : ∀ {X g A B} E pa {n : Tm Γ X One (Fn many g A B)} {k : Tm Γ X (Fn many g A B) (Fn many g A B)} mn ms
             → OkM (Calls ρ n) mn → OkM (Steps here k) ms
             → OkM (Loop {F = Kone ⊕f Idf} E pa (lcase n k)) (loopR l-nat mn (m1 (castP l-nat (Fn many g A B) (μt (Kone ⊕f Idf))) ms))
     armsN-s E pa (just nc) (just st) cn ck = loopB-s E pa (reroundN nc st) (roundN-s pa cn ck (blk? nc) (blk? st))
     armsN-s E pa (just nc) nothing   cn ck = tt
     armsN-s E pa nothing   ms        cn ck = tt
-
-    loopL-s : ∀ {X b g A B} E pa (alg : Tm Γ X (LF∙ (Kone ⊕f (Kb b ⊗f Idf)) (Fn many g A B)) (Fn many g A B)) (v : CsV alg)
-            → OkM (Loop {F = Kone ⊕f (Kb b ⊗f Idf)} E pa alg) (loopC l-list alg v)
-    loopL-s E pa _ (cs-case n k) = armsL-s E pa (armCall n) (armStep (pr here) k) (armCall-s n) (armStep-s (pr here) k)
-    loopL-s E pa alg cs-other    = tt
 
     loopN-s : ∀ {X g A B} E pa (alg : Tm Γ X (LF∙ (Kone ⊕f Idf) (Fn many g A B)) (Fn many g A B)) (v : CsV alg)
             → OkM (Loop {F = Kone ⊕f Idf} E pa alg) (loopC l-nat alg v)

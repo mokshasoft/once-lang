@@ -45,6 +45,12 @@ The patterns and their fixes:
    - Use `open M args using (f; module Small)`, or call the definition fully qualified with its arguments
      (`Full.Path.M.f args`).
    - Don't pass a lambda as a module argument. Pass a named function instead.
+   - `module X = M args` copies ALL of `M`, and a module that applies `X` copies it again. Limit it where it is made:
+     `module X = M args using (f; module Small)`. A name read once is better read from its source, all arguments given
+     (`open Full.Path.M.Sub args using (f)`), than through a whole submodule opened for it. (`PruneRoot`: 205 s → 105 s;
+     `CopyMeaning`'s `LP`: 95 s → 67 s.)
+   - Before a name leaves a `using` list, look for uses the list does not show: an instance (used without its name),
+     `open X` in another file, a second copy made from the first.
 4. **Two spellings of one concrete term.** When the two sides of an equation are not *syntactically* equal,
    Agda normalises both. On the compiled program, the machine state or the image, that means running the
    compiler or the machine inside the type checker.
@@ -57,6 +63,15 @@ The patterns and their fixes:
    (`Passes.SinkSim.sink-at`: every equation matched by `refl`, once) and give the variables explicitly at the
    use, instead of applying it at the concrete terms and transporting (`Passes.Owed`: 365 s to 140 s, of which
    135 s is loading interfaces: `--profile=internal`, `Deserialization`; no edit of the module reduces that).
+   **Make one spelling the only one possible.** Agda cannot demand equal text, but it can be kept from unfolding:
+   - A large TYPE two modules meet at: a `record`, not a definition. It is compared by its name and arguments.
+     (`CopyMeaning.MNodeC`, a page of hypotheses seen through two module copies: three modules 20–25 % faster each.)
+   - A large VALUE (code, a setup, a state): `opaque`. A real mismatch is then an error at its place, not minutes.
+   - A proof two instances share: a module over VARIABLES, each instance applying it once (`CallAnswer`: `CopyRunAt`
+     133 s → 57 s, `PruneRunAt` 145 s → 90 s).
+   - A type signature is itself a spelling. On a result another module gives, leave it out, or copy that module's own
+     words exactly (`Monoid.Body`: a signature with `endBody` for the block spelled out, 87 s → 175 s).
+   `--profile=conversion` counts the comparisons: "compare by reduction" are those settled only by unfolding.
 5. **Literal step counts.** `stepsS P 3 σ` reduces on the numeral, so a mismatch runs the machine.
    - State each round's run at a **variable** count (`∀ n → stepsS P n σ ≡ …`).
    - Make a lemma's literal count a record field and make the record `opaque` at each use.
@@ -71,6 +86,8 @@ The patterns and their fixes:
      (`TreeTake.TT.Blocks.pre-run`: `stepsS P C6 (vstate … (preC k) …) ≡ vstate … k …`), and compose each block from it
      (`steps-∘`, `tr-∘`). A run spelled over a concrete tail is compared against other spellings of that tail, and
      each mismatch runs the steps (the owned take written out whole: over 300 s, heap exhausted).
+   - **Join two runs where the block has one spelling**, and give the user the count `n + 2` with `n` its own run's
+     count: it is stuck at `n`, so it is never unfolded (`Monoid.Loop.End.end-then`: one lemma 68 s → 5 s).
 6. **`_` solved through a defined function.** An explicit argument given as `_`, or a continuation typed
    `→ _`, makes Agda infer the term by unfolding. Write the term. Name the goal type (`Goal = …`) and use
    `→ Goal`.
@@ -122,6 +139,10 @@ rm -f $(find _build -name 'M.agdai')
 ```
 
 Under the cap → done.
+
+Measure a module ALONE: the time between two `Checking` lines of a long run is not the module's (`OpResidue`: 209 s there,
+52 s alone). On a loaded machine compare processor time (`%U`), not wall time. Two measurements side by side must not
+depend on each other, or one rebuilds the other.
 
 ### 1.3 Step three: only now, profile and bisect
 

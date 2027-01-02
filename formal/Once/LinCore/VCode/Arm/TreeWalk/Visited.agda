@@ -12,7 +12,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; suc; _+_)
+open import Data.Nat using (ℕ)
 open import Data.List using (List; []; _∷_; _++_; map; foldr)
 import Data.List.Properties
 import Data.List.Membership.Propositional.Properties
@@ -23,13 +23,13 @@ import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 import Data.List.Relation.Unary.AllPairs
 import Data.List.Relation.Unary.All.Properties
-open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; ↭-sym; ↭⇒↭ₛ; ↭-refl; ↭-trans; ↭-reflexive)
+open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; ↭⇒↭ₛ; ↭-refl; ↭-trans; ↭-reflexive)
 import Data.List.Relation.Binary.Permutation.Propositional
 import Data.List.Relation.Binary.Permutation.Propositional.Properties
 import Data.List.Relation.Binary.Permutation.Setoid.Properties
 open import Data.Maybe.Base using (Maybe; just)
-open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit.Base using (⊤; tt)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁)
+open import Data.Unit.Base using (⊤)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 import Relation.Binary.PropositionalEquality.Properties
 open import Relation.Nullary using (¬_)
@@ -127,9 +127,6 @@ module VS {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
   lastV : Id → List Id → Id
   lastV i []       = i
   lastV i (j ∷ js) = lastV j js
-
-  lastV-++ : ∀ i (ws vs : List Id) → lastV i (ws ++ (vs ++ [])) ≡ lastV i (ws ++ vs)
-  lastV-++ i ws vs = cong (lastV i) (cong (ws ++_) (Data.List.Properties.++-identityʳ vs))
 
   -- ★ the met nodes' links: each to the one met before it
   Chain : (Id → ℕ) → (HeapLocation → Maybe W) → List Id → Set

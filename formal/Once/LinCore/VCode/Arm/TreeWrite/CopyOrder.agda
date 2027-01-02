@@ -13,7 +13,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Bool.Base using (Bool; true; false)
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; z≤n; s≤s)
+open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_)
 import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; _++_; length; map)
 import Data.List.Properties
@@ -42,9 +42,7 @@ open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; AllocStat
 module Once.LinCore.VCode.Arm.TreeWrite.CopyOrder (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
-open import Once.LinCore.Core.Syntax fmt using (LF; LTy; LF∙; μt; Kone; _⊕f_)
 open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minl; minr; mone)
-open import Once.LinCore.Events.Semantics fmt ans bw using (δ)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; module Machine)
 open import Once.LinCore.VCode.Arm.Walk.Assign fmt ans bw using (occ; occ-↭; assign; assign-map; assign-off; assign-in; assign-inj)
@@ -58,7 +56,7 @@ import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Arm.TreeWrite.PushFacts
 
 private
-  module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties
+  module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties using (++-comm; ++⁺; ++⁺ʳ; ++⁺ˡ; ∈-resp-↭)
 
   -- (a list split where its parts are as long, under a map)
   ++-split : ∀ {X : Set} (xs ys : List X) {xs′ ys′ : List X} → length xs ≡ length ys → xs ++ xs′ ≡ ys ++ ys′ → (xs ≡ ys) × (xs′ ≡ ys′)
@@ -86,7 +84,6 @@ rng-uniq N zero    = []
 rng-uniq N (suc k) =
   Data.List.Relation.Unary.All.tabulate (λ m e → Data.Nat.Properties.<-irrefl refl (subst (suc N ≤_) (sym e) (proj₁ (rng-in (suc N) k m))))
   ∷ rng-uniq (suc N) k
-
 
 module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -253,10 +250,6 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
     len-ord : ∀ vn N → length (ord vn) ≡ length (rng N (kN vn))
     len-ord vn N = sym (rng-len N (kN vn))
-
-    -- the copied ids among the tree's, each at most as often
-    ord-cs : ∀ vn {j} → j ∈ ord vn → j ∈ cs (proj₁ vn)
-    ord-cs vn m = PP′.∈-resp-↭ (proj₂ (subF _ vn (fu vn))) (Data.List.Membership.Propositional.Properties.∈-++⁺ˡ m)
 
     occ-ord≤ : ∀ vn i → occ i (ord vn) ≤ occ i (cs (proj₁ vn))
     occ-ord≤ vn i =

@@ -188,7 +188,7 @@ lookupL (x ∷ xs) (suc l) = lookupL xs l
 paramsOf : List (VBlock ℕ) → ℕ → List ℕ
 paramsOf bs l = maybe′ VBlock.params [] (blockAt bs l)
 
--- two rounds' live-in lists equal (named: the convergence proof, `VCode.Check.LivenessConverges`, reads them)
+-- two rounds' live-in lists equal
 eqN : List ℕ → List ℕ → Bool
 eqN []       []       = true
 eqN (x ∷ xs) (y ∷ ys) = (x ≡ᵇ y) ∧ eqN xs ys

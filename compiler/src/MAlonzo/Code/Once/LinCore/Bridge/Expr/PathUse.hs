@@ -975,70 +975,48 @@ du_'8849''7510''45'hdw_876 v0 v1
                     (coe du_'8849''7510''45'refl_496 (coe v0) (coe v6))
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
--- Once.LinCore.Bridge.Expr.PathUse.⊑ᵖ-zero
-d_'8849''7510''45'zero_892 ::
-  Integer ->
-  Integer ->
-  MAlonzo.Code.Once.Spec.Context.T_Ctx_8 ->
-  T_PUse_346 -> T__'8849''7510'__456
-d_'8849''7510''45'zero_892 ~v0 ~v1 v2 v3
-  = du_'8849''7510''45'zero_892 v2 v3
-du_'8849''7510''45'zero_892 ::
-  MAlonzo.Code.Once.Spec.Context.T_Ctx_8 ->
-  T_PUse_346 -> T__'8849''7510'__456
-du_'8849''7510''45'zero_892 v0 v1
-  = case coe v1 of
-      C_'91''93'_350 -> coe C_'91''93'_460
-      C__'8759'__358 v5 v6
-        -> case coe v0 of
-             MAlonzo.Code.Once.Spec.Context.C__'9656'__16 v8 v9
-               -> coe
-                    C__'8759'__476 (coe C_'8849'none_442)
-                    (coe du_'8849''7510''45'zero_892 (coe v8) (coe v6))
-             _ -> MAlonzo.RTE.mazUnreachableError
-      _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Bridge.Expr.PathUse.agree-zero
-d_agree'45'zero_904 ::
+d_agree'45'zero_890 ::
   Integer ->
   Integer -> MAlonzo.Code.Once.Spec.Context.T_Ctx_8 -> T_Agree_640
-d_agree'45'zero_904 ~v0 ~v1 v2 = du_agree'45'zero_904 v2
-du_agree'45'zero_904 ::
+d_agree'45'zero_890 ~v0 ~v1 v2 = du_agree'45'zero_890 v2
+du_agree'45'zero_890 ::
   MAlonzo.Code.Once.Spec.Context.T_Ctx_8 -> T_Agree_640
-du_agree'45'zero_904 v0
+du_agree'45'zero_890 v0
   = case coe v0 of
       MAlonzo.Code.Once.Spec.Context.C_'8709'_12 -> coe C_'91''93'_644
       MAlonzo.Code.Once.Spec.Context.C__'9656'__16 v2 v3
         -> coe
              C__'8759'__660 (coe C_ag'45'zero_624)
-             (coe du_agree'45'zero_904 (coe v2))
+             (coe du_agree'45'zero_890 (coe v2))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Bridge.Expr.PathUse.agree-pathAt
-d_agree'45'pathAt_920 ::
+d_agree'45'pathAt_906 ::
   Integer ->
   Integer ->
   MAlonzo.Code.Once.Spec.Context.T_Ctx_8 ->
   MAlonzo.Code.Data.Fin.Base.T_Fin_10 -> T_LU_12 -> T_Agree_640
-d_agree'45'pathAt_920 ~v0 ~v1 v2 v3 ~v4
-  = du_agree'45'pathAt_920 v2 v3
-du_agree'45'pathAt_920 ::
+d_agree'45'pathAt_906 ~v0 ~v1 v2 v3 ~v4
+  = du_agree'45'pathAt_906 v2 v3
+du_agree'45'pathAt_906 ::
   MAlonzo.Code.Once.Spec.Context.T_Ctx_8 ->
   MAlonzo.Code.Data.Fin.Base.T_Fin_10 -> T_Agree_640
-du_agree'45'pathAt_920 v0 v1
+du_agree'45'pathAt_906 v0 v1
   = case coe v0 of
       MAlonzo.Code.Once.Spec.Context.C__'9656'__16 v3 v4
         -> case coe v1 of
              MAlonzo.Code.Data.Fin.Base.C_zero_12
                -> coe
                     C__'8759'__660 (coe C_ag'45'one_628)
-                    (coe du_agree'45'zero_904 (coe v3))
+                    (coe du_agree'45'zero_890 (coe v3))
              MAlonzo.Code.Data.Fin.Base.C_suc_16 v6
                -> coe
                     C__'8759'__660 (coe C_ag'45'zero_624)
-                    (coe du_agree'45'pathAt_920 (coe v3) (coe v6))
+                    (coe du_agree'45'pathAt_906 (coe v3) (coe v6))
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Bridge.Expr.PathUse.agree-pathAt′
-d_agree'45'pathAt'8242'_950 ::
+d_agree'45'pathAt'8242'_936 ::
   Integer ->
   Integer ->
   MAlonzo.Code.Once.Spec.Context.T_Ctx_8 ->
@@ -1047,14 +1025,14 @@ d_agree'45'pathAt'8242'_950 ::
   T_LU_12 ->
   MAlonzo.Code.Once.Spec.Context.T_Usage_34 ->
   T_Agree_640 -> T_Agree_640
-d_agree'45'pathAt'8242'_950 ~v0 ~v1 v2 v3 ~v4 ~v5 v6 v7
-  = du_agree'45'pathAt'8242'_950 v2 v3 v6 v7
-du_agree'45'pathAt'8242'_950 ::
+d_agree'45'pathAt'8242'_936 ~v0 ~v1 v2 v3 ~v4 ~v5 v6 v7
+  = du_agree'45'pathAt'8242'_936 v2 v3 v6 v7
+du_agree'45'pathAt'8242'_936 ::
   MAlonzo.Code.Once.Spec.Context.T_Ctx_8 ->
   MAlonzo.Code.Data.Fin.Base.T_Fin_10 ->
   MAlonzo.Code.Once.Spec.Context.T_Usage_34 ->
   T_Agree_640 -> T_Agree_640
-du_agree'45'pathAt'8242'_950 v0 v1 v2 v3
+du_agree'45'pathAt'8242'_936 v0 v1 v2 v3
   = case coe v0 of
       MAlonzo.Code.Once.Spec.Context.C__'9656'__16 v5 v6
         -> case coe v1 of
@@ -1076,14 +1054,14 @@ du_agree'45'pathAt'8242'_950 v0 v1 v2 v3
                                   (coe
                                      C__'8759'__660 (coe C_ag'45'zero_624)
                                      (coe
-                                        du_agree'45'pathAt'8242'_950 (coe v5) (coe v8) (coe v20)
+                                        du_agree'45'pathAt'8242'_936 (coe v5) (coe v8) (coe v20)
                                         (coe v17)))
                            _ -> MAlonzo.RTE.mazUnreachableError
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Bridge.Expr.PathUse.agreeQ-+
-d_agreeQ'45''43'_996 ::
+d_agreeQ'45''43'_982 ::
   Integer ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   Maybe T_LU_12 ->
@@ -1091,11 +1069,11 @@ d_agreeQ'45''43'_996 ::
   MAlonzo.Code.Once.Spec.Grade.T_Quantity_6 ->
   MAlonzo.Code.Once.Spec.Grade.T_Quantity_6 ->
   T_AgreeQ_618 -> T_AgreeQ_618 -> T_AgreeQ_618
-d_agreeQ'45''43'_996 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 v6 v7
-  = du_agreeQ'45''43'_996 v6 v7
-du_agreeQ'45''43'_996 ::
+d_agreeQ'45''43'_982 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 v6 v7
+  = du_agreeQ'45''43'_982 v6 v7
+du_agreeQ'45''43'_982 ::
   T_AgreeQ_618 -> T_AgreeQ_618 -> T_AgreeQ_618
-du_agreeQ'45''43'_996 v0 v1
+du_agreeQ'45''43'_982 v0 v1
   = case coe v0 of
       C_ag'45'zero_624
         -> case coe v1 of
@@ -1112,7 +1090,7 @@ du_agreeQ'45''43'_996 v0 v1
       C_ag'45'many_632 -> coe seq (coe v1) (coe C_ag'45'many_632)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Bridge.Expr.PathUse.agree-+
-d_agree'45''43'_1012 ::
+d_agree'45''43'_998 ::
   Integer ->
   Integer ->
   MAlonzo.Code.Once.Spec.Context.T_Ctx_8 ->
@@ -1121,16 +1099,16 @@ d_agree'45''43'_1012 ::
   MAlonzo.Code.Once.Spec.Context.T_Usage_34 ->
   MAlonzo.Code.Once.Spec.Context.T_Usage_34 ->
   T_Agree_640 -> T_Agree_640 -> T_Agree_640
-d_agree'45''43'_1012 ~v0 ~v1 v2 v3 v4 v5 v6 v7 v8
-  = du_agree'45''43'_1012 v2 v3 v4 v5 v6 v7 v8
-du_agree'45''43'_1012 ::
+d_agree'45''43'_998 ~v0 ~v1 v2 v3 v4 v5 v6 v7 v8
+  = du_agree'45''43'_998 v2 v3 v4 v5 v6 v7 v8
+du_agree'45''43'_998 ::
   MAlonzo.Code.Once.Spec.Context.T_Ctx_8 ->
   T_PUse_346 ->
   T_PUse_346 ->
   MAlonzo.Code.Once.Spec.Context.T_Usage_34 ->
   MAlonzo.Code.Once.Spec.Context.T_Usage_34 ->
   T_Agree_640 -> T_Agree_640 -> T_Agree_640
-du_agree'45''43'_1012 v0 v1 v2 v3 v4 v5 v6
+du_agree'45''43'_998 v0 v1 v2 v3 v4 v5 v6
   = case coe v5 of
       C_'91''93'_644 -> coe seq (coe v6) (coe v5)
       C__'8759'__660 v14 v15
@@ -1149,9 +1127,9 @@ du_agree'45''43'_1012 v0 v1 v2 v3 v4 v5 v6
                                                   -> coe
                                                        C__'8759'__660
                                                        (coe
-                                                          du_agreeQ'45''43'_996 (coe v14) (coe v34))
+                                                          du_agreeQ'45''43'_982 (coe v14) (coe v34))
                                                        (coe
-                                                          du_agree'45''43'_1012 (coe v17) (coe v23)
+                                                          du_agree'45''43'_998 (coe v17) (coe v23)
                                                           (coe v40) (coe v26) (coe v43) (coe v15)
                                                           (coe v35))
                                                 _ -> MAlonzo.RTE.mazUnreachableError
@@ -1162,7 +1140,7 @@ du_agree'45''43'_1012 v0 v1 v2 v3 v4 v5 v6
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Bridge.Expr.PathUse.agreeQ-⊔
-d_agreeQ'45''8852'_1034 ::
+d_agreeQ'45''8852'_1020 ::
   Integer ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   Maybe T_LU_12 ->
@@ -1170,11 +1148,11 @@ d_agreeQ'45''8852'_1034 ::
   MAlonzo.Code.Once.Spec.Grade.T_Quantity_6 ->
   MAlonzo.Code.Once.Spec.Grade.T_Quantity_6 ->
   T_AgreeQ_618 -> T_AgreeQ_618 -> T_AgreeQ_618
-d_agreeQ'45''8852'_1034 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 v6 v7
-  = du_agreeQ'45''8852'_1034 v6 v7
-du_agreeQ'45''8852'_1034 ::
+d_agreeQ'45''8852'_1020 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 v6 v7
+  = du_agreeQ'45''8852'_1020 v6 v7
+du_agreeQ'45''8852'_1020 ::
   T_AgreeQ_618 -> T_AgreeQ_618 -> T_AgreeQ_618
-du_agreeQ'45''8852'_1034 v0 v1
+du_agreeQ'45''8852'_1020 v0 v1
   = case coe v0 of
       C_ag'45'zero_624
         -> case coe v1 of
@@ -1191,7 +1169,7 @@ du_agreeQ'45''8852'_1034 v0 v1
       C_ag'45'many_632 -> coe seq (coe v1) (coe C_ag'45'many_632)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Bridge.Expr.PathUse.agree-⊔
-d_agree'45''8852'_1050 ::
+d_agree'45''8852'_1036 ::
   Integer ->
   Integer ->
   MAlonzo.Code.Once.Spec.Context.T_Ctx_8 ->
@@ -1200,16 +1178,16 @@ d_agree'45''8852'_1050 ::
   MAlonzo.Code.Once.Spec.Context.T_Usage_34 ->
   MAlonzo.Code.Once.Spec.Context.T_Usage_34 ->
   T_Agree_640 -> T_Agree_640 -> T_Agree_640
-d_agree'45''8852'_1050 ~v0 ~v1 v2 v3 v4 v5 v6 v7 v8
-  = du_agree'45''8852'_1050 v2 v3 v4 v5 v6 v7 v8
-du_agree'45''8852'_1050 ::
+d_agree'45''8852'_1036 ~v0 ~v1 v2 v3 v4 v5 v6 v7 v8
+  = du_agree'45''8852'_1036 v2 v3 v4 v5 v6 v7 v8
+du_agree'45''8852'_1036 ::
   MAlonzo.Code.Once.Spec.Context.T_Ctx_8 ->
   T_PUse_346 ->
   T_PUse_346 ->
   MAlonzo.Code.Once.Spec.Context.T_Usage_34 ->
   MAlonzo.Code.Once.Spec.Context.T_Usage_34 ->
   T_Agree_640 -> T_Agree_640 -> T_Agree_640
-du_agree'45''8852'_1050 v0 v1 v2 v3 v4 v5 v6
+du_agree'45''8852'_1036 v0 v1 v2 v3 v4 v5 v6
   = case coe v5 of
       C_'91''93'_644 -> coe seq (coe v6) (coe v5)
       C__'8759'__660 v14 v15
@@ -1228,10 +1206,10 @@ du_agree'45''8852'_1050 v0 v1 v2 v3 v4 v5 v6
                                                   -> coe
                                                        C__'8759'__660
                                                        (coe
-                                                          du_agreeQ'45''8852'_1034 (coe v14)
+                                                          du_agreeQ'45''8852'_1020 (coe v14)
                                                           (coe v34))
                                                        (coe
-                                                          du_agree'45''8852'_1050 (coe v17)
+                                                          du_agree'45''8852'_1036 (coe v17)
                                                           (coe v23) (coe v40) (coe v26) (coe v43)
                                                           (coe v15) (coe v35))
                                                 _ -> MAlonzo.RTE.mazUnreachableError
@@ -1242,21 +1220,21 @@ du_agree'45''8852'_1050 v0 v1 v2 v3 v4 v5 v6
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Bridge.Expr.PathUse.agree-*One
-d_agree'45''42'One_1070 ::
+d_agree'45''42'One_1056 ::
   Integer ->
   Integer ->
   MAlonzo.Code.Once.Spec.Context.T_Ctx_8 ->
   T_PUse_346 ->
   MAlonzo.Code.Once.Spec.Context.T_Usage_34 ->
   T_Agree_640 -> T_Agree_640
-d_agree'45''42'One_1070 ~v0 ~v1 v2 v3 v4 v5
-  = du_agree'45''42'One_1070 v2 v3 v4 v5
-du_agree'45''42'One_1070 ::
+d_agree'45''42'One_1056 ~v0 ~v1 v2 v3 v4 v5
+  = du_agree'45''42'One_1056 v2 v3 v4 v5
+du_agree'45''42'One_1056 ::
   MAlonzo.Code.Once.Spec.Context.T_Ctx_8 ->
   T_PUse_346 ->
   MAlonzo.Code.Once.Spec.Context.T_Usage_34 ->
   T_Agree_640 -> T_Agree_640
-du_agree'45''42'One_1070 v0 v1 v2 v3
+du_agree'45''42'One_1056 v0 v1 v2 v3
   = case coe v3 of
       C_'91''93'_644 -> coe v3
       C__'8759'__660 v11 v12
@@ -1271,19 +1249,19 @@ du_agree'45''42'One_1070 v0 v1 v2 v3
                                     -> coe
                                          C__'8759'__660 v11
                                          (coe
-                                            du_agree'45''42'One_1070 (coe v14) (coe v20) (coe v23)
+                                            du_agree'45''42'One_1056 (coe v14) (coe v20) (coe v23)
                                             (coe v12))
                                   C_ag'45'one_628
                                     -> coe
                                          C__'8759'__660 (coe C_ag'45'one_628)
                                          (coe
-                                            du_agree'45''42'One_1070 (coe v14) (coe v20) (coe v23)
+                                            du_agree'45''42'One_1056 (coe v14) (coe v20) (coe v23)
                                             (coe v12))
                                   C_ag'45'many_632
                                     -> coe
                                          C__'8759'__660 (coe C_ag'45'many_632)
                                          (coe
-                                            du_agree'45''42'One_1070 (coe v14) (coe v20) (coe v23)
+                                            du_agree'45''42'One_1056 (coe v14) (coe v20) (coe v23)
                                             (coe v12))
                                   _ -> MAlonzo.RTE.mazUnreachableError
                            _ -> MAlonzo.RTE.mazUnreachableError
@@ -1291,21 +1269,21 @@ du_agree'45''42'One_1070 v0 v1 v2 v3
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Bridge.Expr.PathUse.agree-*Many
-d_agree'45''42'Many_1088 ::
+d_agree'45''42'Many_1074 ::
   Integer ->
   Integer ->
   MAlonzo.Code.Once.Spec.Context.T_Ctx_8 ->
   T_PUse_346 ->
   MAlonzo.Code.Once.Spec.Context.T_Usage_34 ->
   T_Agree_640 -> T_Agree_640
-d_agree'45''42'Many_1088 ~v0 ~v1 v2 v3 v4 v5
-  = du_agree'45''42'Many_1088 v2 v3 v4 v5
-du_agree'45''42'Many_1088 ::
+d_agree'45''42'Many_1074 ~v0 ~v1 v2 v3 v4 v5
+  = du_agree'45''42'Many_1074 v2 v3 v4 v5
+du_agree'45''42'Many_1074 ::
   MAlonzo.Code.Once.Spec.Context.T_Ctx_8 ->
   T_PUse_346 ->
   MAlonzo.Code.Once.Spec.Context.T_Usage_34 ->
   T_Agree_640 -> T_Agree_640
-du_agree'45''42'Many_1088 v0 v1 v2 v3
+du_agree'45''42'Many_1074 v0 v1 v2 v3
   = case coe v3 of
       C_'91''93'_644 -> coe v3
       C__'8759'__660 v11 v12
@@ -1320,19 +1298,19 @@ du_agree'45''42'Many_1088 v0 v1 v2 v3
                                     -> coe
                                          C__'8759'__660 v11
                                          (coe
-                                            du_agree'45''42'Many_1088 (coe v14) (coe v20) (coe v23)
+                                            du_agree'45''42'Many_1074 (coe v14) (coe v20) (coe v23)
                                             (coe v12))
                                   C_ag'45'one_628
                                     -> coe
                                          C__'8759'__660 (coe C_ag'45'many_632)
                                          (coe
-                                            du_agree'45''42'Many_1088 (coe v14) (coe v20) (coe v23)
+                                            du_agree'45''42'Many_1074 (coe v14) (coe v20) (coe v23)
                                             (coe v12))
                                   C_ag'45'many_632
                                     -> coe
                                          C__'8759'__660 (coe C_ag'45'many_632)
                                          (coe
-                                            du_agree'45''42'Many_1088 (coe v14) (coe v20) (coe v23)
+                                            du_agree'45''42'Many_1074 (coe v14) (coe v20) (coe v23)
                                             (coe v12))
                                   _ -> MAlonzo.RTE.mazUnreachableError
                            _ -> MAlonzo.RTE.mazUnreachableError
@@ -1340,7 +1318,7 @@ du_agree'45''42'Many_1088 v0 v1 v2 v3
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Bridge.Expr.PathUse.agree-tl
-d_agree'45'tl_1110 ::
+d_agree'45'tl_1096 ::
   Integer ->
   Integer ->
   MAlonzo.Code.Once.Spec.Context.T_Ctx_8 ->
@@ -1349,15 +1327,15 @@ d_agree'45'tl_1110 ::
   MAlonzo.Code.Once.Spec.Grade.T_Quantity_6 ->
   MAlonzo.Code.Once.Spec.Context.T_Usage_34 ->
   T_Agree_640 -> T_Agree_640
-d_agree'45'tl_1110 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 v7
-  = du_agree'45'tl_1110 v7
-du_agree'45'tl_1110 :: T_Agree_640 -> T_Agree_640
-du_agree'45'tl_1110 v0
+d_agree'45'tl_1096 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 v7
+  = du_agree'45'tl_1096 v7
+du_agree'45'tl_1096 :: T_Agree_640 -> T_Agree_640
+du_agree'45'tl_1096 v0
   = case coe v0 of
       C__'8759'__660 v8 v9 -> coe v9
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Bridge.Expr.PathUse.agree-hd0
-d_agree'45'hd0_1128 ::
+d_agree'45'hd0_1114 ::
   Integer ->
   Integer ->
   MAlonzo.Code.Once.Spec.Context.T_Ctx_8 ->
@@ -1365,11 +1343,11 @@ d_agree'45'hd0_1128 ::
   T_PUse_346 ->
   MAlonzo.Code.Once.Spec.Context.T_Usage_34 ->
   T_Agree_640 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_agree'45'hd0_1128 = erased
+d_agree'45'hd0_1114 = erased
 -- Once.LinCore.Bridge.Expr.PathUse.zero-+ᵖ
-d_zero'45''43''7510'_1140 ::
+d_zero'45''43''7510'_1126 ::
   Integer ->
   Integer ->
   MAlonzo.Code.Once.Spec.Context.T_Ctx_8 ->
   T_PUse_346 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_zero'45''43''7510'_1140 = erased
+d_zero'45''43''7510'_1126 = erased

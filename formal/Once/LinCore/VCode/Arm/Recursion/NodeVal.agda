@@ -11,16 +11,16 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_)
 import Data.Nat.Properties
 import Data.List.Properties
 import Data.Nat.Base
-open import Data.Bool.Base using (Bool; true; false)
-open import Data.List.Base using (List; []; _∷_; _++_; length; concatMap; map)
+open import Data.Bool.Base using (Bool; true)
+open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁻)
-open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.List.Relation.Unary.Any using (here)
+open import Data.Maybe.Base using (Maybe; just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
@@ -30,11 +30,11 @@ open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; int)
 
 module Once.LinCore.VCode.Arm.Recursion.NodeVal (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF; LTy; LF∙; μt; Bt; Kone; _⊕f_; _⊗t_; shapeF; lentOn)
+open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LTy; LF∙; μt; Bt; Kone; _⊕f_; _⊗t_; shapeF; lentOn)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-inl; sv-inr; sv-unit; envOf; normal)
 open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-inr; Out; module Out; normal-sound)
-open import Once.LinCore.Core.Values fmt bw using (MV; Id; mmu; minl; minr; mpair; mbase; mone)
+open import Once.LinCore.Core.Values fmt bw using (MV; mmu; minl; minr; mpair; mbase; mone)
 open import Once.LinCore.Events.Semantics fmt ans bw using (er)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (module Layer)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layIn; kidsOf)
@@ -44,13 +44,6 @@ open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw
   using (Flat; f-id; f-one; f-b; f-pair; Words; w-bt; Syms; σS; noS; layerSyms; mt-layer; nodeIn; module Induction; module InductionB; layerSymsS; mt-layerS;
          RecInv; rinv; layered; nil-mt; nil-mtB)
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (nth; module SlotsOf)
-
--- ★ a layer's flatness is one
-flat-uniq : ∀ {G} (a b : Flat G) → a ≡ b
-flat-uniq f-id f-id = refl
-flat-uniq f-one f-one = refl
-flat-uniq f-b f-b = refl
-flat-uniq (f-pair a b) (f-pair a′ b′) = cong₂ f-pair (flat-uniq a a′) (flat-uniq b b′)
 
 -- ★ (L1) GENERIC IN THE FOLD: its answer at a tree and a counter (`ansF`) and the counter it leaves (`cntF`), owned
 -- (`Induction.fold`) or lent (`InductionB.foldB`). The children's answers are the map's, run left to right

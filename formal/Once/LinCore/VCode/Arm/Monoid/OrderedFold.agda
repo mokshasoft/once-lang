@@ -22,7 +22,7 @@ import Relation.Binary.Reasoning.Setoid
 module Once.LinCore.VCode.Arm.Monoid.OrderedFold {c ℓ : Level} (M : CommutativeMonoid c ℓ) where
 
 open CommutativeMonoid M
-module F = Once.LinCore.VCode.Arm.Monoid.ForwardFold monoid
+module F = Once.LinCore.VCode.Arm.Monoid.ForwardFold monoid using (lfold; reassoc; rfold)
 open Relation.Binary.Reasoning.Setoid setoid
 
 -- the op, its operands in the algebra's order

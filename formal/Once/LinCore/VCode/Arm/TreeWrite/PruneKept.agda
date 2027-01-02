@@ -74,16 +74,14 @@ import Once.LinCore.VCode.Arm.TreeWrite.HoleWaits
 import Once.LinCore.VCode.Arm.TreeWrite.PushFacts
 import Once.LinCore.VCode.Arm.TreeWrite.PruneSetup
 import Once.LinCore.VCode.Arm.TreeWrite.PruneMean
-import Once.LinCore.VCode.Arm.TreeWrite.PruneOut
 import Once.LinCore.VCode.Arm.TreeWrite.PruneBody
-import Once.LinCore.VCode.Arm.TreeWrite.PruneNode
 import Once.LinCore.VCode.Machine.AddrCell
 import Once.LinCore.VCode.Sim.FrameAt
 import Once.LinCore.VCode.Trace.Residue
 
 private
-  module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties
-  module MP = Data.List.Membership.Propositional.Properties
+  module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties using (All-resp-↭; map⁺; ↭-length; ∈-resp-↭)
+  module MP = Data.List.Membership.Propositional.Properties using (∈-++⁻; ∈-map⁺)
 
 module PK {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -119,7 +117,7 @@ module PK {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG LS using (TV; n; ks)
     open Once.LinCore.VCode.Arm.TreeWalk.Steps.TS fmt ans bw {FS} U ncty wordOf ldConst fr P using (steps-∘)
     open Once.LinCore.VCode.Arm.TreeWrite.PushFacts.PF fmt ans bw {FS} U ncty wordOf ldConst fr P fG using (szs-pushK; pushK-all; pushK-nd; pushK-back; css-pushK)
-    module BR = Once.LinCore.VCode.Arm.TreeWrite.PruneBody.PB.Run fmt ans bw {FS} U ncty wordOf ldConst fr P C frm bl st S θ hp₀ al₀
+    module BR = Once.LinCore.VCode.Arm.TreeWrite.PruneBody.PB.Run fmt ans bw {FS} U ncty wordOf ldConst fr P C frm bl st S θ hp₀ al₀ using (KT; ka-at; ka-hd; ka-mv; ka-tl; srcIn; tr-∘; utl; xlt; module At; module KT; module NN; module OR; module TK)
     open BR using (KT; module KT; module TK; module NN; module OR; xlt; srcIn; ka-mv; ka-at; ka-hd; ka-tl; utl; tr-∘)
     open OR using (popC; testC)
     open NN using (NOut; module NOut; node-run)
@@ -130,7 +128,7 @@ module PK {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               (a₀ : AllocState {FS}) (size : ∀ y → AllocState.block-size a₀ y ≡ AllocState.block-size al₀ y)
               (csK : ∀ pv nv → csL fG pv ≡ css (kidsN pv nv)) where
       open Once.LinCore.VCode.Arm.TreeWrite.PruneMean.PM.Mean.PMeaning Mn
-      module BA = BR.At θ′ ansOf ansW Good Mn a₀ size csK
+      module BA = BR.At θ′ ansOf ansW Good Mn a₀ size csK using (ansW-ident; look; w-nil′; module KW; module OA)
       open BA using (module OA; module KW; w-nil′; ansW-ident; look)
       open OA using (AnsV; HoleI; module HoleI; Out; module Out; RT; RL)
 
@@ -206,7 +204,7 @@ module PK {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         vn = mmu i (minr pv) , nv
         ci : Id
         ci = place θ i
-        module NA = NodeAt vvp at nv
+        module NA = NodeAt vvp at nv using (module ND; module WS)
         ok = m-ok vvp at nv gd sdk
         wrm : List (ℕ × W)
         wrm = NA.WS.wrs ok ++ NA.WS.mvW NA.WS.mvI
@@ -308,7 +306,7 @@ module PK {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         KA₂ = ka-mv qs kws (λ qm → slotW (there qm)) (ka-tl KAm₁)
         p≢ : ∀ {q} → q ∈ qs → ¬ cellLoc ci (cellOff wC q) ≡ hole₁
         p≢ qm e = Data.List.Relation.Unary.All.lookup (uniq-hd UPQ) qm (sym (off-inj {U} {ncty} wC _ p (cong HeapLocation.heap-offset e)))
-        module HL′ = HF.H {FS} U ncty wordOf ldConst fr P {G} frm bl st x x u t wC NN.stepP NN.PWW.ldP ci
+        module HL′ = HF.H {FS} U ncty wordOf ldConst fr P {G} frm bl st x x u t wC NN.stepP NN.PWW.ldP ci using (fst-pushH; hc-pushH; holes-pushH; uniq-pushH; upd)
         HLq : ∀ {hl} → hl ∈ map proj₂ L → Σ ℕ λ q → q ∈ qs × (hl ≡ cellLoc ci (cellOff wC q))
         HLq lm = Data.Sum.Base.[ (λ r′ → r′) , (λ ()) ]′ (HL′.holes-pushH qs kws [] lm)
         refL : ∀ {hl} → hl ∈ map proj₂ L → ref-of {FS} hl ≡ θ i
@@ -466,10 +464,10 @@ module PK {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         open BodyIn I
         vn : MV T × ℕ
         vn = mmu i (minr pv) , nv
-        module NA = NodeAt vvp at nv
+        module NA = NodeAt vvp at nv using (module ND)
         agI : ∀ k → hpOf m (cellLoc (place θ i) k) ≡ hp₀ (cellLoc (place θ i) k)
         agI k = ag _ (here refl)
-        module TKI = TK (place θ i) NA.ND.H (syms pv nv) NA.ND.sym-ok
+        module TKI = TK (place θ i) NA.ND.H (syms pv nv) NA.ND.sym-ok using (test-kept)
         T₁ : KT nodeC e₀ m NA.ND.H
         T₁ = TKI.test-kept (m-tst i pv nv gd) sdk e₀ m ex (λ ow → trans (agI _) (NA.ND.hO ow)) (Stk.hlt St)
         heap₁ : ∀ hl → hpOf (KT.m′ T₁) hl ≡ hpOf m hl

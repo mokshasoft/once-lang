@@ -235,7 +235,6 @@ roundRs M e bs r rs = roundU M e bs r rs (usesK e ++ concatMap (λ b → usesK (
 roundR : ℕ → VCode ℕ → List (VBlock ℕ) → List ℕ → VCode ℕ × List (VBlock ℕ)
 roundR M e bs r = roundRs M e bs r (refsAll e bs r)
 
-
 ------------------------------------------------------------------------
 -- 2b. Known tags threaded (PROTOTYPE, cata roadmap step 3, M-Tag): a name's zero-ness known from a
 -- `vtag` or a move of a known name, or from the edge a branch took (its first label: the tag 0), carried
@@ -511,13 +510,6 @@ coalW us d i c (just x) =
   then (λ σ → renI σ i ⨾ renK σ (rmMv d c)) (λ n → if n ≡ᵇ d then x else n) else i ⨾ c
 coalW us d i c nothing  = i ⨾ c
 
-coalU : VFun ℕ → List ℕ → VFun ℕ
-coalU f us = vfun (VFun.name f) (VFun.frame f) (VFun.params f) (coalK us (VFun.entry f))
-                  (map (λ b → vblock (VBlock.params b) (coalK us (VBlock.body b))) (VFun.blocks f)) (VFun.retw f)
-
-coalF : VFun ℕ → VFun ℕ
-coalF f = coalU f (usesK (VFun.entry f) ++ concatMap (λ b → usesK (VBlock.body b)) (VFun.blocks f))
-
 ------------------------------------------------------------------------
 -- 3. The unreached blocks dropped, the labels renumbered
 ------------------------------------------------------------------------
@@ -648,13 +640,6 @@ reuseN (suc n) leave               = leave
 reuseF1 n p k c (just c′) = reuseN n c′
 reuseF1 n p k c nothing   = vfree p k ⨾ reuseN n c
 
-reuseK : VCode ℕ → VCode ℕ
-reuseK c = reuseN (suc (lenK c)) c
-
-reuseF : VFun ℕ → VFun ℕ
-reuseF f = vfun (VFun.name f) (VFun.frame f) (VFun.params f) (reuseK (VFun.entry f))
-                (map (λ b → vblock (VBlock.params b) (reuseK (VBlock.body b))) (VFun.blocks f)) (VFun.retw f)
-
 ------------------------------------------------------------------------
 -- (plan 0.159 bool L1 PROTOTYPE) A FLIPPED TAG READ THROUGH: `z (nz a) = z a` (a word's truth flipped is
 -- its zero test), and a branch on a flipped tag is the branch on the tag with its targets swapped. The
@@ -673,10 +658,5 @@ zfuseK (brt t l₀ a₀ l₁ a₁) = brt t l₀ a₀ l₁ a₁
 zfuseK (ret xs)            = ret xs
 zfuseK leave               = leave
 
-zfuseF : VFun ℕ → VFun ℕ
-zfuseF f = vfun (VFun.name f) (VFun.frame f) (VFun.params f) (zfuseK (VFun.entry f))
-                (map (λ b → vblock (VBlock.params b) (zfuseK (VBlock.body b))) (VFun.blocks f)) (VFun.retw f)
-
 simpF : VFun ℕ → VFun ℕ
 simpF f = simpG (litF f)
-

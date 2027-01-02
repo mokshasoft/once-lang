@@ -92,7 +92,7 @@ module NSt {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
            (k2 : kidsOf G 0 ≡ i ∷ l ∷ []) where
     open FoldI FI using (z; c)
     open Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes rets lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) using (module N2)
-    module C = Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes rets lok (λ {s} {x} {y₀} → oV {s} {x} {y₀})
+    module C = Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes rets lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) using (module NRG)
     open TC {FS} U ncty wordOf ldConst fr Pv fG using (wC)
 
     -- (`rets`: the last cuts' values at every node, `Body2Val.R1r`)

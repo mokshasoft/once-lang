@@ -13,11 +13,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; _⊔_; z≤n; s≤s; _≡ᵇ_)
-import Data.Nat
-import Data.Nat.Properties
-import Data.Empty
 open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
-import Data.Bool.Base
 open import Data.Bool.ListAction using (all)
 open import Data.List using (List; []; _∷_; _++_; length; map)
 import Data.List.Properties
@@ -30,7 +26,6 @@ open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Unit.Base using (tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
-import Data.List.Relation.Unary.AllPairs
 open import Relation.Nullary using (¬_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -72,20 +67,10 @@ open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Asg; module As
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (σS)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoreRun fmt ans bw using (σT; layInT)
 open import Once.LinCore.Core.Syntax fmt using (Bt)
-import Once.LinCore.VCode.Arm.TreeWrite.Shape
 import Once.LinCore.VCode.Arm.Recursion.Expr
-import Once.LinCore.VCode.Arm.Recursion.KidCells
-import Once.LinCore.VCode.Arm.TreeWalk.ChainFree
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Arm.TreeWrite.MapCellFacts
-import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
 import Once.LinCore.VCode.Arm.TreeWrite.MapFields
-import Once.LinCore.VCode.Arm.TreeWrite.MapSem
-import Once.LinCore.VCode.Arm.Recursion.NodeVal
-import Once.LinCore.CoreOpt.Recognise.Tree
-import Once.LinCore.CoreOpt.Normalise
-import Once.LinCore.Core.Values
-import Data.List.Membership.Propositional.Properties
 import Once.LinCore.VCode.Arm.TreeWrite.Moved
 import Once.LinCore.VCode.Arm.TreeWrite.RelabP
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
@@ -98,8 +83,6 @@ open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (m-var)
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (nth-len; module View)
 open import Once.LinCore.VCode.Arm.TreeWalk.Own fmt ans bw using (has-∈; in-has)
 open import Once.LinCore.VCode.Arm.TreeWrite.CopyStatic fmt ans bw using (kids-in; kids-uniq)
-import Data.List.Relation.Binary.Permutation.Propositional.Properties
-import Data.List.Membership.Propositional.Properties
 
 module MN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)

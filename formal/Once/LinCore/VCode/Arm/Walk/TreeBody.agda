@@ -25,17 +25,16 @@ open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 import Data.List.Relation.Unary.AllPairs
 open import Data.Unit.Base using (⊤; tt)
 open import Data.Maybe.Base using (Maybe; just)
-open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Bool.Base using (true; false)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Bool.Base using (false)
 import Data.Unit.Base
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong₂; subst)
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit; int)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; LocState; module LocState; AllocState; module AllocState; SV-Tag)
-open import Once.Memory.HeapAddress using (HeapLocation)
 open import Once.CCC.Codegen.AllocExpandRen using (ref-of)
 
 module Once.LinCore.VCode.Arm.Walk.TreeBody (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
@@ -43,12 +42,10 @@ module Once.LinCore.VCode.Arm.Walk.TreeBody (fmt : TargetNum) (ans : FFIAnswers)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Syntax fmt using (_⊗f_; Kb; Idf)
-open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minl; minr; mone; mpair; mbase; serial)
+open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minl; minr; mone; mpair; serial)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VCode; vld; vst; vmov; vbumpt; vpush; vpop; vtag; vfits; vfreec;
   brt; jmp; ret; vcall; _⨾_; module Step; module Machine)
-open import Once.Spec.Name using (CanonicalName)
-open import Once.CCC.Label using (e-fn)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
 import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Machine.LoadCell
@@ -279,12 +276,6 @@ module TB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
     module BL = Body frm bl st x t m h acc d-xm d-mh d-ah d-am d-xa d-xh d-ax d-at d-xt b0 b1 b2 b4 _ C8 b3 (λ _ → []) (λ _ _ ()) takeL (λ _ _ → ⊤) sepL
     open BL using (body; FBt)
-
-    -- the lent body's allocator: `alK` itself
-    al-lent : ∀ θ m₀ v {eP mE y} (B : BOut frm bl st x acc (FBt θ m₀ v) eP mE y (wordsT v)) → Mem.alloc (BOut.m′ B) ≡ alK (wordsT v) (Mem.alloc mE)
-    al-lent θ m₀ v {mE = mE} B = trans (BOut.al B)
-      (trans (cong (λ M′ → record (alK (wordsT v) (Mem.alloc mE)) { freed = M′ }) (BOut.mNo B (fb-nil θ (LocState.heapMem (Mem.loc m₀)) (Mem.alloc m₀) v)))
-        (alK-upd (wordsT v) (Mem.alloc mE)))
 
   -- ★ the owned instance: the take frees the node's own block, the walk's node blocks apart (`Unique`)
   module Owned (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (x t m h acc : ℕ)

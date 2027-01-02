@@ -14,25 +14,23 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; suc; _+_; _∸_; _≤_; _<_; s≤s; z≤n)
-open import Data.Nat.Properties using (≤-refl; ≤-trans; n≤1+n)
+open import Data.Nat using (ℕ; _≤_)
+open import Data.Nat.Properties using (≤-refl)
 open import Data.List.Base using (List; []; _∷_; _++_; map)
 open import Data.List.Properties using (map-++)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using () renaming (++⁺ to All-++⁺)
 open import Data.List.Relation.Unary.AllPairs using ([]; _∷_)
-open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
-open import Data.Product.Base using (_×_; _,_; proj₂)
-open import Data.Unit.Base using (tt)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; cong₂)
+open import Data.Product.Base using (_×_; _,_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Label using (LabelId; EntryId)
-open import Once.CCC.Codegen.LabelDefs using (Dst; Dj; Win; dj-sym; dj-++ʳ; dst-++; dj-win; win-weaken; fresh-below)
+open import Once.CCC.Codegen.LabelDefs using (Dst; Dj; Win; dst-++; win-weaken)
 
 module Once.LinCore.LabelsC
   (fmt : TargetNum) (ans : FFIAnswers)
@@ -40,15 +38,11 @@ module Once.LinCore.LabelsC
   where
 
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.Core.FlatTypes using (Base; Lit)
-open import Once.IR.Semantics.Trace using (T; call)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.LinCore.Core.Meaning fmt ans
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.LinCore.Image.Universe fmt bw
-open Univ using (tys; nus)
 open import Once.LinCore.Lower fmt bw
-import Data.Nat.Properties
-open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.LinCore.Labels fmt ans bw
 
 module LabsC {FS : FrameSemantics} where
@@ -131,14 +125,6 @@ module LabsC {FS : FrameSemantics} where
   join {j} {xs = xs} {ys} (ok k₁ e₁ w₁ d₁ n₁) (ok k₂ e₂ w₂ d₂ n₂) dj =
     ok (k₁ ++ k₂) (trans (Labs-++ xs ys) (trans (cong₂ _++_ e₁ e₂) (sym (map-++ (jl j) k₁ k₂))))
        (All-++⁺ w₁ w₂) (dst-++ d₁ d₂ dj) (trans (Ents-++ xs ys) (cong₂ _++_ n₁ n₂))
-
-  -- label-free code in front
-  ok-pre : ∀ {j a b xs} P → NoLab P → Ok j a b xs → Ok j a b (P ++ xs)
-  ok-pre P p o = join (ok-nl p) o []
-
-  -- a label defined in front
-  ok-lab : ∀ {j a b xs} k → a ≤ k → k < b → (o : Ok j a b xs) → All (k ≢_) (idxs o) → Ok j a b (instr-ctrl (c-label (jl j k)) ∷ xs)
-  ok-lab {j} k a≤k k<b (ok ks e w d n) fr = ok (k ∷ ks) (cong (jl j k ∷_) e) ((a≤k , k<b) ∷ w) (fr ∷ d) n
 
   -- a code's counter and labels
   Good : ℕ → ℕ → AbstractTrace × ℕ → Set

@@ -17,9 +17,7 @@
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; z≤n; s≤s)
 import Data.Nat
 import Data.Nat.Properties
-import Data.Empty
 open import Data.Bool.Base using (Bool; true; false; not)
-import Data.Bool.Base
 import Data.Bool.Properties
 open import Data.Bool.ListAction using (all)
 open import Data.List using (List; []; _∷_; _++_; length; map; upTo)
@@ -29,7 +27,6 @@ import Data.List.Relation.Unary.All
 import Data.List.Relation.Unary.All.Properties
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Membership.Propositional using (_∈_)
-import Data.List.Membership.Propositional.Properties
 import Data.List.Relation.Binary.Permutation.Propositional
 open import Data.Maybe.Base using (Maybe; just)
 open import Once.Memory.HeapAddress using (HeapLocation)
@@ -132,7 +129,7 @@ module FPr {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         open Once.LinCore.VCode.Arm.TreeWrite.PruneCall.PCl fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (Res; module Res)
         open TCs fG using (cs)
         module RunP = Once.LinCore.VCode.Arm.TreeWrite.PruneCall.PCl.Run fmt ans bw {FS} U ncty wordOf ldConst fr Pv ds′ pa alg x C nA e
-                        lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j (upTo x ++ x ∷ []) fF plW tpl offP
+                        lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) j (upTo x ++ x ∷ []) fF plW tpl offP using (nilRun; module NodeCall)
 
         hp₀ = LocState.heapMem (Mem.loc m₀)
         al₀ = Mem.alloc m₀

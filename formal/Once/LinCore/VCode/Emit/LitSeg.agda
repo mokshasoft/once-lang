@@ -45,7 +45,7 @@ module LitSegJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open Calls ldConst fr VP k ro H image using (FunP; module FunP)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC; bufI)
   private
-    module OD = OnceDeadJ ldConst fr VP k ro H image
+    module OD = OnceDeadJ ldConst fr VP k ro H image using (dead-past)
 
   module _ (P : FunP) {d n s as rs c′}
            (pos : Once.LinCore.VCode.Emit.Placed.Pos fmt (FunP.fn P) (vlit {b = int} d (+ n) ⨾ vop s as rs ⨾ c′)) where

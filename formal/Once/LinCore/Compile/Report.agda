@@ -25,16 +25,13 @@ module Once.LinCore.Compile.Report (fmt : TargetNum) (bw : Base → ℕ) where
 
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (_×_; _,_; Σ; ∃)
+open import Data.Product using (_×_; _,_)
 open import Data.List using (List; []; _∷_; map)
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.String using (String; _++_; _==_; concat)
 import Data.String.Properties
 open import Relation.Nullary.Decidable.Core using (isYes)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Once.SourcePath using (SrcPath; showPath)
-open import Once.LinCore.Image.Machine fmt bw using (BSig; Key; kfold; kbfold)
+open import Once.LinCore.Image.Machine fmt bw using (Key; kfold; kbfold)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; allK; AKey)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (verdictOf)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; general; showVerdict)
@@ -89,14 +86,6 @@ foldLines U bs = linesOf (allK U) bs
 ------------------------------------------------------------------------
 -- 2. Each fold block gives a line, and each line is a block's
 ------------------------------------------------------------------------
-
-private
-  here-line : ∀ m {l} ls → m ≡ just l → l ∈ consM m ls
-  here-line (just l) ls refl = here refl
-
-  there-line : ∀ m {l} ls → l ∈ ls → l ∈ consM m ls
-  there-line (just x) ls p = there p
-  there-line nothing  ls p = p
 
 -- ★ a key of the image gives its line (for a fold key `foldLine` is `just`, by `refl`)
 

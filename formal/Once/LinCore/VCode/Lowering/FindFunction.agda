@@ -37,7 +37,7 @@ module Once.LinCore.VCode.Lowering.FindFunction
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; _⊗t_; shapeF; lentOn)
+open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.SourcePath using (SrcPath)
@@ -46,9 +46,7 @@ open import Once.LinCore.Lower fmt bw using (nameOf; nameR; nameA; idx; fam-r; f
 open import Once.LinCore.LabelsI fmt ans bw using (nameOf-inj; nameF-inj)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; module Machine)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
-open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; monoidWhy; lent-no-arm)
-open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead; lentBack; lent?; storeOr; monoidVerdict; forward-monoid)
-open import Once.LinCore.CoreOpt.Recognise.Store fmt using (storeFold?)
+open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?)
 import Once.LinCore.VCode.Lowering.BlockChoice
 open import Once.LinCore.VCode.Lowering.ArmCases fmt bw using (module Arms)
 
@@ -264,18 +262,6 @@ module FB {Γ} (ds : Defs Γ) (f : LTm Γ One One) {FS : FrameSemantics}
       ne : ¬ j ≡ j + suc (idx p)
       ne q′ = <-irrefl q′ (m<m+n j (Data.Nat.s≤s Data.Nat.z≤n))
 
-  -- …in the whole program
-  find-prog-rec : ∀ {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U) {o g gs} → recFns (idx p) κ ≡ just (o ∷ g ∷ gs)
-                → findFn (mainV ∷ funsOf (allK U) blocks-all 0) (e-fn (nameR (idx p))) ≡ just (recNamed (idx p) g)
-  find-prog-rec p q =
-    trans (skip1 mainV (funsOf (allK U) blocks-all 0) (e-fn (nameR (idx p)))
-            (dec-false (VFun.name mainV ≟ᴱ e-fn (nameR (idx p)))
-              (λ q′ → fam (proj₁ (nameF-inj {fam-b} {fam-r} {length (allK U)} {idx p} (e-fn-inj {nameOf (length (allK U))} {nameR (idx p)} q′))))))
-          (find-rec (allK U) blocks-all 0 p q)
-    where
-      fam : fam-b ≡ fam-r → Data.Empty.⊥
-      fam ()
-
   -- the whole program, named here once (D700): a user instantiates with `Prog` and `find-fold`, so no
   -- two spellings of it are ever compared (that reduces `mainV`, its whole code: minutes)
   Prog : List (VFun ℕ)
@@ -342,16 +328,3 @@ module FB {Γ} (ds : Defs Γ) (f : LTm Γ One One) {FS : FrameSemantics}
       fam ()
       ne : ¬ j ≡ j + suc (idx p)
       ne q′ = <-irrefl q′ (m<m+n j (Data.Nat.s≤s Data.Nat.z≤n))
-
-  -- …in the whole program
-  find-prog-acc : ∀ {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U) {g} → accFn₀ κ ≡ just g
-                → findFn Prog (e-fn (nameA (idx p))) ≡ just (accNamed (idx p) g)
-  find-prog-acc p q =
-    trans (skip1 mainV (funsOf (allK U) blocks-all 0) (e-fn (nameA (idx p)))
-            (dec-false (VFun.name mainV ≟ᴱ e-fn (nameA (idx p)))
-              (λ q′ → fam (proj₁ (nameF-inj {fam-b} {fam-a} {length (allK U)} {idx p} (e-fn-inj {nameOf (length (allK U))} {nameA (idx p)} q′))))))
-          (find-acc (allK U) blocks-all 0 p q)
-    where
-      fam : fam-b ≡ fam-a → Data.Empty.⊥
-      fam ()
-

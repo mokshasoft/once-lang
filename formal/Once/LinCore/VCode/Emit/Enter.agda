@@ -40,10 +40,7 @@ module Once.LinCore.VCode.Emit.Enter (fmt : TargetNum) {FS : FrameSemantics} whe
 
 open import Once.LinCore.VCode.Syntax fmt using (module Step)
 import Once.LinCore.VCode.Compile.Emit
-import Once.LinCore.VCode.Emit.Jump
 import Once.LinCore.VCode.Check.Soundness
-import Once.LinCore.Machine.LabelCount
-import Once.LinCore.VCode.Emit.Vop
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; runS-++)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (Pub; module Rel; stack-same)
 open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (∧-t; module P)
@@ -146,16 +143,16 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   LK = record { q-ld = kp-load ; q-st = kp-store ; q-sig = λ si → keeps-of (instr-sigop si) (λ _ _ → refl) (λ _ _ → refl) }
 
   -- the callee's side, under its own parameters
-  module CJ (P : FunP) = Joint ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.Bl P) (FunP.gpfit P) (FunP.slfit P)
+  module CJ (P : FunP) = Joint ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.Bl P) (FunP.gpfit P) (FunP.slfit P) using (Flat; Run; fits≡; slotsOK; straight-flat; module Flat)
   private
-    module CO (P : FunP) = OpStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
-    module CN (P : FunP) = Names k (FunP.B P)
-    module CS (P : FunP) = Sets {FlatState} {StoredValue FS} (CN.rdC P) (FunP.col P)
-  module CE (P : FunP) = InFun (FunP.owner P) (FunP.B P) (FunP.fb P) (FunP.col P) (FunP.us P)
+    module CO (P : FunP) = OpStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) using (LSQ; sets-def; sets-eq; sets-ns; sets-other; module LSQ)
+    module CN (P : FunP) = Names k (FunP.B P) using (rdC)
+    module CS (P : FunP) = Sets {FlatState} {StoredValue FS} (CN.rdC P) (FunP.col P) using (Chain; sets-step; setsE)
+  module CE (P : FunP) = InFun (FunP.owner P) (FunP.B P) (FunP.fb P) (FunP.col P) (FunP.us P) using (codeC; lab; paramsIn; regsToNames)
   private
-    module CW (P : FunP) = Walk none (FunP.LI P) (FunP.Pm P)
-    module CD (P : FunP) = Defd (FunP.LI P) (FunP.Pm P)
-    module EP (P : FunP) = EnterStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
+    module CW (P : FunP) = Walk none (FunP.LI P) (FunP.Pm P) using (walk)
+    module CD (P : FunP) = Defd (FunP.LI P) (FunP.Pm P) using (codeD)
+    module EP (P : FunP) = EnterStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) using (holds-other; paramsIn-all; paramsIn-core; paramsIn-free; paramsIn-freeB)
 
   -- (D587) a call's place: the caller's blocks its function's, its continuation in it, its results within its buffer
   CallPl : List (VBlock ℕ) → VCode ℕ → List ℕ → Set
@@ -170,7 +167,7 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   entryIn P prs = paramsI P prs ++ setF (FunP.setr P)
 
   private
-    module FBF (P : FunP) = FromBufFrames ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
+    module FBF (P : FunP) = FromBufFrames ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) using (fromBuf-free; fromBuf-freeB)
 
   LSP : (P : FunP) → CO.LSQ P Straight
   LSP P = record { q-ld = st-load ; q-st = st-store ; q-sig = st-sigop }

@@ -21,7 +21,6 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr)
 open import Data.List.Membership.Propositional using (_∈_)
-import Data.Bool.Base
 
 module Once.LinCore.VCode.Arm.TreeWrite.AgreeCore (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
@@ -76,7 +75,7 @@ module AGC (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
         (j₁ , e₁ , v₁ , ny₁ , dv₁) = kid-entry fG 0 (MapCore.yOf M pv n) mem
     in j₁ , v₁ , e₁ , subst (λ y → nth (slots fG y) j₁ ≡ just (sk v₁)) (yE pv n) ny₁ , dv₁
 
-  module ARm = Once.LinCore.VCode.Arm.TreeWrite.AgreeRun.AR fmt ans bw fG src (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) (MapCore.run M) yOf nOf y-id y-b y-pair
+  module ARm = Once.LinCore.VCode.Arm.TreeWrite.AgreeRun.AR fmt ans bw fG src (Once.LinCore.VCode.Arm.TreeWrite.RelabP.keepN fmt ans bw) (MapCore.run M) yOf nOf y-id y-b y-pair using (module Run)
 
   -- ★★ the core's answer: of the walked tree's shape, its children moved (every node of the node form)
   run-agP : (∀ i pv n → NodeMt M i pv n) → (∀ i n → AgP (mmu i (minl mone)) (er (MapCore.run M (mmu i (minl mone)) n)))

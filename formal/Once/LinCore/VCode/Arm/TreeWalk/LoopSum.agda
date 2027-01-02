@@ -49,7 +49,7 @@ open Width (TargetNum.int-bits fmt) using (Word; _⊕_; norm)
 import Once.LinCore.VCode.Arm.Recursion.NodeVal
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 
-module M = CommutativeMonoid (wordMonoid plus)
+module M = CommutativeMonoid (wordMonoid plus) using (assoc; comm; identityˡ; refl; sym; trans; ∙-cong; ∙-congʳ; ∙-congˡ)
 
 -- x ⊕ (y ⊕ z) ≈ (y ⊕ x) ⊕ z
 swap3 : ∀ x y z → norm (x ⊕ (y ⊕ z)) ≡ norm ((y ⊕ x) ⊕ z)

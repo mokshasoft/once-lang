@@ -66,7 +66,7 @@ opaque
     ; named-op = LF.named-op ; no-lrec = LF.no-lrec ; no-srec = LF.no-srec ; no-list = LF.no-list ; sym-inv = LF.sym-inv
     ; core-fit = LF.core-fit ; alloc-to = LF.alloc-to }
     where module LV = ApexImageV L
-          module LF = ImgFactsV (ApexImageV.facts L)
+          module LF = ImgFactsV (ApexImageV.facts L) using (alloc-to; core-fit; emitted; named-op; no-list; no-lrec; no-srec; sym-inv)
 
 opaque
   unfolding rawV
@@ -97,7 +97,7 @@ module NewImageV (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
   -- the route at the record (its image's run, its file, what it owes: `N.Owed`)
   module N  = Once.LinCore.Apex.Arch.Image.Core o A tbl ir bf (coreV tbl ir bf L)
   private
-    module NF = Once.LinCore.Apex.Arch.File.CoreF o A tbl ir bf
+    module NF = Once.LinCore.Apex.Arch.File.CoreF o A tbl ir bf using (file-img; file-wf-img)
 
   module _ (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) where
     -- ★★ THE FILE THE COMPILER WRITES FOR `--vcode` (`Emit.fileOfᵛ`: `Compile.ImageAndFile.fileAtᵛ` of its image),

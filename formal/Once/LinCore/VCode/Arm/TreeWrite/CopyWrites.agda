@@ -36,7 +36,6 @@ open import Once.LinCore.CoreOpt.Normalise fmt using (SV)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; VCode; VIns; vst; _⨾_; module Step; module Machine)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms)
-import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Trace.Residue
 import Once.LinCore.VCode.Arm.Recursion.Expr
 import Once.LinCore.VCode.Machine.LoadCell

@@ -11,9 +11,7 @@
 
 import Once.Spec.Name
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; z≤n; s≤s; _<ᵇ_; _⊔_; _∸_)
-import Data.Bool
 import Once.LinCore.VCode.Compile.Emit
-import Once.LinCore.VCode.Compile.Alloc
 import Once.LinCore.VCode.Compile.Check
 import Once.LinCore.VCode.Emit.Placed
 import Once.LinCore.VCode.Check.Soundness
@@ -22,7 +20,6 @@ open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
-import Data.Empty
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
 open import Relation.Nullary.Negation.Core using (¬_)
@@ -81,7 +78,7 @@ module FusedLoadBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → 
   open AssembleBrt {FS} ldConst fr VP k ro H image using (step-brt; step-leave; module CBK)
   open AssembleLdBrJ {FS} ldConst fr VP k ro H image using (step-ldBr; module CLB)
   private
-    module OD = OnceDeadJ {FS} ldConst fr VP k ro H image
+    module OD = OnceDeadJ {FS} ldConst fr VP k ro H image using (dead-arms)
 
   open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro H image I
   open Once.LinCore.VCode.Emit.Placed.Sizes fmt ldConst k ro using (code-buf)
@@ -119,7 +116,7 @@ module FusedLoadBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → 
     posH = subst (λ z → Pos (FunP.fn P) (vld h p j ⨾ brt z l₀ a₀ l₁ a₁)) (sym (Once.LinCore.VCode.Emit.Names.≡ᵇ⇒≡′ fmt (∧-l {h Data.Nat.≡ᵇ t} ok))) pos
     dead = OD.dead-arms P {h} (∧-l {CE.once P h} (∧-r {h Data.Nat.≡ᵇ t} ok)) posH (self {FS} h)
     private
-      module LB = CLB.LdBrAt P h p j t l₀ a₀ l₁ a₁ frm bl e m st fs Rn (proj₂ ep) ok E dead
+      module LB = CLB.LdBrAt P h p j t l₀ a₀ l₁ a₁ frm bl e m st fs Rn (proj₂ ep) ok E dead using (D₂; S₁; V; dfn; e₂; jd₀; jd₁; mw; s₁)
     posBr = Once.LinCore.VCode.Emit.Placed.pos-tail fmt {ℕ} {FunP.fn P} {vld h p j} {brt t l₀ a₀ l₁ a₁} pos
     S = step-ldBr L (proj₂ ep) ok E dead (brtLab L) (BrArms.arm₀ L posBr (LB.e₂ LB.mw) LB.D₂ (LB.dfn LB.mw) LB.jd₀)
                                                     (BrArms.arm₁ L posBr (LB.e₂ LB.mw) LB.D₂ (LB.dfn LB.mw) LB.jd₁) (posB L)

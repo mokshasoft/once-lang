@@ -14,32 +14,25 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; _⊔_; z≤n; s≤s; _≡ᵇ_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; _⊔_; s≤s; _≡ᵇ_)
 import Data.Nat
 import Data.Nat.Properties
 import Data.Empty
 open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_; not)
 import Data.Bool.Base
 open import Data.Bool.ListAction using (all)
-open import Data.List using (List; []; _∷_; _++_; length; map; filterᵇ)
-import Data.List.Properties
-open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; ↭-reflexive)
-import Data.List.Relation.Binary.Permutation.Propositional.Properties
+open import Data.List using (List; []; _∷_; _++_; length; filterᵇ)
 import Once.LinCore.VCode.Arm.TreeWrite.RelabP
 import Once.LinCore.VCode.Arm.TreeWrite.MapRen
 import Once.LinCore.VCode.Arm.TreeWrite.Moved
 import Once.LinCore.VCode.Arm.TreeWrite.CopyStatic
 import Relation.Nullary.Decidable.Core
-import Once.LinCore.VCode.Arm.TreeWrite.ChildK
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Maybe.Base using (Maybe; just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Unit.Base using (tt)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
-open import Relation.Nullary using (¬_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
@@ -51,29 +44,25 @@ open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; AllocStat
 module Once.LinCore.VCode.Arm.TreeWrite.MapMeaning (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
-open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF; LTy; LF∙; μt; Kone; _⊕f_)
+open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LTy; LF∙; μt; Kone; _⊕f_)
 open import Once.SourcePath using (SrcPath)
-open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minl; minr; mone; mbase; wsz)
-open import Once.LinCore.Events.Semantics fmt ans bw using (cnt; er)
+open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minr; mbase; wsz)
+open import Once.LinCore.Events.Semantics fmt ans bw using (er)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-var; normal; envOf; sv-inl; sv-inr; sv-unit; sv-in)
-open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layIn; kidsOf; own; module Node)
-open import Once.LinCore.VCode.Arm.TreeWalk.Own fmt ans bw using (has-∈)
+open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layIn; kidsOf; own)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; VCode; VIns)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW; ordW)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; lay-null)
-open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat)
 open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOutW; module RecOutW)
 open import Once.LinCore.VCode.Arm.Walk.CoreRun fmt ans bw using (NotFn)
 open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum fmt ans bw using (wCT)
 open import Once.LinCore.VCode.Arm.TreeWalk.FnRunLent fmt ans bw using (wsz-layIn)
-open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoverRead fmt ans bw using (module CR)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoreRun fmt ans bw using (module MapRun)
 open import Once.LinCore.VCode.Arm.TreeWrite.MapSem fmt ans bw using (layerSem)
 open import Once.LinCore.VCode.Arm.TreeWrite.MapRunFacts fmt ans bw using (module MRF)
 open import Once.LinCore.VCode.Arm.TreeWrite.MapStatic fmt ans bw using (module MS)
-open import Once.LinCore.VCode.Arm.TreeWrite.Relab fmt ans bw using (module RL)
 open import Once.LinCore.VCode.Arm.TreeWrite.LoopSetup fmt ans bw using (module LM)
 import Once.LinCore.VCode.Machine.LoadCell
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (nth; module SlotsOf)
@@ -90,9 +79,6 @@ import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
 import Once.LinCore.VCode.Arm.TreeWrite.MapFields
 import Once.LinCore.VCode.Arm.TreeWrite.MapSem
 import Once.LinCore.VCode.Arm.Recursion.NodeVal
-import Once.LinCore.CoreOpt.Recognise.Tree
-import Once.LinCore.CoreOpt.Normalise
-import Once.LinCore.Core.Values
 import Data.List.Membership.Propositional.Properties
 open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
 
@@ -132,7 +118,7 @@ module MM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open SlotsOf {G} using (sb; sk; slots)
   open Once.LinCore.VCode.Arm.TreeWrite.MapFields.MF fmt ans bw {G} using (FMts; mt-fields; fmts-nth; fmts-len; own-tr; sk-kid)
 
-  open MRF ds′ pa alg nA fG kids nilS nodeT e using (cntM; yOf; kids-y; same-y)
+  open MRF ds′ pa alg nA fG kids nilS nodeT e using (cntM; yOf; same-y)
   open MapRun ds′ pa alg nA fG kids nilS nodeT e using (map-run; map-node-mt)
   open Once.LinCore.VCode.Arm.Recursion.NodeVal.NVG fmt ans bw fG (Once.LinCore.VCode.Arm.TreeWrite.MapSem.noAns fmt ans bw) cntM e using (mapY)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (LitOK)
@@ -165,7 +151,6 @@ module MM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     σc = σAt pv nv
 
     NM = Once.LinCore.VCode.Arm.TreeWrite.Shape.mt-node fmt ans bw mK
-
 
     opaque
       p′ : MV (LF∙ G (μt (Kone ⊕f G)))

@@ -13,18 +13,17 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat.Base using (ℕ; zero; suc; _+_; _<_; _≤_; _≡ᵇ_; s≤s; z≤n)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _<_; _≤_; _≡ᵇ_)
 import Data.Nat
 import Data.Nat.Properties
-open import Data.Bool.Base using (Bool; true; false; not; _∧_; _∨_; if_then_else_)
+open import Data.Bool.Base using (Bool; true; false; not; _∨_; if_then_else_)
 open import Data.List.Base using (List; []; _∷_; _++_; length; map; filterᵇ)
 open import Data.Bool.ListAction using (any)
 import Data.List.Properties
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe.Base using (Maybe; just; nothing; maybe′)
-import Data.Maybe.Properties
+open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
@@ -60,7 +59,7 @@ import Once.LinCore.VCode.Arm.Recursion.Expr
 open import Once.LinCore.VCode.Arm.Recursion.Expr fmt ans bw using (isn; isW)
 open import Once.LinCore.VCode.Arm.Recursion.OpView fmt ans bw using (∧₁; ∧₂)
 import Once.LinCore.VCode.Arm.Recursion.OpView
-open import Once.LinCore.Core.Syntax fmt using (Sig; sig; sdom; scod; ⌜_⌝; toF; lit)
+open import Once.LinCore.Core.Syntax fmt using (Sig; sdom; scod; ⌜_⌝; toF; lit)
 open import Once.LinCore.Core.Meaning fmt ans using (opF)
 open import Once.LinCore.Core.Values fmt bw using (MV; mbase; mpair; mone; mvF; wsz)
 import Data.Bool.Properties
@@ -74,9 +73,8 @@ open import Once.LinCore.Lower fmt bw using (cmpOf; opSig)
 open import Once.Arith.SigOp.Compare using (CmpAt)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (freshV)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms; σS; σS₀)
-open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (Mts; BH)
 open import Once.LinCore.Core.Syntax fmt using (LTy)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Once.IR.Semantics.Trace using (ret)
 
 ------------------------------------------------------------------------
@@ -138,7 +136,6 @@ any-in : ∀ {n ns} → n ∈ ns → any (n ≡ᵇ_) ns ≡ true
 any-in {n} {x ∷ xs} (here refl) = cong (Data.Bool.Base._∨ any (n ≡ᵇ_) xs) (≡ᵇ-refl n)
 any-in {n} {x ∷ xs} (there m) = trans (cong ((n ≡ᵇ x) ∨_) (any-in m)) (Data.Bool.Properties.∨-zeroʳ (n ≡ᵇ x))
 
-
 ------------------------------------------------------------------------
 -- 2. The loads, the code's instructions, the run
 ------------------------------------------------------------------------
@@ -154,7 +151,7 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     using (plainS; plainE; BelowE; seqI-++; gets-∷; gets-inv; gets-++; gets-1; all-up; all-++; ne-ge; varW; res-w; CLv; cl-sw; cl-no; clv;
            OpC; XOut; module XOut; testS)
   open Once.LinCore.VCode.Arm.Recursion.OpView.OV fmt ans bw {FS} U wordOf ldConst using (swapOp; TestV; module TestV; testV; t≢f; ∨-r)
-  module EXR = Once.LinCore.VCode.Arm.Recursion.Expr.EX.Run fmt ans bw {FS} U ncty wordOf ldConst fr Pv
+  module EXR = Once.LinCore.VCode.Arm.Recursion.Expr.EX.Run fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (cmp-run; cmpT; opT)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (ldM; ld-step; outM; LitOK; lit-step)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr; tr-0; tr-1; tr-+; steps-+; res-at; ResL; LoadOK)
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (Kept)
@@ -185,9 +182,6 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
   ro-out : ∀ m w → RO m (outM m w)
   ro-out m w = ro′ _ refl refl
-
-  ro-stk : ∀ {m m′} → RO m m′ → LocState.stackMem (Mem.loc m′) ≡ LocState.stackMem (Mem.loc m)
-  ro-stk (ro′ r l a) = cong LocState.stackMem l
 
   ro-hp : ∀ {m m′} → RO m m′ → ∀ l → LocState.heapMem (Mem.loc m′) l ≡ LocState.heapMem (Mem.loc m) l
   ro-hp (ro′ r l a) hl = cong (λ L → LocState.heapMem L hl) l

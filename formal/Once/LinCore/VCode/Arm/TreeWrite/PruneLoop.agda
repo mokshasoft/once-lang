@@ -49,7 +49,6 @@ open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs
 open import Once.LinCore.VCode.Arm.TreeWrite.LoopSetup fmt ans bw using (module LM)
 import Once.LinCore.VCode.Arm.Recursion.Push
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
-import Once.LinCore.VCode.Arm.TreeWalk.NodeFacts
 import Once.LinCore.VCode.Arm.TreeWrite.PruneSetup
 import Once.LinCore.VCode.Arm.TreeWrite.PruneMean
 import Once.LinCore.VCode.Arm.TreeWrite.PruneOut
@@ -85,7 +84,7 @@ module PL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open TreeNames x using (t)
     open TreeWrite x wC p qs fs using (h)
     open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW)
-    module OR = Once.LinCore.VCode.Arm.TreeWrite.PruneOut.PO.Run fmt ans bw {FS} U ncty wordOf ldConst fr P C frm bl st S θ hp₀ al₀
+    module OR = Once.LinCore.VCode.Arm.TreeWrite.PruneOut.PO.Run fmt ans bw {FS} U ncty wordOf ldConst fr P C frm bl st S θ hp₀ al₀ using (testC; module At)
     open OR using (testC)
 
     module At (θ′ : Id → ℕ) {B : LTy} (ansOf : MV T × ℕ → MV B) (ansW : MV T × ℕ → W) (Good : MV T × ℕ → Set)
@@ -95,7 +94,7 @@ module PL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               (csK : ∀ pv nv → csL fG pv ≡ css (kidsN pv nv))
               (nxt : AllocState.next-heap-ref a₀ ≡ AllocState.next-heap-ref al₀) where
       open Once.LinCore.VCode.Arm.TreeWrite.PruneMean.PM.Mean.PMeaning Mn using (m-sd; w-nil; m-nil)
-      module OA = OR.At θ′ ansOf ansW Good Mn a₀ size csK
+      module OA = OR.At θ′ ansOf ansW Good Mn a₀ size csK using (AnsV; HoleI; Out; RL; RT; module HoleI)
       open OA using (AnsV; HoleI; module HoleI; Out; RT; RL)
 
       -- ★ a node at its hole, with the runs below it (its test's side not yet read)

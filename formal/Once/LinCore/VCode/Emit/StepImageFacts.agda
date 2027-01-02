@@ -16,7 +16,6 @@ import Data.Bool
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Compile.Alloc
 import Once.LinCore.VCode.Compile.EntryCode
-import Once.LinCore.VCode.Compile.Check
 import Once.LinCore.VCode.Compile.Slot
 import Once.LinCore.VCode.Emit.Placed
 import Once.LinCore.VCode.Check.Soundness
@@ -29,7 +28,6 @@ import Once.LinCore.VCode.Emit.Absorbed
 import Once.LinCore.VCode.Check.QuietOps
 import Once.LinCore.VCode.Compile.Bounds
 import Once.LinCore.VCode.Compile.High
-import Data.Bool.ListAction
 import Data.List.Relation.Unary.All
 import Data.List.Relation.Unary.All.Properties
 import Once.LinCore.Machine.LabelCount
@@ -118,7 +116,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
                     (hp : Once.LinCore.VCode.Compile.High.Search.heldP fmt ldConst k ro H mainF VP image ≡ true) where
     open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
     open Once.LinCore.VCode.Check.Soundness.Valid fmt ldConst k ro H using (validF; module OfValid)
-    module IBh = Once.LinCore.VCode.Emit.ImageBounds.ImageHeld fmt {FS} ldConst (lcEx lc) k ro H free fr (Once.LinCore.VCode.Emit.RegisterResidue.Inst.sclob I)
+    module IBh = Once.LinCore.VCode.Emit.ImageBounds.ImageHeld fmt {FS} ldConst (lcEx lc) k ro H free fr (Once.LinCore.VCode.Emit.RegisterResidue.Inst.sclob I) using (bare-at; bare-cols; body-bare; bodyIn; rest-bare; restIn)
 
     -- where the image holds a function: main's body first, the called ones after (main named apart)
     Home : VFun ℕ → Set
@@ -182,7 +180,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     blockAtOf f ok h l {b} e =
       let eb = trans (sym (Once.LinCore.VCode.Check.Soundness.blockAt-eq fmt {FS} Data.Nat._≟_ ldConst fr (VFun.blocks f) l)) e
           module La = Once.LinCore.VCode.Emit.ImageFacts.Landed
-            (Once.LinCore.VCode.Emit.ImageFacts.FunLabels.landedOf fmt {FS} ldConst (lcEx lc) k ro H free fr image f l b (labAt f h l eb))
+            (Once.LinCore.VCode.Emit.ImageFacts.FunLabels.landedOf fmt {FS} ldConst (lcEx lc) k ro H free fr image f l b (labAt f h l eb)) using (found; labB; pcB; tail)
           module V = OfValid f ok
       in record
         { ps-eq  = ps-at (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) (VFun.blocks f) l eb

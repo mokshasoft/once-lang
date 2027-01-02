@@ -32,8 +32,8 @@ open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (argBase)
 open import Data.Maybe.Base using (just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
-open import Once.Type using (FitsInReg; fits-int)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst)
+open import Once.Type using (FitsInReg)
 open import Once.Semantics.Machine using (LitPayload)
 open import Once.CCC.Label using (EntryId; LabelId)
 open import Once.CCC.Machine.SMCore
@@ -537,12 +537,6 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) 
   enterF : ∀ f → All Plain ((if argsInRegs (length (VFun.params f)) then InFun.regsToNames (VFun.name f) (bufOf f) (frOf f) (colOf f) [] argBase (VFun.params f)
                              else InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f)) ++ setF (regFramed f))
   enterF f = ++⁺ (In.entryF (VFun.name f) (bufOf f) (frOf f) (colOf f) [] (VFun.params f)) (setP (regFramed f))
-
-  -- a function's code before its body: the entry's keep, the parameters in, the frame's register set
-  headF : ∀ f → All Plain (saveIf (inRegsN (retsF f)) (bufOf f)
-                           ++ ((if argsInRegs (length (VFun.params f)) then InFun.regsToNames (VFun.name f) (bufOf f) (frOf f) (colOf f) [] argBase (VFun.params f)
-                                else InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f)) ++ setF (regFramed f)))
-  headF f = ++⁺ (saveF (inRegsN (retsF f)) (bufOf f)) (enterF f)
 
   -- past its entry
   restO : ∀ {P} f → AllF P f → All (BForm ro P (Own (VFun.name f))) (Data.List.Base.drop 1 (funC f))
