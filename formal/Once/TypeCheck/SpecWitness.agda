@@ -17,19 +17,19 @@
 
 module Once.TypeCheck.SpecWitness where
 
-open import Data.Bool using (Bool; true; false)
+open import Data.Bool.Base using (Bool; true; false)
 open import Data.Fin using (Fin)
-open import Data.List using ([]; _∷_)
+open import Data.List.Base using ([]; _∷_)
 open import Data.Maybe using (just; nothing)
 import Data.Maybe
 import Data.Maybe.Properties
 import Data.Empty
-open import Data.Nat using (ℕ; _<_)
-open import Data.Product using (Σ-syntax; _×_; _,_; proj₁; proj₂)
-open import Data.String using (String)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
+open import Data.Nat.Base using (ℕ; _<_)
+open import Data.Product.Base using (Σ-syntax; _×_; _,_; proj₁; proj₂)
+open import Data.String.Base using (String)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst)
 import Relation.Binary.PropositionalEquality as PE
-open import Relation.Nullary using (¬_)
+open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.Spec.Name using (CanonicalName; canonical)
 open import Once.Spec.Signature using (Signature)
 import Once.Spec.Grade as LG
@@ -48,11 +48,12 @@ import Once.TypeCheck.Witness as WM
 import Once.TypeCheck.Use as UM
 import Once.Denotation.RealizeS as RS
 open import Once.Surface.Syntax as SS using () renaming (Expr to SExpr)
-open import Once.Denotation.SurfaceRefs using (InScope)
+open import Once.SourcePath using (unplaced)
+open import Once.Denotation.ScopeRefs using (InScope)
 open import Once.Denotation.Program using (Linked)
 import Once.Spec.Surface.Generators as G
 import Once.Spec.Core.Derived as Der
-open import Once.TypeCheck.Table using (mapAt?; mapFrom?; mapTo?; morphIR)
+open import Once.TypeCheck.Table using (mapAt?; mapFrom?; mapTo?; morphIR; mapIR)
 import Once.TypeCheck.TableSound as TS
 import Once.Metatheory.Surface.Basics
 
@@ -208,8 +209,8 @@ WD ctx e A π B Ψ eE = InScope ctx eE × ((P : Pack ctx)
 ------------------------------------------------------------------------
 
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Integer using (ℤ)
-open import Relation.Binary.PropositionalEquality using (trans; cong; cong₂; _≢_)
+open import Data.Integer.Base using (ℤ)
+open import Relation.Binary.PropositionalEquality.Core using (trans; cong; cong₂; _≢_)
 open import Once.Spec.Name using (own)
 open import Once.Spec.Sub using (_<:_; _⊔_≔_; sub-arr)
 open _⊔_≔_ using (left; right)
@@ -233,8 +234,9 @@ open import Once.Spec.Surface.Operator using (binSym; BinSym)
 open BinSym using (theory; shape)
 open import Once.Spec.Theory using (NumTy; ⌜_⌝ⁿ; Has; Neg; symCod; ‵neg)
 open import Once.TypeCheck.NumTable using (binDom)
-open import Once.Surface.Numeric using (numBin; toFloatIR)
-open import Data.Unit using (tt)
+open import Once.Surface.Numeric using (numBin)
+open import Once.Surface.Map using (mp-toFloat)
+open import Data.Unit.Base using (tt)
 
 -- The compiler's weakening is the Spec's `↑`.
 open import Once.Type.Closed using (sub0)
@@ -419,20 +421,20 @@ private
   linked-≡ : ∀ {X Y : IRTy} {a b : IR X Y} → a ≡ b → Linked [] [] a → Linked [] [] b
   linked-≡ refl l = l
 
-map-linked-at : ∀ {m} {Δ : ST.KCtx m} {g A B mI} → mapAt? Δ g A B ≡ just mI → Linked [] [] mI
+map-linked-at : ∀ {m} {Δ : ST.KCtx m} {g A B mI} → mapAt? Δ g A B ≡ just mI → Linked [] [] (mapIR mI)
 map-linked-at {m} {Δ} {g} {A} {B} {mI} e =
   let ok = TS.mapAt?-sound {Δ = Δ} {S = SC.[]} {n = 0} g A LG.pure B {mI = mI} e
-  in linked-≡ (TS.AtOK.ir ok) (morph-linked (proj₂ (proj₂ (TS.AtOK.row ok))))
+  in linked-≡ (cong mapIR (TS.AtOK.ir ok)) (morph-linked (proj₂ (proj₂ (TS.AtOK.row ok))))
 
-map-linked-from : ∀ {m} {Δ : ST.KCtx m} {g A B mI} → mapFrom? Δ g A ≡ just (B , mI) → Linked [] [] mI
+map-linked-from : ∀ {m} {Δ : ST.KCtx m} {g A B mI} → mapFrom? Δ g A ≡ just (B , mI) → Linked [] [] (mapIR mI)
 map-linked-from {m} {Δ} {g} {A} {B} {mI} e =
   let ok = TS.mapFrom?-sound {Δ = Δ} {S = SC.[]} {n = 0} g A LG.pure {B = B} {mI = mI} e
-  in linked-≡ (TS.FromOK.ir ok) (morph-linked (proj₂ (proj₂ (TS.FromOK.row ok))))
+  in linked-≡ (cong mapIR (TS.FromOK.ir ok)) (morph-linked (proj₂ (proj₂ (TS.FromOK.row ok))))
 
-map-linked-to : ∀ {m} {Δ : ST.KCtx m} {g A B mI} → mapTo? Δ g B ≡ just (A , mI) → Linked [] [] mI
+map-linked-to : ∀ {m} {Δ : ST.KCtx m} {g A B mI} → mapTo? Δ g B ≡ just (A , mI) → Linked [] [] (mapIR mI)
 map-linked-to {m} {Δ} {g} {A} {B} {mI} e =
   let ok = TS.mapTo?-sound {Δ = Δ} {S = SC.[]} {n = 0} g B {A = A} {mI = mI} e
-  in linked-≡ (TS.ToOK.ir ok) (morph-linked (proj₂ (proj₂ (TS.ToOK.row ok))))
+  in linked-≡ (cong mapIR (TS.ToOK.ir ok)) (morph-linked (proj₂ (proj₂ (TS.ToOK.row ok))))
 
 -- An application's references: its head's and its argument's.
 refs-appT : ∀ {m} {ctx : NamedCtx m} {Ψ₁ Ψ₂ A B q} (π : LG.Purity) {f : SExpr (debruijn ctx) Ψ₁ (A ST.⇒[ LG.mk-kind q π ] B)} {x : SExpr (debruijn ctx) Ψ₂ A}
@@ -454,7 +456,7 @@ module _ {m} {ctx : NamedCtx m} where
 
   -- The constants of the table (`s-const`): `toFloat` (D408) and `unit`.
   wt-toFloat : WI ctx (SX.RGen G.toFloat) (ST.Int ST.⇒[ LG.mk-kind LG.Many LG.pure ] ST.Float) SCx.zeroUsage
-                  (SS.lift-morphism toFloatIR)
+                  (SS.lift-morphism mp-toFloat)
   wt-toFloat = tt , λ P → let open WMP P using (w-const) in _ , w-const G.k-toFloat , refl
 
   wt-unit : WI ctx SX.RUnit ST.Unit SCx.zeroUsage SS.unit
@@ -470,7 +472,7 @@ module _ {m} {ctx : NamedCtx m} where
   wt-var-resolved : ∀ {cn T A} → WordName cn
                   → lookupImport (sig ctx) (showCanonical cn) ≡ just T → (k : IsConcrete T) → (eq : A ≡ wk₀ T)
                   → WI ctx (SX.RResolved cn) A SCx.zeroUsage (subst (E SCx.zeroUsage) (sym eq) (SS.sigOp cn k))
-  wt-var-resolved {cn} {T} wn lk k refl = lk , λ P → res P (TView.View.declares (V P) lk)
+  wt-var-resolved {cn} {T} wn lk k refl = (lk , wn) , λ P → res P (TView.View.declares (V P) lk)
     where
       res : (P : Pack ctx) → TView.Declared (Sg P) (S P) (showCanonical cn) T
           → Σ[ t ∈ SC.Tm (S P) _ (size ctx) ] Σ[ w ∈ WM.W⇒ (Sg P) (S P) (nm P) (OkOf P) (OkSOf P) (kinds ctx) (L P) (SX.RResolved cn) (wk₀ T) t SCx.zeroUsage ]
@@ -637,8 +639,8 @@ module _ {m} {ctx : NamedCtx m} where
   wt-curry-check w = proj₁ w , λ P → let open WMP P using (w-curry) in let (_ , u , r) = proj₂ w P in _ , w-curry u , cong SS.curry' r
 
   wt-cata-check : ∀ {alg F A π Ψ eE} → (wf : ST.WFFun (kinds ctx) F) → WC ctx alg (ST.⟦ F ⟧F A ⇒⟨ π ⟩ A) Ψ eE
-                → WC ctx (SX.RApp (gn G.cata) alg) (ST.μ F ⇒⟨ π ⟩ A) (LG.Many SCx.*ᵘ Ψ) (SS.cata wf eE)
-  wt-cata-check wf w = proj₁ w , λ P → let open WMP P using (w-cata) in let (_ , u , r) = proj₂ w P in _ , w-cata wf u , cong (SS.cata wf) r
+                → WC ctx (SX.RApp (gn G.cata) alg) (ST.μ F ⇒⟨ π ⟩ A) (LG.Many SCx.*ᵘ Ψ) (SS.cata {at = unplaced} wf eE)
+  wt-cata-check wf w = proj₁ w , λ P → let open WMP P using (w-cata) in let (_ , u , r) = proj₂ w P in _ , w-cata wf u , cong (SS.cata {at = unplaced} wf) r
 
   -- `c-ana`: into a stream (`final-ν`), or `T∞ B` at `eff` (`final-T∞`).
   wt-ana-check : ∀ {c F A π₀ φ Ψ eE} (ua : π₀ LG.⊑π LG.act) → (wf : ST.WFFun (kinds ctx) F)
@@ -748,6 +750,6 @@ module _ {m} {ctx : NamedCtx m} where
   wd-cata : ∀ {alg F A₁ A π′ π Ψ eE} → (wf : ST.WFFun (kinds ctx) F)
           → WI ctx alg (A₁ ST.⇒[ LG.mk-kind LG.Many π′ ] A) Ψ eE → (p : ST.⟦ F ⟧F A <: A₁) → (o : π′ LG.⊑π π)
           → WD ctx (SX.RApp (gn G.cata) alg) (ST.μ F) π A (LG.Many SCx.*ᵘ Ψ)
-               (SS.cata wf (SS.coerce (sub-arr {q = LG.Many} p (<:-refl A) o) eE))
+               (SS.cata {at = unplaced} wf (SS.coerce (sub-arr {q = LG.Many} p (<:-refl A) o) eE))
   wd-cata {A = A} wf w p o = proj₁ w , λ P → let open WMP P using (w-cata↦) in
-    let (_ , u , r) = proj₂ w P in _ , w-cata↦ wf u p o , cong (λ x → SS.cata wf (SS.coerce (sub-arr p (<:-refl A) o) x)) r
+    let (_ , u , r) = proj₂ w P in _ , w-cata↦ wf u p o , cong (λ x → SS.cata {at = unplaced} wf (SS.coerce (sub-arr p (<:-refl A) o) x)) r

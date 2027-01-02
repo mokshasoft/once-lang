@@ -1,0 +1,22 @@
+
+-- tree-height: 1 + max l r. It needs both results, but max is associative and
+-- commutative and the + 1 counts levels: equal to the deepest leaf's depth, so a
+-- worklist carrying depths would do (an algebraic rewrite, not a shape).
+
+hiL : Int * (Int * Int) -> Unit -> Int
+hiL t _ = fst t + 1
+
+hiR : Int * (Int * Int) -> Unit -> Int
+hiR t _ = snd (snd t) + 1
+
+hiNode : Int * (Int * Int) -> Int
+hiNode t = case (hiL t) (hiR t) (fst t < snd (snd t))
+
+heightT : Mu (K Unit + Id * (K Int * Id)) -> Int
+heightT = cata (case zeroI hiNode)
+
+owned : Mu (K Unit + Id * (K Int * Id)) -> Int
+owned t = heightT t
+
+borrowed : Mu (K Unit + Id * (K Int * Id)) -> Int
+borrowed t = heightT t + 1000 * sumT t

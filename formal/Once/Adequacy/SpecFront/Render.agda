@@ -14,15 +14,15 @@
 
 module Once.Adequacy.SpecFront.Render where
 
-open import Data.Bool using (Bool; true; false; T; _∧_)
+open import Data.Bool.Base using (Bool; true; false; T; _∧_)
 open import Data.Char using (Char; _≈ᵇ_)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; _++_; map)
+open import Data.List.Base using (List; []; _∷_; _++_; map)
 open import Data.List.Properties using (∷-injective)
-open import Data.Product using (_×_; _,_; proj₁)
-open import Data.String using (String; toList; fromList)
-open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Data.Product.Base using (_×_; _,_; proj₁)
+open import Data.String.Base using (String; toList; fromList)
+open import Data.Unit.Base using (tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Agda.Builtin.String.Properties using (primStringToListInjective)
 
 open import Once.Spec.Name using (CanonicalName; canonical)

@@ -1,0 +1,6 @@
+-- pair: one ⟨_,_⟩ of the state with itself, then fst∘fst... projections (2 fst, 2 snd).
+proj : (Int * Int) * (Int * Int) -> Int
+proj r = snd (fst r) * 31 + fst (snd r)
+
+f : Int * Int -> Int
+f p = proj (p, p)

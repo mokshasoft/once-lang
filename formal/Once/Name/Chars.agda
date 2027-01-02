@@ -39,6 +39,14 @@ isIdentContinue c =
   (toNat c ≡ᵇ toNat '!') ∨
   (toNat c ≡ᵇ toNat '?')
 
+-- | A decimal digit, decided on the code: unlike the primitive `isDigit`
+-- (opaque on a variable char), a `true` answer pins the char to a literal.
+decDigits : List Char
+decDigits = '0' ∷ '1' ∷ '2' ∷ '3' ∷ '4' ∷ '5' ∷ '6' ∷ '7' ∷ '8' ∷ '9' ∷ []
+
+isDecDigit : Char → Bool
+isDecDigit c = Data.Bool.ListAction.any (λ k → toNat c ≡ᵇ toNat k) decDigits
+
 -- | The characters an operator's name is made of (`(<+>)`; the grammar's
 -- `OpChar`): `. + - * / % < > | & @`.
 opNameChars : List Char

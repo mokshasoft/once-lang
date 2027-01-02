@@ -1,0 +1,24 @@
+-- whole: nu: a ν stream, `nat = ana (\s -> (s, s + 1))`, forced once per round (Out)
+-- inside the Iter driver; acc := acc * 31 + head. The state carries the stream.
+-- Its cost over `iter` is one Out (force a suspension: run the coalgebra, re-suspend
+-- the tail: Ana's in-ν) per round.
+
+import I.Linux.Syscalls as S
+
+nat : Int -> Nu (K Int * Id)
+nat = ana (\s -> (s, s + 1))
+
+mk : Int * (Int * (Int * Nu (K Int * Id))) -> Int * (Int * Nu (K Int * Id))
+mk q = (fst q - 1, (fst (snd q) * 31 + fst (snd (snd q)), snd (snd (snd q))))
+
+fwd : Int * (Int * Nu (K Int * Id)) -> Int * (Int * Nu (K Int * Id))
+fwd p = mk (fst p, (fst (snd p), Out (snd (snd p))))
+
+step : Int * (Int * Nu (K Int * Id)) -> Int + Int * (Int * Nu (K Int * Id))
+step p = destruct (fst p == 0) of { Left u -> (inr (fwd p) : Int + Int * (Int * Nu (K Int * Id))) ; Right v -> (inl (fst (snd p) % 256) : Int + Int * (Int * Nu (K Int * Id))) }
+
+loop : Eff (Int * (Int * Nu (K Int * Id))) Int
+loop = ana step
+
+main : Eff Unit Void
+main = exit@S . (loop . (\_ -> (BENCH_N, (0, nat 1))))

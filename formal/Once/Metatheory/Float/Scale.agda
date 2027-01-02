@@ -18,9 +18,9 @@ open import Data.Nat as ℕ using (ℕ; suc; _+_; _*_; _^_; _<_; _≤_; s≤s; z
 open import Data.Nat.Properties as ℕP
   using (≤-trans; <-≤-trans; ≤-<-trans; ≤-reflexive; *-comm; *-identityʳ; *-monoʳ-≤; *-monoˡ-<; ^-distribˡ-+-*; m^n≢0; m≤m*n; ≰⇒>)
 import Data.Integer as ℤ
-open import Data.Integer using (ℤ; +_; -[1+_])
+open import Data.Integer.Base using (ℤ; +_; -[1+_])
 import Data.Integer.Properties as ℤP
-open import Data.Bool using (true; false; T)
+open import Data.Bool.Base using (true; false; T)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; sym; trans; cong; subst)
 

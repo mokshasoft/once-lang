@@ -24,9 +24,11 @@
 
 module Once.Adequacy.ArchCorrectness.RiscV64.RegRoles where
 
-open import Once.Target.RiscV64.PhysReg using (Reg; sp; s1; s2; a0; t0)
+open import Once.Target.RiscV64.PhysReg using (Reg; sp; s1; s2; a0; t0; gp-order)
+import Once.Target.GpOrder
+open import Data.Bool.Base using (true; false)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
-  using (RegRoles; Role; role-sp; role-clos; role-heap; role-out; role-in1)
+  using (RegRoles; Role; role-sp; role-clos; role-heap; role-out; role-in1; role-gp; role-hd)
 
 riscv64-reg-of : Role → Reg
 riscv64-reg-of role-sp      = sp
@@ -34,8 +36,12 @@ riscv64-reg-of role-clos    = s1
 riscv64-reg-of role-heap    = s2
 riscv64-reg-of role-out     = a0
 riscv64-reg-of role-in1     = t0
+-- the allocatable registers: `Gp i` is the i-th of the allocation order (`PhysReg.gp-order`, D792)
+riscv64-reg-of (role-gp i) = Once.Target.GpOrder.at gp-order i
+-- D819: no record word in a register (`hd-on = false`); the role is unrealised
+riscv64-reg-of role-hd     = sp
 
 riscv64-roles : RegRoles Reg
-riscv64-roles = record { reg-of = riscv64-reg-of }
+riscv64-roles = record { reg-of = riscv64-reg-of ; gp-k = Once.Target.GpOrder.size gp-order ; hd-on = false ; hd-word = 0 ; clos-on = true }
 
 module RegRoles′ = RegRoles riscv64-roles

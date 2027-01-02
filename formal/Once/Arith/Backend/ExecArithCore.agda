@@ -15,10 +15,10 @@
 -- riscv64 uses it (its `sp + offset` addressing needs the bound). One shape.
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ)
-open import Data.List using (List; []; _∷_)
+open import Data.Nat.Base using (ℕ)
+open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 
 open import Once.Arith.Backend.XInstr.Syntax using (XInstr)
 

@@ -3,12 +3,19 @@
 --
 -- Coinductive equational LAWS over the polynomial-functor kernel
 -- (`Once.Semantics.Functor`), separated from the definitions module so the
--- denotational meaning can import the kernel *functions* without dragging
--- in the coalgebraic-extensionality axiom `bisimS-to-eq` (Plan 0.47 step 3).
+-- denotational meaning can import the kernel *functions* only (Plan 0.47
+-- step 3).
 --
 -- Contents: the relational interpretation `⟦_⟧SF-rel`, the bisimulation
--- relation `_∼S_`, the `bisimS-to-eq` postulate (provable in Cubical Agda),
--- the relational-map lemmas, and the identity-anamorphism law `anaS-Out-id`.
+-- relation `_∼S_` and its reflexivity, the relational-map lemmas, and the
+-- identity-anamorphism law `anaS-Out-id`, stated UP TO BISIMILARITY.
+--
+-- Plan 0.159 (small postulates, plan 0.111 §5): the coalgebraic
+-- extensionality postulate `bisimS-to-eq` (bisimilar ⇒ equal; provable in
+-- Cubical Agda, not in stock Agda) is GONE. Its only uses turned bisimulation
+-- witnesses into equalities for laws nobody consumed (`anaS-Out-id` here,
+-- `sem-CoIn-CoOut` / `sem-ana-Out-id` in `Once.Semantics.Value.Laws`); those
+-- laws are now stated as `_∼S_`, which is what is proved.
 ------------------------------------------------------------------------
 
 module Once.Semantics.Functor.Laws where
@@ -50,13 +57,24 @@ record _∼S_ {F : SFunctor} (x y : νS F) : Set where
 
 open _∼S_
 
--- | Bisimulation implies equality (coalgebraic extensionality)
---
--- This is a standard principle in coalgebra theory: bisimilar values are equal.
--- In Cubical Agda this can be proven; in standard Agda we postulate it.
---
-postulate
-  bisimS-to-eq : ∀ {F : SFunctor} (x y : νS F) → x ∼S y → x ≡ y
+-- | Bisimilarity is reflexive (guardedness-checked: the corecursive call sits
+-- structurally at `SId` of the mutual `sfmap-∼S-refl`, D062).
+mutual
+  ∼S-refl : ∀ {F : SFunctor} (x : νS F) → x ∼S x
+  unfoldS-∼ (∼S-refl {F} x) = res-∼S-refl F (unfoldS x)
+
+  res-∼S-refl : ∀ {F : SFunctor} (H : SFunctor) (r : Res (⟦ H ⟧SF (νS F)))
+              → Res-rel (⟦ H ⟧SF-rel (_∼S_ {F})) r r
+  res-∼S-refl H stopped     = rel-stopped
+  res-∼S-refl H (returns v) = rel-returns (sfmap-∼S-refl H v)
+
+  sfmap-∼S-refl : ∀ {F : SFunctor} (H : SFunctor) (v : ⟦ H ⟧SF (νS F))
+                → ⟦ H ⟧SF-rel (_∼S_ {F}) v v
+  sfmap-∼S-refl (SK _)     v         = refl
+  sfmap-∼S-refl SId        v         = ∼S-refl v
+  sfmap-∼S-refl (H₁ S⊕ H₂) (inj₁ v)  = sfmap-∼S-refl H₁ v
+  sfmap-∼S-refl (H₁ S⊕ H₂) (inj₂ v)  = sfmap-∼S-refl H₂ v
+  sfmap-∼S-refl (H₁ S⊗ H₂) (v₁ , v₂) = sfmap-∼S-refl H₁ v₁ , sfmap-∼S-refl H₂ v₂
 
 -- | sfmap preserves relational structure
 --
@@ -109,6 +127,6 @@ mutual
   sfmapAna-bisim (H₁ S⊕ H₂) (inj₂ v) = sfmapAna-bisim H₂ v
   sfmapAna-bisim (H₁ S⊗ H₂) (v₁ , v₂) = sfmapAna-bisim H₁ v₁ , sfmapAna-bisim H₂ v₂
 
--- | Identity anamorphism: anaS unfoldS ≡ id (PROVEN via bisimulation)
-anaS-Out-id : ∀ (F : SFunctor) (x : νS F) → anaS {F} unfoldS x ≡ x
-anaS-Out-id F x = bisimS-to-eq (anaS unfoldS x) x (anaS-unfoldS-bisim x)
+-- | Identity anamorphism: anaS unfoldS ∼ id, up to bisimilarity (PROVEN).
+anaS-Out-id : ∀ (F : SFunctor) (x : νS F) → anaS {F} unfoldS x ∼S x
+anaS-Out-id F x = anaS-unfoldS-bisim x

@@ -15,11 +15,11 @@ module Once.Adequacy.SpecFront.Inst where
 open import Data.Fin using (Fin)
 open import Data.List.Relation.Unary.Any using (here)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Product using (Σ-syntax; _×_; _,_)
+open import Data.Product.Base using (Σ-syntax; _×_; _,_)
 import Data.List
 import Data.List.Membership.Propositional.Properties
 open import Data.List.Membership.Propositional using (_∈_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst)
 
 import Once.Spec.Type as ST
 import Once.Spec.Grade as LG

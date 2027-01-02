@@ -21,7 +21,7 @@
 --
 --     mov eax, ecx               Output := Input1     → eax, ecx
 --     mov eax, esi ; add esi, n  alloc-heap           → esi is the frontier
---     mov ebx, ecx               save-closure-reg     → ebx
+--     mov edx, ecx               save-closure-reg     → edx (only to the call, D925)
 --     sub esp, n                 alloc-stack          → esp
 --
 -- Five roles, five distinct registers — INJECTIVE (seven until plan 0.135
@@ -33,18 +33,25 @@
 
 module Once.Adequacy.ArchCorrectness.X86-32.RegRoles where
 
-open import Once.Target.X86-32.PhysReg using (Reg; esp; ebx; esi; eax; ecx)
+open import Once.Target.X86-32.PhysReg using (Reg; esp; edx; esi; eax; ecx; gp-order)
+import Once.Target.GpOrder
+open import Data.Bool.Base using (false)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
-  using (RegRoles; Role; role-sp; role-clos; role-heap; role-out; role-in1)
+  using (RegRoles; Role; role-sp; role-clos; role-heap; role-out; role-in1; role-gp; role-hd)
 
 x86-32-reg-of : Role → Reg
 x86-32-reg-of role-sp      = esp
-x86-32-reg-of role-clos    = ebx
+-- (D925) unrealised (`clos-on = false`): `edx` holds the closure only from its save to the call
+x86-32-reg-of role-clos    = edx
 x86-32-reg-of role-heap    = esi
 x86-32-reg-of role-out     = eax
 x86-32-reg-of role-in1     = ecx
+-- the allocatable registers: `Gp i` is the i-th of the allocation order (`PhysReg.gp-order`, D792)
+x86-32-reg-of (role-gp i) = Once.Target.GpOrder.at gp-order i
+-- D819: no record word in a register (`hd-on = false`); the role is unrealised
+x86-32-reg-of role-hd     = esp
 
 x86-32-roles : RegRoles Reg
-x86-32-roles = record { reg-of = x86-32-reg-of }
+x86-32-roles = record { reg-of = x86-32-reg-of ; gp-k = Once.Target.GpOrder.size gp-order ; hd-on = false ; hd-word = 0 ; clos-on = false }
 
 module RegRoles′ = RegRoles x86-32-roles

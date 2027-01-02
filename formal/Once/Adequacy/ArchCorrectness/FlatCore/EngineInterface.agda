@@ -31,16 +31,16 @@
 --              real extractor and env. Needs both.
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ; zero; suc; _≤_)
-open import Data.Bool using (Bool; true; false)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.List using (List; []; _∷_; _++_; length)
-open import Data.String using (String)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Data.Nat.Base using (ℕ; zero; suc; _≤_)
+open import Data.Bool.Base using (Bool; true; false)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.List.Base using (List; []; _∷_; _++_; length)
+open import Data.String.Base using (String)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (AbstractTrace; AbstractInstr; instr-sigop; instr-ctrl; c-leave; FlatCtrl)
 open import Once.CCC.Label using (Label; _≡ᵇᴸ_)
-open import Once.SigOp.Info using (SigOpInfo)
+open import Once.SigOp.Info using (SigOpInfo; Internal; External)
 open import Once.Target.Symbol using (once-symbol-path)
 open import Once.Target.SymbolFresh using (host-leave-symbol)
 open import Once.IR.Semantics.Event using (SigOpEvent)
@@ -115,6 +115,8 @@ record Machine (E : Emitter) : Set₁ where
     rreg : State → Reg → ℕ
     memory : State → (ℕ → Maybe ℕ)
     xhalted : State → Bool
+    -- D472: where the allocator record is (a data symbol's address)
+    heap-base : ℕ
     xpc : State → ℕ
     -- WHERE AN UNSPILLED RETURN ADDRESS LIVES (plan 0.65 G2, 2026-08-16), and a
     -- MACHINE field because it is exactly an ABI fact: between a call and the
@@ -138,22 +140,37 @@ record Machine (E : Emitter) : Set₁ where
     exec-step-run  : ∀ n prog s j s₁ → xhalted s ≡ false → mfetch prog (xpc s) ≡ just j
                    → mexecInstr prog s j ≡ just s₁ → xhalted s₁ ≡ false
                    → exec (suc n) prog s ≡ exec n prog s₁
+    -- (decision B) WHAT THE FLAGS SAY: they hold a register's zero test. A
+    -- target that lowers a compare with 0 (`SMCore.cd-zf`) as a branch on the
+    -- flags its writer left reads it there; one that does not says `⊤`.
+    zf-ok : State → Reg → Set
 
 ------------------------------------------------------------------------
 -- THE TRACE LOOP: `RunTraceCore.RunTrace`'s telescope, the real extractor and
 -- env this arch runs with, how a SigOp is lowered, and the ONE ISA
 -- enumeration the backbone needs.
 ------------------------------------------------------------------------
+-- plan 0.111 S2.1 (D770): the moves before an external call, each an ordinary
+-- step: no call, the machine running after it, the pc one on.
+data Moves {Instr State : Set} (matchCall : State → Instr → Maybe String) (step : State → Instr → Maybe State)
+           (halted : State → Bool) (pc : State → ℕ) : List Instr → State → State → Set where
+  moves-none : ∀ {s} → Moves matchCall step halted pc [] s s
+  moves-one  : ∀ {x xs s s₁ s₂} → matchCall s x ≡ nothing → step s x ≡ just s₁ → halted s₁ ≡ false
+             → pc s₁ ≡ suc (pc s) → Moves matchCall step halted pc xs s₁ s₂
+             → Moves matchCall step halted pc (x ∷ xs) s s₂
+
 record TraceLoop (E : Emitter) (M : Machine E) : Set₁ where
   open Emitter E using (Instr; compile-abstract)
-  open Machine M using (State; mexecInstr; xhalted)
+  open Machine M using (State; mexecInstr; xhalted; xpc)
   field
     Payload : Set
-    matchCall : Instr → Maybe String
+    -- (plan 0.159) read from the state: x86-64's conditional jump to a symbol is a call where it jumps
+    matchCall : State → Instr → Maybe String
     -- plan 0.105: the state after an EXTERNAL call to a label returns, at the
     -- binary's log before it — the world's answer in the return register
     -- (`RunTraceCore.ret-call`, each arch's `RunTrace.ret-call`).
-    ret-call : List SigOpEvent → String → State → State
+    -- (plan 0.111 S3b) or `nothing`: the callee ran out of memory
+    ret-call : List SigOpEvent → String → State → Maybe State
     dispatchArith : Payload → State → State
     -- pinned, not quantified: the SigOp contracts are false over an arbitrary
     -- `ev`/`env` (2026-07-30)
@@ -164,16 +181,29 @@ record TraceLoop (E : Emitter) (M : Machine E) : Set₁ where
     -- code; pinned per arch, since the contracts are false over an arbitrary
     -- table.
     ArithTable : AbstractTrace → (String → Maybe Payload) → Set
-    -- HOW A SIGOP IS LOWERED, the same on every target: to ONE call by symbol.
+    -- HOW A SIGOP IS LOWERED, the same on every target: an internal one (an
+    -- arith block, Once's own code) to ONE call by symbol…
     sigop-call : String → Instr
-    sigop-lowering : ∀ {A B} (si : SigOpInfo A B)
+    sigop-lowering : ∀ {A B} (si : SigOpInfo A B) → Internal (SigOpInfo.sem si)
                    → compile-abstract (instr-sigop si)
                      ≡ sigop-call (once-symbol-path (SigOpInfo.name si)) ∷ []
-    sigop-matchCall : ∀ lbl → matchCall (sigop-call lbl) ≡ just lbl
+    -- …and an external one (plan 0.111 S2.1, D770) to the MOVES into the
+    -- convention's registers (`Once.Spec.ABI.Convention`: the argument, a block
+    -- answer's destination), then the call: nothing on the x86s, whose Input1 is
+    -- the argument register; `mv a0, t0` (and `mv a1, a0` first for a block
+    -- answer) on riscv64. `ext-pre` is the state the moves leave, at the call.
+    ext-setup : ∀ {A B} → SigOpInfo A B → List Instr
+    ext-pre   : ∀ {A B} → SigOpInfo A B → State → State
+    sigop-lowering-ext : ∀ {A B} (si : SigOpInfo A B) → External (SigOpInfo.sem si)
+                       → compile-abstract (instr-sigop si)
+                         ≡ ext-setup si ++ sigop-call (once-symbol-path (SigOpInfo.name si)) ∷ []
+    ext-moves : ∀ {A B} (si : SigOpInfo A B) prog s → xhalted s ≡ false
+              → Moves matchCall (mexecInstr prog) xhalted xpc (ext-setup si) s (ext-pre si s)
+    sigop-matchCall : ∀ s lbl → matchCall s (sigop-call lbl) ≡ just lbl
     -- …and the program's leave (D320) to one call of the Host's symbol.
     leave-lowering : compile-abstract (instr-ctrl c-leave) ≡ sigop-call host-leave-symbol ∷ []
     -- A step that leaves the machine RUNNING was not a `call-sym`:
     -- `execInstr (call-sym _)` always halts. One clause per instruction at the
     -- arch, and the only place the engine would need the instruction set.
     nonhalt-noncall : ∀ prog s j {s₁} → mexecInstr prog s j ≡ just s₁
-                    → xhalted s₁ ≡ false → matchCall j ≡ nothing
+                    → xhalted s₁ ≡ false → matchCall s j ≡ nothing

@@ -1,0 +1,19 @@
+
+-- bool-or: all-or, a monoid ({false, true}, or, false) with the zero true. Its algebra is a case
+-- on the head: true -> true, false -> the folded tail. Owned: a forward loop, each cell freed.
+-- Borrowed: a forward loop that stops at the first true.
+
+elemB : Int -> Unit + Unit
+elemB i = case (\_ -> falseB unit) (\_ -> trueB unit) (i == BENCH_AT)
+
+orCons : (Unit + Unit) * (Unit + Unit) -> Unit + Unit
+orCons p = case (\_ -> snd p) trueB (fst p)
+
+orL : Mu (K Unit + K (Unit + Unit) * Id) -> Unit + Unit
+orL = cata (case falseB orCons)
+
+owned : Mu (K Unit + K (Unit + Unit) * Id) -> Int
+owned xs = toI (orL xs)
+
+borrowed : Mu (K Unit + K (Unit + Unit) * Id) -> Int
+borrowed xs = toI (orL xs) + 2 * toI (orL xs)

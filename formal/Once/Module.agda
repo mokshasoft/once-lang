@@ -31,15 +31,15 @@ module Once.Module where
 open import Once.Type.Instance using (kindsOf)
 open import Once.TypeCheck.Classify using (ctxAt)
 open import Once.Spec.Type using (KCtx)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Product using (_×_; _,_; Σ-syntax; Σ; proj₁; proj₂)
-open import Data.List using (List; []; _∷_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.String using (String)
-open import Data.Bool using (Bool; true; false)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Product.Base using (_×_; _,_; Σ-syntax; Σ; proj₁; proj₂)
+open import Data.List.Base using (List; []; _∷_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.String.Base using (String)
+open import Data.Bool.Base using (Bool; true; false)
 open import Data.Empty using (⊥)
-open import Data.Unit using (⊤)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; subst)
+open import Data.Unit.Base using (⊤)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; subst)
 open import Once.Contract using (ISig)
 
 open import Once.Spec.Grade using (mk-kind; Many; eff)
@@ -60,7 +60,7 @@ import Once.Surface.Syntax as SS
 open import Once.TypeCheck.SpecWitness using (WI; WC)
 import Once.TypeCheck.Elaborate as TE
 import Once.TypeCheck.ElaborateSound as TEˢ
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 open import Once.Spec.Surface.Syntax using (Expr)
 
 open Parser.FunInfo using (funName; funBody; funType; funIsPrimitive)

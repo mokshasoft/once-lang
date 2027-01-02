@@ -1,0 +1,30 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- bench/cata/list.prelude.once: the list half of the cata suite (see README.md).
+-- run.sh joins: this prelude, a row (list-*.once), `run : L -> Int` with
+-- `run xs = owned xs` (or `borrowed xs`), and list.main.once. The list is
+-- [1 .. BENCH_N], built by a server loop; the program exits with `run` of it, mod 256.
+
+import I.Linux.Syscalls as S
+
+nilL : Unit -> Mu (K Unit + K Int * Id)
+nilL _ = In (inl unit)
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+-- sum: an associative reduction, the cheap way to consume a list
+addPair : Int * Int -> Int
+addPair p = fst p + snd p
+
+sumL : Mu (K Unit + K Int * Id) -> Int
+sumL = cata (case zeroI addPair)
+
+-- the order-sensitive checksum of an output list (a general right fold)
+chkCons : Int * Int -> Int
+chkCons p = snd p * 31 + fst p
+
+chkL : Mu (K Unit + K Int * Id) -> Int
+chkL = cata (case zeroI chkCons)
+

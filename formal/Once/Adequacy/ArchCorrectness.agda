@@ -33,9 +33,7 @@ open import Once.Spec.Name using (CanonicalName)
 
 
 open import Once.IR.Semantics.Trace using (Interp)
-import Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds as RB
-import Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds as RBr
-import Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds as RB32
+import Once.CCC.Codegen.AllocExpandClasses
 
 -- plan 0.107: the program's owner is the compiler's own (`Once.Compile.entry-owner`)
 -- — fixed, because the file the compiler emits is labelled with it.
@@ -47,112 +45,72 @@ module Once.Adequacy.ArchCorrectness
   -- the first parameters here. Plan 0.123 A.4 step 5 retired all nine: the
   -- emitted room checks make running out observable, and the budget they
   -- re-arm, `FlatCore.Budget`, gives every spending instruction its room.)
-  (x86-64-reg-range : ∀ ι → RB.RegRange Emit.entry-owner ι)
-  (x86-64-addr-no-wrap : ∀ ι → RB.AddrNoWrap Emit.entry-owner ι)
-  (x86-64-lit-fits : ∀ ι → RB.LitFits Emit.entry-owner ι)
-  -- riscv64's family, now the SAME as x86-64's plus `SlotAddrNoWrap` (plan 0.65
-  -- G3): three of them were all that existed while its simulation was
-  -- whole-cloth.
-  (riscv64-reg-range : ∀ ι → RBr.RegRange Emit.entry-owner ι)
-  (riscv64-slot-addr-no-wrap : ∀ ι → RBr.SlotAddrNoWrap Emit.entry-owner ι)
-  (riscv64-addr-no-wrap : ∀ ι → RBr.AddrNoWrap Emit.entry-owner ι)
-  (riscv64-lit-fits : ∀ ι → RBr.LitFits Emit.entry-owner ι)
-  -- …and x86-32's, the SAME family again (plan 0.66 X3). It had NONE until now,
-  -- for the reason D107 names: its simulation was whole-cloth, so nothing above
-  -- ever asked what resources the running program needs. One fewer than
-  -- riscv64's — `SlotAddrNoWrap` is riscv64's alone (D104: x86-32 computes a slot address
-  -- with `lea`, which carries no range obligation, exactly as x86-64 does).
-  (x86-32-reg-range : ∀ ι → RB32.RegRange Emit.entry-owner ι)
-  (x86-32-addr-no-wrap : ∀ ι → RB32.AddrNoWrap Emit.entry-owner ι)
-  (x86-32-lit-fits : ∀ ι → RB32.LitFits Emit.entry-owner ι) where
+  -- (D766, D774, plan 0.111: each arch's value premises stood here too — the
+  -- register range, the literals' and the tags' ranges, riscv64's slot
+  -- addresses — and all are theorems or the flat machine's own checks now.)
+  where
 
 o : CanonicalName
 o = Emit.entry-owner
 
 open import Once.Target.Arch using (Arch; x86-64; x86-32; riscv64)
 open import Once.Adequacy.Compile using (ArchCorrect)
-open import Data.List using (List)
-open import Relation.Binary.PropositionalEquality using (refl)
-open import Once.Denotation.Program using (IRFun; irProgram; LinkedProgram)
-open Once.Denotation.Program.IRProgram using (table)
-open import Once.Adequacy.SourceTrace using (rewrite-program-linked)
-open import Once.Compile.Emit using (rewrite-program)
-open import Once.Adequacy.OptimizedLinked using (build-linked)
+import Data.Bool
+import Once.CCC.Codegen.AllocExpandClasses as AC
+open import Once.Adequacy.CPU using (CalleesOf)
+open import Once.Adequacy.CPU.Implementing using (ImplementingAt)
+open import Once.Spec.Name using (CanonicalName)
+open import Data.Nat.Base using (ℕ)
+open import Data.Product.Base using (_,_)
+open import Relation.Binary.PropositionalEquality.Core using (refl)
+import Once.Adequacy.VCodeCorrect.X86-64
+import Once.Adequacy.VCodeCorrect.X86-32
+import Once.Adequacy.VCodeCorrect.RiscV64
+
+-- plan 0.146 (D466), plan 0.111: the compiler's file is the linear core's `--vcode` image of the module's
+-- sources (`LinCore.Compile.Driver.coreFileAt` at `CertifiedFile.certified`); on each arch it is what the assembler demands (proved, per arch)
+-- and running it has the trace of the program it was emitted from (D320), up to running out
+-- (D374): `Adequacy.VCodeCorrect`, over each arch's `ArchSim` (`ArchCorrectness.<Arch>.Sim`).
+
+x86-64-correct : ∀ (ι : Interp) (cs : CalleesOf x86-64) (nd : CanonicalName → ℕ) → ImplementingAt x86-64 ι cs nd → ArchCorrect x86-64 ι cs nd
+x86-64-correct ι cs _ (im , refl) = record
+  { file-wf = λ doOpt → Once.Adequacy.VCodeCorrect.X86-64.At.vcode-wf ι cs im doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
+  ; file-tr = λ doOpt → Once.Adequacy.VCodeCorrect.X86-64.At.vcode-tr ι cs im doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
+  }
+
+x86-32-correct : ∀ (ι : Interp) (cs : CalleesOf x86-32) (nd : CanonicalName → ℕ) → ImplementingAt x86-32 ι cs nd → ArchCorrect x86-32 ι cs nd
+x86-32-correct ι cs _ (im , refl) = record
+  { file-wf = λ doOpt → Once.Adequacy.VCodeCorrect.X86-32.At.vcode-wf ι cs im doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
+  ; file-tr = λ doOpt → Once.Adequacy.VCodeCorrect.X86-32.At.vcode-tr ι cs im doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
+  }
+
+riscv64-correct : ∀ (ι : Interp) (cs : CalleesOf riscv64) (nd : CanonicalName → ℕ) → ImplementingAt riscv64 ι cs nd → ArchCorrect riscv64 ι cs nd
+riscv64-correct ι cs _ (im , refl) = record
+  { file-wf = λ doOpt → Once.Adequacy.VCodeCorrect.RiscV64.At.vcode-wf ι cs im doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
+  ; file-tr = λ doOpt → Once.Adequacy.VCodeCorrect.RiscV64.At.vcode-tr ι cs im doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
+  }
+
+arch-correctness : ∀ (ι : Interp) (arch : Arch) (cs : CalleesOf arch) (nd : CanonicalName → ℕ) → ImplementingAt arch ι cs nd → ArchCorrect arch ι cs nd
+arch-correctness ι x86-64 cs  = x86-64-correct ι cs
+arch-correctness ι x86-32 cs  = x86-32-correct ι cs
+arch-correctness ι riscv64 cs = riscv64-correct ι cs
+
+-- ★ a module with a compilable `main` Builds: master's gates pass it (`main⇒built`), and the
+-- compiler's file of it is its new image's (`CertifiedFile.certified-built`)
 open import Data.Bool using (Bool)
+open import Data.Maybe using (just)
+open import Data.Product using (Σ)
+open import Data.Sum using (inj₂)
+open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Once.IR using (IR)
 open import Once.IRTy using (⌊_⌋)
 open import Once.Spec.Type using (Unit)
-open import Data.Maybe using (just)
-open import Relation.Binary.PropositionalEquality using (_≡_; subst)
-open import Once.Module using (moduleSig)
-import Once.Parser.Module.Core as P
+open import Once.Parser.Module.Core using (Resolved; module Resolved)
+open import Once.Denotation.Admissible using (AdmissibleM)
+import Once.LinCore.Compile.Driver
+open import Once.Adequacy.CertifiedFile using (certified; certified-built)
 
-import Once.Adequacy.FileWF as FileWF
-import Once.Adequacy.ArchCorrectness.X86-64 as A64
-import Once.Adequacy.ArchCorrectness.X86-32 as A32
-import Once.Adequacy.ArchCorrectness.RiscV64 as ARV
-
--- D244/D245: each instance is AT A TABLE — the program image it simulates is
--- `main` together with that table's functions. The record below is per
--- PROGRAM, so it instantiates the arch module at the program's own table.
-module X64 (ι : Interp) (tbl : List IRFun) = A64 o tbl ι
-       (x86-64-reg-range ι) (x86-64-addr-no-wrap ι) (x86-64-lit-fits ι)
-module X32 (ι : Interp) (tbl : List IRFun) = A32 o tbl ι
-       (x86-32-reg-range ι) (x86-32-addr-no-wrap ι) (x86-32-lit-fits ι)
-module RV (ι : Interp) (tbl : List IRFun) = ARV o tbl ι
-       (riscv64-reg-range ι) (riscv64-slot-addr-no-wrap ι)
-       (riscv64-addr-no-wrap ι) (riscv64-lit-fits ι)
-
--- The emitted (arith-rewritten) program's table, and its linkedness.
--- (At either build, plan 0.39: the build's own table.)
-BT : Bool → P.Resolved → List IRFun
-BT doOpt m = Co.tableOfResult (Co.compileResolvedModule Once.IR.Heap doOpt m)
-
-TP : Bool → P.Resolved → IR ⌊ Unit {0} ⌋ ⌊ Unit {0} ⌋ → List IRFun
-TP doOpt m ir = table (rewrite-program (irProgram (BT doOpt m) ir))
-
-LK : ∀ (doOpt : Bool) (m : P.Resolved) (ir : IR ⌊ Unit {0} ⌋ ⌊ Unit {0} ⌋)
-   → Co.moduleToIR-aux (Co.compileResolvedModule Once.IR.Heap doOpt m) ≡ just ir
-   → LinkedProgram (moduleSig m) (rewrite-program (irProgram (BT doOpt m) ir))
-LK doOpt m ir mi = rewrite-program-linked (irProgram (BT doOpt m) ir) (build-linked doOpt m ir mi)
-
--- plan 0.135 S5: there are no block-table hypotheses any more (D188's, emptied
--- by D360): `FlatFromObs.block-runs` proves the table from the program being linked.
-
-x86-64-correct : ∀ (ι : Interp) → ArchCorrect x86-64 ι
-x86-64-correct ι = record
-  -- plan 0.107: the emitted FILE is well-formed (proved, per arch) …
-  { file-wf            = λ doOpt m F eq → FileWF.file-wf x86-64 doOpt m F eq
-  -- … and running it has the trace of the program it was emitted from (D320),
-  -- so it follows it up to running out (D374).
-  ; file-tr = λ doOpt m F eq ir mi ls →
-      X64.file-tr-x86-64 ι (TP doOpt m ir) doOpt m F eq ir mi refl refl
-        (subst (λ σ → LinkedProgram σ (rewrite-program (irProgram (BT doOpt m) ir))) ls (LK doOpt m ir mi))
-  }
-
-x86-32-correct : ∀ (ι : Interp) → ArchCorrect x86-32 ι
-x86-32-correct ι = record
-  -- plan 0.107: the emitted FILE is well-formed (proved, per arch) …
-  { file-wf            = λ doOpt m F eq → FileWF.file-wf x86-32 doOpt m F eq
-  -- … and running it has the trace of the program it was emitted from (D320),
-  -- so it follows it up to running out (D374).
-  ; file-tr = λ doOpt m F eq ir mi ls →
-      X32.file-tr-x86-32 ι (TP doOpt m ir) doOpt m F eq ir mi refl refl
-        (subst (λ σ → LinkedProgram σ (rewrite-program (irProgram (BT doOpt m) ir))) ls (LK doOpt m ir mi))
-  }
-
-riscv64-correct : ∀ (ι : Interp) → ArchCorrect riscv64 ι
-riscv64-correct ι = record
-  -- plan 0.107: the emitted FILE is well-formed (proved, per arch) …
-  { file-wf            = λ doOpt m F eq → FileWF.file-wf riscv64 doOpt m F eq
-  -- … and running it has the trace of the program it was emitted from (D320),
-  -- so it follows it up to running out (D374).
-  ; file-tr = λ doOpt m F eq ir mi ls →
-      RV.file-tr-riscv64 ι (TP doOpt m ir) doOpt m F eq ir mi refl refl
-        (subst (λ σ → LinkedProgram σ (rewrite-program (irProgram (BT doOpt m) ir))) ls (LK doOpt m ir mi))
-  }
-
-arch-correctness : ∀ (ι : Interp) (arch : Arch) → ArchCorrect arch ι
-arch-correctness ι x86-64  = x86-64-correct ι
-arch-correctness ι x86-32  = x86-32-correct ι
-arch-correctness ι riscv64 = riscv64-correct ι
+core-built : ∀ (needs : Arch → CanonicalName → ℕ) (arch : Arch) (doOpt : Bool) (m : Resolved) (ir : IR ⌊ Unit {0} ⌋ ⌊ Unit {0} ⌋) →
+             AdmissibleM arch (Resolved.rmodule m) → Co.moduleToIR m ≡ just ir →
+             Σ (Emit.FileOf arch) (λ F → Once.LinCore.Compile.Driver.coreFileAt certified doOpt arch (needs arch) m ≡ inj₂ F)
+core-built needs arch = certified-built arch (needs arch)

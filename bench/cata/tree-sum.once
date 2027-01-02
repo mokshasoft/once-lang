@@ -1,0 +1,10 @@
+
+-- tree-sum: an associative-commutative reduction, l + (v + r). No pending
+-- results: an accumulator and a worklist of nodes still to visit (any order).
+-- Owned: each cell freed once its children are taken.
+
+owned : Mu (K Unit + Id * (K Int * Id)) -> Int
+owned t = sumT t
+
+borrowed : Mu (K Unit + Id * (K Int * Id)) -> Int
+borrowed t = sumT t + 1000 * sumT t

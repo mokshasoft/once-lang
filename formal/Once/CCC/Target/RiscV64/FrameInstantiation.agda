@@ -22,18 +22,23 @@
 
 module Once.CCC.Target.RiscV64.FrameInstantiation where
 
+import Once.Target.RiscV64.PhysReg
+import Once.Target.GpOrder
 open import Data.Nat using (ℕ; zero; suc; _<_; _≤_; _≥_; _+_; _*_; s≤s; z≤n; _∸_)
+open import Once.Spec.Name using (CanonicalName)
 open import Data.Nat.Properties using (<⇒≢; <-trans; <-≤-trans; *-monoˡ-<; +-monoʳ-<; _≟_; <-irrefl; <-cmp; m≤n+m)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong)
 open import Relation.Nullary using (yes; no)
 open import Relation.Binary.Definitions using (DecidableEquality)
 open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
 
 -- Import the architecture-independent interface
 open import Once.CCC.FrameSemantics using (FrameSemantics)
+import Once.CCC.Machine.SMCore
+import Once.CCC.Target.RiscV64.RegSigop
 open import Once.IR.Semantics.Trace using (Interp)
 open import Once.Spec.Float.Dyadic using (binary64)
 open import Once.Memory.MemoryLayoutSemantics using (Addr)
@@ -44,6 +49,7 @@ open StackSlots using (StackPointer; _≟SP_; slot-addr; offset-distinct; stack-
 open StackSlots.StackAddr using (in-stack)
 open import Once.CCC.Target.RiscV64.StackGrowth using (word-size)
 open import Once.CCC.Target.RiscV64.Layout using (stack-sub-preserves')
+import Data.Bool
 open StackSlots using (stack-addr)
 open StackSlots.StackAddr using () renaming (addr to sp-addr)
 
@@ -255,15 +261,24 @@ rv64-shift-below {_ , d′} (suc n) (inj₂ (refl , _))  = inj₁ (s≤s (m≤n+
 
 -- Plan 0.105: the machine is a function of the program's interpretation (what
 -- an FFI SigOp gives back), as the meaning is.
-rv64-frame-semantics : Interp → FrameSemantics
-rv64-frame-semantics ι = record
+-- (at the rooms the image's checks ran at, D798: `Target.ABI.Window.rooms-of` of the callees' needs)
+rv64-frame-semantics : Interp → (CanonicalName → ℕ) → FrameSemantics
+rv64-frame-semantics ι rooms = record
   { fs-interp = ι
+  ; fs-rooms = rooms
   ; Frame = RV64Frame
   ; _≟F_ = _rv64-≟F_
   ; frame-base = rv64-frame-base
   ; slot-addr = rv64-slot-addr
   ; shift-frame = rv64-shift-frame
   ; frame-word = word-size
+  ; fs-gp = Once.Target.GpOrder.size Once.Target.RiscV64.PhysReg.gp-order
+  ; fs-sclob = Once.CCC.Machine.SMCore.RegOps.sig-clob Once.CCC.Target.RiscV64.RegSigop.reg-ops
+  ; fs-rsig = λ si ls → Data.Bool._∨_ (Once.CCC.Machine.SMCore.RegOps.inline Once.CCC.Target.RiscV64.RegSigop.reg-ops si) (Once.CCC.Machine.SMCore.RegOps.inlineL Once.CCC.Target.RiscV64.RegSigop.reg-ops si ls)
+  ; fs-rkill = Once.CCC.Machine.SMCore.RegOps.rkill Once.CCC.Target.RiscV64.RegSigop.reg-ops
+  ; frame-align = Once.CCC.Machine.SMCore.RegOps.align-1 Once.CCC.Target.RiscV64.RegSigop.reg-ops
+  ; fs-memop = Once.CCC.Machine.SMCore.RegOps.mem-opnd Once.CCC.Target.RiscV64.RegSigop.reg-ops
+  ; fs-immop = Once.CCC.Machine.SMCore.RegOps.imm-opnd Once.CCC.Target.RiscV64.RegSigop.reg-ops
   -- plan 0.74 J6: the word is at least one byte, so the target's Int width
   -- is at least one bit — which is what the literal exactness theorem needs.
   ; frame-word-pos = s≤s z≤n

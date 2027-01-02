@@ -13,7 +13,7 @@
 module Once.Arith.Backend.RiscV64.Preserve where
 
 open import Data.Empty using (⊥-elim)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans)
 
 open import Once.Arith.Backend.RiscV64.Confine using (writes; confined; NotCCC)
 open import Once.CCC.Target.RiscV64.Semantics using (RegFile; readReg; writeReg)

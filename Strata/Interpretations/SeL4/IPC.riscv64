@@ -5,8 +5,11 @@
 # The syscall convention is in Host.riscv64. Messages are the four register
 # words only: no IPC buffer is needed.
 #
-# SigOp ABI: the argument in t0 (Input1; a tuple is one flat block of
-# words, D381), the answer in a0; every other register is preserved.
+# SigOp ABI (`Once.Target.RiscV64.ABI.lp64-riscv64`, D768; plan 0.111
+# S2.1, D770): the argument in a0 (a tuple is one flat block of words,
+# D381), the answer in a0; a tuple answer is written into the destination
+# block whose address the caller passes in a1, and a0 = that address on
+# return (D4). Every other register is preserved.
 #
 # ======================================================================
 
@@ -44,6 +47,7 @@
     sd      t4, 96(sp)
     sd      t5, 104(sp)
     sd      t6, 112(sp)
+    sd      a0, 120(sp)                 # the argument
 .endm
 
 .macro RESTORE_ALL
@@ -83,7 +87,7 @@
 .endm
 
 .macro READ_ARG n
-    mv      a0, t0
+    ld      a0, (FRAME + 120)(sp)       # the argument
     addi    a1, sp, ARGS
     li      a2, \n
     call    once_sel4_copy_arg
@@ -105,8 +109,10 @@
     sd      a5, (RES + 8 * (\r + 3))(sp)
 .endm
 
-# Answer the n results in RES as a tuple at the heap pointer s2
+# Answer the n results in RES as a tuple, at the destination the caller
+# passed in a1 (D768 D4)
 .macro LEAVE_TUPLE n
+    ld      a0, (FRAME + 8)(sp)
     addi    a1, sp, RES
     li      a2, \n
     call    once_sel4_answer
@@ -119,6 +125,7 @@
 .balign 4
 
 # seL4_Yield : Unit -> Unit
+#once stack seL4_Yield 30
 .global seL4_Yield
 .type seL4_Yield, @function
 seL4_Yield:
@@ -142,7 +149,9 @@ seL4_Yield:
 .size \name, .-\name
 .endm
 
+#once stack seL4_Send 30
 SEND_OP seL4_Send, SysSend
+#once stack seL4_NBSend 30
 SEND_OP seL4_NBSend, SysNBSend
 
 # seL4_Recv / seL4_NBRecv : (src, reply) -> (badge, msgInfo, mr0..mr3)
@@ -161,10 +170,13 @@ SEND_OP seL4_NBSend, SysNBSend
 .size \name, .-\name
 .endm
 
+#once stack seL4_Recv 30
 RECV_OP seL4_Recv, SysRecv
+#once stack seL4_NBRecv 30
 RECV_OP seL4_NBRecv, SysNBRecv
 
 # seL4_Call : (cap, msgInfo, mr0, mr1, mr2, mr3) -> (msgInfo, mr0..mr3)
+#once stack seL4_Call 30
 .global seL4_Call
 .type seL4_Call, @function
 seL4_Call:
@@ -180,6 +192,7 @@ seL4_Call:
 .size seL4_Call, .-seL4_Call
 
 # seL4_Reply : (msgInfo, mr0, mr1, mr2, mr3) -> Unit
+#once stack seL4_Reply 30
 .global seL4_Reply
 .type seL4_Reply, @function
 seL4_Reply:
@@ -193,6 +206,7 @@ seL4_Reply:
 
 # seL4_ReplyRecv : (src, msgInfo, mr0, mr1, mr2, mr3, reply)
 #                  -> (badge, msgInfo, mr0..mr3)
+#once stack seL4_ReplyRecv 30
 .global seL4_ReplyRecv
 .type seL4_ReplyRecv, @function
 seL4_ReplyRecv:
@@ -209,9 +223,10 @@ seL4_ReplyRecv:
 .size seL4_ReplyRecv, .-seL4_ReplyRecv
 
 # msgLabel : msgInfo -> its label (for a fault, the fault's type)
+#once stack msgLabel 0
 .global msgLabel
 .type msgLabel, @function
 msgLabel:
-    srli    a0, t0, MSG_LABEL_SHIFT
+    srli    a0, a0, MSG_LABEL_SHIFT
     ret
 .size msgLabel, .-msgLabel

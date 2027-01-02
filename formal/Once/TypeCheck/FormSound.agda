@@ -16,15 +16,15 @@
 
 module Once.TypeCheck.FormSound where
 
-open import Data.Bool using (true; false; _∧_; _∨_; not)
+open import Data.Bool.Base using (true; false; _∧_; _∨_; not)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using ([]; _∷_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (_<_)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
+open import Data.List.Base using ([]; _∷_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Nat.Base using (_<_)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Unit.Base using (tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (Dec; yes; no; ¬_)
 
 open import Once.Spec.Name using (canonical; own)

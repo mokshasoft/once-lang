@@ -24,13 +24,13 @@
 
 module Once.Arith.Backend.RunTraceCore where
 
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.String using (String)
-open import Data.Nat using (ℕ; zero; suc)
-open import Data.List using (List; []; _++_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.String.Base using (String)
+open import Data.Nat.Base using (ℕ; zero; suc)
+open import Data.List.Base using (List; []; _++_)
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.Product using (Σ; _,_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
+open import Data.Product.Base using (Σ; _,_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
 
 open import Once.IR.Semantics.Event using (SigOpEvent)
 open import Once.IR.Semantics.Out using (Out; cut; stop; ended; _▹_)
@@ -39,8 +39,8 @@ open import Once.Target.SymbolFresh using (host-leave-symbol; host-exhausted-sym
 open import Data.String using (_≟_)
 open import Relation.Nullary using (Dec; yes; no; ¬_)
 open import Relation.Nullary.Decidable using (dec-no)
-open import Data.Unit using (tt)
-open import Data.Product using (proj₁)
+open import Data.Unit.Base using (tt)
+open import Data.Product.Base using (proj₁)
 
 ------------------------------------------------------------------------
 -- The generic machine telescope. `Payload` is the arch-specific arith
@@ -57,12 +57,16 @@ module RunTrace
   (pc            : State → ℕ)
   (fetch         : Program → ℕ → Maybe Instr)
   (execInstr     : Program → State → Instr → Maybe State)
-  (matchCall     : Instr → Maybe String)      -- `just lbl` iff `i` is `call-sym lbl`
+  -- `just lbl` iff `i`, run from the state, calls `lbl`: a `call-sym lbl`, or (plan 0.159) a conditional jump to the
+  -- Host's symbol whose condition holds there — the room check's failure, `ja once_exhausted`
+  (matchCall     : State → Instr → Maybe String)
   -- Plan 0.105: the state after an EXTERNAL call to `lbl` returns, given the
   -- binary's log `h` of the calls before it. This is the ABI's half of a
   -- call: the callee (the world) leaves its answer where the calling
   -- convention says, and control returns past the `call`.
-  (ret-call      : List SigOpEvent → String → State → State)
+  -- Plan 0.111 S3b: or the callee RUNS OUT of memory (`nothing`), and the run ends
+  -- `exhausted` (`Spec.ABI.Call.Outcome`); a callee that halts leaves a halted state.
+  (ret-call      : List SigOpEvent → String → State → Maybe State)
   (dispatchArith : Payload → State → State)   -- arith-block dispatch (val baked in)
   where
 
@@ -91,6 +95,7 @@ module RunTrace
   run-events-site  : EvExtractor → ArithEnv → List SigOpEvent → ℕ → Program → State → (lbl : String) → Dec (lbl ≡ host-leave-symbol) → Out
   run-events-host  : EvExtractor → ArithEnv → List SigOpEvent → ℕ → Program → State → (lbl : String) → Dec (lbl ≡ host-exhausted-symbol) → Out
   run-events-call  : EvExtractor → ArithEnv → List SigOpEvent → ℕ → Program → State → String → Maybe Payload → Out
+  run-events-ret   : EvExtractor → ArithEnv → List SigOpEvent → ℕ → Program → Maybe State → Out
   run-events-exec  : EvExtractor → ArithEnv → List SigOpEvent → ℕ → Program → State → Maybe State → Out
 
   run-events ev env h zero    prog s = cut
@@ -98,7 +103,7 @@ module RunTrace
     if halted s then stop else run-events-fetch ev env h n prog s (fetch prog (pc s))
 
   run-events-fetch ev env h n prog s nothing  = stop
-  run-events-fetch ev env h n prog s (just i) = run-events-instr ev env h n prog s i (matchCall i)
+  run-events-fetch ev env h n prog s (just i) = run-events-instr ev env h n prog s i (matchCall s i)
 
   -- a call: of the Host's `leave` (D320) — the run ends, `returned`; otherwise
   -- an arith block or an external SigOp, by the arith-block table.
@@ -120,7 +125,11 @@ module RunTrace
   -- external SigOp: emit its event, and continue from where the call returns
   -- — with the world's answer in place, at the log before the call.
   run-events-call ev env h n prog s lbl nothing =
-    ev lbl s ▹ run-events ev env (h ++ ev lbl s) n prog (ret-call h lbl s)
+    ev lbl s ▹ run-events-ret ev env (h ++ ev lbl s) n prog (ret-call h lbl s)
+
+  -- where the callee leaves the run: back in the program, or out of memory.
+  run-events-ret ev env h n prog (just s′) = run-events ev env h n prog s′
+  run-events-ret ev env h n prog nothing   = ended exhausted
 
   run-events-exec ev env h n prog s nothing   = stop
   run-events-exec ev env h n prog s (just s') = run-events ev env h n prog s'
@@ -141,7 +150,7 @@ module RunTrace
   ----------------------------------------------------------------------
   run-events-[] :
       ∀ (ev : EvExtractor) (env : ArithEnv) (prog : Program)
-    → (∀ pc i lbl → fetch prog pc ≡ just i → matchCall i ≡ just lbl
+    → (∀ s i lbl → fetch prog (pc s) ≡ just i → matchCall s i ≡ just lbl
          → Σ Payload (λ pl → env lbl ≡ just pl))
     → ∀ (h : List SigOpEvent) (fuel : ℕ) (s : State) → proj₁ (run-events ev env h fuel prog s) ≡ []
   run-events-[] ev env prog H h zero    s = refl
@@ -149,12 +158,12 @@ module RunTrace
   ... | true  = refl
   ... | false with fetch prog (pc s) in eqf
   ...   | nothing = refl
-  ...   | just i  with matchCall i in eqm
+  ...   | just i  with matchCall s i in eqm
   ...     | just lbl with lbl ≟ host-leave-symbol
   ...       | yes _ = refl
   ...       | no _ with lbl ≟ host-exhausted-symbol
   ...         | yes _ = refl
-  ...         | no _ with H (pc s) i lbl eqf eqm
+  ...         | no _ with H s i lbl eqf eqm
   ...           | (pl , eqv) rewrite eqv = run-events-[] ev env prog H h n (dispatchArith pl s)
   run-events-[] ev env prog H h (suc n) s | false | just i | nothing with execInstr prog s i
   ...       | nothing  = refl
@@ -171,7 +180,7 @@ module RunTrace
   ----------------------------------------------------------------------
   run-events-noncall : ∀ ev env h n prog s i {s'}
                      → halted s ≡ false → fetch prog (pc s) ≡ just i
-                     → matchCall i ≡ nothing → execInstr prog s i ≡ just s'
+                     → matchCall s i ≡ nothing → execInstr prog s i ≡ just s'
                      → run-events ev env h (suc n) prog s ≡ run-events ev env h n prog s'
   run-events-noncall ev env h n prog s i hs ft mc ex
     rewrite hs | ft | mc | ex = refl
@@ -182,7 +191,7 @@ module RunTrace
   -- "both machines stop here" correspondence cases ride on.
   run-events-stuck : ∀ ev env h n prog s i
                    → halted s ≡ false → fetch prog (pc s) ≡ just i
-                   → matchCall i ≡ nothing → execInstr prog s i ≡ nothing
+                   → matchCall s i ≡ nothing → execInstr prog s i ≡ nothing
                    → run-events ev env h (suc n) prog s ≡ stop
   run-events-stuck ev env h n prog s i hs ft mc ex
     rewrite hs | ft | mc | ex = refl
@@ -216,7 +225,7 @@ module RunTrace
   -- advance to the dispatched post-state. (Pure ⇒ matches `flat-events`' `[]`.)
   run-events-arith : ∀ ev env h n prog s i lbl pl
                    → halted s ≡ false → fetch prog (pc s) ≡ just i
-                   → matchCall i ≡ just lbl → ¬ (lbl ≡ host-leave-symbol) → ¬ (lbl ≡ host-exhausted-symbol)
+                   → matchCall s i ≡ just lbl → ¬ (lbl ≡ host-leave-symbol) → ¬ (lbl ≡ host-exhausted-symbol)
                    → env lbl ≡ just pl
                    → run-events ev env h (suc n) prog s ≡ run-events ev env h n prog (dispatchArith pl s)
   run-events-arith ev env h n prog s i lbl pl hs ft mc nl ne el
@@ -226,16 +235,16 @@ module RunTrace
   -- past the call. (Matches `flat-events`' `machine-event si` via the contract.)
   run-events-external : ∀ ev env h n prog s i lbl
                       → halted s ≡ false → fetch prog (pc s) ≡ just i
-                      → matchCall i ≡ just lbl → ¬ (lbl ≡ host-leave-symbol) → ¬ (lbl ≡ host-exhausted-symbol)
+                      → matchCall s i ≡ just lbl → ¬ (lbl ≡ host-leave-symbol) → ¬ (lbl ≡ host-exhausted-symbol)
                       → env lbl ≡ nothing
-                      → run-events ev env h (suc n) prog s ≡ ev lbl s ▹ run-events ev env (h ++ ev lbl s) n prog (ret-call h lbl s)
+                      → run-events ev env h (suc n) prog s ≡ ev lbl s ▹ run-events-ret ev env (h ++ ev lbl s) n prog (ret-call h lbl s)
   run-events-external ev env h n prog s i lbl hs ft mc nl ne el
     rewrite hs | ft | mc | dec-no (lbl ≟ host-leave-symbol) nl | dec-no (lbl ≟ host-exhausted-symbol) ne | el = refl
 
   -- THE HOST'S `leave` (D320): the run ends there, `returned`.
   run-events-leave : ∀ ev env h n prog s i
                    → halted s ≡ false → fetch prog (pc s) ≡ just i
-                   → matchCall i ≡ just host-leave-symbol
+                   → matchCall s i ≡ just host-leave-symbol
                    → run-events ev env h (suc n) prog s ≡ ended (returned tt)
   run-events-leave ev env h n prog s i hs ft mc
     rewrite hs | ft | mc = refl
@@ -243,7 +252,7 @@ module RunTrace
   -- THE HOST'S `exhausted` (D374): the run ends there, `exhausted`.
   run-events-exhausted : ∀ ev env h n prog s i
                        → halted s ≡ false → fetch prog (pc s) ≡ just i
-                       → matchCall i ≡ just host-exhausted-symbol
+                       → matchCall s i ≡ just host-exhausted-symbol
                        → run-events ev env h (suc n) prog s ≡ ended exhausted
   run-events-exhausted ev env h n prog s i hs ft mc
     rewrite hs | ft | mc = refl

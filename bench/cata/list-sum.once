@@ -1,0 +1,10 @@
+
+-- list-sum: an ASSOCIATIVE reduction, a1 + (a2 + (... + 0)). Since + is
+-- associative it may run front to back with an accumulator: a loop, no
+-- backward pass, no stack. Owned: each cell freed as it is passed.
+
+owned : Mu (K Unit + K Int * Id) -> Int
+owned xs = sumL xs
+
+borrowed : Mu (K Unit + K Int * Id) -> Int
+borrowed xs = sumL xs + 1000 * sumL xs

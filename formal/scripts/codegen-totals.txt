@@ -1,0 +1,252 @@
+# codegen-freeze totals (plan 0.164): written by --approve; per target x setting:
+# programs built (a .s), NOBUILD, sum of .s instructions, sum of .text bytes
+riscv64 slot.pool                built=174 nobuild=0 instrs=733406 text=3245436
+riscv64 slot.pool.ia             built=174 nobuild=0 instrs=936614 text=4301304
+riscv64 slot.pool.ia.u           built=174 nobuild=0 instrs=815807 text=3691000
+riscv64 slot.pool.u              built=174 nobuild=0 instrs=648251 text=2825276
+riscv64 slot.slab                built=174 nobuild=0 instrs=734376 text=3251256
+riscv64 slot.slab.ia             built=174 nobuild=0 instrs=937584 text=4307124
+riscv64 slot.slab.ia.u           built=174 nobuild=0 instrs=816777 text=3696820
+riscv64 slot.slab.u              built=174 nobuild=0 instrs=649221 text=2831096
+riscv64 vcode.pool               built=174 nobuild=0 instrs=395304 text=1786700
+riscv64 vcode.pool.ia            built=174 nobuild=0 instrs=503650 text=2353688
+riscv64 vcode.pool.ia.inl        built=174 nobuild=0 instrs=501721 text=2342640
+riscv64 vcode.pool.ia.u          built=174 nobuild=0 instrs=503650 text=2353688
+riscv64 vcode.pool.ia.u.inl      built=174 nobuild=0 instrs=501721 text=2342640
+riscv64 vcode.pool.inl           built=174 nobuild=0 instrs=399319 text=1806636
+riscv64 vcode.pool.u             built=174 nobuild=0 instrs=395304 text=1786700
+riscv64 vcode.pool.u.inl         built=174 nobuild=0 instrs=399319 text=1806636
+riscv64 vcode.slab               built=174 nobuild=0 instrs=396128 text=1791644
+riscv64 vcode.slab.ia            built=174 nobuild=0 instrs=504474 text=2358632
+riscv64 vcode.slab.ia.inl        built=174 nobuild=0 instrs=502547 text=2347596
+riscv64 vcode.slab.ia.u          built=174 nobuild=0 instrs=504474 text=2358632
+riscv64 vcode.slab.ia.u.inl      built=174 nobuild=0 instrs=502547 text=2347596
+riscv64 vcode.slab.inl           built=174 nobuild=0 instrs=400145 text=1811592
+riscv64 vcode.slab.u             built=174 nobuild=0 instrs=396128 text=1791644
+riscv64 vcode.slab.u.inl         built=174 nobuild=0 instrs=400145 text=1811592
+x86_32 slot.pool                 built=174 nobuild=0 instrs=666327 text=2273585
+x86_32 slot.pool.ia              built=174 nobuild=0 instrs=822600 text=2797187
+x86_32 slot.pool.ia.u            built=174 nobuild=0 instrs=689295 text=2325618
+x86_32 slot.pool.u               built=174 nobuild=0 instrs=568674 text=1926874
+x86_32 slot.slab                 built=174 nobuild=0 instrs=666812 text=2276010
+x86_32 slot.slab.ia              built=174 nobuild=0 instrs=823085 text=2799612
+x86_32 slot.slab.ia.u            built=174 nobuild=0 instrs=689780 text=2328043
+x86_32 slot.slab.u               built=174 nobuild=0 instrs=569159 text=1929299
+x86_32 vcode.pool                built=174 nobuild=0 instrs=352588 text=1154995
+x86_32 vcode.pool.ia             built=174 nobuild=0 instrs=435185 text=1435199
+x86_32 vcode.pool.ia.inl         built=174 nobuild=0 instrs=433403 text=1431020
+x86_32 vcode.pool.ia.u           built=174 nobuild=0 instrs=435185 text=1435199
+x86_32 vcode.pool.ia.u.inl       built=174 nobuild=0 instrs=433403 text=1431020
+x86_32 vcode.pool.inl            built=174 nobuild=0 instrs=355232 text=1165878
+x86_32 vcode.pool.u              built=174 nobuild=0 instrs=352588 text=1154995
+x86_32 vcode.pool.u.inl          built=174 nobuild=0 instrs=355232 text=1165878
+x86_32 vcode.slab                built=174 nobuild=0 instrs=353000 text=1157055
+x86_32 vcode.slab.ia             built=174 nobuild=0 instrs=435597 text=1437259
+x86_32 vcode.slab.ia.inl         built=174 nobuild=0 instrs=433816 text=1433085
+x86_32 vcode.slab.ia.u           built=174 nobuild=0 instrs=435597 text=1437259
+x86_32 vcode.slab.ia.u.inl       built=174 nobuild=0 instrs=433816 text=1433085
+x86_32 vcode.slab.inl            built=174 nobuild=0 instrs=355645 text=1167943
+x86_32 vcode.slab.u              built=174 nobuild=0 instrs=353000 text=1157055
+x86_32 vcode.slab.u.inl          built=174 nobuild=0 instrs=355645 text=1167943
+x86_64 slot.pool                 built=174 nobuild=0 instrs=636674 text=2861193
+x86_64 slot.pool.ia              built=174 nobuild=0 instrs=781063 text=3548648
+x86_64 slot.pool.ia.u            built=174 nobuild=0 instrs=685944 text=3100452
+x86_64 slot.pool.u               built=174 nobuild=0 instrs=565323 text=2519953
+x86_64 slot.slab                 built=174 nobuild=0 instrs=637159 text=2864588
+x86_64 slot.slab.ia              built=174 nobuild=0 instrs=781548 text=3552043
+x86_64 slot.slab.ia.u            built=174 nobuild=0 instrs=686429 text=3103847
+x86_64 slot.slab.u               built=174 nobuild=0 instrs=565808 text=2523348
+x86_64 vcode.pool                built=174 nobuild=0 instrs=325007 text=1370435
+x86_64 vcode.pool.ia             built=174 nobuild=0 instrs=401600 text=1743489
+x86_64 vcode.pool.ia.inl         built=174 nobuild=0 instrs=400988 text=1741449
+x86_64 vcode.pool.ia.u           built=174 nobuild=0 instrs=401600 text=1743489
+x86_64 vcode.pool.ia.u.inl       built=174 nobuild=0 instrs=400988 text=1741449
+x86_64 vcode.pool.inl            built=174 nobuild=0 instrs=328529 text=1388521
+x86_64 vcode.pool.u              built=174 nobuild=0 instrs=325007 text=1370435
+x86_64 vcode.pool.u.inl          built=174 nobuild=0 instrs=328529 text=1388521
+x86_64 vcode.slab                built=174 nobuild=0 instrs=325419 text=1373319
+x86_64 vcode.slab.ia             built=174 nobuild=0 instrs=402012 text=1746373
+x86_64 vcode.slab.ia.inl         built=174 nobuild=0 instrs=401401 text=1744340
+x86_64 vcode.slab.ia.u           built=174 nobuild=0 instrs=402012 text=1746373
+x86_64 vcode.slab.ia.u.inl       built=174 nobuild=0 instrs=401401 text=1744340
+x86_64 vcode.slab.inl            built=174 nobuild=0 instrs=328942 text=1391412
+x86_64 vcode.slab.u              built=174 nobuild=0 instrs=325419 text=1373319
+x86_64 vcode.slab.u.inl          built=174 nobuild=0 instrs=328942 text=1391412
+# static costs over the corpus (once stats, slot image; IR tokens after once optimize)
+frame-max=1951 (169 programs)
+frame-sum=59050 (169 programs)
+frames=13051 (169 programs)
+heap-cells=26167 (169 programs)
+heap-sites=4819 (169 programs)
+instrs=460364 (169 programs)
+ir=20774 (169 programs)
+# per program (static costs)
+bench_cata_list-drop.borrowed ir=193 instrs=4751 heap-sites=50 heap-cells=279 frames=134 frame-max=14 frame-sum=620
+bench_cata_list-drop.owned ir=148 instrs=3429 heap-sites=42 heap-cells=233 frames=97 frame-max=14 frame-sum=456
+bench_cata_list-expand.borrowed ir=300 instrs=6967 heap-sites=68 heap-cells=366 frames=180 frame-max=14 frame-sum=844
+bench_cata_list-expand.owned ir=249 instrs=6058 heap-sites=62 heap-cells=333 frames=161 frame-max=14 frame-sum=760
+bench_cata_list-filter.borrowed ir=332 instrs=7155 heap-sites=70 heap-cells=386 frames=188 frame-max=14 frame-sum=876
+bench_cata_list-filter.owned ir=281 instrs=6246 heap-sites=64 heap-cells=353 frames=169 frame-max=14 frame-sum=792
+bench_cata_list-foldl.borrowed ir=270 instrs=6405 heap-sites=61 heap-cells=346 frames=177 frame-max=17 frame-sum=830
+bench_cata_list-foldl.owned ir=219 instrs=5010 heap-sites=53 heap-cells=300 frames=140 frame-max=17 frame-sum=666
+bench_cata_list-general.borrowed ir=263 instrs=5726 heap-sites=56 heap-cells=311 frames=159 frame-max=16 frame-sum=756
+bench_cata_list-general.owned ir=212 instrs=5091 heap-sites=51 heap-cells=284 frames=142 frame-max=14 frame-sum=672
+bench_cata_list-map.borrowed ir=300 instrs=6865 heap-sites=66 heap-cells=360 frames=180 frame-max=14 frame-sum=842
+bench_cata_list-map.owned ir=249 instrs=5956 heap-sites=60 heap-cells=327 frames=161 frame-max=14 frame-sum=758
+bench_cata_list-mapw.borrowed ir=329 instrs=7405 heap-sites=69 heap-cells=382 frames=196 frame-max=20 frame-sum=949
+bench_cata_list-mapw.owned ir=278 instrs=6081 heap-sites=61 heap-cells=336 frames=163 frame-max=20 frame-sum=797
+bench_cata_list-rev.borrowed ir=301 instrs=7121 heap-sites=69 heap-cells=385 frames=192 frame-max=14 frame-sum=889
+bench_cata_list-rev.owned ir=250 instrs=6212 heap-sites=63 heap-cells=352 frames=173 frame-max=14 frame-sum=805
+bench_cata_list-scan.borrowed ir=319 instrs=7289 heap-sites=66 heap-cells=360 frames=180 frame-max=21 frame-sum=872
+bench_cata_list-scan.owned ir=268 instrs=6380 heap-sites=60 heap-cells=327 frames=161 frame-max=21 frame-sum=788
+bench_cata_list-sum.borrowed ir=244 instrs=5386 heap-sites=55 heap-cells=306 frames=151 frame-max=16 frame-sum=704
+bench_cata_list-sum.owned ir=193 instrs=4751 heap-sites=50 heap-cells=279 frames=134 frame-max=14 frame-sum=620
+bench_cata_tree-drop.borrowed ir=297 instrs=7427 heap-sites=65 heap-cells=345 frames=169 frame-max=25 frame-sum=892
+bench_cata_tree-drop.owned ir=256 instrs=6109 heap-sites=57 heap-cells=299 frames=132 frame-max=25 frame-sum=712
+bench_cata_tree-flatten.borrowed ir=426 instrs=10279 heap-sites=87 heap-cells=472 frames=245 frame-max=25 frame-sum=1277
+bench_cata_tree-flatten.owned ir=375 instrs=8959 heap-sites=79 heap-cells=426 frames=212 frame-max=25 frame-sum=1108
+bench_cata_tree-general.borrowed ir=379 instrs=8681 heap-sites=71 heap-cells=377 frames=196 frame-max=25 frame-sum=1074
+bench_cata_tree-general.owned ir=328 instrs=7990 heap-sites=66 heap-cells=350 frames=179 frame-max=25 frame-sum=978
+bench_cata_tree-height.borrowed ir=405 instrs=9002 heap-sites=76 heap-cells=407 frames=206 frame-max=25 frame-sum=1116
+bench_cata_tree-height.owned ir=354 instrs=8311 heap-sites=71 heap-cells=380 frames=189 frame-max=25 frame-sum=1020
+bench_cata_tree-map.borrowed ir=409 instrs=9293 heap-sites=81 heap-cells=430 frames=215 frame-max=25 frame-sum=1126
+bench_cata_tree-map.owned ir=358 instrs=8553 heap-sites=75 heap-cells=397 frames=196 frame-max=25 frame-sum=1037
+bench_cata_tree-mirror.borrowed ir=399 instrs=9317 heap-sites=81 heap-cells=430 frames=215 frame-max=25 frame-sum=1126
+bench_cata_tree-mirror.owned ir=348 instrs=8577 heap-sites=75 heap-cells=397 frames=196 frame-max=25 frame-sum=1037
+bench_cata_tree-prune.borrowed ir=438 instrs=9717 heap-sites=88 heap-cells=472 frames=227 frame-max=25 frame-sum=1208
+bench_cata_tree-prune.owned ir=387 instrs=8977 heap-sites=82 heap-cells=439 frames=208 frame-max=25 frame-sum=1119
+bench_cata_tree-sum.borrowed ir=348 instrs=8118 heap-sites=70 heap-cells=372 frames=186 frame-max=25 frame-sum=988
+bench_cata_tree-sum.owned ir=297 instrs=7427 heap-sites=65 heap-cells=345 frames=169 frame-max=25 frame-sum=892
+bench_list-build-sum ir=171 instrs=4466 heap-sites=49 heap-cells=274 frames=128 frame-max=14 frame-sum=577
+bench_loop-sum ir=125 instrs=3045 heap-sites=37 heap-cells=220 frames=95 frame-max=14 frame-sum=420
+bench_sort_sort-bubble.borrowed ir=511 instrs=11543 heap-sites=106 heap-cells=569 frames=276 frame-max=20 frame-sum=1378
+bench_sort_sort-bubble.owned ir=460 instrs=10634 heap-sites=100 heap-cells=536 frames=257 frame-max=20 frame-sum=1294
+bench_sort_sort-insertion.borrowed ir=495 instrs=10580 heap-sites=102 heap-cells=556 frames=255 frame-max=22 frame-sum=1293
+bench_sort_sort-insertion.owned ir=444 instrs=9671 heap-sites=96 heap-cells=523 frames=236 frame-max=22 frame-sum=1209
+compiler_test_alloc-forever ir=31 instrs=1033 heap-sites=16 heap-cells=85 frames=35 frame-max=8 frame-sum=132
+compiler_test_ana-capture ir=72 instrs=2642 heap-sites=27 heap-cells=175 frames=69 frame-max=13 frame-sum=341
+compiler_test_answer-two-reads ir=83 instrs=1870 heap-sites=28 heap-cells=166 frames=63 frame-max=13 frame-sum=265
+compiler_test_apply-eff-closure ir=79 instrs=1950 heap-sites=28 heap-cells=171 frames=71 frame-max=8 frame-sum=285
+compiler_test_apply-eff-closure-snd ir=79 instrs=1944 heap-sites=28 heap-cells=171 frames=71 frame-max=8 frame-sum=284
+compiler_test_arith-bare-op ir=24 instrs=516 heap-sites=7 heap-cells=35 frames=23 frame-max=8 frame-sum=73
+compiler_test_arith-div-1 ir=16 instrs=441 heap-sites=6 heap-cells=30 frames=21 frame-max=8 frame-sum=65
+compiler_test_arith-div-zero ir=16 instrs=441 heap-sites=6 heap-cells=30 frames=21 frame-max=8 frame-sum=65
+compiler_test_arith-div-zero-runtime ir=19 instrs=482 heap-sites=6 heap-cells=30 frames=21 frame-max=9 frame-sum=66
+compiler_test_arith-div8-neg ir=22 instrs=453 heap-sites=6 heap-cells=30 frames=21 frame-max=8 frame-sum=66
+compiler_test_arith-lambda-1 ir=31 instrs=501 heap-sites=6 heap-cells=30 frames=21 frame-max=9 frame-sum=66
+compiler_test_arith-lambda-2 ir=27 instrs=515 heap-sites=6 heap-cells=32 frames=21 frame-max=12 frame-sum=72
+compiler_test_arith-mod-1 ir=16 instrs=441 heap-sites=6 heap-cells=30 frames=21 frame-max=8 frame-sum=65
+compiler_test_arith-mod-zero ir=16 instrs=441 heap-sites=6 heap-cells=30 frames=21 frame-max=8 frame-sum=65
+compiler_test_arith-mod-zero-runtime ir=19 instrs=482 heap-sites=6 heap-cells=30 frames=21 frame-max=9 frame-sum=66
+compiler_test_arith-mul8 ir=16 instrs=441 heap-sites=6 heap-cells=30 frames=21 frame-max=8 frame-sum=65
+compiler_test_arith-shape-collide ir=46 instrs=754 heap-sites=8 heap-cells=40 frames=29 frame-max=10 frame-sum=122
+compiler_test_arith-simple ir=18 instrs=270 heap-sites=4 heap-cells=20 frames=13 frame-max=7 frame-sum=35
+compiler_test_builtins-minimal ir=9 instrs=0 heap-sites=0 heap-cells=0 frames=0 frame-max=0 frame-sum=0
+compiler_test_cata-capture ir=137 instrs=2599 heap-sites=24 heap-cells=120 frames=71 frame-max=13 frame-sum=307
+compiler_test_cata-fn-carrier ir=105 instrs=2036 heap-sites=22 heap-cells=118 frames=60 frame-max=25 frame-sum=300
+compiler_test_cmp-all ir=187 instrs=1915 heap-sites=33 heap-cells=183 frames=53 frame-max=8 frame-sum=195
+compiler_test_copy-long-list ir=223 instrs=4727 heap-sites=52 heap-cells=289 frames=141 frame-max=16 frame-sum=641
+compiler_test_def-nonconcrete-ref ir=72 instrs=1894 heap-sites=26 heap-cells=115 frames=66 frame-max=8 frame-sum=235
+compiler_test_float-arg ir=85 instrs=1684 heap-sites=22 heap-cells=122 frames=63 frame-max=13 frame-sum=258
+compiler_test_float-arith ir=66 instrs=1078 heap-sites=16 heap-cells=92 frames=41 frame-max=8 frame-sum=146
+compiler_test_float-cmp-order ir=246 instrs=3013 heap-sites=52 heap-cells=280 frames=95 frame-max=8 frame-sum=332
+compiler_test_float-cmp-rest ir=273 instrs=3355 heap-sites=58 heap-cells=312 frames=105 frame-max=8 frame-sum=368
+compiler_test_float-div ir=66 instrs=1078 heap-sites=16 heap-cells=92 frames=41 frame-max=8 frame-sum=146
+compiler_test_float-emit-eighth ir=60 instrs=1345 heap-sites=20 heap-cells=118 frames=51 frame-max=8 frame-sum=190
+compiler_test_float-emit-half ir=60 instrs=1345 heap-sites=20 heap-cells=118 frames=51 frame-max=8 frame-sum=190
+compiler_test_float-emit-neg-half ir=60 instrs=1345 heap-sites=20 heap-cells=118 frames=51 frame-max=8 frame-sum=190
+compiler_test_float-emit-quarters ir=60 instrs=1345 heap-sites=20 heap-cells=118 frames=51 frame-max=8 frame-sum=190
+compiler_test_fold-long-list ir=176 instrs=4140 heap-sites=47 heap-cells=262 frames=124 frame-max=16 frame-sum=561
+compiler_test_fold-long-nat ir=172 instrs=3974 heap-sites=47 heap-cells=256 frames=124 frame-max=14 frame-sum=539
+compiler_test_free-long-list ir=116 instrs=2915 heap-sites=38 heap-cells=210 frames=81 frame-max=14 frame-sum=374
+compiler_test_halt-ends-trace ir=87 instrs=1868 heap-sites=28 heap-cells=170 frames=67 frame-max=8 frame-sum=264
+compiler_test_host-leave-returns ir=3 instrs=180 heap-sites=3 heap-cells=15 frames=11 frame-max=3 frame-sum=24
+compiler_test_id-poly-test ir=6 instrs=0 heap-sites=0 heap-cells=0 frames=0 frame-max=0 frame-sum=0
+compiler_test_infer-applied ir=9 instrs=314 heap-sites=4 heap-cells=20 frames=17 frame-max=5 frame-sum=45
+compiler_test_infer-literal ir=9 instrs=314 heap-sites=4 heap-cells=20 frames=17 frame-max=5 frame-sum=45
+compiler_test_layer0-compose ir=40 instrs=731 heap-sites=10 heap-cells=56 frames=29 frame-max=8 frame-sum=101
+compiler_test_layer0-exit-literal ir=6 instrs=246 heap-sites=4 heap-cells=20 frames=13 frame-max=5 frame-sum=33
+compiler_test_layer0-id ir=6 instrs=246 heap-sites=4 heap-cells=20 frames=13 frame-max=5 frame-sum=33
+compiler_test_layer0-neg ir=9 instrs=314 heap-sites=4 heap-cells=20 frames=17 frame-max=5 frame-sum=45
+compiler_test_layer0-terminal ir=21 instrs=541 heap-sites=8 heap-cells=40 frames=27 frame-max=5 frame-sum=78
+compiler_test_layer1-compose-snd ir=55 instrs=1116 heap-sites=11 heap-cells=63 frames=41 frame-max=12 frame-sum=177
+compiler_test_layer1-fst ir=6 instrs=287 heap-sites=4 heap-cells=20 frames=15 frame-max=6 frame-sum=41
+compiler_test_layer1-snd-deep ir=6 instrs=317 heap-sites=4 heap-cells=20 frames=15 frame-max=10 frame-sum=45
+compiler_test_layer1-swap ir=20 instrs=505 heap-sites=6 heap-cells=30 frames=21 frame-max=13 frame-sum=77
+compiler_test_layer2-case-inl-direct ir=32 instrs=312 heap-sites=4 heap-cells=20 frames=15 frame-max=7 frame-sum=42
+compiler_test_layer2-case-inr-direct ir=32 instrs=312 heap-sites=4 heap-cells=20 frames=15 frame-max=7 frame-sum=42
+compiler_test_layer2-initial ir=34 instrs=676 heap-sites=8 heap-cells=40 frames=31 frame-max=12 frame-sum=105
+compiler_test_layer3-nested-mix ir=36 instrs=348 heap-sites=4 heap-cells=20 frames=15 frame-max=10 frame-sum=45
+compiler_test_layer3-pair-in-sum ir=36 instrs=328 heap-sites=4 heap-cells=20 frames=15 frame-max=9 frame-sum=44
+compiler_test_layer3-sum-in-pair ir=32 instrs=328 heap-sites=4 heap-cells=20 frames=15 frame-max=8 frame-sum=43
+compiler_test_layer4-3args-mid ir=6 instrs=515 heap-sites=7 heap-cells=37 frames=23 frame-max=6 frame-sum=71
+compiler_test_layer4-alias-of-alias ir=16 instrs=536 heap-sites=8 heap-cells=40 frames=25 frame-max=5 frame-sum=73
+compiler_test_layer4-closure-in-pair ir=25 instrs=475 heap-sites=7 heap-cells=35 frames=23 frame-max=7 frame-sum=66
+compiler_test_layer4-closure-in-sum ir=44 instrs=489 heap-sites=7 heap-cells=35 frames=21 frame-max=7 frame-sum=59
+compiler_test_layer4-composed-alias ir=41 instrs=889 heap-sites=15 heap-cells=85 frames=33 frame-max=8 frame-sum=118
+compiler_test_layer4-direct-id ir=6 instrs=246 heap-sites=4 heap-cells=20 frames=13 frame-max=5 frame-sum=33
+compiler_test_layer4-fn-as-arg ir=19 instrs=626 heap-sites=7 heap-cells=37 frames=29 frame-max=10 frame-sum=97
+compiler_test_layer4-fn-returns-fn ir=6 instrs=344 heap-sites=5 heap-cells=25 frames=17 frame-max=6 frame-sum=47
+compiler_test_layer4-id-compose-chain ir=40 instrs=731 heap-sites=10 heap-cells=56 frames=29 frame-max=8 frame-sum=101
+compiler_test_layer4-id-inline ir=6 instrs=246 heap-sites=4 heap-cells=20 frames=13 frame-max=5 frame-sum=33
+compiler_test_layer4-keep-fst ir=6 instrs=448 heap-sites=6 heap-cells=32 frames=21 frame-max=6 frame-sum=65
+compiler_test_layer4-keep-fst-99 ir=6 instrs=448 heap-sites=6 heap-cells=32 frames=21 frame-max=6 frame-sum=65
+compiler_test_layer4-keep-snd ir=6 instrs=344 heap-sites=5 heap-cells=25 frames=17 frame-max=6 frame-sum=47
+compiler_test_layer4-mkpair ir=15 instrs=459 heap-sites=6 heap-cells=30 frames=21 frame-max=8 frame-sum=69
+compiler_test_layer4-mksum ir=33 instrs=457 heap-sites=6 heap-cells=30 frames=21 frame-max=7 frame-sum=63
+compiler_test_layer4-named-id ir=11 instrs=389 heap-sites=6 heap-cells=30 frames=19 frame-max=5 frame-sum=53
+compiler_test_layer4-named-snd ir=16 instrs=436 heap-sites=6 heap-cells=30 frames=21 frame-max=7 frame-sum=68
+compiler_test_layer4-partial-app ir=16 instrs=542 heap-sites=7 heap-cells=38 frames=25 frame-max=6 frame-sum=80
+compiler_test_layer4-sum-and-fn ir=32 instrs=549 heap-sites=6 heap-cells=30 frames=23 frame-max=12 frame-sum=87
+compiler_test_layer4-swap-twice ir=22 instrs=572 heap-sites=7 heap-cells=35 frames=23 frame-max=13 frame-sum=86
+compiler_test_layer4-twice ir=23 instrs=644 heap-sites=7 heap-cells=37 frames=29 frame-max=10 frame-sum=97
+compiler_test_layer4-user-swap ir=20 instrs=505 heap-sites=6 heap-cells=30 frames=21 frame-max=13 frame-sum=77
+compiler_test_layer5-cata-degenerate ir=14 instrs=526 heap-sites=8 heap-cells=38 frames=24 frame-max=6 frame-sum=71
+compiler_test_layer5-cata-leaftree-emit ir=93 instrs=1803 heap-sites=24 heap-cells=132 frames=68 frame-max=8 frame-sum=246
+compiler_test_layer5-cata-leaftree-sum ir=66 instrs=1403 heap-sites=15 heap-cells=75 frames=50 frame-max=13 frame-sum=203
+compiler_test_layer5-cata-list-emit ir=112 instrs=2541 heap-sites=36 heap-cells=195 frames=84 frame-max=10 frame-sum=316
+compiler_test_layer5-cata-list-sum ir=81 instrs=1804 heap-sites=18 heap-cells=88 frames=58 frame-max=13 frame-sum=231
+compiler_test_layer5-cata-list-swapped ir=75 instrs=1561 heap-sites=17 heap-cells=85 frames=58 frame-max=13 frame-sum=226
+compiler_test_layer5-cata-mixed-nested ir=117 instrs=2328 heap-sites=23 heap-cells=121 frames=80 frame-max=13 frame-sum=328
+compiler_test_layer5-cata-multictor-size ir=121 instrs=2430 heap-sites=23 heap-cells=121 frames=84 frame-max=13 frame-sum=345
+compiler_test_layer5-cata-nat ir=68 instrs=1629 heap-sites=18 heap-cells=84 frames=58 frame-max=8 frame-sum=204
+compiler_test_layer5-cata-nat-nested ir=104 instrs=2062 heap-sites=21 heap-cells=111 frames=80 frame-max=9 frame-sum=287
+compiler_test_layer5-cata-nat-payload ir=64 instrs=1413 heap-sites=16 heap-cells=80 frames=56 frame-max=8 frame-sum=196
+compiler_test_layer5-cata-nat-swapped ir=68 instrs=1457 heap-sites=18 heap-cells=84 frames=58 frame-max=8 frame-sum=201
+compiler_test_layer5-cata-nelist-sum ir=64 instrs=1379 heap-sites=14 heap-cells=72 frames=50 frame-max=13 frame-sum=203
+compiler_test_layer5-cata-nestedprod-sum ir=80 instrs=1742 heap-sites=16 heap-cells=84 frames=60 frame-max=20 frame-sum=266
+compiler_test_layer5-cata-nodetree-sum ir=81 instrs=1805 heap-sites=17 heap-cells=88 frames=58 frame-max=18 frame-sum=250
+compiler_test_layer5-cata-ternarytree-sum ir=79 instrs=1638 heap-sites=16 heap-cells=82 frames=52 frame-max=20 frame-sum=244
+compiler_test_layer5-cata-tree-swapped ir=71 instrs=1579 heap-sites=17 heap-cells=85 frames=58 frame-max=13 frame-sum=227
+compiler_test_layer5-iseven ir=133 instrs=2177 heap-sites=24 heap-cells=125 frames=76 frame-max=8 frame-sum=279
+compiler_test_layer5-mu-boxed ir=56 instrs=1388 heap-sites=21 heap-cells=83 frames=53 frame-max=8 frame-sum=174
+compiler_test_loop-emit ir=196 instrs=4497 heap-sites=52 heap-cells=310 frames=143 frame-max=17 frame-sum=647
+compiler_test_loop-forever-emit ir=110 instrs=2653 heap-sites=32 heap-cells=186 frames=99 frame-max=12 frame-sum=387
+compiler_test_loop-forever-list ir=171 instrs=4149 heap-sites=52 heap-cells=293 frames=128 frame-max=17 frame-sum=555
+compiler_test_loop-forever-silent ir=40 instrs=1331 heap-sites=17 heap-cells=96 frames=51 frame-max=8 frame-sum=188
+compiler_test_loop-sum ir=125 instrs=3045 heap-sites=37 heap-cells=220 frames=95 frame-max=14 frame-sum=420
+compiler_test_main-then-def ir=8 instrs=277 heap-sites=4 heap-cells=20 frames=15 frame-max=5 frame-sum=39
+compiler_test_neg-int-value-lift ir=59 instrs=1307 heap-sites=20 heap-cells=118 frames=49 frame-max=8 frame-sum=183
+compiler_test_nu-ana-build ir=33 instrs=1146 heap-sites=13 heap-cells=75 frames=49 frame-max=8 frame-sum=177
+compiler_test_nu-ana-deep ir=34 instrs=1174 heap-sites=14 heap-cells=84 frames=43 frame-max=8 frame-sum=165
+compiler_test_nu-ana-force ir=14 instrs=775 heap-sites=9 heap-cells=51 frames=35 frame-max=8 frame-sum=122
+compiler_test_operator-def ir=25 instrs=613 heap-sites=8 heap-cells=40 frames=27 frame-max=8 frame-sum=90
+compiler_test_opt-rules ir=158 instrs=2199 heap-sites=33 heap-cells=191 frames=77 frame-max=8 frame-sum=298
+compiler_test_pair-arm-order-emit ir=130 instrs=2714 heap-sites=41 heap-cells=245 frames=95 frame-max=17 frame-sum=385
+compiler_test_s0151-bare-maps ir=151 instrs=3698 heap-sites=37 heap-cells=209 frames=112 frame-max=14 frame-sum=511
+compiler_test_s0151-cata-pure-alg ir=227 instrs=5198 heap-sites=64 heap-cells=356 frames=153 frame-max=13 frame-sum=686
+compiler_test_s0151-id-initial ir=87 instrs=1326 heap-sites=18 heap-cells=102 frames=47 frame-max=8 frame-sum=193
+compiler_test_sum-fold-arm-const-swapped ir=81 instrs=1816 heap-sites=18 heap-cells=88 frames=58 frame-max=13 frame-sum=231
+examples_arith-simple ir=18 instrs=270 heap-sites=4 heap-cells=20 frames=13 frame-max=7 frame-sum=35
+examples_categorical ir=29 instrs=0 heap-sites=0 heap-cells=0 frames=0 frame-max=0 frame-sum=0
+examples_competitive_fizzbuzz ir=220 instrs=3589 heap-sites=49 heap-cells=213 frames=96 frame-max=14 frame-sum=391
+examples_hello ir=20 instrs=476 heap-sites=6 heap-cells=30 frames=21 frame-max=9 frame-sum=66
+examples_hi ir=5 instrs=191 heap-sites=3 heap-cells=15 frames=11 frame-max=3 frame-sum=24
+examples_let-test ir=55 instrs=781 heap-sites=8 heap-cells=40 frames=27 frame-max=12 frame-sum=95
+examples_qtt ir=9 instrs=0 heap-sites=0 heap-cells=0 frames=0 frame-max=0 frame-sum=0
+examples_swap ir=22 instrs=0 heap-sites=0 heap-cells=0 frames=0 frame-max=0 frame-sum=0
+tests_codegen-linux-interps ir=114 instrs=1936 heap-sites=34 heap-cells=200 frames=67 frame-max=8 frame-sum=244
+tests_lib-multi ir=28 instrs=0 heap-sites=0 heap-cells=0 frames=0 frame-max=0 frame-sum=0
+tests_lib-test ir=0 instrs=0 heap-sites=0 heap-cells=0 frames=0 frame-max=0 frame-sum=0
+tests_poly-bare-ref ir=11 instrs=0 heap-sites=0 heap-cells=0 frames=0 frame-max=0 frame-sum=0
+tests_poly-defs ir=136 instrs=0 heap-sites=0 heap-cells=0 frames=0 frame-max=0 frame-sum=0

@@ -7,9 +7,8 @@
 --
 -- `Refs Ps Pc Pp e`: every FFI reference, call and spliced telescope
 -- reference in `e` satisfies its predicate, and every embedded IR morphism is
--- call-free. In a scope (`InScope`): each is one the scope declares — a
--- declaration of its signature at its type, an import at its type, a
--- telescope definition at a kinded instance of its schema.
+-- call-free. In a scope (`Denotation.ScopeRefs.InScope`, the type checker's
+-- scopes): each is one the scope declares.
 ------------------------------------------------------------------------
 
 module Once.Denotation.SurfaceRefs where
@@ -17,20 +16,14 @@ module Once.Denotation.SurfaceRefs where
 open import Data.Unit using (⊤)
 open import Data.List using ([])
 open import Data.Product using (_×_; Σ)
-open import Data.Maybe using (just)
 open import Data.String using (String)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Once.Spec.Name using (CanonicalName)
-open import Once.Name using (showCanonical)
 open import Once.Spec.Type using (Ty; Type; KCtx)
-open import Once.Spec.Surface.Type using (PolyType)
-import Once.Spec.Surface.Syntax
-open import Once.Type.Core using (wk₀)
-open import Once.Type.Instance using (KindedInstance)
-open import Once.TypeCheck.Scope using (NamedCtx; Imports; PolyCtx; lookupImport; lookupPolyPrefix)
 open import Once.Spec.Context using (Ctx; Usage)
 open import Once.Surface.Syntax
 open import Once.Denotation.Program using (Linked)
+open import Once.TypeCheck.Table using (mapIR)
 
 -- `Refs Ps Pc Pp e`: every `closure x : A` in `e` satisfies `Pc x A`, every
 -- `poly x A` satisfies `Pp x A`, and every embedded IR morphism is call-free.
@@ -58,8 +51,8 @@ Refs Ps Pc Pp (sigOp {A = A} name _) = Ps name A
 Refs Ps Pc Pp {A = A} (closure x) = Pc x A
 Refs Ps Pc Pp (poly x T)          = Pp x T
 Refs Ps Pc Pp (closed e)          = Refs Ps Pc Pp e
-Refs Ps Pc Pp (lift-morphism m)   = Linked [] [] m
-Refs Ps Pc Pp (morph-app m a)     = Linked [] [] m × Refs Ps Pc Pp a
+Refs Ps Pc Pp (lift-morphism m)   = Linked [] [] (mapIR m)
+Refs Ps Pc Pp (morph-app m a)     = Linked [] [] (mapIR m) × Refs Ps Pc Pp a
 Refs Ps Pc Pp (comp' f g)         = Refs Ps Pc Pp f × Refs Ps Pc Pp g
 Refs Ps Pc Pp (copair' f g)       = Refs Ps Pc Pp f × Refs Ps Pc Pp g
 Refs Ps Pc Pp (fork' f g)         = Refs Ps Pc Pp f × Refs Ps Pc Pp g
@@ -67,24 +60,3 @@ Refs Ps Pc Pp (curry' f)          = Refs Ps Pc Pp f
 Refs Ps Pc Pp (cata _ alg)        = Refs Ps Pc Pp alg
 Refs Ps Pc Pp (ana _ coalg)       = Refs Ps Pc Pp coalg
 Refs Ps Pc Pp (loop round)        = Refs Ps Pc Pp round
-
-
-------------------------------------------------------------------------
--- In a scope
-------------------------------------------------------------------------
-
--- A declaration of the scope's signature, at its type.
-FFIRef : Imports → CanonicalName → Type → Set
-FFIRef sg c A = lookupImport sg (showCanonical c) ≡ just A
-
--- An import, at its type.
-ImpRef : ∀ {m} → Imports → String → Ty m → Set
-ImpRef imps x A = Σ Type (λ T → (lookupImport imps x ≡ just T) × (A ≡ wk₀ T))
-
--- A telescope definition, at a kinded instance of its schema.
-PolyRef : ∀ {m} → PolyCtx → KCtx m → String → Ty m → Set
-PolyRef polys Δ x A = Σ (PolyType × Once.Spec.Surface.Syntax.Expr × PolyCtx) (λ r → (lookupPolyPrefix polys x ≡ just r) × KindedInstance Δ (Data.Product.proj₁ r) A)
-  where import Data.Product
-
-InScope : ∀ {m} → (ctx : NamedCtx m) → ∀ {n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A → Set
-InScope ctx = Refs (FFIRef (NamedCtx.sig ctx)) (ImpRef (NamedCtx.imports ctx)) (PolyRef (NamedCtx.polys ctx) (NamedCtx.kinds ctx))

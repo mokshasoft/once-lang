@@ -11,6 +11,7 @@
 .equ END_HALTED,    2
 
 .text
+#once stack halt 0
 .global halt
 .type halt, @function
 halt:

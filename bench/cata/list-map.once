@@ -1,0 +1,17 @@
+
+-- list-map: the algebra only STORES the tail's result in a field of the cell it
+-- builds. Destination passing: one forward loop, the new cell's link a hole the
+-- next step fills; no backward pass. Owned: each cell overwritten in place (no
+-- allocation, no free). Borrowed: a fresh cell per element.
+
+mapCons : Int * Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+mapCons p = In (inr (fst p * 3 + 1, snd p))
+
+mapL : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+mapL = cata (case nilL mapCons)
+
+owned : Mu (K Unit + K Int * Id) -> Int
+owned xs = chkL (mapL xs)
+
+borrowed : Mu (K Unit + K Int * Id) -> Int
+borrowed xs = chkL (mapL xs) + 1000 * sumL xs

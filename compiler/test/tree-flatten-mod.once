@@ -1,0 +1,57 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.159, the hand-gap sweep S5: `tree-flatten-b` with an operation on its sum. The tree is used once, so it is
+-- moved to the flatten and freed as it is walked (`--report`: both folds owned); the literal beside it, `% 256`, made
+-- the pair read the tree in place (lent), then free it in a second pass. 1 + 2 + … + 12 = 78.
+-- Expected: trace [78]
+
+import I.Test.Emit as E
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+sumN : Int * (Int * Int) -> Int
+sumN t = fst t + (fst (snd t) + snd (snd t))
+
+sumT : Mu (K Unit + Id * (K Int * Id)) -> Int
+sumT = cata (case zeroI sumN)
+
+leafT : Unit -> Mu (K Unit + Id * (K Int * Id))
+leafT _ = In (inl unit)
+
+nilL : Unit -> Mu (K Unit + K Int * Id)
+nilL _ = In (inl unit)
+
+addL : Int * Int -> Int
+addL p = fst p + snd p
+
+sumL : Mu (K Unit + K Int * Id) -> Int
+sumL = cata (case zeroI addL)
+
+flLeaf : Unit -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+flLeaf _ acc = acc
+
+flNode : (Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)) * (Int * (Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id))) -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+flNode t acc = fst t (In (inr (fst (snd t), snd (snd t) acc)))
+
+flattenT : Mu (K Unit + Id * (K Int * Id)) -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+flattenT = cata (case flLeaf flNode)
+
+stop : Int * Mu (K Unit + Id * (K Int * Id)) -> Unit -> (Mu (K Unit + Id * (K Int * Id))) + Void
+stop p _ = inl (snd p)
+
+fin : Mu (K Unit + Id * (K Int * Id)) -> Int
+fin t = sumL (flattenT t (nilL unit)) % 256
+
+next : Int * Mu (K Unit + Id * (K Int * Id)) -> Unit -> Void + Int * Mu (K Unit + Id * (K Int * Id))
+next p _ = inr (fst p + 1, In (inr (snd p, (fst p, In (inl unit)))))
+
+step : Int * Mu (K Unit + Id * (K Int * Id)) -> (Mu (K Unit + Id * (K Int * Id))) + Int * Mu (K Unit + Id * (K Int * Id))
+step p = case (next p) (stop p) (fst p == 13)
+
+build : Eff (Int * Mu (K Unit + Id * (K Int * Id))) (Mu (K Unit + Id * (K Int * Id)))
+build = ana step
+
+main : Eff Unit Unit
+main = emit@E . (fin . (build . (\_ -> (1, In (inl unit)))))

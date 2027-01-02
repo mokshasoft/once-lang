@@ -1,0 +1,6 @@
+-- call: the same two mixing steps as `inline2`, through a def used twice (a Call).
+mix : Int * Int -> Int
+mix q = snd q * 31 + fst q
+
+f : Int * Int -> Int
+f p = mix (fst p, mix p)

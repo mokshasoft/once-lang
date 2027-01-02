@@ -14,8 +14,8 @@ module Once.CCC.Target.X86-64.Syntax where
 
 open import Data.Nat using (ℕ)
 import Data.Nat as ℕ
-open import Data.List using (List; foldr)
-open import Data.String using (String)
+open import Data.List.Base using (List; foldr)
+open import Data.String.Base using (String)
 open import Once.CCC.Label using (LabelId; Label)
 
 ------------------------------------------------------------------------
@@ -59,15 +59,20 @@ data Mem : Set where
   -- [rip + .L_thunk_<n>]: RIP-relative addressing of a closure-body
   -- label. Plan 0.2.4.2 D7. Emitted as `.L_thunk_<n>(%rip)`.
   rip+label : LabelId → Mem
-  -- Plan 0.107: `sym(%rip)` — a DATA symbol (the runtime's `.bss` heap), so
-  -- the `_start` stub is an instruction in the file.
-  rip+sym : String → Mem
+  -- Plan 0.107: `sym+d(%rip)` — a DATA symbol (the program's allocator record) at an offset
+  -- (D472: the allocator record's word `d / 8`)
+  rip+sym : String → ℕ → Mem
 
 ------------------------------------------------------------------------
 -- Operands
 ------------------------------------------------------------------------
 
 -- | Instruction operands
+-- (plan 0.165 C1) the signed conditions a comparison jumps on: equal, not equal, less, greater or
+-- equal, greater, less or equal (`cmpq b, a` then `j<cc>`: a <cc> b)
+data Cc : Set where
+  cc-e cc-ne cc-l cc-ge cc-g cc-le : Cc
+
 data Operand : Set where
   reg : Reg → Operand           -- Register operand
   mem : Mem → Operand           -- Memory operand
@@ -107,6 +112,28 @@ data Instr : Set where
   -- plan 0.108: subtract with borrow, dst := dst − src − CF. With `cmp in, 1`
   -- before it (CF = in <u 1) and `add 1` after, it is the branch-free `in ≠ 0`.
   sbb    : Operand → Operand → Instr    -- sbb dst, src
+  -- D763: signed multiply, the low word of the product: `imul r, r/m` (and with
+  -- an immediate source `imul r, r, imm32`). Its destination is a register.
+  imul   : Reg → Operand → Instr        -- imul dst, src
+  -- (plan 0.159 C11) `imul $n, a, d` (d := a · n); the one-operand `imul r` (rdx:rax := rax · r, signed);
+  -- `sar $n, r`; `lea k(b,i,s), d` (d := b + i · s + k, `s` one of 1, 2, 4, 8)
+  imul3  : Reg → Reg → ℕ → Instr
+  imul1  : Reg → Instr
+  sar    : Reg → ℕ → Instr
+  leax   : Reg → Reg → Reg → ℕ → ℕ → Instr
+  -- (plan 0.159 P1) `lea k(a), d` as an integer's sum, d := a + k as a word: `lea`'s text, whose own clause is an
+  -- address's (a sum that is not wrapped)
+  leai   : Reg → Reg → ℕ → Instr
+  -- (D813, arm 1 list-sum A) `xorl r32, r32`: r := 0, the flags of a zero result (the hand's zeroing, 2 bytes where
+  -- `movq $0, r` is 7)
+  clr    : Reg → Instr
+  -- PROTOTYPE (plan 0.165 step 3): `cqto` (rdx := rax's sign) and `idiv src` (rax := rdx:rax / src, rdx := the
+  -- remainder; a zero divisor or an overflowing quotient faults)
+  cqto   : Instr
+  idiv   : Operand → Instr
+  -- PROTOTYPE (plan 0.165 step 1): `set<cc> r8` (the low byte of `r` := the flags' condition) and `movzbq r8, d`
+  setcc  : Cc → Reg → Instr
+  movzb  : Reg → Reg → Instr
 
   -- Comparison
   cmp    : Operand → Operand → Instr    -- cmp op1, op2 (sets flags)
@@ -116,6 +143,8 @@ data Instr : Set where
   jmp    : Label → Instr                -- jmp label (unconditional)
   je     : Label → Instr                -- je label (jump if equal/zero)
   jne    : Label → Instr                -- jne label (jump if not equal/not zero)
+  -- (plan 0.165 C1) a conditional jump on a `cmp`'s flags, the condition its code (`Cc`)
+  jcc    : Cc → Label → Instr           -- j<cc> label
   call   : Operand → Instr              -- call target (direct or indirect)
   -- Plan 0.11: SigOp call by symbolic name. The argument is a
   -- relocation symbol resolved by the linker — typically the SigOpInfo's
@@ -144,6 +173,16 @@ data Instr : Set where
   -- No symbol is defined or referenced.
   jbe-fwd : Instr                       -- jbe 1f
   local-1 : Instr                       -- 1:
+  jbe-fwd2 : Instr                      -- jbe 2f (D492: a second forward label)
+  jb-fwd2  : Instr                      -- jb 2f (plan 0.159 shape 1: a push's one word of room)
+  je-fwd3  : Instr                      -- je 3f (…a null word not pushed)
+  local-3  : Instr                      -- 3:
+  local-2 : Instr                       -- 2:
+  -- plan 0.159 (the bump check's layout): a room check's failure as a conditional jump straight to the Host's
+  -- `exhausted`, which ends the run and reads no return address — the hand's `ja once_exhausted`. The success path
+  -- falls through, no taken branch; `ja` when CF and ZF are clear (unsigned above), `jae` when CF is clear.
+  ja-sym  : String → Instr              -- ja sym
+  jae-sym : String → Instr              -- jae sym
 
   -- Label (pseudo-instruction for assembly)
   label  : Label → Instr                -- label n:
@@ -254,11 +293,23 @@ instr-consumed-slots (mov _ _)        = 0
 instr-consumed-slots (lea _ _)        = 0
 instr-consumed-slots (add _ _)        = 0
 instr-consumed-slots (sbb _ _)        = 0
+instr-consumed-slots (imul _ _)       = 0
+instr-consumed-slots (imul3 _ _ _)    = 0
+instr-consumed-slots (imul1 _)        = 0
+instr-consumed-slots (sar _ _)        = 0
+instr-consumed-slots (leax _ _ _ _ _) = 0
+instr-consumed-slots (leai _ _ _)     = 0
+instr-consumed-slots (clr _)          = 0
+instr-consumed-slots cqto             = 0
+instr-consumed-slots (idiv _)         = 0
+instr-consumed-slots (setcc _ _)      = 0
+instr-consumed-slots (movzb _ _)      = 0
 instr-consumed-slots (cmp _ _)        = 0
 instr-consumed-slots (test _ _)       = 0
 instr-consumed-slots (jmp _)          = 0
 instr-consumed-slots (je _)           = 0
 instr-consumed-slots (jne _)          = 0
+instr-consumed-slots (jcc _ _)        = 0
 instr-consumed-slots ret              = 0   -- pop, but only counted as allocation
 instr-consumed-slots (pop _)          = 0   -- pop deallocates, not counted
 instr-consumed-slots nop              = 0
@@ -266,6 +317,13 @@ instr-consumed-slots ud2              = 0
 instr-consumed-slots syscall          = 0
 instr-consumed-slots jbe-fwd          = 0
 instr-consumed-slots local-1          = 0
+instr-consumed-slots jbe-fwd2         = 0
+instr-consumed-slots jb-fwd2          = 0
+instr-consumed-slots je-fwd3          = 0
+instr-consumed-slots local-3          = 0
+instr-consumed-slots local-2          = 0
+instr-consumed-slots (ja-sym _)       = 0
+instr-consumed-slots (jae-sym _)      = 0
 instr-consumed-slots (label _)        = 0
 
 -- | Total stack slots consumed by an instruction sequence

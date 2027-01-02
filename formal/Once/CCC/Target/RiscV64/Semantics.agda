@@ -21,12 +21,12 @@ module Once.CCC.Target.RiscV64.Semantics where
 open import Once.CCC.Target.RiscV64.Syntax
 open import Once.Target.RiscV64.PhysReg using (Reg; zero; ra; sp; fp; a0; a1; a2; a3; a4; a5; a6; a7; s1; s2; s3; s4; t0; t1; t2; t3; t4)
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _*_; _≡ᵇ_; _<ᵇ_; _≟_)
-open import Data.Integer using (ℤ; +_; -[1+_]; ∣_∣)
+open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _*_; _≡ᵇ_; _<ᵇ_; _≟_; _%_)
+open import Data.Integer.Base using (ℤ; +_; -[1+_]; ∣_∣)
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.List using ([]; _∷_; drop)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Function using (case_of_)
+open import Data.List.Base using ([]; _∷_; drop)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Function.Base using (case_of_)
 open import Relation.Nullary using (yes; no)
 -- Plan 0.63: provenance-typed labels, shared with x86-64 (`Label` arrives
 -- re-exported from `Syntax`; the scan needs its boolean equality).
@@ -36,7 +36,7 @@ open import Once.CCC.Label using (_≡ᵇᴸ_; Label; thunk)
 import Once.Spec.Word as W64R
 import Once.Word as W64RL
 module W = W64R.Width 64
-  using (_⊕_; _⊖_; fromℤ; modulus)
+  using (_⊕_; _⊖_; _⊗_; fromℤ; modulus; _<ˢ_; _/ˢ_; _%ˢ_)
 module WL = W64RL.WidthLaws 64
   using (norm-id; ⊕-neg; ⊕-normʳ; ⊕≡+; ⊖≡∸)
 
@@ -217,13 +217,22 @@ heap-base = 8
 postulate
   stack-span : Word         -- how far above the heap base the loader's `sp` sits
 
+-- D472: the region's first 64 words are the allocator record (`SMCore.rec-size`
+-- words of 8 bytes).
+-- The model places every data symbol at `heap-base` and the region (`s2`'s
+-- start) here, past it: the record (the program's `.bss`) and the Host's region
+-- are two disjoint areas, each addressed only by offsets inside it — the same
+-- w.l.o.g. ordering the heap's base already is (D367)
+heap-front : Word
+heap-front = heap-base + 64 * 8
+
 stack-top : Word            -- the `sp` the loader hands `main`
-stack-top = heap-base + stack-span
+stack-top = heap-front + stack-span
 
 -- | Initial state
 -- Plan 0.107: the environment hands the program over AT ITS ENTRY POINT.
 initStateAt : ℕ → State
-initStateAt e = mkstate (writeReg (writeReg emptyRegFile sp stack-top) s2 heap-base) emptyMemory e false
+initStateAt e = mkstate (writeReg (writeReg emptyRegFile sp stack-top) s2 heap-front) emptyMemory e false
 
 initState : State
 initState = initStateAt 0
@@ -298,6 +307,42 @@ find-local-1-go (_ ∷ is)       i = find-local-1-go is (suc i)
 find-local-1 : Program → ℕ → Maybe ℕ
 find-local-1 prog from = find-local-1-go (drop from prog) from
 
+-- D492: the next `2:` (GNU `as`'s `2f`), one instruction at a time
+is-l2 : Instr → Bool
+is-l2 local-2 = true
+{-# CATCHALL #-}
+is-l2 _       = false
+
+l2-or : Bool → ℕ → Maybe ℕ → Maybe ℕ
+l2-or true  i _ = just i
+l2-or false i r = r
+
+find-local-2-go : Program → ℕ → Maybe ℕ
+find-local-2-go []       i = nothing
+find-local-2-go (x ∷ is) i = l2-or (is-l2 x) i (find-local-2-go is (suc i))
+
+find-local-2 : Program → ℕ → Maybe ℕ
+find-local-2 prog from = find-local-2-go (drop from prog) from
+
+-- plan 0.159 shape 1: the next `3:`
+is-l3 : Instr → Bool
+is-l3 local-3 = true
+{-# CATCHALL #-}
+is-l3 _       = false
+
+find-local-3-go : Program → ℕ → Maybe ℕ
+find-local-3-go []       i = nothing
+find-local-3-go (x ∷ is) i = l2-or (is-l3 x) i (find-local-3-go is (suc i))
+
+find-local-3 : Program → ℕ → Maybe ℕ
+find-local-3 prog from = find-local-3-go (drop from prog) from
+
+-- (a forward skip, taken when the first is not below the second)
+skip-fwd : State → Bool → Maybe ℕ → Maybe State
+skip-fwd s true  _          = just (record s { pc = pc s + 1 })
+skip-fwd s false (just pc') = just (record s { pc = pc' })
+skip-fwd s false nothing    = just (record s { halted = true })
+
 -- The shared "transfer control to a label" move: land at the resolved index,
 -- or halt when the label is absent (x86-64's `jmp`/`je` do exactly this
 -- inline; RV64 has four such instructions, so it is named).
@@ -305,6 +350,10 @@ jump-to : Program → State → Label → Maybe State
 jump-to prog s target with find-label prog target
 ... | just pc' = just (record s { pc = pc' })
 ... | nothing  = just (record s { halted = true })
+
+-- (plan 0.165 step 1) `xori rd, rs, 1` (RISC-V unprivileged spec, XORI): bit 0 of the word flipped
+xor1 : Word → Word
+xor1 w = if (w % 2) ≡ᵇ 0 then suc w else w ∸ 1
 
 execInstr : Program → State → Instr → Maybe State
 
@@ -345,12 +394,43 @@ execInstr prog s (sub rd rs1 rs2) =
   in just (record s { regs = writeReg (regs s) rd result
                     ; pc = pc s + 1 })
 
+-- D763: RV64M `mul rd, rs1, rs2` (the unprivileged ISA, "M" extension: MUL places the
+-- lower XLEN bits of rs1 × rs2 in rd; the low word is the same for signed and unsigned
+-- operands): on this model's words (ℕ below 2^64) `⊗`, the product mod 2^64 — the
+-- wrap-around of the Spec's `Int` `*` (D054). A write to `zero` is dropped by `writeReg`.
+execInstr prog s (mul rd rs1 rs2) =
+  let v1 = readReg (regs s) rs1
+      v2 = readReg (regs s) rs2
+      result = v1 W.⊗ v2
+  in just (record s { regs = writeReg (regs s) rd result
+                    ; pc = pc s + 1 })
+
+-- PROTOTYPE (plan 0.165 step 3): RV64M `div`/`rem` (signed): a zero divisor gives −1 and the dividend, the
+-- overflow `intMin / −1` gives intMin and 0 — D055's `/ˢ`, `%ˢ` exactly
+execInstr prog s (divr rd rs1 rs2) =
+  just (record s { regs = writeReg (regs s) rd (readReg (regs s) rs1 W./ˢ readReg (regs s) rs2) ; pc = pc s + 1 })
+execInstr prog s (remr rd rs1 rs2) =
+  just (record s { regs = writeReg (regs s) rd (readReg (regs s) rs1 W.%ˢ readReg (regs s) rs2) ; pc = pc s + 1 })
+
 execInstr prog s (sltu rd rs1 rs2) =
   let v1 = readReg (regs s) rs1
       v2 = readReg (regs s) rs2
   in just (record s { regs = writeReg (regs s) rd (if v1 <ᵇ v2 then 1 else 0)
                     ; pc = pc s + 1 })
 
+-- (plan 0.165 step 1) `slt rd, rs1, rs2` (SLT): rd := 1 if rs1 < rs2 as two's complement, else 0;
+-- `sltiu rd, rs, 1` (SLTIU, `seqz`): rd := 1 if rs = 0 (unsigned below 1), else 0; `xori rd, rs, 1`
+execInstr prog s (slt rd rs1 rs2) =
+  just (record s { regs = writeReg (regs s) rd (if readReg (regs s) rs1 W.<ˢ readReg (regs s) rs2 then 1 else 0)
+                 ; pc = pc s + 1 })
+execInstr prog s (seqz rd rs) =
+  just (record s { regs = writeReg (regs s) rd (if readReg (regs s) rs ≡ᵇ 0 then 1 else 0) ; pc = pc s + 1 })
+execInstr prog s (xori1 rd rs) =
+  just (record s { regs = writeReg (regs s) rd (xor1 (readReg (regs s) rs)) ; pc = pc s + 1 })
+
+-- (plan 0.159 C11) RV64I `slli rd, rs, k`: rs × 2^k, the low word
+execInstr prog s (slli rd rs k) =
+  just (record s { regs = writeReg (regs s) rd (readReg (regs s) rs W.⊗ W.fromℤ (+ (2 Data.Nat.^ k))) ; pc = pc s + 1 })
 execInstr prog s (addi rd rs imm) =
   let v1 = readReg (regs s) rs
       -- `addi` is `rs + sext(imm)` in two's complement — ONE modular addition
@@ -452,6 +532,13 @@ execInstr prog s (bne rs1 rs2 target) =
      then just (record s { pc = pc s + 1 })
      else jump-to prog s target
 
+-- (plan 0.165 C1) the signed compare-and-branches
+execInstr prog s (blt rs1 rs2 target) =
+  if readReg (regs s) rs1 W.<ˢ readReg (regs s) rs2 then jump-to prog s target else just (record s { pc = pc s + 1 })
+
+execInstr prog s (bge rs1 rs2 target) =
+  if readReg (regs s) rs1 W.<ˢ readReg (regs s) rs2 then just (record s { pc = pc s + 1 }) else jump-to prog s target
+
 -- Plan 0.123 A.4: unsigned greater-or-equal jumps forward to the next `1:`.
 execInstr prog s (bgeu-fwd rs1 rs2) =
   let v1 = readReg (regs s) rs1
@@ -463,6 +550,17 @@ execInstr prog s (bgeu-fwd rs1 rs2) =
             nothing    → just (record s { halted = true })
 
 execInstr prog s local-1 = just (record s { pc = pc s + 1 })
+
+-- D492: `bgeu rs1, rs2, 2f`
+execInstr prog s (bgeu-fwd2 rs1 rs2) = skip-fwd s (readReg (regs s) rs1 <ᵇ readReg (regs s) rs2) (find-local-2 prog (pc s + 1))
+
+execInstr prog s local-2 = just (record s { pc = pc s + 1 })
+
+-- `bltu rs1, rs2, 2f`; `beqz rs, 3f`
+execInstr prog s (bltu-fwd2 rs1 rs2) = skip-fwd s (Data.Bool.not (readReg (regs s) rs1 <ᵇ readReg (regs s) rs2)) (find-local-2 prog (pc s + 1))
+execInstr prog s (beqz-fwd3 rs)      = skip-fwd s (0 <ᵇ readReg (regs s) rs) (find-local-3 prog (pc s + 1))
+
+execInstr prog s local-3 = just (record s { pc = pc s + 1 })
 
 ------------------------------------------------------------------------
 -- Jump Instructions

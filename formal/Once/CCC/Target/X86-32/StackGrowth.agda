@@ -14,9 +14,9 @@
 
 module Once.CCC.Target.X86-32.StackGrowth where
 
-open import Data.Nat using (ℕ; zero; _+_; _*_; _≤_; _≥_)
+open import Data.Nat.Base using (ℕ; zero; _+_; _*_; _≤_; _≥_)
 open import Data.Nat.Properties using (+-identityʳ; m≤m+n; +-cancelˡ-≡; ≤-trans)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_)
 
 open import Once.Memory.MemoryLayoutSemantics
   using (Addr; StackGrowth)

@@ -174,7 +174,7 @@ cataM-fold {F = F} {A = A} {π = π} wfF {c} {c′} r =
 -- PLAN 0.101 (D265): the algebra lives in the context; plan 0.113 B1: it reads
 -- the environment through `⊑ᵘ-*Many` on both sides, so the hypothesis is about
 -- that composite.
-cata-body : ∀ {mₜ} {Δₖ : KCtx mₜ} {m} {Γ : Ctx mₜ m} {Ψ : Usage m} {F : Fun mₜ} {A : Ty mₜ} {π : Purity}
+cata-body : ∀ {mₜ} {Δₖ : KCtx mₜ} {m} {Γ : Ctx mₜ m} {Ψ : Usage m} {F : Fun mₜ} {A : Ty mₜ} {π : Purity} {at}
               (wf : WFFun Δₖ F)
               (alg : Expr Γ Ψ (SpT.⟦ F ⟧F A ⇒[ mk-kind Many π ] A))
               (dγ dγ′ : ⟦ ⟦ Γ ↾ (Many *ᵘ Ψ) ⟧ᶜ ⟧ᴰ)
@@ -184,8 +184,8 @@ cata-body : ∀ {mₜ} {Δₖ : KCtx mₜ} {m} {Γ : Ctx mₜ m} {Ψ : Usage m} 
                    (SD.⟦ alg ⟧ˢ fmt (SD.internalDefs fmt ρ) (restrictᴰ {Γ = Γ} (⊑ᵘ-*Many Ψ) dγ′))
             → RelS (RelD (μ F ⇒[ mk-kind Many π ] A))
                    (liftFn fmt ρ {⟦ Γ ↾ (Many *ᵘ Ψ) ⟧ᶜ} {μ F ⇒[ mk-kind Many π ] A}
-                      (elaborate IR.Heap (cata {Γ = Γ} wf alg)) dγ)
-                   (SD.⟦ cata {Γ = Γ} wf alg ⟧ˢ fmt (SD.internalDefs fmt ρ) dγ′)
+                      (elaborate IR.Heap (cata {Γ = Γ} {at = at} wf alg)) dγ)
+                   (SD.⟦ cata {Γ = Γ} {at = at} wf alg ⟧ˢ fmt (SD.internalDefs fmt ρ) dγ′)
 cata-body {Γ = Γ} {Ψ = Ψ} {F = F} {A = A} {π = π} wf alg dγ dγ′ ih =
   ≡ˢ (cong-app (liftFn-∘ {B = SpT.⟦ F ⟧F A ⇒[ mk-kind Many π ] A} {C = μ F ⇒[ mk-kind Many π ] A}
                          {A = ⟦ Γ ↾ (Many *ᵘ Ψ) ⟧ᶜ} (cataM {F = F} {A = A} wf IR.Heap)

@@ -1,0 +1,20 @@
+
+-- list-foldl: a LEFT fold written as a cata into a function type,
+-- acc ↦ (acc * acc + a) % 1009 front to back. Like list-rev it is a forward
+-- loop once applied (no closures, no backward pass), here with a scalar
+-- result: owned, each cell freed as it is passed.
+
+flNil : Unit -> Int -> Int
+flNil _ acc = acc
+
+flCons : Int * (Int -> Int) -> Int -> Int
+flCons p acc = snd p ((acc * acc + fst p) % 1009)
+
+foldlL : Mu (K Unit + K Int * Id) -> Int -> Int
+foldlL = cata (case flNil flCons)
+
+owned : Mu (K Unit + K Int * Id) -> Int
+owned xs = foldlL xs 0
+
+borrowed : Mu (K Unit + K Int * Id) -> Int
+borrowed xs = foldlL xs 0 + 1000 * sumL xs

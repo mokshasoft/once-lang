@@ -115,8 +115,8 @@ resolveExprWF polys pAcc imps userFns fresh (Surface.morph-app m a) =
 -- Plan 0.36 Phase 2a: recurse into the cata algebra (empty-context Expr)
 -- so its named/poly refs get inlined like any expression. Context-
 -- polymorphic, so the ∅-context algebra resolves fine.
-resolveExprWF polys pAcc imps userFns fresh (Surface.cata wfF alg) =
-  Surface.cata wfF (resolveExprWF polys pAcc imps userFns fresh alg)
+resolveExprWF polys pAcc imps userFns fresh (Surface.cata {at = a} wfF alg) =
+  Surface.cata {at = a} wfF (resolveExprWF polys pAcc imps userFns fresh alg)
 -- `ana` (dual of cata): recurse into the coalgebra likewise.
 resolveExprWF polys pAcc imps userFns fresh (Surface.ana wfF coalg) =
   Surface.ana wfF (resolveExprWF polys pAcc imps userFns fresh coalg)

@@ -1,0 +1,15 @@
+
+-- tree-mirror: the children's results stored swapped. Owned: in place (two
+-- links exchanged per node, no allocation). Borrowed: as tree-map.
+
+mirNode : (Mu (K Unit + Id * (K Int * Id))) * (Int * Mu (K Unit + Id * (K Int * Id))) -> Mu (K Unit + Id * (K Int * Id))
+mirNode t = In (inr (snd (snd t), (fst (snd t), fst t)))
+
+mirrorT : Mu (K Unit + Id * (K Int * Id)) -> Mu (K Unit + Id * (K Int * Id))
+mirrorT = cata (case leafT mirNode)
+
+owned : Mu (K Unit + Id * (K Int * Id)) -> Int
+owned t = chkT (mirrorT t)
+
+borrowed : Mu (K Unit + Id * (K Int * Id)) -> Int
+borrowed t = chkT (mirrorT t) + 1000 * sumT t

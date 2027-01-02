@@ -16,7 +16,7 @@
 
 module Once.Arith.Machine.WordSem where
 
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 import Once.Spec.Word as W
 open import Once.Arith.Machine.Shape using (⟦_⟧S; readLeaf)
 open import Once.Arith.Machine.IR

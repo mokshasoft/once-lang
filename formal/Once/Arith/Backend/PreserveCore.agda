@@ -13,8 +13,8 @@
 -- lives here ONCE. Each arch's `Preserve` provides only the base and re-exports.
 ------------------------------------------------------------------------
 
-open import Data.Product using (_×_; _,_; proj₁)
-open import Data.List using (List; []; _∷_; map)
+open import Data.Product.Base using (_×_; _,_; proj₁)
+open import Data.List.Base using (List; []; _∷_; map)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (map⁺)
 

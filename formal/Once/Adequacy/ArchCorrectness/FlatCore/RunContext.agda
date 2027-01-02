@@ -27,8 +27,8 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics
 open FrameSemantics using (frame-word; fs-interp)
 open import Once.IR.Semantics.Trace using (module Interp)
 open Interp using (sig)
-open import Data.Nat using (ℕ)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Data.Nat.Base using (ℕ)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 
 -- Plan 0.63 (D089): parameterised by the DEFINITION'S identity, which keys its
 -- labels. `o` is constant for a whole definition, so it belongs on the module
@@ -44,30 +44,39 @@ module Once.Adequacy.ArchCorrectness.FlatCore.RunContext (o : CanonicalName)
   (word-eq : frame-word FS ≡ slot-size)
   where
 
-open import Data.Bool using (false)
-open import Data.Maybe using (just; nothing)
+open import Data.Bool.Base using (false)
+open import Data.Maybe.Base using (just; nothing)
 open import Data.Empty using (⊥)
-open import Data.Product using (Σ; _×_; _,_)
-open import Data.List using ([])
-open import Relation.Binary.PropositionalEquality using (refl)
+open import Data.Product.Base using (Σ; _×_)
+open import Data.List.Base using ([])
+open import Data.List.Relation.Unary.All using (All)
+open import Data.Sum.Base using (_⊎_)
+open import Data.Nat.Base using (suc; _*_)
+open import Once.CCC.Machine.FrameFree using (ImageI; CoveredI)
+open import Once.CCC.Machine.AllocMin using (AllocMinI)
+open import Once.CCC.Machine.FnCall using (FnCall)
+open import Once.CCC.Machine.TagBound using (TagI)
+open import Once.CCC.Label using (LabelId; EntryId)
+open import Relation.Binary.PropositionalEquality.Core using (refl)
 
 open import Once.CCC.Machine.SMCore
-open AllocState using (next-slot; saved-frames; block-size; frame-slots)
+open AllocState using (current-frame; next-slot; saved-frames; block-size; frame-slots)
 open LocState using (halted; heapMem; stackMem; regs)
 open import Once.CCC.Machine.Locations using (ValueLocation)
 open import Once.Type using (FitsInReg)
 open import Once.Semantics.Machine using (module Value)
 open Value using (⟦_⟧)
 open import Once.CCC.Machine.Flat
+open import Once.CCC.Machine.ZeroFlag using (ZfGuard)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open FlatStepsAPI {FS} using (Sound; sound-step)
 open FlatMachine {FS}
 open FlatState using (fpc; floc; falloc; fret; flink)
 open import Once.IR using (IR)
 open import Once.IRTy using (Unit)
-open import Once.CCC.Codegen.ProgramImage using (program-image)
 open import Once.Denotation.Program using (IRFun; irProgram; LinkedProgram)
-open import Data.List using (List)
+open import Data.List.Base using (List)
+open import Once.CCC.Machine.LeafPoints {FS} using (Multiple; Leaves)
 
 -- A state a program can START in: at the first instruction, running, with nothing
 -- allocated on either side. (The apex's entry state is one — see `entry-run`.)
@@ -113,6 +122,10 @@ EntryLike fs = (fpc fs ≡ 0)
              -- stored `Int` below the modulus) starts off too (`entry-flat-wf`).
              × (∀ (r : AbstractReg) {A} (p : FitsInReg A) (v : ⟦ A ⟧)
                 → readReg (regs (floc fs)) r ≡ SV-Lit p v → ⊥)
+             -- …and the Host starts the program at the alignment an external call
+             -- needs (D773): a whole number of words (`FrameBounds`), aligned at
+             -- every external call (`FrameAlign`).
+             × Multiple (suc (FrameSemantics.frame-align FS) * slot-size) (FrameSemantics.frame-base FS (current-frame (falloc fs)))
 
 -- …indexed by the STATIC SLOT BUDGET `B` the prologue reserved. The entry state
 -- pins `frame-slots` to it (`reach-start`), and no reachable step can move it —
@@ -142,8 +155,48 @@ data Reachable (prog : AbstractTrace) (B : ℕ) : FlatState → Set where
 -- D244/D245: the program is a PROGRAM IMAGE — `main`'s unit, then every entry
 -- of its function table (`ProgramImage`). A program whose table is empty is
 -- `main`'s unit alone, the shape this module assumed before.
-Emitted : AbstractTrace → Set
-Emitted prog = Σ (List IRFun) (λ tbl → Σ (IR Unit Unit) (λ ir → prog ≡ program-image o (irProgram tbl ir)))
+-- plan 0.146 B1.6: the program's facts the arch layer reads, as ONE bundle, in
+-- place of "it is the old lowering's image" (`prog ≡ program-image …`), so that
+-- any image meeting them — the old one (`RunWF.old-emitted`), the new core's —
+-- runs on the arch layer. Each field is what a site lemma of `RunWF` read off
+-- the old image; the last three are about the program's RUN (reachable states).
+-- an entry is guarded: what precedes it does not fall through (a jump, a
+-- return, or the program's leave, which halts where it stands: D456)
+GuardAt : AbstractTrace → Set
+GuardAt prog = ∀ p (ℓ : EntryId) (bb : ℕ) → fetch prog p ≡ just (instr-ctrl (c-entry ℓ bb))
+             → Σ ℕ (λ q → (p ≡ suc q)
+                   × ((Σ LabelId (λ m → fetch prog q ≡ just (instr-ctrl (c-jmp m))))
+                      ⊎ (Σ ℕ (λ b → fetch prog q ≡ just (instr-ctrl (c-ret b))))
+                      ⊎ (fetch prog q ≡ just (instr-ctrl c-leave))))
+
+record Emitted (prog : AbstractTrace) : Set where
+  field
+    -- the start: pc 0 and nowhere else, at the program's stack budget
+    em-budget : ℕ
+    em-zero   : fetch prog 0 ≡ just (instr-ctrl (c-start em-budget start-stack-words))
+    em-start  : ∀ k b r → fetch prog k ≡ just (instr-ctrl (c-start b r)) → k ≡ 0
+    -- every instruction the arch layer covers, a heap block of two words at least
+    em-image  : All ImageI prog
+    -- (plan 0.159 P1) …of them the ones it proves today: no word pushed, no free list a loop holds (`CoveredI`)
+    em-covered : All CoveredI prog
+    em-alloc  : All AllocMinI prog
+    -- D766 continued: every tag it loads is a coproduct injection's (0 or 1)
+    em-tags   : All TagI prog
+    -- a call names an entry; a code address names a body; an entry is guarded:
+    -- what precedes it does not fall through (a jump, a return, or the
+    -- program's leave, which halts where it stands: D456)
+    em-calls  : ∀ k i f → fetch prog k ≡ just i → FnCall i f → Σ ℕ (λ j → find-fn prog f ≡ just j)
+    em-code   : ∀ p (ℓ : LabelId) r → fetch prog p ≡ just (instr-load (s-code ℓ) r) → Σ ℕ (λ j → find-thunk prog ℓ ≡ just j)
+    em-guard  : GuardAt prog
+    -- every frame rounded, so that the stack pointer is aligned at an external call (D773)
+    em-leaves : Leaves (FrameSemantics.frame-align FS) prog
+    -- (decision B) each compare with 0 as a condition is of the register whose zero test the flags hold there
+    -- (`ZeroFlag`'s walk; `VCode.Compile.ZfJoin` places them so): the flags fact the x86 lowering reads
+    em-zf     : ZfGuard prog
+    -- (B1.7b, D458: a slot in the frame, a closure call's cell, a return owed and its budget
+    -- were run fields here; they are the machine's gates now, read off a sound run:
+    -- `RunWF.slot-read-in-frame`, `call-site-shape`, `ret-site-owes`, `ret-budget-matches`)
+open Emitted
 
 -- (`CallI`, the two calls, lives beside the instruction set: `SMCore`.)
 
@@ -168,15 +221,8 @@ LinkedImage tbl ir = LinkedProgram (sig (fs-interp FS)) (irProgram tbl ir)
 record RunAt (prog : AbstractTrace) (fs : FlatState) : Set where
   constructor mkRunAt
   field
-    run-tbl   : List IRFun
-    run-ir    : IR Unit Unit
-    run-emit  : prog ≡ program-image o (irProgram run-tbl run-ir)
-    -- (`run-heap`/`run-fns` are GONE: every IR is heap-moded now,
-    -- `ShapeTable.heap-moded`, so the premise carried nothing.)
-    -- D245: …and LINKED: every call in `main` and in every entry names an entry
-    -- of the table at its objects (the compiler's output is; the backend's
-    -- correctness is stated for linked IR).
-    run-linked : LinkedImage run-tbl run-ir
+    -- the program's facts (plan 0.146 B1.6: a bundle, in place of the old image's equation)
+    run-em    : Emitted prog
     -- plan 0.107: the run starts OUTSIDE every frame — `c-start` (pc 0) reserves
     -- the outermost one as an ordinary, proved step.
     run-reach : Reachable prog 0 fs
@@ -192,4 +238,4 @@ run-sound : ∀ {prog fs} → RunAt prog fs → Sound prog fs
 run-sound r = reach-sound (run-reach r)
 
 run-emitted : ∀ {prog fs} → RunAt prog fs → Emitted prog
-run-emitted r = run-tbl r , run-ir r , run-emit r
+run-emitted r = run-em r

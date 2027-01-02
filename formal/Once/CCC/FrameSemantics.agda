@@ -50,6 +50,10 @@ open import Once.Memory.MemoryLayoutSemantics using (Addr)
 open import Once.Spec.Float.Dyadic using (FloatFormat)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.IR.Semantics.Trace using (Interp; pureHalf)
+open import Once.SigOp.Info using (SigOpInfo)
+open import Data.Bool using (Bool)
+open import Data.Maybe using (Maybe)
+open import Once.Spec.Name using (CanonicalName)
 
 ------------------------------------------------------------------------
 -- FrameSemantics Interface (Adjacency-Based)
@@ -129,6 +133,38 @@ record FrameSemantics : Set₁ where
     -- be stated rather than assumed, and each frame instantiation says it.
     frame-word-pos : 0 < frame-word
 
+    -- | Plan 0.111 S4 (D773): the stack alignment an external call needs, in words, less one
+    -- (`Spec.ABI.Convention.sp-align-words`). The Host starts the program at it.
+    frame-align : ℕ
+
+    -- | Plan 0.159 R4 (D530, D531): how many REGISTERS the target allocates —
+    -- the flat machine's `Gp i` for `i < fs-gp` is realised (the arch's
+    -- `RegRoles.gp-k`), and an image names no other `Gp`.
+    fs-gp : ℕ
+
+    -- | Plan 0.166 (D789): the registers a BUFFER SigOp's code may write (an arith block, an external call): the
+    -- arch's caller-saved block `Gp i` for `i < fs-sclob` (`RegOps.sig-clob`), whose bits `sigop-regs` clears.
+    fs-sclob : ℕ
+
+    -- | D644: the register SigOps the target computes inline (its chain lowering,
+    -- `RegOps.inline`); a register SigOp of any other body faults, where the arch
+    -- would emit its trap. (0.159 build-proto, task 2b) At the operands' literals (the literal at each
+    -- operand position, `Flat.litsOf`), as the emission folds one in (`RegOps.inline ∨ RegOps.inlineL`):
+    -- a divide by a non-zero literal is computed inline, with no guard (D055).
+    fs-rsig : ∀ {A B} → SigOpInfo A B → (ℕ → Maybe ℕ) → Bool
+
+    -- | (plan 0.159 build-proto, decision b) whether a register SigOp's code, at the operands' literals, writes
+    -- `Output`/`Input1` (`RegOps.rkill`): the flat machine kills both, and its gate keeps the operands out of them
+    fs-rkill : ∀ {A B} → SigOpInfo A B → (ℕ → Maybe ℕ) → Bool
+
+    -- | D647: whether the target reads a register SigOp's operand from memory (`RegOps.mem-opnd`);
+    -- where it does not, a register SigOp with a word in memory faults, where the arch would emit
+    -- its trap.
+    fs-memop : Bool
+    -- | D918: whether the target reads a register SigOp's operand as an immediate (`RegOps.imm-opnd`): where
+    -- it does not (and reads none in memory, `SMCore.ropnds-fit`), a literal operand faults.
+    fs-immop : Bool
+
     -- | Slots are LINEAR from the frame base — the target's `[sp + k·word]`.
     -- This is what lets a stack POINTER (`AtStack f k`) be given an address.
     slot-addr-linear : ∀ f k → slot-addr f k ≡ frame-base f + k * frame-word
@@ -171,6 +207,11 @@ record FrameSemantics : Set₁ where
     --------------------------------------------------------------------
 
     fs-interp : Interp
+
+    -- …and so is an external call's room, by the callee's name (what the call
+    -- writes and the stack the stub declares: plan 0.111 W, D797), which the
+    -- image's room checks ran at (`RoomChecks.Rooms`)
+    fs-rooms : CanonicalName → ℕ
 
 
     --------------------------------------------------------------------

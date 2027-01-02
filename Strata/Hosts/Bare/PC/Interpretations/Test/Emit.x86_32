@@ -6,13 +6,21 @@
 # port 0x3F8 (QEMU's `-serial`), so a trace test compares the same expected
 # output under both Hosts.
 #
-# Once x86-32 convention: the argument arrives in Input1 (%ecx). Both routines
-# preserve every role register — clos (%ebx), heap (%esi), scratch (%edx),
-# count (%edi) and Input1 itself — and return Unit (0) in Output (%eax).
+# Once x86-32 convention (`Once.Target.X86-32.ABI`, fastcall, D768): the
+# argument arrives in %ecx. Both routines preserve the callee-saved registers
+# (%ebx %esi %edi %ebp) and return Unit (0) in %eax.
+#
+# A worst-case conforming callee, as Linux's (plan 0.111 S5, D770): before returning, both overwrite
+# every caller-saved register the convention leaves unspecified after a call with a marker.
 
 .equ COM1,      0x3F8
 .equ COM1_LSR,  0x3FD           # line status register
 .equ LSR_THRE,  0x20            # the transmit holding register is empty
+
+.macro WORST_CASE_CALLEE
+    movl    $0x5eed0001, %ecx
+    movl    $0x5eed0002, %edx
+.endm
 
 .text
 
@@ -39,16 +47,18 @@ com1_word:
 # `emit : Eff Int Unit` — the argument's WHOLE machine word (4 bytes here),
 # little-endian.
 .align 16
+#once stack emit 4
 .global emit
 .type emit, @function
 emit:
-    pushl   %ecx                # Input1 — must survive the call
+    pushl   %ecx
     pushl   %edx
     movl    %ecx, %eax
     call    com1_word
     popl    %edx
     popl    %ecx
     xorl    %eax, %eax          # return Unit (0)
+    WORST_CASE_CALLEE
     ret
 .size emit, .-emit
 
@@ -56,6 +66,7 @@ emit:
 # (`binary32`), little-endian, a NaN written as THE NaN, `0x7fc00000`, as
 # Linux's code does.
 .align 16
+#once stack emitF 4
 .global emitF
 .type emitF, @function
 emitF:
@@ -71,5 +82,6 @@ emitF:
     popl    %edx
     popl    %ecx
     xorl    %eax, %eax
+    WORST_CASE_CALLEE
     ret
 .size emitF, .-emitF

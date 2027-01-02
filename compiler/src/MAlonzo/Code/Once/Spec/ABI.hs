@@ -17,494 +17,596 @@ import MAlonzo.RTE (coe, erased, AgdaAny, addInt, subInt, mulInt,
                     rem64, lt64, eq64, word64FromNat, word64ToNat)
 import qualified MAlonzo.RTE
 import qualified Data.Text
-import qualified MAlonzo.Code.Agda.Builtin.Bool
 import qualified MAlonzo.Code.Agda.Builtin.Equality
 import qualified MAlonzo.Code.Agda.Builtin.List
 import qualified MAlonzo.Code.Agda.Builtin.Maybe
-import qualified MAlonzo.Code.Data.Bool.Base
-import qualified MAlonzo.Code.Data.List.Base
+import qualified MAlonzo.Code.Agda.Builtin.Nat
+import qualified MAlonzo.Code.Agda.Builtin.Sigma
+import qualified MAlonzo.Code.Data.Irrelevant
+import qualified MAlonzo.Code.Data.List.Relation.Unary.Any
 import qualified MAlonzo.Code.Data.Maybe.Base
-import qualified MAlonzo.Code.Data.Nat.Base
+import qualified MAlonzo.Code.Once.Spec.ABI.Layout
 import qualified MAlonzo.Code.Once.Spec.Float.Dyadic
-import qualified MAlonzo.Code.Once.Spec.Float.Value
+import qualified MAlonzo.Code.Once.Spec.Numerics
 import qualified MAlonzo.Code.Once.Spec.Signature
-import qualified MAlonzo.Code.Once.Spec.Type
 
--- Once.Spec.ABI._.⟦_⟧ᵛ
-d_'10214'_'10215''7515'_10 ::
-  [MAlonzo.Code.Once.Spec.Signature.T_Decl_114] ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 -> ()
-d_'10214'_'10215''7515'_10 = erased
--- Once.Spec.ABI.words
-d_words_14 ::
-  [MAlonzo.Code.Once.Spec.Signature.T_Decl_114] ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 -> Integer
-d_words_14 ~v0 v1 v2 = du_words_14 v1 v2
-du_words_14 ::
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 -> Integer
-du_words_14 v0 v1
-  = case coe v1 of
-      MAlonzo.Code.Once.Spec.Type.C_b'45'Unit_94 -> coe (0 :: Integer)
-      MAlonzo.Code.Once.Spec.Type.C_b'45'Void_96 -> coe (0 :: Integer)
-      MAlonzo.Code.Once.Spec.Type.C_b'45'Int_98 -> coe (1 :: Integer)
-      MAlonzo.Code.Once.Spec.Type.C_b'45'Float_100 -> coe (1 :: Integer)
-      MAlonzo.Code.Once.Spec.Type.C_b'45''42'_106 v4 v5
-        -> case coe v0 of
-             MAlonzo.Code.Once.Spec.Type.C__'42'__22 v6 v7
-               -> coe
-                    addInt (coe du_words_14 (coe v6) (coe v4))
-                    (coe du_words_14 (coe v7) (coe v5))
-             _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.Spec.Type.C_b'45''43'_112 v4 v5
-        -> case coe v0 of
-             MAlonzo.Code.Once.Spec.Type.C__'43'__24 v6 v7
-               -> coe
-                    addInt (coe (1 :: Integer))
-                    (coe
-                       MAlonzo.Code.Data.Nat.Base.d__'8852'__208
-                       (coe du_words_14 (coe v6) (coe v4))
-                       (coe du_words_14 (coe v7) (coe v5)))
-             _ -> MAlonzo.RTE.mazUnreachableError
-      _ -> MAlonzo.RTE.mazUnreachableError
--- Once.Spec.ABI.Layout
-d_Layout_30 a0 a1 a2 a3 a4 a5 = ()
-data T_Layout_30
-  = C_l'45'unit_34 | C_l'45'int_38 | C_l'45'float_42 |
-    C_l'45'pair_60 [Integer] [Integer] T_Layout_30 T_Layout_30 |
-    C_l'45'inl_76 [Integer] [Integer] T_Layout_30 |
-    C_l'45'inr_92 [Integer] [Integer] T_Layout_30
--- Once.Spec.ABI.PCS
-d_PCS_94 a0 = ()
-data T_PCS_94
-  = C_sysv'45'x86'45'64_96 | C_lp64d'45'riscv64_98 |
-    C_sysv'45'i386_100
--- Once.Spec.ABI.Class
-d_Class_102 a0 = ()
-data T_Class_102 = C_int'45'word_104 | C_float'45'word_106
--- Once.Spec.ABI.merge
-d_merge_108 ::
-  [MAlonzo.Code.Once.Spec.Signature.T_Decl_114] ->
-  T_Class_102 -> T_Class_102 -> T_Class_102
-d_merge_108 ~v0 v1 v2 = du_merge_108 v1 v2
-du_merge_108 :: T_Class_102 -> T_Class_102 -> T_Class_102
-du_merge_108 v0 v1
+-- Once.Spec.ABI.Machine
+d_Machine_8 a0 = ()
+data T_Machine_8
+  = C_constructor_32 (AgdaAny -> AgdaAny -> Integer)
+                     (AgdaAny -> Integer -> Maybe Integer)
+-- Once.Spec.ABI.Machine.State
+d_State_22 :: T_Machine_8 -> ()
+d_State_22 = erased
+-- Once.Spec.ABI.Machine.reg
+d_reg_24 :: T_Machine_8 -> AgdaAny -> AgdaAny -> Integer
+d_reg_24 v0
   = case coe v0 of
-      C_int'45'word_104 -> coe v0
-      C_float'45'word_106 -> coe v1
+      C_constructor_32 v2 v3 -> coe v2
       _ -> MAlonzo.RTE.mazUnreachableError
--- Once.Spec.ABI.merges
-d_merges_110 ::
-  [MAlonzo.Code.Once.Spec.Signature.T_Decl_114] ->
-  [T_Class_102] -> [T_Class_102] -> [T_Class_102]
-d_merges_110 ~v0 v1 v2 = du_merges_110 v1 v2
-du_merges_110 :: [T_Class_102] -> [T_Class_102] -> [T_Class_102]
-du_merges_110 v0 v1
+-- Once.Spec.ABI.Machine.load
+d_load_26 :: T_Machine_8 -> AgdaAny -> Integer -> Maybe Integer
+d_load_26 v0
   = case coe v0 of
-      [] -> coe v1
-      (:) v2 v3
-        -> case coe v1 of
-             [] -> coe v0
-             (:) v4 v5
-               -> coe
-                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                    (coe du_merge_108 (coe v2) (coe v4))
-                    (coe du_merges_110 (coe v3) (coe v5))
-             _ -> MAlonzo.RTE.mazUnreachableError
+      C_constructor_32 v2 v3 -> coe v3
       _ -> MAlonzo.RTE.mazUnreachableError
--- Once.Spec.ABI.classes
-d_classes_128 ::
-  [MAlonzo.Code.Once.Spec.Signature.T_Decl_114] ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 -> [T_Class_102]
-d_classes_128 ~v0 v1 v2 = du_classes_128 v1 v2
-du_classes_128 ::
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 -> [T_Class_102]
-du_classes_128 v0 v1
-  = case coe v1 of
-      MAlonzo.Code.Once.Spec.Type.C_b'45'Unit_94
-        -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      MAlonzo.Code.Once.Spec.Type.C_b'45'Void_96
-        -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      MAlonzo.Code.Once.Spec.Type.C_b'45'Int_98
+-- Once.Spec.ABI.Machine.Resumes
+d_Resumes_28 :: T_Machine_8 -> AgdaAny -> AgdaAny -> ()
+d_Resumes_28 = erased
+-- Once.Spec.ABI.Machine.Owned
+d_Owned_30 :: T_Machine_8 -> Integer -> ()
+d_Owned_30 = erased
+-- Once.Spec.ABI.Convention
+d_Convention_36 a0 = ()
+data T_Convention_36
+  = C_constructor_74 Integer AgdaAny AgdaAny AgdaAny AgdaAny
+                     [AgdaAny] Integer Integer
+-- Once.Spec.ABI.Convention.word-bytes
+d_word'45'bytes_56 :: T_Convention_36 -> Integer
+d_word'45'bytes_56 v0
+  = case coe v0 of
+      C_constructor_74 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v1
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Spec.ABI.Convention.arg
+d_arg_58 :: T_Convention_36 -> AgdaAny
+d_arg_58 v0
+  = case coe v0 of
+      C_constructor_74 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v2
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Spec.ABI.Convention.dst
+d_dst_60 :: T_Convention_36 -> AgdaAny
+d_dst_60 v0
+  = case coe v0 of
+      C_constructor_74 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v3
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Spec.ABI.Convention.ret
+d_ret_62 :: T_Convention_36 -> AgdaAny
+d_ret_62 v0
+  = case coe v0 of
+      C_constructor_74 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v4
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Spec.ABI.Convention.sp
+d_sp_64 :: T_Convention_36 -> AgdaAny
+d_sp_64 v0
+  = case coe v0 of
+      C_constructor_74 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v5
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Spec.ABI.Convention.others
+d_others_66 :: T_Convention_36 -> [AgdaAny]
+d_others_66 v0
+  = case coe v0 of
+      C_constructor_74 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v6
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Spec.ABI.Convention.call-words
+d_call'45'words_68 :: T_Convention_36 -> Integer
+d_call'45'words_68 v0
+  = case coe v0 of
+      C_constructor_74 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v7
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Spec.ABI.Convention.sp-align-words
+d_sp'45'align'45'words_70 :: T_Convention_36 -> Integer
+d_sp'45'align'45'words_70 v0
+  = case coe v0 of
+      C_constructor_74 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v8
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Spec.ABI.Convention.preserved
+d_preserved_72 :: () -> T_Convention_36 -> [AgdaAny]
+d_preserved_72 ~v0 v1 = du_preserved_72 v1
+du_preserved_72 :: T_Convention_36 -> [AgdaAny]
+du_preserved_72 v0
+  = coe
+      MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe d_sp_64 (coe v0))
+      (coe d_others_66 (coe v0))
+-- Once.Spec.ABI.Place
+d_Place_76 = ()
+data T_Place_76 = C_absent_78 | C_in'45'reg_80 | C_by'45'ref_82
+-- Once.Spec.ABI.place
+d_place_84 ::
+  MAlonzo.Code.Once.Spec.Signature.T_BTy_6 -> T_Place_76
+d_place_84 v0
+  = case coe v0 of
+      MAlonzo.Code.Once.Spec.Signature.C_unit_8 -> coe C_absent_78
+      MAlonzo.Code.Once.Spec.Signature.C_void_10 -> coe C_absent_78
+      MAlonzo.Code.Once.Spec.Signature.C_int_12 -> coe C_in'45'reg_80
+      MAlonzo.Code.Once.Spec.Signature.C_float_14 -> coe C_in'45'reg_80
+      MAlonzo.Code.Once.Spec.Signature.C__'42'__16 v1 v2
+        -> coe C_by'45'ref_82
+      MAlonzo.Code.Once.Spec.Signature.C__'43'__18 v1 v2
+        -> coe C_by'45'ref_82
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Spec.ABI.inMemory
+d_inMemory_94 :: T_Place_76 -> Integer -> Integer
+d_inMemory_94 v0 v1
+  = case coe v0 of
+      C_absent_78 -> coe (0 :: Integer)
+      C_in'45'reg_80 -> coe (0 :: Integer)
+      C_by'45'ref_82 -> coe v1
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Spec.ABI.Call._.Owned
+d_Owned_114 ::
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 -> Integer -> ()
+d_Owned_114 = erased
+-- Once.Spec.ABI.Call._.Resumes
+d_Resumes_116 ::
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  AgdaAny -> AgdaAny -> ()
+d_Resumes_116 = erased
+-- Once.Spec.ABI.Call._.State
+d_State_118 ::
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 -> ()
+d_State_118 = erased
+-- Once.Spec.ABI.Call._.load
+d_load_120 ::
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  AgdaAny -> Integer -> Maybe Integer
+d_load_120 v0 ~v1 ~v2 = du_load_120 v0
+du_load_120 :: T_Machine_8 -> AgdaAny -> Integer -> Maybe Integer
+du_load_120 v0 = coe d_load_26 (coe v0)
+-- Once.Spec.ABI.Call._.reg
+d_reg_122 ::
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  AgdaAny -> AgdaAny -> Integer
+d_reg_122 v0 ~v1 ~v2 = du_reg_122 v0
+du_reg_122 :: T_Machine_8 -> AgdaAny -> AgdaAny -> Integer
+du_reg_122 v0 = coe d_reg_24 (coe v0)
+-- Once.Spec.ABI.Call._.arg
+d_arg_126 ::
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 -> AgdaAny
+d_arg_126 ~v0 v1 ~v2 = du_arg_126 v1
+du_arg_126 :: T_Convention_36 -> AgdaAny
+du_arg_126 v0 = coe d_arg_58 (coe v0)
+-- Once.Spec.ABI.Call._.call-words
+d_call'45'words_128 ::
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 -> Integer
+d_call'45'words_128 ~v0 v1 ~v2 = du_call'45'words_128 v1
+du_call'45'words_128 :: T_Convention_36 -> Integer
+du_call'45'words_128 v0 = coe d_call'45'words_68 (coe v0)
+-- Once.Spec.ABI.Call._.dst
+d_dst_130 ::
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 -> AgdaAny
+d_dst_130 ~v0 v1 ~v2 = du_dst_130 v1
+du_dst_130 :: T_Convention_36 -> AgdaAny
+du_dst_130 v0 = coe d_dst_60 (coe v0)
+-- Once.Spec.ABI.Call._.others
+d_others_132 ::
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 -> [AgdaAny]
+d_others_132 ~v0 v1 ~v2 = du_others_132 v1
+du_others_132 :: T_Convention_36 -> [AgdaAny]
+du_others_132 v0 = coe d_others_66 (coe v0)
+-- Once.Spec.ABI.Call._.preserved
+d_preserved_134 ::
+  () ->
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 -> [AgdaAny]
+d_preserved_134 ~v0 ~v1 v2 ~v3 = du_preserved_134 v2
+du_preserved_134 :: T_Convention_36 -> [AgdaAny]
+du_preserved_134 v0 = coe du_preserved_72 (coe v0)
+-- Once.Spec.ABI.Call._.ret
+d_ret_136 ::
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 -> AgdaAny
+d_ret_136 ~v0 v1 ~v2 = du_ret_136 v1
+du_ret_136 :: T_Convention_36 -> AgdaAny
+du_ret_136 v0 = coe d_ret_62 (coe v0)
+-- Once.Spec.ABI.Call._.sp
+d_sp_138 ::
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 -> AgdaAny
+d_sp_138 ~v0 v1 ~v2 = du_sp_138 v1
+du_sp_138 :: T_Convention_36 -> AgdaAny
+du_sp_138 v0 = coe d_sp_64 (coe v0)
+-- Once.Spec.ABI.Call._.sp-align-words
+d_sp'45'align'45'words_140 ::
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 -> Integer
+d_sp'45'align'45'words_140 ~v0 v1 ~v2
+  = du_sp'45'align'45'words_140 v1
+du_sp'45'align'45'words_140 :: T_Convention_36 -> Integer
+du_sp'45'align'45'words_140 v0
+  = coe d_sp'45'align'45'words_70 (coe v0)
+-- Once.Spec.ABI.Call._.word-bytes
+d_word'45'bytes_142 ::
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 -> Integer
+d_word'45'bytes_142 ~v0 v1 ~v2 = du_word'45'bytes_142 v1
+du_word'45'bytes_142 :: T_Convention_36 -> Integer
+du_word'45'bytes_142 v0 = coe d_word'45'bytes_56 (coe v0)
+-- Once.Spec.ABI.Call.F
+d_F_144 ::
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  MAlonzo.Code.Once.Spec.Float.Dyadic.T_FloatFormat_30
+d_F_144 ~v0 ~v1 v2 = du_F_144 v2
+du_F_144 ::
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  MAlonzo.Code.Once.Spec.Float.Dyadic.T_FloatFormat_30
+du_F_144 v0
+  = coe MAlonzo.Code.Once.Spec.Numerics.d_float'45'format_16 (coe v0)
+-- Once.Spec.ABI.Call.Aligned
+d_Aligned_146 ::
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 -> Integer -> ()
+d_Aligned_146 = erased
+-- Once.Spec.ABI.Call.WordsAt
+d_WordsAt_154 a0 a1 a2 a3 a4 a5 a6 = ()
+data T_WordsAt_154 = C_'91''93'_160 | C__'8759'__168 T_WordsAt_154
+-- Once.Spec.ABI.Call.At
+d_At_176 a0 a1 a2 a3 a4 a5 a6 a7 a8 = ()
+data T_At_176
+  = C_at'45'none_184 | C_at'45'reg_188 |
+    C_at'45'mem_192 T_WordsAt_154
+-- Once.Spec.ABI.Call._⊩ᵃ_∋_
+d__'8873''7491'_'8715'__196 ::
+  () ->
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  AgdaAny ->
+  MAlonzo.Code.Once.Spec.Signature.T_BTy_6 -> AgdaAny -> ()
+d__'8873''7491'_'8715'__196 = erased
+-- Once.Spec.ABI.Call._⨾_⊩ʳ_∋_
+d__'10814'_'8873''691'_'8715'__208 ::
+  () ->
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  AgdaAny ->
+  AgdaAny ->
+  MAlonzo.Code.Once.Spec.Signature.T_BTy_6 -> AgdaAny -> ()
+d__'10814'_'8873''691'_'8715'__208 = erased
+-- Once.Spec.ABI.Call.Window
+d_Window_220 ::
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 -> ()
+d_Window_220 = erased
+-- Once.Spec.ABI.Call._∈ʷ_
+d__'8712''695'__222 ::
+  () ->
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  Integer -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 -> ()
+d__'8712''695'__222 = erased
+-- Once.Spec.ABI.Call.stack-window
+d_stack'45'window_230 ::
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  Integer -> AgdaAny -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_stack'45'window_230 v0 v1 ~v2 v3 v4
+  = du_stack'45'window_230 v0 v1 v3 v4
+du_stack'45'window_230 ::
+  T_Machine_8 ->
+  T_Convention_36 ->
+  Integer -> AgdaAny -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+du_stack'45'window_230 v0 v1 v2 v3
+  = coe
+      MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
+      (coe
+         MAlonzo.Code.Agda.Builtin.Nat.d__'45'__22
+         (coe d_reg_24 v0 v3 (d_sp_64 (coe v1)))
+         (mulInt
+            (coe addInt (coe d_call'45'words_68 (coe v1)) (coe v2))
+            (coe d_word'45'bytes_56 (coe v1))))
+      (coe addInt (coe d_call'45'words_68 (coe v1)) (coe v2))
+-- Once.Spec.ABI.Call.arg-window
+d_arg'45'window_236 ::
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  MAlonzo.Code.Once.Spec.Signature.T_BTy_6 ->
+  AgdaAny -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_arg'45'window_236 v0 v1 ~v2 v3 v4
+  = du_arg'45'window_236 v0 v1 v3 v4
+du_arg'45'window_236 ::
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Signature.T_BTy_6 ->
+  AgdaAny -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+du_arg'45'window_236 v0 v1 v2 v3
+  = coe
+      MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
+      (coe d_reg_24 v0 v3 (d_arg_58 (coe v1)))
+      (coe
+         d_inMemory_94 (coe d_place_84 (coe v2))
+         (coe MAlonzo.Code.Once.Spec.ABI.Layout.d_words_8 (coe v2)))
+-- Once.Spec.ABI.Call.dst-window
+d_dst'45'window_242 ::
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  MAlonzo.Code.Once.Spec.Signature.T_BTy_6 ->
+  AgdaAny -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_dst'45'window_242 v0 v1 ~v2 v3 v4
+  = du_dst'45'window_242 v0 v1 v3 v4
+du_dst'45'window_242 ::
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Signature.T_BTy_6 ->
+  AgdaAny -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+du_dst'45'window_242 v0 v1 v2 v3
+  = coe
+      MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
+      (coe d_reg_24 v0 v3 (d_dst_60 (coe v1)))
+      (coe
+         d_inMemory_94 (coe d_place_84 (coe v2))
+         (coe MAlonzo.Code.Once.Spec.ABI.Layout.d_words_8 (coe v2)))
+-- Once.Spec.ABI.Call.Asks
+d_Asks_258 a0 a1 a2 a3 a4 a5 a6 a7 a8 = ()
+data T_Asks_258
+  = C_constructor_338 MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+                      MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+                      (Integer ->
+                       MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
+                       MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14)
+                      (Integer ->
+                       MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
+                       MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14)
+                      (Integer -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 -> AgdaAny)
+                      (Integer -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 -> AgdaAny)
+                      (Integer -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 -> AgdaAny)
+                      (Integer ->
+                       MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
+                       MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14)
+-- Once.Spec.ABI.Call.Asks.argument
+d_argument_304 ::
+  T_Asks_258 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_argument_304 v0
+  = case coe v0 of
+      C_constructor_338 v1 v2 v3 v4 v5 v6 v7 v9 -> coe v1
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Spec.ABI.Call.Asks.sp-aligned
+d_sp'45'aligned_308 ::
+  T_Asks_258 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_sp'45'aligned_308 v0
+  = case coe v0 of
+      C_constructor_338 v1 v2 v3 v4 v5 v6 v7 v9 -> coe v2
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Spec.ABI.Call.Asks.arg-aligned
+d_arg'45'aligned_312 ::
+  T_Asks_258 ->
+  Integer ->
+  MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
+  MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_arg'45'aligned_312 v0
+  = case coe v0 of
+      C_constructor_338 v1 v2 v3 v4 v5 v6 v7 v9 -> coe v3
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Spec.ABI.Call.Asks.dst-aligned
+d_dst'45'aligned_316 ::
+  T_Asks_258 ->
+  Integer ->
+  MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
+  MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_dst'45'aligned_316 v0
+  = case coe v0 of
+      C_constructor_338 v1 v2 v3 v4 v5 v6 v7 v9 -> coe v4
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Spec.ABI.Call.Asks.stack-own
+d_stack'45'own_320 ::
+  T_Asks_258 ->
+  Integer -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 -> AgdaAny
+d_stack'45'own_320 v0
+  = case coe v0 of
+      C_constructor_338 v1 v2 v3 v4 v5 v6 v7 v9 -> coe v5
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Spec.ABI.Call.Asks.arg-own
+d_arg'45'own_324 ::
+  T_Asks_258 ->
+  Integer -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 -> AgdaAny
+d_arg'45'own_324 v0
+  = case coe v0 of
+      C_constructor_338 v1 v2 v3 v4 v5 v6 v7 v9 -> coe v6
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Spec.ABI.Call.Asks.dst-own
+d_dst'45'own_328 ::
+  T_Asks_258 ->
+  Integer -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 -> AgdaAny
+d_dst'45'own_328 v0
+  = case coe v0 of
+      C_constructor_338 v1 v2 v3 v4 v5 v6 v7 v9 -> coe v7
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Spec.ABI.Call.Asks.arg-apart
+d_arg'45'apart_332 ::
+  T_Asks_258 ->
+  Integer ->
+  MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
+  MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
+  MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20
+d_arg'45'apart_332 = erased
+-- Once.Spec.ABI.Call.Asks.dst-apart
+d_dst'45'apart_336 ::
+  T_Asks_258 ->
+  Integer ->
+  MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
+  MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_dst'45'apart_336 v0
+  = case coe v0 of
+      C_constructor_338 v1 v2 v3 v4 v5 v6 v7 v9 -> coe v9
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Spec.ABI.Call.Frame
+d_Frame_348 a0 a1 a2 a3 a4 a5 a6 a7 = ()
+newtype T_Frame_348 = C_constructor_378 AgdaAny
+-- Once.Spec.ABI.Call.Frame.resumes
+d_resumes_368 :: T_Frame_348 -> AgdaAny
+d_resumes_368 v0
+  = case coe v0 of
+      C_constructor_378 v1 -> coe v1
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Spec.ABI.Call.Frame.regs
+d_regs_372 ::
+  T_Frame_348 ->
+  AgdaAny ->
+  MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34 ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_regs_372 = erased
+-- Once.Spec.ABI.Call.Frame.memory
+d_memory_376 ::
+  T_Frame_348 ->
+  Integer ->
+  MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
+  AgdaAny ->
+  (MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
+   MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20) ->
+  (MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
+   MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20) ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_memory_376 = erased
+-- Once.Spec.ABI.Call.Outcome
+d_Outcome_380 a0 a1 a2 a3 = ()
+data T_Outcome_380
+  = C_returns_382 AgdaAny | C_halts_384 | C_exhausts_386
+-- Once.Spec.ABI.Call.Callee
+d_Callee_388 a0 a1 a2 a3 = ()
+data T_Callee_388 = C_callee_398 Integer (AgdaAny -> T_Outcome_380)
+-- Once.Spec.ABI.Call.Callee.stack
+d_stack_394 :: T_Callee_388 -> Integer
+d_stack_394 v0
+  = case coe v0 of
+      C_callee_398 v1 v2 -> coe v1
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Spec.ABI.Call.Callee.run
+d_run_396 :: T_Callee_388 -> AgdaAny -> T_Outcome_380
+d_run_396 v0
+  = case coe v0 of
+      C_callee_398 v1 v2 -> coe v2
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Spec.ABI.Call.Post
+d_Post_408 a0 a1 a2 a3 a4 a5 a6 a7 a8 = ()
+data T_Post_408
+  = C_answered_422 AgdaAny MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+                   T_Frame_348 |
+    C_no'45'answer_424 | C_ran'45'out_426
+-- Once.Spec.ABI.Call.Tracks
+d_Tracks_432 ::
+  () ->
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  MAlonzo.Code.Once.Spec.Signature.T_BTy_6 ->
+  MAlonzo.Code.Once.Spec.Signature.T_BTy_6 ->
+  (AgdaAny -> AgdaAny -> AgdaAny) -> T_Callee_388 -> ()
+d_Tracks_432 = erased
+-- Once.Spec.ABI.Call.loadWords
+d_loadWords_446 ::
+  () ->
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  AgdaAny -> Integer -> Integer -> [Maybe Integer]
+d_loadWords_446 ~v0 v1 v2 ~v3 v4 v5 v6
+  = du_loadWords_446 v1 v2 v4 v5 v6
+du_loadWords_446 ::
+  T_Machine_8 ->
+  T_Convention_36 -> AgdaAny -> Integer -> Integer -> [Maybe Integer]
+du_loadWords_446 v0 v1 v2 v3 v4
+  = case coe v4 of
+      0 -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
+      _ -> let v5 = subInt (coe v4) (coe (1 :: Integer)) in
+           coe
+             (coe
+                MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                (coe d_load_26 v0 v2 v3)
+                (coe
+                   du_loadWords_446 (coe v0) (coe v1) (coe v2)
+                   (coe addInt (coe d_word'45'bytes_56 (coe v1)) (coe v3)) (coe v5)))
+-- Once.Spec.ABI.Call.wordsOf
+d_wordsOf_458 ::
+  () ->
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  AgdaAny -> T_Place_76 -> Integer -> [Maybe Integer]
+d_wordsOf_458 ~v0 v1 v2 ~v3 v4 v5 v6
+  = du_wordsOf_458 v1 v2 v4 v5 v6
+du_wordsOf_458 ::
+  T_Machine_8 ->
+  T_Convention_36 ->
+  AgdaAny -> T_Place_76 -> Integer -> [Maybe Integer]
+du_wordsOf_458 v0 v1 v2 v3 v4
+  = case coe v3 of
+      C_absent_78 -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
+      C_in'45'reg_80
         -> coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-             (coe C_int'45'word_104)
-             (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-      MAlonzo.Code.Once.Spec.Type.C_b'45'Float_100
-        -> coe
-             MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-             (coe C_float'45'word_106)
-             (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-      MAlonzo.Code.Once.Spec.Type.C_b'45''42'_106 v4 v5
-        -> case coe v0 of
-             MAlonzo.Code.Once.Spec.Type.C__'42'__22 v6 v7
-               -> coe
-                    MAlonzo.Code.Data.List.Base.du__'43''43'__32
-                    (coe du_classes_128 (coe v6) (coe v4))
-                    (coe du_classes_128 (coe v7) (coe v5))
-             _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.Spec.Type.C_b'45''43'_112 v4 v5
-        -> case coe v0 of
-             MAlonzo.Code.Once.Spec.Type.C__'43'__24 v6 v7
-               -> coe
-                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                    (coe C_int'45'word_104)
-                    (coe
-                       du_merges_110 (coe du_classes_128 (coe v6) (coe v4))
-                       (coe du_classes_128 (coe v7) (coe v5)))
-             _ -> MAlonzo.RTE.mazUnreachableError
-      _ -> MAlonzo.RTE.mazUnreachableError
--- Once.Spec.ABI.Loc
-d_Loc_138 a0 = ()
-data T_Loc_138
-  = C_ireg_140 Integer | C_freg_142 Integer | C_mem_144 Integer
--- Once.Spec.ABI.by-class
-d_by'45'class_146 ::
-  [MAlonzo.Code.Once.Spec.Signature.T_Decl_114] ->
-  [T_Class_102] -> Integer -> Integer -> [T_Loc_138]
-d_by'45'class_146 ~v0 v1 v2 v3 = du_by'45'class_146 v1 v2 v3
-du_by'45'class_146 ::
-  [T_Class_102] -> Integer -> Integer -> [T_Loc_138]
-du_by'45'class_146 v0 v1 v2
-  = case coe v0 of
-      [] -> coe v0
-      (:) v3 v4
-        -> case coe v3 of
-             C_int'45'word_104
-               -> coe
-                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                    (coe C_ireg_140 (coe v1))
-                    (coe
-                       du_by'45'class_146 (coe v4)
-                       (coe addInt (coe (1 :: Integer)) (coe v1)) (coe v2))
-             C_float'45'word_106
-               -> coe
-                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                    (coe C_freg_142 (coe v2))
-                    (coe
-                       du_by'45'class_146 (coe v4) (coe v1)
-                       (coe addInt (coe (1 :: Integer)) (coe v2)))
-             _ -> MAlonzo.RTE.mazUnreachableError
-      _ -> MAlonzo.RTE.mazUnreachableError
--- Once.Spec.ABI.in-memory
-d_in'45'memory_164 ::
-  [MAlonzo.Code.Once.Spec.Signature.T_Decl_114] ->
-  Integer -> Integer -> [T_Loc_138]
-d_in'45'memory_164 ~v0 v1 v2 = du_in'45'memory_164 v1 v2
-du_in'45'memory_164 :: Integer -> Integer -> [T_Loc_138]
-du_in'45'memory_164 v0 v1
-  = case coe v1 of
-      0 -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      _ -> let v2 = subInt (coe v1) (coe (1 :: Integer)) in
-           coe
              (coe
-                MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                (coe C_mem_144 (coe v0))
-                (coe
-                   du_in'45'memory_164 (coe addInt (coe (1 :: Integer)) (coe v0))
-                   (coe v2)))
--- Once.Spec.ABI.small?
-d_small'63'_172 ::
-  [MAlonzo.Code.Once.Spec.Signature.T_Decl_114] -> Integer -> Bool
-d_small'63'_172 ~v0 v1 = du_small'63'_172 v1
-du_small'63'_172 :: Integer -> Bool
-du_small'63'_172 v0
+                MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
+                (coe d_reg_24 v0 v2 (d_arg_58 (coe v1))))
+             (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
+      C_by'45'ref_82
+        -> coe
+             du_loadWords_446 (coe v0) (coe v1) (coe v2)
+             (coe d_reg_24 v0 v2 (d_arg_58 (coe v1))) (coe v4)
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Spec.ABI.Call.decode-arg
+d_decode'45'arg_474 ::
+  () ->
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  AgdaAny ->
+  MAlonzo.Code.Once.Spec.Signature.T_BTy_6 -> Maybe AgdaAny
+d_decode'45'arg_474 ~v0 v1 v2 v3 v4 v5
+  = du_decode'45'arg_474 v1 v2 v3 v4 v5
+du_decode'45'arg_474 ::
+  T_Machine_8 ->
+  T_Convention_36 ->
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  AgdaAny ->
+  MAlonzo.Code.Once.Spec.Signature.T_BTy_6 -> Maybe AgdaAny
+du_decode'45'arg_474 v0 v1 v2 v3 v4
   = coe
-      MAlonzo.Code.Data.Nat.Base.d__'8804''7495'__14 (coe v0)
-      (coe (2 :: Integer))
--- Once.Spec.ABI.scalar?
-d_scalar'63'_178 ::
-  [MAlonzo.Code.Once.Spec.Signature.T_Decl_114] ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 -> Bool
-d_scalar'63'_178 ~v0 ~v1 v2 = du_scalar'63'_178 v2
-du_scalar'63'_178 :: MAlonzo.Code.Once.Spec.Type.T_Base_84 -> Bool
-du_scalar'63'_178 v0
-  = let v1 = coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8 in
-    coe
-      (case coe v0 of
-         MAlonzo.Code.Once.Spec.Type.C_b'45'Int_98
-           -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
-         MAlonzo.Code.Once.Spec.Type.C_b'45'Float_100
-           -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
-         _ -> coe v1)
--- Once.Spec.ABI.fields
-d_fields_182 ::
-  [MAlonzo.Code.Once.Spec.Signature.T_Decl_114] ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 -> Maybe [T_Class_102]
-d_fields_182 ~v0 v1 v2 = du_fields_182 v1 v2
-du_fields_182 ::
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 -> Maybe [T_Class_102]
-du_fields_182 v0 v1
-  = case coe v1 of
-      MAlonzo.Code.Once.Spec.Type.C_b'45'Unit_94
-        -> coe
-             MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
-             (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-      MAlonzo.Code.Once.Spec.Type.C_b'45'Void_96
-        -> coe
-             MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
-             (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-      MAlonzo.Code.Once.Spec.Type.C_b'45'Int_98
-        -> coe
-             MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
-             (coe
-                MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                (coe C_int'45'word_104)
-                (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
-      MAlonzo.Code.Once.Spec.Type.C_b'45'Float_100
-        -> coe
-             MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
-             (coe
-                MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                (coe C_float'45'word_106)
-                (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
-      MAlonzo.Code.Once.Spec.Type.C_b'45''42'_106 v4 v5
-        -> case coe v0 of
-             MAlonzo.Code.Once.Spec.Type.C__'42'__22 v6 v7
-               -> coe
-                    MAlonzo.Code.Data.Maybe.Base.du_zipWith_112
-                    (coe MAlonzo.Code.Data.List.Base.du__'43''43'__32)
-                    (coe du_fields_182 (coe v6) (coe v4))
-                    (coe du_fields_182 (coe v7) (coe v5))
-             _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.Spec.Type.C_b'45''43'_112 v4 v5
-        -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      _ -> MAlonzo.RTE.mazUnreachableError
--- Once.Spec.ABI.any-float
-d_any'45'float_188 ::
-  [MAlonzo.Code.Once.Spec.Signature.T_Decl_114] ->
-  [T_Class_102] -> Bool
-d_any'45'float_188 ~v0 v1 = du_any'45'float_188 v1
-du_any'45'float_188 :: [T_Class_102] -> Bool
-du_any'45'float_188 v0
-  = case coe v0 of
-      [] -> coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8
-      (:) v1 v2
-        -> case coe v1 of
-             C_int'45'word_104 -> coe du_any'45'float_188 (coe v2)
-             C_float'45'word_106 -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
-             _ -> MAlonzo.RTE.mazUnreachableError
-      _ -> MAlonzo.RTE.mazUnreachableError
--- Once.Spec.ABI.fp-eligible
-d_fp'45'eligible_194 ::
-  [MAlonzo.Code.Once.Spec.Signature.T_Decl_114] ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 -> Bool
-d_fp'45'eligible_194 ~v0 v1 v2 = du_fp'45'eligible_194 v1 v2
-du_fp'45'eligible_194 ::
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 -> Bool
-du_fp'45'eligible_194 v0 v1
-  = let v2 = coe du_fields_182 (coe v0) (coe v1) in
-    coe
-      (case coe v2 of
-         MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v3
-           -> coe
-                MAlonzo.Code.Data.Bool.Base.d__'8743'__24
-                (coe
-                   MAlonzo.Code.Data.Nat.Base.d__'8804''7495'__14
-                   (coe MAlonzo.Code.Data.List.Base.du_length_268 v3)
-                   (coe (2 :: Integer)))
-                (coe
-                   MAlonzo.Code.Data.Bool.Base.d__'8743'__24
-                   (coe du_any'45'float_188 (coe v3))
-                   (coe
-                      MAlonzo.Code.Data.Bool.Base.d_not_22
-                      (coe
-                         eqInt (coe MAlonzo.Code.Data.List.Base.du_length_268 v3)
-                         (coe (0 :: Integer)))))
-         MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-           -> coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8
-         _ -> MAlonzo.RTE.mazUnreachableError)
--- Once.Spec.ABI.answer-in-registers
-d_answer'45'in'45'registers_210 ::
-  [MAlonzo.Code.Once.Spec.Signature.T_Decl_114] ->
-  T_PCS_94 ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 -> Bool
-d_answer'45'in'45'registers_210 ~v0 v1 v2 v3
-  = du_answer'45'in'45'registers_210 v1 v2 v3
-du_answer'45'in'45'registers_210 ::
-  T_PCS_94 ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 -> Bool
-du_answer'45'in'45'registers_210 v0 v1 v2
-  = case coe v0 of
-      C_sysv'45'x86'45'64_96
-        -> coe du_small'63'_172 (coe du_words_14 (coe v1) (coe v2))
-      C_lp64d'45'riscv64_98
-        -> coe du_small'63'_172 (coe du_words_14 (coe v1) (coe v2))
-      C_sysv'45'i386_100
-        -> coe
-             MAlonzo.Code.Data.Bool.Base.d__'8744'__30
-             (coe du_scalar'63'_178 (coe v2))
-             (coe
-                eqInt (coe du_words_14 (coe v1) (coe v2)) (coe (0 :: Integer)))
-      _ -> MAlonzo.RTE.mazUnreachableError
--- Once.Spec.ABI.answer
-d_answer_220 ::
-  [MAlonzo.Code.Once.Spec.Signature.T_Decl_114] ->
-  T_PCS_94 ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 -> [T_Loc_138]
-d_answer_220 ~v0 v1 v2 v3 = du_answer_220 v1 v2 v3
-du_answer_220 ::
-  T_PCS_94 ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 -> [T_Loc_138]
-du_answer_220 v0 v1 v2
-  = coe
-      MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
-      (coe du_answer'45'in'45'registers_210 (coe v0) (coe v1) (coe v2))
-      (coe du_in'45'registers_236 (coe v1) (coe v2) (coe v0))
-      (coe
-         du_in'45'memory_164 (coe (0 :: Integer))
-         (coe du_words_14 (coe v1) (coe v2)))
--- Once.Spec.ABI._.in-ireg
-d_in'45'ireg_230 ::
-  [MAlonzo.Code.Once.Spec.Signature.T_Decl_114] ->
-  T_PCS_94 ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 ->
-  Integer -> Integer -> [T_Loc_138]
-d_in'45'ireg_230 ~v0 ~v1 ~v2 ~v3 v4 v5 = du_in'45'ireg_230 v4 v5
-du_in'45'ireg_230 :: Integer -> Integer -> [T_Loc_138]
-du_in'45'ireg_230 v0 v1
-  = case coe v0 of
-      0 -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      _ -> let v2 = subInt (coe v0) (coe (1 :: Integer)) in
-           coe
-             (coe
-                MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                (coe C_ireg_140 (coe v1))
-                (coe
-                   du_in'45'ireg_230 (coe v2)
-                   (coe addInt (coe (1 :: Integer)) (coe v1))))
--- Once.Spec.ABI._.in-registers
-d_in'45'registers_236 ::
-  [MAlonzo.Code.Once.Spec.Signature.T_Decl_114] ->
-  T_PCS_94 ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 -> T_PCS_94 -> [T_Loc_138]
-d_in'45'registers_236 ~v0 ~v1 v2 v3 v4
-  = du_in'45'registers_236 v2 v3 v4
-du_in'45'registers_236 ::
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 -> T_PCS_94 -> [T_Loc_138]
-du_in'45'registers_236 v0 v1 v2
-  = case coe v2 of
-      C_sysv'45'x86'45'64_96
-        -> coe
-             du_by'45'class_146 (coe du_classes_128 (coe v0) (coe v1))
-             (coe (0 :: Integer)) (coe (0 :: Integer))
-      C_lp64d'45'riscv64_98
-        -> coe
-             MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
-             (coe du_fp'45'eligible_194 (coe v0) (coe v1))
-             (coe
-                du_by'45'class_146 (coe du_classes_128 (coe v0) (coe v1))
-                (coe (0 :: Integer)) (coe (0 :: Integer)))
-             (coe
-                du_in'45'ireg_230 (coe du_words_14 (coe v0) (coe v1))
-                (coe (0 :: Integer)))
-      C_sysv'45'i386_100
-        -> coe
-             du_by'45'class_146 (coe du_classes_128 (coe v0) (coe v1))
-             (coe (0 :: Integer)) (coe (0 :: Integer))
-      _ -> MAlonzo.RTE.mazUnreachableError
--- Once.Spec.ABI.argument
-d_argument_242 ::
-  [MAlonzo.Code.Once.Spec.Signature.T_Decl_114] ->
-  T_PCS_94 ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 -> [T_Loc_138]
-d_argument_242 ~v0 v1 v2 v3 v4 v5 = du_argument_242 v1 v2 v3 v4 v5
-du_argument_242 ::
-  T_PCS_94 ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 -> [T_Loc_138]
-du_argument_242 v0 v1 v2 v3 v4
-  = coe
-      du_go_260 (coe v1) (coe v3) (coe v0)
-      (coe
-         MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
-         (coe du_answer'45'in'45'registers_210 (coe v0) (coe v2) (coe v4))
-         (coe (0 :: Integer)) (coe (1 :: Integer)))
--- Once.Spec.ABI._.in-ireg
-d_in'45'ireg_254 ::
-  [MAlonzo.Code.Once.Spec.Signature.T_Decl_114] ->
-  T_PCS_94 ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 ->
-  Integer -> Integer -> [T_Loc_138]
-d_in'45'ireg_254 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 v6 v7
-  = du_in'45'ireg_254 v6 v7
-du_in'45'ireg_254 :: Integer -> Integer -> [T_Loc_138]
-du_in'45'ireg_254 v0 v1
-  = case coe v0 of
-      0 -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      _ -> let v2 = subInt (coe v0) (coe (1 :: Integer)) in
-           coe
-             (coe
-                MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                (coe C_ireg_140 (coe v1))
-                (coe
-                   du_in'45'ireg_254 (coe v2)
-                   (coe addInt (coe (1 :: Integer)) (coe v1))))
--- Once.Spec.ABI._.go
-d_go_260 ::
-  [MAlonzo.Code.Once.Spec.Signature.T_Decl_114] ->
-  T_PCS_94 ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 ->
-  T_PCS_94 -> Integer -> [T_Loc_138]
-d_go_260 ~v0 ~v1 v2 ~v3 v4 ~v5 v6 v7 = du_go_260 v2 v4 v6 v7
-du_go_260 ::
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Base_84 ->
-  T_PCS_94 -> Integer -> [T_Loc_138]
-du_go_260 v0 v1 v2 v3
-  = case coe v2 of
-      C_sysv'45'x86'45'64_96
-        -> coe
-             MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
-             (coe du_small'63'_172 (coe du_words_14 (coe v0) (coe v1)))
-             (coe
-                du_by'45'class_146 (coe du_classes_128 (coe v0) (coe v1)) (coe v3)
-                (coe (0 :: Integer)))
-             (coe
-                du_in'45'memory_164 (coe (0 :: Integer))
-                (coe du_words_14 (coe v0) (coe v1)))
-      C_lp64d'45'riscv64_98
-        -> coe
-             MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
-             (coe du_fp'45'eligible_194 (coe v0) (coe v1))
-             (coe
-                du_by'45'class_146 (coe du_classes_128 (coe v0) (coe v1)) (coe v3)
-                (coe (0 :: Integer)))
-             (coe
-                MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
-                (coe du_small'63'_172 (coe du_words_14 (coe v0) (coe v1)))
-                (coe
-                   du_in'45'ireg_254 (coe du_words_14 (coe v0) (coe v1)) (coe v3))
-                (coe
-                   du_in'45'memory_164 (coe (0 :: Integer))
-                   (coe du_words_14 (coe v0) (coe v1))))
-      C_sysv'45'i386_100
-        -> coe
-             du_in'45'memory_164 (coe v3) (coe du_words_14 (coe v0) (coe v1))
-      _ -> MAlonzo.RTE.mazUnreachableError
+      MAlonzo.Code.Data.Maybe.Base.du_map_64
+      (\ v5 -> MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28 (coe v5))
+      (MAlonzo.Code.Once.Spec.ABI.Layout.d_readWords_146
+         (coe MAlonzo.Code.Once.Spec.Numerics.d_float'45'format_16 (coe v2))
+         (coe v4)
+         (coe
+            du_wordsOf_458 (coe v0) (coe v1) (coe v3) (coe d_place_84 (coe v4))
+            (coe MAlonzo.Code.Once.Spec.ABI.Layout.d_words_8 (coe v4))))

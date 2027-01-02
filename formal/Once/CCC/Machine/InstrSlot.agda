@@ -24,37 +24,31 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Locations using (Slot)
 
+-- D528: a load's or a store's slot is its operand's.
+place-slot : Place → Maybe Slot
+place-slot (p-slot k)  = just k
+place-slot (p-at _ _)  = nothing
+place-slot (p-rec _)   = nothing
+
+src-slot : Src → Maybe Slot
+src-slot (s-reg _)       = nothing
+src-slot (s-word p)      = place-slot p
+src-slot (s-addr-slot k) = just k
+src-slot (s-addr-at _ _) = nothing
+src-slot (s-tag _)       = nothing
+src-slot (s-const _ _)   = nothing
+src-slot (s-code _)      = nothing
+
 slot-of : AbstractInstr → Maybe Slot
-slot-of (load-from-slot k)  = just k
-slot-of (store-at-slot k)   = just k
-slot-of (lea-slot k)        = just k
-slot-of (restore-input k)   = just k
-slot-of (worklist-init k)   = just k
-slot-of (worklist-push k)   = just k
-slot-of (worklist-pop k)    = just k
-slot-of (worklist-check k)  = just k
-slot-of mov-to-output          = nothing
-slot-of mov-to-input           = nothing
-slot-of load-indirect          = nothing
-slot-of load-indirect-suc      = nothing
-slot-of store-indirect         = nothing
-slot-of store-indirect-suc     = nothing
-slot-of (instr-alloc-stack _)  = nothing
-slot-of (instr-dealloc-stack _) = nothing
-slot-of (instr-reclaim-to _)   = nothing
-slot-of (instr-push-frame _)   = nothing
-slot-of instr-pop-frame        = nothing
+slot-of (instr-load s _)       = src-slot s
+slot-of (instr-store _ p)      = place-slot p
 slot-of instr-call-closure     = nothing
 slot-of (instr-sigop _)        = nothing
-slot-of (instr-load-const _ _) = nothing
-slot-of (instr-load-code-addr _) = nothing
 slot-of instr-save-closure-reg = nothing
-slot-of (instr-load-tag-lit _) = nothing
-slot-of (instr-alloc-heap _)   = nothing
+slot-of (instr-alloc-heap _ _)   = nothing
 slot-of (instr-reg-op _)       = nothing
 slot-of (instr-free-heap _)    = nothing
-slot-of (instr-room _)    = nothing
-slot-of (load-at _)    = nothing
-slot-of (store-at _)    = nothing
-slot-of (addr-at _)    = nothing
+slot-of (instr-free-chain _ _ _)   = nothing
+slot-of (instr-list _)   = nothing
+slot-of (instr-room _)         = nothing
 slot-of (instr-ctrl _)         = nothing

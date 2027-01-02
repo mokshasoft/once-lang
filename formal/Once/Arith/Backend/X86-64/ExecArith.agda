@@ -19,10 +19,10 @@
 
 module Once.Arith.Backend.X86-64.ExecArith where
 
-open import Data.Unit using (⊤)
-open import Data.Nat using (ℕ; suc; _*_; _+_; _<_)
+open import Data.Unit.Base using (⊤)
+open import Data.Nat.Base using (ℕ; suc; _*_; _+_; _<_)
 open import Data.Nat.Properties using (+-monoʳ-<)
-open import Relation.Binary.PropositionalEquality using (_≡_; sym; trans; cong)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; sym; trans; cong)
 
 open import Once.Arith.Backend.XInstr.Syntax
 open import Once.Arith.Backend.X86-64.Emit using (arith-reg)

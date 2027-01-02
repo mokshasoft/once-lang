@@ -32,22 +32,33 @@
 --
 -- `slot-size` is 4 here, but no lemma says 4: they say `slot-size`, which is
 -- what makes the width axis a genuine variable rather than a coincidence.
+--
+-- THE ELIMINATORS (with-gate, plan 0.156): a step lemma added after the gate's
+-- baseline carries no `rewrite` of its own. It is `fetch-exec` (the fetch's one
+-- abstraction) followed by the clause's own reduction, or by one of the
+-- operand/label eliminators (`exec-mov`, `exec-add`, `exec-sub`, `je-exec`,
+-- `jne-exec`). Each eliminator is the generalisation of a lemma that already
+-- carried the `rewrite` (step-label, step-mov-rm, step-add-rr, step-sub-rr,
+-- step-je-taken, step-jne-taken), which now reads out of it.
 ------------------------------------------------------------------------
 
 module Once.Adequacy.ArchCorrectness.X86-32.StepLemmas where
 
 open import Once.Memory.Memory using (≡ᵇ-refl)
-open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≡ᵇ_; _<_; s≤s; z≤n)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _≡ᵇ_; _<_; s≤s; z≤n)
 open import Data.Bool using (true; false; if_then_else_; _∨_)
-open import Data.List using ([]; _∷_; drop)
-open import Data.Maybe using (just; nothing)
-open import Data.Product using (_×_; _,_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong)
+open import Data.List.Base using ([]; _∷_; drop)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (_×_; _,_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong; cong₂)
 
 open import Once.CCC.Label using (thunk)
 open import Once.CCC.Target.X86-32.Syntax
-open import Once.Target.X86-32.PhysReg using (esp)
+open import Once.Target.X86-32.PhysReg using (esp; esi)
 open import Once.CCC.Target.X86-32.Semantics
+import Data.Nat.DivMod
+import Data.Nat.Properties
+import Data.Nat.Base
 
 open State using (regs; memory; flags; pc; halted)
 open Flags using (zf; cf)
@@ -95,17 +106,27 @@ exec-1 hs snh hs' rewrite hs | snh | hs' = refl
 -- Per-instruction step-lemmas, over an OPAQUE state `s`.
 ------------------------------------------------------------------------
 
+-- THE FETCH: a step at a fetched instruction is that instruction's `execInstr`
+-- (step-label's `rewrite`, generalised to every instruction).
+fetch-exec : ∀ {prog s i} → fetch prog (pc s) ≡ just i → step-not-halted prog s ≡ execInstr prog s i
+fetch-exec ft rewrite ft = refl
+
+-- a jump's landing: at the label found, or a halt when it is missing
+land : State → Maybe ℕ → Maybe State
+land s (just p) = just (record s { pc = p })
+land s nothing  = just (record s { halted = true })
+
 -- label: pc advances, nothing else.
 step-label : ∀ {prog s n}
            → fetch prog (pc s) ≡ just (label n)
            → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
-step-label ft rewrite ft = refl
+step-label {prog} ft = fetch-exec {prog} ft
 
 -- nop: the same shape, and the emitter does emit it.
 step-nop : ∀ {prog s}
          → fetch prog (pc s) ≡ just nop
          → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
-step-nop ft rewrite ft = refl
+step-nop {prog} ft = fetch-exec {prog} ft
 
 -- mov reg ← reg
 step-mov-rr : ∀ {prog s r r'}
@@ -113,7 +134,7 @@ step-mov-rr : ∀ {prog s r r'}
             → step-not-halted prog s
               ≡ just (record s { regs = writeReg (regs s) r (readReg (regs s) r')
                                ; pc = pc s + 1 })
-step-mov-rr ft rewrite ft = refl
+step-mov-rr {prog} ft = fetch-exec {prog} ft
 
 -- mov reg ← imm. THE LITERAL SEAM (plan 0.70 phase D): the machine NORMS an
 -- immediate, because an instruction's immediate field is a machine word — 32
@@ -123,7 +144,16 @@ step-mov-ri : ∀ {prog s r n}
             → fetch prog (pc s) ≡ just (mov (reg r) (imm n))
             → step-not-halted prog s
               ≡ just (record s { regs = writeReg (regs s) r (W.norm n) ; pc = pc s + 1 })
-step-mov-ri ft rewrite ft = refl
+step-mov-ri {prog} ft = fetch-exec {prog} ft
+
+-- mov ← an operand read (step-mov-rm's `rewrite`, at any operands)
+exec-mov : ∀ {prog s dst src v} → readOperand s src ≡ just v
+         → execInstr prog s (mov dst src) ≡ just (record (writeOperand s dst v) { pc = pc s + 1 })
+exec-mov rd rewrite rd = refl
+
+-- …and of a word not there: no step
+exec-mov-none : ∀ {prog s dst src} → readOperand s src ≡ nothing → execInstr prog s (mov dst src) ≡ nothing
+exec-mov-none rd rewrite rd = refl
 
 -- mov reg ← [mem]: needs the read value.
 step-mov-rm : ∀ {prog s r m v}
@@ -131,7 +161,7 @@ step-mov-rm : ∀ {prog s r m v}
             → readMem (memory s) (effectiveAddr s m) ≡ just v
             → step-not-halted prog s
               ≡ just (record s { regs = writeReg (regs s) r v ; pc = pc s + 1 })
-step-mov-rm ft rd rewrite ft | rd = refl
+step-mov-rm {prog} {s} {r} {m} ft rd = trans (fetch-exec {prog} ft) (exec-mov {prog} {s} {reg r} {mem m} rd)
 
 -- mov [mem] ← imm
 step-mov-mi : ∀ {prog s m n}
@@ -251,13 +281,35 @@ step-sub-ri ft rewrite ft = refl
 
 -- D378: sub reg, reg and add reg, reg — the room check's difference and its
 -- restore. Modular (`⊖`, `⊕`), with the flags of the result.
+-- sub of two operand reads (step-sub-rr's `rewrite`, at any operands)
+exec-sub : ∀ {prog s dst src d v} → readOperand s dst ≡ just d → readOperand s src ≡ just v
+         → execInstr prog s (sub dst src)
+           ≡ just (record (writeOperand s dst (d W.⊖ v)) { pc = pc s + 1 ; flags = updateFlags (d W.⊖ v) })
+exec-sub rd rv rewrite rd | rv = refl
+
 step-sub-rr : ∀ {prog s r r'}
             → fetch prog (pc s) ≡ just (sub (reg r) (reg r'))
             → step-not-halted prog s
               ≡ just (record s { regs = writeReg (regs s) r (readReg (regs s) r W.⊖ readReg (regs s) r')
                                ; flags = updateFlags (readReg (regs s) r W.⊖ readReg (regs s) r')
                                ; pc = pc s + 1 })
-step-sub-rr ft rewrite ft = refl
+step-sub-rr {prog} {s} {r} {r'} ft = trans (fetch-exec {prog} ft) (exec-sub {prog} {s} {reg r} {reg r'} refl refl)
+
+-- D488 (a3): sub reg, mem — the cells' check against the limit's word
+step-sub-rm : ∀ {prog s r m v}
+            → fetch prog (pc s) ≡ just (sub (reg r) (mem m))
+            → readMem (memory s) (effectiveAddr s m) ≡ just v
+            → step-not-halted prog s
+              ≡ just (record s { regs = writeReg (regs s) r (readReg (regs s) r W.⊖ v)
+                               ; flags = updateFlags (readReg (regs s) r W.⊖ v)
+                               ; pc = pc s + 1 })
+step-sub-rm {prog} {s} {r} {m} ft rd = trans (fetch-exec {prog} ft) (exec-sub {prog} {s} {reg r} {mem m} refl rd)
+
+-- add of two operand reads (step-add-rr's `rewrite`, at any operands)
+exec-add : ∀ {prog s dst src d v} → readOperand s dst ≡ just d → readOperand s src ≡ just v
+         → execInstr prog s (add dst src)
+           ≡ just (record (writeOperand s dst (d W.⊕ v)) { pc = pc s + 1 ; flags = updateFlags (d W.⊕ v) })
+exec-add rd rv rewrite rd | rv = refl
 
 step-add-rr : ∀ {prog s r r'}
             → fetch prog (pc s) ≡ just (add (reg r) (reg r'))
@@ -265,7 +317,7 @@ step-add-rr : ∀ {prog s r r'}
               ≡ just (record s { regs = writeReg (regs s) r (readReg (regs s) r W.⊕ readReg (regs s) r')
                                ; flags = updateFlags (readReg (regs s) r W.⊕ readReg (regs s) r')
                                ; pc = pc s + 1 })
-step-add-rr ft rewrite ft = refl
+step-add-rr {prog} {s} {r} {r'} ft = trans (fetch-exec {prog} ft) (exec-add {prog} {s} {reg r} {reg r'} refl refl)
 
 -- cmp reg, imm: sets flags, touches no register.
 step-cmp-ri : ∀ {prog s r n}
@@ -273,8 +325,21 @@ step-cmp-ri : ∀ {prog s r n}
             → step-not-halted prog s
               ≡ just (record s { pc = pc s + 1
                                ; flags = mkflags (readReg (regs s) r ≡ᵇ W.norm n)
-                                                 (readReg (regs s) r <ᵇ W.norm n) false })
+                                                 (readReg (regs s) r <ᵇ W.norm n) (readReg (regs s) r W.<ˢ W.norm n) })
 step-cmp-ri ft rewrite ft = refl
+
+-- cmp of two operand reads, at any operands: `Semantics.cmp-on` on the reads (x86-64's `exec-cmp`)
+exec-cmp : ∀ {prog s a b x y} → readOperand s a ≡ just x → readOperand s b ≡ just y
+         → execInstr prog s (cmp a b) ≡ just (record s { pc = pc s + 1 ; flags = mkflags (x ≡ᵇ y) (x <ᵇ y) (x W.<ˢ y) })
+exec-cmp {prog} {s} ra rb = cong₂ (cmp-on s) ra rb
+
+-- cmp reg, mem — the frontier's check against the limit's word
+step-cmp-rm : ∀ {prog s r m v}
+            → fetch prog (pc s) ≡ just (cmp (reg r) (mem m))
+            → readMem (memory s) (effectiveAddr s m) ≡ just v
+            → step-not-halted prog s
+              ≡ just (record s { flags = mkflags (readReg (regs s) r ≡ᵇ v) (readReg (regs s) r <ᵇ v) (readReg (regs s) r W.<ˢ v) ; pc = pc s + 1 })
+step-cmp-rm {prog} {s} {r} {m} ft rd = trans (fetch-exec {prog} ft) (exec-cmp {prog} {s} {reg r} {mem m} refl rd)
 
 -- cmp [mem], imm (reads memory — needs the read value). This is the tag branch.
 step-cmp-mi : ∀ {prog s m n v}
@@ -282,7 +347,7 @@ step-cmp-mi : ∀ {prog s m n v}
             → readMem (memory s) (effectiveAddr s m) ≡ just v
             → step-not-halted prog s
               ≡ just (record s { pc = pc s + 1
-                               ; flags = mkflags (v ≡ᵇ W.norm n) (v <ᵇ W.norm n) false })
+                               ; flags = mkflags (v ≡ᵇ W.norm n) (v <ᵇ W.norm n) (v W.<ˢ W.norm n) })
 step-cmp-mi ft rd rewrite ft | rd = refl
 
 -- THE CALL: read the target through the closure register, push the return
@@ -348,13 +413,25 @@ step-jmp-i : ∀ {prog s n}
            → step-not-halted prog s ≡ just (record s { pc = W.norm n })
 step-jmp-i ft rewrite ft = refl
 
+-- je / jne when they jump: they land where the label is (step-je-taken's and
+-- step-jne-taken's abstraction, at either outcome of the label's search)
+je-exec : ∀ {prog s n} → zf (flags s) ≡ true → execInstr prog s (je n) ≡ land s (find-label prog n)
+je-exec {prog} {s} {n} z rewrite z with find-label prog n
+... | just p  = refl
+... | nothing = refl
+
+jne-exec : ∀ {prog s n} → zf (flags s) ≡ false → execInstr prog s (jne n) ≡ land s (find-label prog n)
+jne-exec {prog} {s} {n} z rewrite z with find-label prog n
+... | just p  = refl
+... | nothing = refl
+
 -- je taken / not taken (driven by zf), and the missing-label route.
 step-je-taken : ∀ {prog s n tgt}
               → fetch prog (pc s) ≡ just (je n)
               → zf (flags s) ≡ true
               → find-label prog n ≡ just tgt
               → step-not-halted prog s ≡ just (record s { pc = tgt })
-step-je-taken ft zf-eq fl rewrite ft | zf-eq | fl = refl
+step-je-taken {prog} {s} {n} ft zf-eq fl = trans (fetch-exec {prog} ft) (trans (je-exec {prog} {s} {n} zf-eq) (cong (land s) fl))
 
 step-je-miss : ∀ {prog s n}
              → fetch prog (pc s) ≡ just (je n)
@@ -374,13 +451,20 @@ step-jne-taken : ∀ {prog s n tgt}
                → zf (flags s) ≡ false
                → find-label prog n ≡ just tgt
                → step-not-halted prog s ≡ just (record s { pc = tgt })
-step-jne-taken ft zf-eq fl rewrite ft | zf-eq | fl = refl
+step-jne-taken {prog} {s} {n} ft zf-eq fl = trans (fetch-exec {prog} ft) (trans (jne-exec {prog} {s} {n} zf-eq) (cong (land s) fl))
 
 step-jne-not : ∀ {prog s n}
              → fetch prog (pc s) ≡ just (jne n)
              → zf (flags s) ≡ true
              → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
 step-jne-not ft zf-eq rewrite ft | zf-eq = refl
+
+-- D642: `test r,r` (the register branch's): ZF is the register's being 0
+step-test-rr : ∀ {prog s r}
+             → fetch prog (pc s) ≡ just (test (reg r) (reg r))
+             → step-not-halted prog s
+               ≡ just (record s { pc = pc s + 1 ; flags = mkflags (readReg (regs s) r ≡ᵇ 0) false false })
+step-test-rr {prog} ft = fetch-exec {prog} ft
 
 -- Plan 0.123 A.4: the room check's instructions (as on x86-64). `cmp` of two
 -- registers, the forward skip taken or not (CF or ZF), and its `1:` target.
@@ -389,7 +473,7 @@ step-cmp-rr : ∀ {prog s r r'}
             → step-not-halted prog s
               ≡ just (record s { pc = pc s + 1
                                ; flags = mkflags (readReg (regs s) r ≡ᵇ readReg (regs s) r')
-                                                 (readReg (regs s) r <ᵇ readReg (regs s) r') false })
+                                                 (readReg (regs s) r <ᵇ readReg (regs s) r') (readReg (regs s) r W.<ˢ readReg (regs s) r') })
 step-cmp-rr ft rewrite ft = refl
 
 step-jbe-taken : ∀ {prog s tgt}
@@ -422,6 +506,100 @@ find-local-1-past-call : ∀ {prog i nm}
 find-local-1-past-call {prog} {i} f1 f2
   rewrite drop-fetch {prog} {i} f1 | drop-fetch {prog} {suc i} f2 = refl
 
+-- D492: the second forward label
+step-jbe2-taken : ∀ {prog s tgt}
+                → fetch prog (pc s) ≡ just jbe-fwd2
+                → (cf (flags s) ∨ zf (flags s)) ≡ true
+                → find-local-2 prog (pc s + 1) ≡ just tgt
+                → step-not-halted prog s ≡ just (record s { pc = tgt })
+step-jbe2-taken {prog} {s} ft be fl = trans (fetch-exec {prog} ft) (cong₂ (jump-fwd s) be fl)
+
+step-jbe2-not : ∀ {prog s}
+              → fetch prog (pc s) ≡ just jbe-fwd2
+              → (cf (flags s) ∨ zf (flags s)) ≡ false
+              → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
+step-jbe2-not {prog} {s} ft be = trans (fetch-exec {prog} ft) (cong (λ b → jump-fwd s b (find-local-2 prog (pc s + 1))) be)
+
+step-local-2 : ∀ {prog s}
+             → fetch prog (pc s) ≡ just local-2
+             → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
+step-local-2 {prog} ft = fetch-exec {prog} ft
+
+-- (the other tree walks W4) a checked push's branch (`push-room`): below on the carry
+step-jb2-taken : ∀ {prog s tgt}
+               → fetch prog (pc s) ≡ just jb-fwd2
+               → cf (flags s) ≡ true
+               → find-local-2 prog (pc s + 1) ≡ just tgt
+               → step-not-halted prog s ≡ just (record s { pc = tgt })
+step-jb2-taken {prog} {s} ft be fl = trans (fetch-exec {prog} ft) (cong₂ (jump-fwd s) be fl)
+
+step-jb2-not : ∀ {prog s}
+             → fetch prog (pc s) ≡ just jb-fwd2
+             → cf (flags s) ≡ false
+             → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
+step-jb2-not {prog} {s} ft be = trans (fetch-exec {prog} ft) (cong (λ b → jump-fwd s b (find-local-2 prog (pc s + 1))) be)
+
+
+-- a scan at a fetched instruction: it looks at that instruction first
+fl1-at : ∀ {prog i x} → fetch prog i ≡ just x → find-local-1 prog i ≡ find-local-1-go (x ∷ drop (suc i) prog) i
+fl1-at {prog} {i} f = cong (λ l → find-local-1-go l i) (drop-fetch {prog} {i} f)
+
+fl2-at : ∀ {prog i x} → fetch prog i ≡ just x → find-local-2 prog i ≡ find-local-2-go (x ∷ drop (suc i) prog) i
+fl2-at {prog} {i} f = cong (λ l → find-local-2-go l i) (drop-fetch {prog} {i} f)
+
+-- the `2:` scan, one instruction at a time
+skip2 : ∀ {prog i x} → fetch prog i ≡ just x → is-l2 x ≡ false → find-local-2 prog i ≡ find-local-2 prog (suc i)
+skip2 {prog} {i} f n = trans (fl2-at f) (cong (λ b → l2-or b i (find-local-2 prog (suc i))) n)
+
+hit2 : ∀ {prog i} → fetch prog i ≡ just local-2 → find-local-2 prog i ≡ just i
+hit2 f = fl2-at f
+
+-- (the other tree walks W4) a cell's push skipped at a null: past the checked push, the next `3:`
+fl3-at : ∀ {prog i x} → fetch prog i ≡ just x → find-local-3 prog i ≡ find-local-3-go (x ∷ drop (suc i) prog) i
+fl3-at {prog} {i} f = cong (λ l → find-local-3-go l i) (drop-fetch {prog} {i} f)
+
+find-local-3-past-push : ∀ {prog i nm r}
+  → fetch prog i ≡ just (cmp (reg esi) (reg esp)) → fetch prog (1 + i) ≡ just jb-fwd2
+  → fetch prog (2 + i) ≡ just (call-sym nm) → fetch prog (3 + i) ≡ just local-2
+  → fetch prog (4 + i) ≡ just (push (reg r)) → fetch prog (5 + i) ≡ just local-3
+  → find-local-3 prog i ≡ just (5 + i)
+find-local-3-past-push {prog} {i} f0 f1 f2 f3 f4 f5 =
+  trans (fl3-at {prog} {i} f0) (trans (fl3-at {prog} {1 + i} f1) (trans (fl3-at {prog} {2 + i} f2)
+    (trans (fl3-at {prog} {3 + i} f3) (trans (fl3-at {prog} {4 + i} f4) (fl3-at {prog} {5 + i} f5)))))
+
+step-je3-taken : ∀ {prog s tgt}
+               → fetch prog (pc s) ≡ just je-fwd3
+               → zf (flags s) ≡ true
+               → find-local-3 prog (pc s + 1) ≡ just tgt
+               → step-not-halted prog s ≡ just (record s { pc = tgt })
+step-je3-taken {prog} {s} ft be fl = trans (fetch-exec {prog} ft) (cong₂ (jump-fwd s) be fl)
+
+step-je3-not : ∀ {prog s}
+             → fetch prog (pc s) ≡ just je-fwd3
+             → zf (flags s) ≡ false
+             → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
+step-je3-not {prog} {s} ft be = trans (fetch-exec {prog} ft) (cong (λ b → jump-fwd s b (find-local-3 prog (pc s + 1))) be)
+
+step-local-3 : ∀ {prog s}
+             → fetch prog (pc s) ≡ just local-3
+             → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
+step-local-3 {prog} ft = fetch-exec {prog} ft
+
+-- (the other tree walks W4) the checked push's skip: past the call, the next `2:`
+find-local-2-past-call : ∀ {prog i nm}
+  → fetch prog i ≡ just (call-sym nm) → fetch prog (suc i) ≡ just local-2
+  → find-local-2 prog i ≡ just (suc i)
+find-local-2-past-call {prog} {i} f1 f2 = trans (fl2-at {prog} {i} f1) (fl2-at {prog} {suc i} f2)
+
+-- D492: past the limit's store (`mov %esp, r ; sub $n, r ; mov r, m`)
+find-local-1-past-lower : ∀ {prog i r n m}
+  → fetch prog i ≡ just (mov (reg r) (reg esp)) → fetch prog (suc i) ≡ just (sub (reg r) (imm n))
+  → fetch prog (suc (suc i)) ≡ just (mov (mem m) (reg r)) → fetch prog (suc (suc (suc i))) ≡ just local-1
+  → find-local-1 prog i ≡ just (suc (suc (suc i)))
+find-local-1-past-lower {prog} {i} f1 f2 f3 f4 =
+  trans (fl1-at {prog} {i} f1) (trans (fl1-at {prog} {suc i} f2)
+    (trans (fl1-at {prog} {suc (suc i)} f3) (fl1-at {prog} {suc (suc (suc i))} f4)))
+
 -- ud2 traps: the emitter uses it for the unemittable structured nodes, so the
 -- correspondence needs its halt route to be a readout like any other.
 step-ud2 : ∀ {prog s}
@@ -447,3 +625,19 @@ exec-steps : ∀ {prog} {k} b {s s'} → Steps prog k s s' → exec (k + b) prog
 exec-steps b []                       = refl
 exec-steps b (_∷_ {k = k} (hs , snh , hs') rest) =
   trans (exec-1 {n = k + b} hs snh hs') (exec-steps b rest)
+
+-- a bit is its own low byte
+bit-mod : ∀ b → (if b then 1 else 0) Data.Nat.DivMod.% 256 ≡ (if b then 1 else 0)
+bit-mod true  = refl
+bit-mod false = refl
+
+-- (plan 0.159 / plan 0.165) `set<cc> r8 ; movzb r, r8`: the low byte the `set` wrote is the condition's bit
+-- (what `setLow` leaves under the low byte is a multiple of 256)
+low-set : ∀ w b → lowByte (setLow w b) ≡ (if b then 1 else 0)
+low-set w b =
+  trans (cong (λ q → (q + (if b then 1 else 0)) Data.Nat.DivMod.% 256)
+              (trans (cong (_∸ (w Data.Nat.DivMod.% 256)) (Data.Nat.DivMod.m≡m%n+[m/n]*n w 256))
+                     (Data.Nat.Properties.m+n∸m≡n (w Data.Nat.DivMod.% 256) ((w Data.Nat.DivMod./ 256) Data.Nat.Base.* 256))))
+  (trans (cong (Data.Nat.DivMod._% 256) (Data.Nat.Properties.+-comm ((w Data.Nat.DivMod./ 256) Data.Nat.Base.* 256) (if b then 1 else 0)))
+  (trans (Data.Nat.DivMod.[m+kn]%n≡m%n (if b then 1 else 0) (w Data.Nat.DivMod./ 256) 256)
+         (bit-mod b)))

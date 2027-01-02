@@ -57,7 +57,7 @@ data T_XInstr_24
     C_Xfsub'45'rr_60 T_XReg_10 T_XReg_10 |
     C_Xfmul'45'rr_62 T_XReg_10 T_XReg_10 |
     C_Xfdiv'45'rrr_64 T_XReg_10 T_XReg_10 T_XReg_10 |
-    C_Xfcmp'45'rrr_66 MAlonzo.Code.Once.Arith.CmpOp.T_FCmpOp_72
+    C_Xfcmp'45'rrr_66 MAlonzo.Code.Once.Arith.CmpOp.T_FCmpOp_74
                       T_XReg_10 T_XReg_10 T_XReg_10 |
     C_Xfsubr'45'rr_68 T_XReg_10 T_XReg_10 | C_Xfneg'45'r_70 T_XReg_10 |
     C_Xi2f'45'r_72 T_XReg_10 T_XReg_10 |

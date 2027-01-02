@@ -9,26 +9,42 @@
 # woken when it returns.
 #
 # "Clear" means both:
-#   * MemAvailable ≥ WAIT_MEM_MIN_MB (default 4500), and
-#   * no other agda process is running (any checkout, any user session).
+#   * MemAvailable ≥ WAIT_MEM_MIN_MB (default 3000), and
+#   * no other agda process is running (any checkout, any user session),
+#     unless WAIT_ALONE=0: a run that fits beside another session (one module
+#     per process, `make certified-per-module`, D417) only needs the memory.
 #
 # Usage:
 #   formal/scripts/wait-for-memory.sh                      # just wait
 #   formal/scripts/wait-for-memory.sh make certified       # wait, then run
 #
 # Environment overrides:
-#   WAIT_MEM_MIN_MB=4500   available memory required, in MiB
-#   WAIT_INTERVAL=300      seconds between checks (5 min)
+#   WAIT_MEM_MIN_MB=3000   available memory required, in MiB (a module check is typically ≤ 2 GB, capped at 3 GB; an OOM is rerun; an apex check sets more)
+#   WAIT_INTERVAL=20       seconds between checks
 #   WAIT_MAX_HOURS=24      give up (exit 3) after this long
+#   WAIT_ALONE=1           0: do not wait for other agda processes to end; 1 (default): wait for
+#                          this checkout's agda only (another checkout or session is kept safe by
+#                          the memory threshold: it may run back to back and would starve us);
+#                          all: wait for every agda on the machine
+#
+# For the per-module check (3.3 GB cap per process):
+#   WAIT_ALONE=0 WAIT_MEM_MIN_MB=3400 formal/scripts/wait-for-memory.sh make certified-per-module
 
 set -u
 
-MIN_MB="${WAIT_MEM_MIN_MB:-4500}"
-INTERVAL="${WAIT_INTERVAL:-300}"
+MIN_MB="${WAIT_MEM_MIN_MB:-3000}"
+INTERVAL="${WAIT_INTERVAL:-20}"
 MAX_S=$(( ${WAIT_MAX_HOURS:-24} * 3600 ))
 
 avail_mb() { awk '/^MemAvailable:/ { print int($2 / 1024) }' /proc/meminfo; }
-other_agda() { pgrep -x agda | tr '\n' ' '; }
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+other_agda() {
+  [ "${WAIT_ALONE:-1}" = 0 ] && return
+  for p in $(pgrep -x agda); do
+    if [ "${WAIT_ALONE:-1}" = all ]; then printf '%s ' "$p"; continue; fi
+    case "$(readlink "/proc/$p/cwd" 2>/dev/null)" in "$ROOT"|"$ROOT"/*) printf '%s ' "$p" ;; esac
+  done
+}
 
 start=$(date +%s)
 while :; do

@@ -39,9 +39,12 @@ STD_LIB=$$(find /nix/store -maxdepth 2 -name "standard-library.agda-lib" 2>/dev/
 if [ -z "$$STD_LIB" ]; then echo "Error: standard-library not found in Nix store"; exit 1; fi; \
 AGDA_RUN=; \
 if [ -z "$$AGDA_SAFE_ACTIVE" ] && [ -z "$$AGDA_SAFE_DISABLE" ]; then AGDA_RUN="$(CURDIR)/scripts/agda-safe.sh --exec"; fi; \
-unset AGDA_DIR; $$AGDA_RUN agda --library-file=<(echo "$$STD_LIB"; echo "Once.agda-lib")
+unset AGDA_DIR; $(CURDIR)/scripts/watchdog.sh $${AGDA_UNIT_SECS:-60} $$AGDA_RUN agda --library-file=<(echo "$$STD_LIB"; echo "Once.agda-lib")
 endef
-# Every agda run goes through scripts/agda-safe.sh (a cgroup memory cap), so a
+# Every agda run goes through scripts/watchdog.sh, the module time cap: a module that
+# checks for more than AGDA_UNIT_SECS (default 60) seconds without a new "Checking" line
+# kills the run and is named; the run's slowest module is reported at the end.
+# And through scripts/agda-safe.sh (a cgroup memory cap), so a
 # runaway type-check from ANY target can only kill agda — never the session
 # that launched it. Set AGDA_SAFE_DISABLE=1 to opt out (e.g. CI with its own
 # memory controls). AGDA_SAFE_ACTIVE=1 means "already inside a scope".
@@ -71,23 +74,29 @@ typecheck:
 # with the well-behavedness bundle (Once.TypeCheck.Verified — determinism,
 # totality, error-preservation, frontend identities). A single entry that gates
 # BOTH; a regression in either fails this target. See Once/Certified.agda.
+# The room the apex needs: loading its interfaces alone (778 MB) holds 5.9 GB live
+# (D928), so the heap may reach 7000M, 5600M of it in RAM and the rest in swap.
+# The load prints nothing for 160 s, so the silence watchdog gets 600. A caller's own
+# setting wins.
+CERT_ENV = AGDA_UNIT_SECS=$${AGDA_UNIT_SECS:-600} AGDA_SAFE_MEM_MAX=$${AGDA_SAFE_MEM_MAX:-5600M} \
+  AGDA_SAFE_SWAP_MAX=$${AGDA_SAFE_SWAP_MAX:-3G} \
+  GHCRTS="$${GHCRTS:--M7000m -c -A32m}"
+
 .PHONY: certified
 certified:
 	@echo "Type-checking the certified artefact (correctness AND well-behavedness)..."
-	@# One process over the whole cone: the fast build. From a cold _build it holds
-	@# more than agda-safe's default cap, so it gets 5.5 GB (no second session while
-	@# it runs cold); `certified-per-module` fits the default (plan 0.152 E).
-	@AGDA_SAFE_MEM_MAX=$${AGDA_SAFE_MEM_MAX:-5500M} sh -c '$(AGDA_CMD) Once/Certified.agda'
+	@# One process over the whole cone. From a cold _build use `certified-per-module`.
+	@$(CERT_ENV) sh -c '$(AGDA_CMD) Once/Certified.agda'
 
-# The same artefact in agda-safe's default cap (3300M: two sessions fit): the cone
+# The same artefact, its cone in agda-safe's default cap (3300M: two sessions fit),
 # one module per process, leaves first, then the apex, which only loads fresh
-# interfaces (2.4 GB live). A module whose interface is fresh is skipped, so a
+# interfaces (in the room above). A module whose interface is fresh is skipped, so a
 # warm run is quick; a cold one takes about 2.5 h (plan 0.152 E).
 .PHONY: certified-per-module
 certified-per-module:
 	@echo "Type-checking the certified artefact, one module per process..."
 	@python3 scripts/check-cone.py Once/Certified.agda -- sh -c '$(AGDA_CMD) "$$1"' _
-	@sh -c '$(AGDA_CMD) Once/Certified.agda'
+	@$(CERT_ENV) sh -c '$(AGDA_CMD) Once/Certified.agda'
 
 .PHONY: lint-imports
 lint-imports:
@@ -109,10 +118,11 @@ backstop:
 
 # Every mechanical merge gate in one go (MERGE.md §5): the ratchets and the
 # metatheory boundary first (seconds),
-# then the backstop and the certified apex. (lint-imports is not part of it:
+# then the backstop and the certified apex, then the codegen freeze (the emitted code,
+# about 15 min). (lint-imports is not part of it:
 # under -W error, the backstop and the apex already fail on a stale import.)
 .PHONY: merge-gate
-merge-gate: public-gate layer-gate pragma-gate metatheory-gate spec-gate implementation-gate backstop certified
+merge-gate: public-gate layer-gate pragma-gate with-gate metatheory-gate spec-gate implementation-gate backstop certified codegen-gate
 	@echo "merge-gate: OK"
 
 # Per-module cost: wall time and peak memory, one Agda process per module,
@@ -231,6 +241,11 @@ pragma-gate:
 public-gate:
 	@scripts/public-gate.sh
 
+.PHONY: with-gate
+# No new with/rewrite (plan 0.156): a per-module ratchet on scripts/with-gate.baseline.
+with-gate:
+	@scripts/with-gate.sh
+
 .PHONY: spec-gate
 # The Spec imports only the Spec (plan 0.114): a ratchet on its full import closure;
 # and the Spec is frozen at its approved hashes (scripts/spec.sha256).
@@ -243,6 +258,20 @@ spec-gate:
 # approved the change (scripts/spec-freeze.sh).
 spec-approve:
 	@scripts/spec-freeze.sh --approve
+
+.PHONY: codegen-gate
+# The emitted code is frozen (plan 0.164): every corpus program x target x codegen
+# setting (24 per target) built with --save-temps, each .s hashed and compared with
+# scripts/codegen.sha256; on a difference it prints the changed builds and their
+# measurement, and fails. Needs the cabal-built compiler and the riscv64 cross binutils.
+codegen-gate:
+	@scripts/codegen-freeze.sh --gate
+
+.PHONY: codegen-approve
+# The codegen freeze: record the current emitted code and its corpus totals
+# (scripts/codegen-totals.txt). Only after the user approved the change.
+codegen-approve:
+	@scripts/codegen-freeze.sh --approve
 
 .PHONY: implementation-gate
 # Plan 0.138 §5: the implementation Spec (Once.Implementation) is statements only,
@@ -275,7 +304,7 @@ malonzo:
 .PHONY: dead-code-ccc-x86-64
 dead-code-ccc-x86-64:
 	@echo "Running dead code analysis on X86-64 (Adequacy apex)..."
-	@./run-dead-code.sh Once.Adequacy.ArchCorrectness.X86-64.x86-64-correct Once/Adequacy/ArchCorrectness/X86-64.agda
+	@./run-dead-code.sh Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim Once/Adequacy/ArchCorrectness/X86-64/Sim.agda
 
 #-----------------------------------------------------------------------------
 # Postulate Detection
@@ -384,10 +413,17 @@ denot-safe-strict:
 
 # Memory safety for this (and every agda target) lives in AGDA_CMD above.
 .PHONY: agda
+# Apex roots get the apex cap, as Certified does (the user, 2026-12-09). The
+# per-arch --vcode roots peak at about 3.1 GB of live heap: most of it is Agda
+# 2.8 storing each imported module's scope in every interface (Agda is not
+# patched for it, the user, 2026-12-09).
+APEX_ROOTS := Once/Adequacy/VCodeCorrect/X86-64.agda Once/Adequacy/VCodeCorrect/X86-32.agda \
+  Once/Adequacy/VCodeCorrect/RiscV64.agda
+
 agda:
 	@if [ -z "$(MODULE)" ]; then echo "Usage: make agda MODULE=Once/Path/To/File.agda"; exit 1; fi
 	@echo "Type-checking $(MODULE)..."
-	@sh -c '$(AGDA_CMD) $(MODULE)'
+	@$(if $(filter $(MODULE),$(APEX_ROOTS)),AGDA_SAFE_MEM_MAX=$${AGDA_SAFE_MEM_MAX:-4500M}) sh -c '$(AGDA_CMD) $(MODULE)'
 
 .PHONY: clean
 clean:

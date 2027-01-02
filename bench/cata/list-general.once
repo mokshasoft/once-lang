@@ -1,0 +1,16 @@
+
+-- list-general: a reduction that NEEDS the tail's result before it can step,
+-- r ↦ (r * r + a) % 1009 (neither associative nor affine). It needs a backward
+-- pass: the pending payloads on a stack (or the links reversed, then walked back).
+
+genCons : Int * Int -> Int
+genCons p = (snd p * snd p + fst p) % 1009
+
+genL : Mu (K Unit + K Int * Id) -> Int
+genL = cata (case zeroI genCons)
+
+owned : Mu (K Unit + K Int * Id) -> Int
+owned xs = genL xs
+
+borrowed : Mu (K Unit + K Int * Id) -> Int
+borrowed xs = genL xs + 1000 * sumL xs

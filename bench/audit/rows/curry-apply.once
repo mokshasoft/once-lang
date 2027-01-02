@@ -1,0 +1,9 @@
+-- curry-apply: `apply (curry g a, b)` with a known g (beta-reducible).
+mixQ : Int * Int -> Int
+mixQ q = fst q * 31 + snd q
+
+mixC : Int -> Int -> Int
+mixC = curry mixQ
+
+f : Int * Int -> Int
+f p = apply (mixC (snd p), fst p)

@@ -6,13 +6,33 @@
 # 0x1000_0000 (QEMU's `-serial`), so a trace test compares the same expected
 # output under both Hosts.
 #
-# Once RV64 convention: the argument arrives in Input1 (t0). Both routines
-# preserve every role register (t0, s1 clos, s2 heap, s3 scratch, s4 count)
-# and return Unit (0) in Output (a0).
+# The argument arrives in a0, the convention's argument register
+# (`Once.Target.RiscV64.ABI.lp64-riscv64`, D768). Both routines preserve the
+# callee-saved registers and return Unit (0) in a0.
+#
+# A worst-case conforming callee, as Linux's (plan 0.111 S5, D770): before returning, both overwrite
+# every caller-saved register the convention leaves unspecified after a call with a marker.
 
 .equ UART,      0x10000000
 .equ UART_LSR,  5               # line status register
 .equ LSR_THRE,  0x20            # the transmit holding register is empty
+
+.macro WORST_CASE_CALLEE
+    li      t0, 0x5eed0001
+    li      t1, 0x5eed0002
+    li      t2, 0x5eed0003
+    li      t3, 0x5eed0004
+    li      t4, 0x5eed0005
+    li      t5, 0x5eed0006
+    li      t6, 0x5eed0007
+    li      a1, 0x5eed0011
+    li      a2, 0x5eed0012
+    li      a3, 0x5eed0013
+    li      a4, 0x5eed0014
+    li      a5, 0x5eed0015
+    li      a6, 0x5eed0016
+    li      a7, 0x5eed0017
+.endm
 
 .text
 
@@ -33,6 +53,7 @@ uart_word:
 # `emit : Eff Int Unit` — the argument's WHOLE machine word (8 bytes),
 # little-endian.
 .align 4
+#once stack emit 6
 .global emit
 .type emit, @function
 emit:
@@ -42,7 +63,7 @@ emit:
     sd      a2, 16(sp)
     sd      a3, 24(sp)
     sd      a4, 32(sp)
-    mv      a1, t0
+    mv      a1, a0
     call    uart_word
     ld      ra, 0(sp)
     ld      a1, 8(sp)
@@ -51,6 +72,7 @@ emit:
     ld      a4, 32(sp)
     addi    sp, sp, 48
     li      a0, 0               # return Unit (0)
+    WORST_CASE_CALLEE
     ret
 .size emit, .-emit
 
@@ -58,6 +80,7 @@ emit:
 # little-endian, a NaN written as THE NaN, `0x7ff8000000000000`, as Linux's
 # code does.
 .align 4
+#once stack emitF 6
 .global emitF
 .type emitF, @function
 emitF:
@@ -67,11 +90,11 @@ emitF:
     sd      a2, 16(sp)
     sd      a3, 24(sp)
     sd      a4, 32(sp)
-    slli    a1, t0, 1
+    slli    a1, a0, 1
     srli    a1, a1, 1           # the magnitude bits
     li      a2, 0x7ff0000000000000
     bgtu    a1, a2, 1f          # above +inf's pattern: a NaN
-    mv      a1, t0
+    mv      a1, a0
     j       2f
 1:  li      a1, 0x7ff8000000000000   # THE NaN's encoding
 2:  call    uart_word
@@ -82,5 +105,6 @@ emitF:
     ld      a4, 32(sp)
     addi    sp, sp, 48
     li      a0, 0
+    WORST_CASE_CALLEE
     ret
 .size emitF, .-emitF

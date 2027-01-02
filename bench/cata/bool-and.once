@@ -1,0 +1,19 @@
+
+-- bool-and: all-and, a monoid ({false, true}, and, true) with the zero false. Its algebra is a
+-- case on the head (Bool is `Unit + Unit`, no sigop): false -> false, true -> the folded tail.
+-- Owned: a forward loop, each cell freed. Borrowed: a forward loop that stops at the first false.
+
+elemB : Int -> Unit + Unit
+elemB i = case (\_ -> trueB unit) (\_ -> falseB unit) (i == BENCH_AT)
+
+andCons : (Unit + Unit) * (Unit + Unit) -> Unit + Unit
+andCons p = case falseB (\_ -> snd p) (fst p)
+
+andL : Mu (K Unit + K (Unit + Unit) * Id) -> Unit + Unit
+andL = cata (case trueB andCons)
+
+owned : Mu (K Unit + K (Unit + Unit) * Id) -> Int
+owned xs = toI (andL xs)
+
+borrowed : Mu (K Unit + K (Unit + Unit) * Id) -> Int
+borrowed xs = toI (andL xs) + 2 * toI (andL xs)

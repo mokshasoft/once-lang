@@ -6,12 +6,27 @@
 # port 0x3F8 (QEMU's `-serial`), so a trace test compares the same expected
 # output under both Hosts.
 #
-# Once SysV convention: the argument arrives in Input1 (%rdi). Both routines
-# preserve every register but %rax, and return Unit (0) in %rax.
+# Once SysV convention (`Once.Target.X86-64.ABI`, D768): the argument arrives
+# in %rdi. Both routines preserve the callee-saved registers and return Unit
+# (0) in %rax.
+#
+# A worst-case conforming callee, as Linux's (plan 0.111 S5, D770): before returning, both overwrite
+# every caller-saved register the convention leaves unspecified after a call with a marker.
 
 .equ COM1,      0x3F8
 .equ COM1_LSR,  0x3FD           # line status register
 .equ LSR_THRE,  0x20            # the transmit holding register is empty
+
+.macro WORST_CASE_CALLEE
+    movq    $0x5eed0001, %rdi
+    movq    $0x5eed0002, %rsi
+    movq    $0x5eed0003, %rdx
+    movq    $0x5eed0004, %rcx
+    movq    $0x5eed0005, %r8
+    movq    $0x5eed0006, %r9
+    movq    $0x5eed0007, %r10
+    movq    $0x5eed0008, %r11
+.endm
 
 .text
 
@@ -35,6 +50,7 @@ com1_word:
 # `emit : Eff Int Unit` — the argument's WHOLE machine word (8 bytes),
 # little-endian.
 .align 16
+#once stack emit 4
 .global emit
 .type emit, @function
 emit:
@@ -47,6 +63,7 @@ emit:
     popq    %rdx
     popq    %rcx
     xorq    %rax, %rax          # return Unit (0)
+    WORST_CASE_CALLEE
     ret
 .size emit, .-emit
 
@@ -54,6 +71,7 @@ emit:
 # little-endian, a NaN written as THE NaN, `0x7ff8000000000000`, as Linux's
 # code does.
 .align 16
+#once stack emitF 4
 .global emitF
 .type emitF, @function
 emitF:
@@ -72,5 +90,6 @@ emitF:
     popq    %rdx
     popq    %rcx
     xorq    %rax, %rax
+    WORST_CASE_CALLEE
     ret
 .size emitF, .-emitF

@@ -31,3 +31,47 @@ Once.Inspect.showFuns                 D353  the `parse` printer
 Once.Inspect.showFunInfo              D353  the `parse` printer
 Once.Inspect.showPolys                D353  the `parse` printer
 Once.Inspect.showPolyFunInfo          D353  the `parse` printer
+
+# The fold report (`--report`, D769): prints the codegen's own choice (`verdictOf`, the value `blockFun`
+# cases on, which the proof reads); the printing carries no theorem, as the warnings (D123).
+Once.LinCore.Compile.Report.                       D769  the `--report` printer
+Once.LinCore.CoreOpt.Recognise.Verdict.showReason  D769  the `--report` printer
+Once.LinCore.CoreOpt.Recognise.Verdict.showVerdict D769  the `--report` printer
+Once.LinCore.CoreOpt.Recognise.Verdict.opS         D769  the `--report` printer
+Once.LinCore.CoreOpt.Recognise.Verdict.operS       D769  the `--report` printer
+Once.LinCore.CoreOpt.Recognise.Verdict.rootS       D769  the `--report` printer
+Once.LinCore.CoreOpt.Recognise.Verdict.typeS       D769  the `--report` printer
+Once.LinCore.CoreOpt.Recognise.Verdict._.genPart   D769  the `--report` printer
+Once.LinCore.CoreOpt.Recognise.Verdict._.nilPart   D769  the `--report` printer
+Once.LinCore.CoreOpt.Recognise.Verdict._.nilT      D769  the `--report` printer
+Once.LinCore.CoreOpt.Recognise.Verdict._.opName    D769  the `--report` printer
+Once.LinCore.CoreOpt.Recognise.Verdict._.tagName   D769  the `--report` printer
+Once.SourcePath.showFormer                         D769  the `--report` printer (a fold's source path)
+Once.SourcePath.showPath                           D769  the `--report` printer (a fold's source path)
+Once.LinCore.Compile.ImageAndFile.reportAtV        D769  the `--report` printer
+Once.LinCore.Compile.Driver.reportAfter            D769  the `--report` printer
+Once.LinCore.Compile.Driver.reportAtᵛ              D769  the `--report` printer
+Once.LinCore.Compile.Driver.reportMain             D769  the `--report` printer
+Once.LinCore.Compile.Driver.reportᵛ                D769  the `--report` printer
+
+# The core dump (`--dump-core`): the core before and after the optimiser, printed; a diagnosis, no file.
+Once.LinCore.Core.Show.                            D784  the `--dump-core` printer
+Once.LinCore.Compile.Driver.coreAfterText          D784  the `--dump-core` printer
+Once.LinCore.Compile.Driver.coreTextMain           D784  the `--dump-core` printer
+Once.LinCore.Compile.Driver.coreTextᵛ              D784  the `--dump-core` printer
+Once.LinCore.Compile.Driver.dumpCoreᵛ              D784  the `--dump-core` printer
+
+# The `--report` printer's universe table (D784): no file is built from it.
+Once.LinCore.Compile.ImageAndFile.univT            D784  the `--report` printer's table
+
+# `--unchecked` on the default build (D781): the register lowering's file without room checks, outside the proof.
+Once.LinCore.Compile.Driver.fileOfᵛᵘ               D781  `--unchecked`, outside the proof
+Once.LinCore.Compile.Driver.mainAtᵛᵘ               D781  `--unchecked`, outside the proof
+Once.LinCore.Compile.Driver.srcsAtᵛᵘ               D781  `--unchecked`, outside the proof
+Once.LinCore.Compile.Driver.coreAtᵛᵘ               D781  `--unchecked`, outside the proof
+Once.LinCore.Compile.Driver.coreAfterᵛᵘ            D781  `--unchecked`, outside the proof
+Once.LinCore.Compile.Driver.assemblyᵛᵘ             D781  `--unchecked`, outside the proof
+Once.LinCore.Compile.ImageAndFile.fileAtᵛᵘ         D781  `--unchecked`, outside the proof
+
+# The flag dispatch: structural, as the root (D353); its checked arm is `assemblyAt`, proved.
+Once.LinCore.Compile.Driver.assemblyFlags          D784  the CLI's flag dispatch, structural

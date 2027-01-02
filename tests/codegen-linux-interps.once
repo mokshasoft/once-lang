@@ -1,0 +1,27 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Codegen corpus (plan 0.164 step 1): SigOps of a Linux interpretation other than
+-- `I.Linux.Syscalls`, which no other corpus program calls: `putc` and `flush`
+-- (I.Linux.File: an Int argument with a Unit answer, a Unit argument). It writes "AB" to
+-- stdout and exits 42.
+--
+-- Not in compiler/test (the exit tests): today it links on riscv64 only. x86_32 has no File
+-- interpretation (Strata/Interpretations/Linux/File.x86_32 does not exist), and File.x86_64
+-- (like Argv.x86_64) does not assemble with GNU as (`//` comments, line 378: plan 0.164 §2,
+-- found 2026-12-10). On both the compiler still writes the program's .s, which the freeze
+-- records.
+--
+-- Expected: exit code 42 (riscv64; x86_64 once File.x86_64 assembles).
+
+import I.Linux.Syscalls as S
+import I.Linux.File as F
+
+putA : Act Unit Unit
+putA = putc@F . (\_ -> 65)
+
+putB : Act Unit Unit
+putB = putc@F . (\_ -> 66)
+
+main : Act Unit Void
+main = exit@S . ((\_ -> 42) . flush@F . putB . putA)

@@ -1,70 +1,101 @@
-/* Integer arithmetic primitives for Once
- *
- * x86-64 System V ABI implementation of Arith.once primitives.
- * OncePair (16 bytes) passed in: rdi (fst), rsi (snd)
- * int64_t passed in: rdi
- * Return value in: rax
- */
+# Integer arithmetic primitives for Once (Math/Int.once), x86-64.
+#
+# Convention (Once.Spec.ABI, D768; docs/design/abi/design.md 2.3-2.4):
+#   Int argument          in rdi (the word itself)
+#   Int * Int argument    by reference: rdi = address of the flat block
+#                         [fst][snd] at 0(%rdi), 8(%rdi)
+#   Int answer            in rax
+#   preserved             rsp rbx rbp r12-r15 (only rax rcx rdx rsi rdi
+#                         and flags are written); no stack used
+#
+# Plain `as` input: comments are `#`.
+#
+# div/mod are total: x / 0 = 0, x % 0 = 0 (as Int.c), and
+# INT64_MIN / -1 = INT64_MIN, INT64_MIN % -1 = 0 (the wrapped results the
+# riscv64 stubs give; idiv would trap).
 
 .text
 
-/*========================================================================
- * Basic Arithmetic
- *========================================================================*/
+#=======================================================================
+# Basic Arithmetic
+#=======================================================================
 
+#once stack add 0
 .globl add
 .type add, @function
 add:
-    mov     %rdi, %rax      // a = fst
-    add     %rsi, %rax      // a + snd
+    mov     8(%rdi), %rsi     # snd
+    mov     (%rdi), %rdi      # fst
+    mov     %rdi, %rax      # a = fst
+    add     %rsi, %rax      # a + snd
     ret
 .size add, .-add
 
+#once stack sub 0
 .globl sub
 .type sub, @function
 sub:
-    mov     %rdi, %rax      // a = fst
-    sub     %rsi, %rax      // a - snd
+    mov     8(%rdi), %rsi     # snd
+    mov     (%rdi), %rdi      # fst
+    mov     %rdi, %rax      # a = fst
+    sub     %rsi, %rax      # a - snd
     ret
 .size sub, .-sub
 
+#once stack mul 0
 .globl mul
 .type mul, @function
 mul:
-    mov     %rdi, %rax      // a = fst
-    imul    %rsi, %rax      // a * snd
+    mov     8(%rdi), %rsi     # snd
+    mov     (%rdi), %rdi      # fst
+    mov     %rdi, %rax      # a = fst
+    imul    %rsi, %rax      # a * snd
     ret
 .size mul, .-mul
 
+#once stack div 0
 .globl div
 .type div, @function
 div:
-    test    %rsi, %rsi      // check if b == 0
-    jz      .div_zero
-    mov     %rdi, %rax      // a = fst
-    cqo                     // sign-extend rax to rdx:rax
-    idiv    %rsi            // rdx:rax / rsi -> quotient in rax
+    mov     8(%rdi), %rsi     # snd
+    mov     (%rdi), %rdi      # fst
+    test    %rsi, %rsi      # check if b == 0
+    jz      .Ldiv_zero
+    mov     %rdi, %rax      # a = fst
+    cmp     $-1, %rsi       # b == -1: a / -1 = -a (wraps; idiv would trap)
+    je      .Ldiv_neg
+    cqo                     # sign-extend rax to rdx:rax
+    idiv    %rsi            # rdx:rax / rsi -> quotient in rax
     ret
-.div_zero:
-    xor     %eax, %eax      // return 0 for division by zero
+.Ldiv_zero:
+    xor     %eax, %eax      # return 0 for division by zero
+    ret
+.Ldiv_neg:
+    neg     %rax
     ret
 .size div, .-div
 
+#once stack mod 0
 .globl mod
 .type mod, @function
 mod:
-    test    %rsi, %rsi      // check if b == 0
-    jz      .mod_zero
-    mov     %rdi, %rax      // a = fst
-    cqo                     // sign-extend rax to rdx:rax
-    idiv    %rsi            // rdx:rax / rsi -> remainder in rdx
-    mov     %rdx, %rax      // return remainder
+    mov     8(%rdi), %rsi     # snd
+    mov     (%rdi), %rdi      # fst
+    test    %rsi, %rsi      # check if b == 0
+    jz      .Lmod_zero
+    cmp     $-1, %rsi       # b == -1: a % -1 = 0 (idiv would trap)
+    je      .Lmod_zero
+    mov     %rdi, %rax      # a = fst
+    cqo                     # sign-extend rax to rdx:rax
+    idiv    %rsi            # rdx:rax / rsi -> remainder in rdx
+    mov     %rdx, %rax      # return remainder
     ret
-.mod_zero:
-    xor     %eax, %eax      // return 0 for mod by zero
+.Lmod_zero:
+    xor     %eax, %eax      # return 0 for mod by zero (or by -1)
     ret
 .size mod, .-mod
 
+#once stack neg 0
 .globl neg
 .type neg, @function
 neg:
@@ -73,102 +104,131 @@ neg:
     ret
 .size neg, .-neg
 
+#once stack abs 0
 .globl abs
 .type abs, @function
 abs:
     mov     %rdi, %rax
     mov     %rdi, %rdx
     neg     %rdx
-    cmovs   %rdx, %rax      // if rax was negative, use negated value
+    cmovs   %rdx, %rax      # if rax was negative, use negated value
     ret
 .size abs, .-abs
 
-/*========================================================================
- * Comparisons (return 0 or 1)
- *========================================================================*/
+#=======================================================================
+# Comparisons (return 0 or 1)
+#=======================================================================
 
+#once stack eq 0
 .globl eq
 .type eq, @function
 eq:
-    xor     %eax, %eax      // result = 0
-    cmp     %rsi, %rdi      // compare fst, snd
-    sete    %al             // set al = 1 if equal
+    mov     8(%rdi), %rsi     # snd
+    mov     (%rdi), %rdi      # fst
+    xor     %eax, %eax      # result = 0
+    cmp     %rsi, %rdi      # compare fst, snd
+    sete    %al             # set al = 1 if equal
     ret
 .size eq, .-eq
 
+#once stack neq 0
 .globl neq
 .type neq, @function
 neq:
+    mov     8(%rdi), %rsi     # snd
+    mov     (%rdi), %rdi      # fst
     xor     %eax, %eax
     cmp     %rsi, %rdi
     setne   %al
     ret
 .size neq, .-neq
 
+#once stack lt 0
 .globl lt
 .type lt, @function
 lt:
+    mov     8(%rdi), %rsi     # snd
+    mov     (%rdi), %rdi      # fst
     xor     %eax, %eax
-    cmp     %rsi, %rdi      // fst - snd
-    setl    %al             // signed less than
+    cmp     %rsi, %rdi      # fst - snd
+    setl    %al             # signed less than
     ret
 .size lt, .-lt
 
+#once stack le 0
 .globl le
 .type le, @function
 le:
+    mov     8(%rdi), %rsi     # snd
+    mov     (%rdi), %rdi      # fst
     xor     %eax, %eax
     cmp     %rsi, %rdi
     setle   %al
     ret
 .size le, .-le
 
+#once stack gt 0
 .globl gt
 .type gt, @function
 gt:
+    mov     8(%rdi), %rsi     # snd
+    mov     (%rdi), %rdi      # fst
     xor     %eax, %eax
     cmp     %rsi, %rdi
     setg    %al
     ret
 .size gt, .-gt
 
+#once stack ge 0
 .globl ge
 .type ge, @function
 ge:
+    mov     8(%rdi), %rsi     # snd
+    mov     (%rdi), %rdi      # fst
     xor     %eax, %eax
     cmp     %rsi, %rdi
     setge   %al
     ret
 .size ge, .-ge
 
-/*========================================================================
- * Bitwise Operations
- *========================================================================*/
+#=======================================================================
+# Bitwise Operations
+#=======================================================================
 
+#once stack band 0
 .globl band
 .type band, @function
 band:
+    mov     8(%rdi), %rsi     # snd
+    mov     (%rdi), %rdi      # fst
     mov     %rdi, %rax
     and     %rsi, %rax
     ret
 .size band, .-band
 
+#once stack bor 0
 .globl bor
 .type bor, @function
 bor:
+    mov     8(%rdi), %rsi     # snd
+    mov     (%rdi), %rdi      # fst
     mov     %rdi, %rax
     or      %rsi, %rax
     ret
 .size bor, .-bor
 
+#once stack bxor 0
 .globl bxor
 .type bxor, @function
 bxor:
+    mov     8(%rdi), %rsi     # snd
+    mov     (%rdi), %rdi      # fst
     mov     %rdi, %rax
     xor     %rsi, %rax
     ret
 .size bxor, .-bxor
 
+#once stack bnot 0
 .globl bnot
 .type bnot, @function
 bnot:
@@ -177,42 +237,54 @@ bnot:
     ret
 .size bnot, .-bnot
 
+#once stack shl 0
 .globl shl
 .type shl, @function
 shl:
+    mov     8(%rdi), %rsi     # snd
+    mov     (%rdi), %rdi      # fst
     mov     %rdi, %rax
-    mov     %rsi, %rcx      // shift amount must be in cl
+    mov     %rsi, %rcx      # shift amount must be in cl
     shl     %cl, %rax
     ret
 .size shl, .-shl
 
+#once stack shr 0
 .globl shr
 .type shr, @function
 shr:
+    mov     8(%rdi), %rsi     # snd
+    mov     (%rdi), %rdi      # fst
     mov     %rdi, %rax
-    mov     %rsi, %rcx      // shift amount must be in cl
-    sar     %cl, %rax       // arithmetic right shift (preserves sign)
+    mov     %rsi, %rcx      # shift amount must be in cl
+    sar     %cl, %rax       # arithmetic right shift (preserves sign)
     ret
 .size shr, .-shr
 
-/*========================================================================
- * Min/Max
- *========================================================================*/
+#=======================================================================
+# Min/Max
+#=======================================================================
 
+#once stack min 0
 .globl min
 .type min, @function
 min:
-    mov     %rdi, %rax      // a = fst
-    cmp     %rsi, %rdi      // compare a, b
-    cmovg   %rsi, %rax      // if a > b, use b
+    mov     8(%rdi), %rsi     # snd
+    mov     (%rdi), %rdi      # fst
+    mov     %rdi, %rax      # a = fst
+    cmp     %rsi, %rdi      # compare a, b
+    cmovg   %rsi, %rax      # if a > b, use b
     ret
 .size min, .-min
 
+#once stack max 0
 .globl max
 .type max, @function
 max:
-    mov     %rdi, %rax      // a = fst
-    cmp     %rsi, %rdi      // compare a, b
-    cmovl   %rsi, %rax      // if a < b, use b
+    mov     8(%rdi), %rsi     # snd
+    mov     (%rdi), %rdi      # fst
+    mov     %rdi, %rax      # a = fst
+    cmp     %rsi, %rdi      # compare a, b
+    cmovl   %rsi, %rax      # if a < b, use b
     ret
 .size max, .-max

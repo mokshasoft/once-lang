@@ -28,16 +28,16 @@
 
 module Once.Adequacy.FlatEvents where
 
-open import Data.Nat using (ℕ; zero; suc)
-open import Data.Bool using (Bool; true; false)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.Nat.Base using (ℕ; zero; suc)
+open import Data.Bool.Base using (Bool; true; false)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.List.Properties using (++-assoc; ++-identityʳ)
-open import Data.Nat using (_+_; _≤_; s≤s; z≤n)
+open import Data.Nat.Base using (_+_; _≤_; s≤s; z≤n)
 open import Data.Nat.Properties using (+-assoc; m≤n+m; m≤m+n; +-mono-≤)
-open import Data.Product using (_,_)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Data.Product.Base using (_,_)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 
 -- `fits-int`/`fits-float` must be IMPORTED, not just written: out of scope
 -- they parse as variable patterns and `decode-arg`'s scalar clauses silently
@@ -47,11 +47,8 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
   using (LocState; module LocState; module AbstractExec; AbstractTrace; AbstractInstr; instr-sigop; instr-ctrl)
 open import Once.CCC.Machine.SMCore
-  using ( mov-to-output; mov-to-input; load-indirect; load-indirect-suc; load-from-slot; store-at-slot; store-indirect
-        ; store-indirect-suc; lea-slot; restore-input; instr-alloc-stack; instr-dealloc-stack; instr-reclaim-to
-        ; instr-push-frame; instr-pop-frame; instr-call-closure; worklist-init; worklist-push; worklist-pop
-        ; worklist-check; instr-load-const; instr-load-code-addr; instr-save-closure-reg; instr-load-tag-lit
-        ; instr-alloc-heap; instr-reg-op; instr-free-heap; instr-room; load-at; store-at; addr-at )
+  using ( instr-load; instr-store; mov-to-output; mov-to-input; load-from-slot; store-at-slot; lea-slot; restore-input; instr-call-closure; instr-load-const; instr-load-code-addr; instr-save-closure-reg; instr-load-tag-lit
+        ; instr-alloc-heap; instr-reg-op; instr-free-heap; instr-free-chain; instr-room; instr-list; load-at; store-at; addr-at )
 open LocState using (halted)
 open import Once.CCC.Machine.Flat
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
@@ -61,9 +58,9 @@ open import Once.CCC.Machine.FlatLeft using (LeftFree)
 import Once.CCC.Machine.FlatLeft
 import Once.CCC.Machine.FlatLog
 import Once.CCC.Machine.SMCore as SMC
-open import Data.Unit using (tt)
+open import Data.Unit.Base using (tt)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Product using (proj₁)
+open import Data.Product.Base using (proj₁)
 open import Once.IR.Semantics.Out using (Out; cut; stop; ended; end-of-left; _▹_; ▹-assoc)
 
 module FlatEventTrace {FS : FrameSemantics} where
@@ -225,73 +222,31 @@ module FlatEventTrace {FS : FrameSemantics} where
   ------------------------------------------------------------------------
 
   ctrl-of : AbstractInstr → ℕ
-  ctrl-of mov-to-output = 0
-  ctrl-of mov-to-input = 0
-  ctrl-of load-indirect = 0
-  ctrl-of load-indirect-suc = 0
-  ctrl-of (load-from-slot _) = 0
-  ctrl-of (store-at-slot _) = 0
-  ctrl-of store-indirect = 0
-  ctrl-of store-indirect-suc = 0
-  ctrl-of (lea-slot _) = 0
-  ctrl-of (restore-input _) = 0
-  ctrl-of (instr-alloc-stack _) = 0
-  ctrl-of (instr-dealloc-stack _) = 0
-  ctrl-of (instr-reclaim-to _) = 0
-  ctrl-of (instr-push-frame _) = 0
-  ctrl-of instr-pop-frame = 0
+  ctrl-of (instr-load _ _) = 0
+  ctrl-of (instr-store _ _) = 0
   ctrl-of instr-call-closure = 0
-  ctrl-of (worklist-init _) = 0
-  ctrl-of (worklist-push _) = 0
-  ctrl-of (worklist-pop _) = 0
-  ctrl-of (worklist-check _) = 0
   ctrl-of (instr-sigop _) = 0
-  ctrl-of (instr-load-const _ _) = 0
-  ctrl-of (instr-load-code-addr _) = 0
   ctrl-of instr-save-closure-reg = 0
-  ctrl-of (instr-load-tag-lit _) = 0
-  ctrl-of (instr-alloc-heap _) = 0
+  ctrl-of (instr-alloc-heap ar _) = 0
   ctrl-of (instr-reg-op _) = 0
   ctrl-of (instr-free-heap _) = 0
-  ctrl-of (load-at _) = 0
-  ctrl-of (store-at _) = 0
-  ctrl-of (addr-at _) = 0
+  ctrl-of (instr-free-chain _ _ _) = 0
   ctrl-of (instr-room _) = 0
+  ctrl-of (instr-list _) = 0
   ctrl-of (instr-ctrl _) = 1
 
   ctrl-≤1 : ∀ i → ctrl-of i ≤ 1
-  ctrl-≤1 mov-to-output = z≤n
-  ctrl-≤1 mov-to-input = z≤n
-  ctrl-≤1 load-indirect = z≤n
-  ctrl-≤1 load-indirect-suc = z≤n
-  ctrl-≤1 (load-from-slot _) = z≤n
-  ctrl-≤1 (store-at-slot _) = z≤n
-  ctrl-≤1 store-indirect = z≤n
-  ctrl-≤1 store-indirect-suc = z≤n
-  ctrl-≤1 (lea-slot _) = z≤n
-  ctrl-≤1 (restore-input _) = z≤n
-  ctrl-≤1 (instr-alloc-stack _) = z≤n
-  ctrl-≤1 (instr-dealloc-stack _) = z≤n
-  ctrl-≤1 (instr-reclaim-to _) = z≤n
-  ctrl-≤1 (instr-push-frame _) = z≤n
-  ctrl-≤1 instr-pop-frame = z≤n
+  ctrl-≤1 (instr-load _ _) = z≤n
+  ctrl-≤1 (instr-store _ _) = z≤n
   ctrl-≤1 instr-call-closure = z≤n
-  ctrl-≤1 (worklist-init _) = z≤n
-  ctrl-≤1 (worklist-push _) = z≤n
-  ctrl-≤1 (worklist-pop _) = z≤n
-  ctrl-≤1 (worklist-check _) = z≤n
   ctrl-≤1 (instr-sigop _) = z≤n
-  ctrl-≤1 (instr-load-const _ _) = z≤n
-  ctrl-≤1 (instr-load-code-addr _) = z≤n
   ctrl-≤1 instr-save-closure-reg = z≤n
-  ctrl-≤1 (instr-load-tag-lit _) = z≤n
-  ctrl-≤1 (instr-alloc-heap _) = z≤n
+  ctrl-≤1 (instr-alloc-heap ar _) = z≤n
   ctrl-≤1 (instr-reg-op _) = z≤n
   ctrl-≤1 (instr-free-heap _) = z≤n
-  ctrl-≤1 (load-at _) = z≤n
-  ctrl-≤1 (store-at _) = z≤n
-  ctrl-≤1 (addr-at _) = z≤n
+  ctrl-≤1 (instr-free-chain _ _ _) = z≤n
   ctrl-≤1 (instr-room _) = z≤n
+  ctrl-≤1 (instr-list _) = z≤n
   ctrl-≤1 (instr-ctrl _) = s≤s z≤n
 
   chain-ctrls : ∀ {prog k fs fs'} → FlatSteps prog k fs fs' → ℕ
@@ -363,40 +318,18 @@ module FlatEventTrace {FS : FrameSemantics} where
 
   step-log : ∀ (i : AbstractInstr) → ∀ prog fs
            → flog (flat-exec-instr i prog fs) ≡ flog fs ++ event-of i fs
-  step-log SMC.mov-to-output prog fs = silent SMC.mov-to-output tt prog fs refl
-  step-log SMC.mov-to-input prog fs = silent SMC.mov-to-input tt prog fs refl
-  step-log SMC.load-indirect prog fs = silent SMC.load-indirect tt prog fs refl
-  step-log SMC.load-indirect-suc prog fs = silent SMC.load-indirect-suc tt prog fs refl
-  step-log (SMC.load-from-slot slot) prog fs = silent (SMC.load-from-slot slot) tt prog fs refl
-  step-log (SMC.store-at-slot slot) prog fs = silent (SMC.store-at-slot slot) tt prog fs refl
-  step-log SMC.store-indirect prog fs = silent SMC.store-indirect tt prog fs refl
-  step-log SMC.store-indirect-suc prog fs = silent SMC.store-indirect-suc tt prog fs refl
-  step-log (SMC.lea-slot slot) prog fs = silent (SMC.lea-slot slot) tt prog fs refl
-  step-log (SMC.restore-input slot) prog fs = silent (SMC.restore-input slot) tt prog fs refl
-  step-log (SMC.instr-alloc-stack n) prog fs = silent (SMC.instr-alloc-stack n) tt prog fs refl
-  step-log (SMC.instr-dealloc-stack n) prog fs = silent (SMC.instr-dealloc-stack n) tt prog fs refl
-  step-log (SMC.instr-reclaim-to n) prog fs = silent (SMC.instr-reclaim-to n) tt prog fs refl
-  step-log (SMC.instr-push-frame cap) prog fs = silent (SMC.instr-push-frame cap) tt prog fs refl
-  step-log SMC.instr-pop-frame prog fs = silent SMC.instr-pop-frame tt prog fs refl
+  step-log (SMC.instr-load s r) prog fs = silent (SMC.instr-load s r) tt prog fs refl
+  step-log (SMC.instr-store r p) prog fs = silent (SMC.instr-store r p) tt prog fs refl
   step-log SMC.instr-call-closure prog fs = silent SMC.instr-call-closure tt prog fs refl
-  step-log (SMC.worklist-init slot) prog fs = silent (SMC.worklist-init slot) tt prog fs refl
-  step-log (SMC.worklist-push slot) prog fs = silent (SMC.worklist-push slot) tt prog fs refl
-  step-log (SMC.worklist-pop slot) prog fs = silent (SMC.worklist-pop slot) tt prog fs refl
-  step-log (SMC.worklist-check slot) prog fs = silent (SMC.worklist-check slot) tt prog fs refl
   step-log (instr-sigop si)        prog fs = refl
-  step-log (SMC.instr-load-const p v) prog fs = silent (SMC.instr-load-const p v) tt prog fs refl
-  step-log (SMC.instr-load-code-addr n) prog fs = silent (SMC.instr-load-code-addr n) tt prog fs refl
   step-log SMC.instr-save-closure-reg prog fs = silent SMC.instr-save-closure-reg tt prog fs refl
-  step-log (SMC.instr-load-tag-lit n) prog fs = silent (SMC.instr-load-tag-lit n) tt prog fs refl
-  step-log (SMC.instr-alloc-heap n) prog fs = silent (SMC.instr-alloc-heap n) tt prog fs refl
+  step-log (SMC.instr-alloc-heap ar n) prog fs = silent (SMC.instr-alloc-heap ar n) tt prog fs refl
   step-log (SMC.instr-reg-op op) prog fs = silent (SMC.instr-reg-op op) tt prog fs refl
   step-log (SMC.instr-free-heap n) prog fs = silent (SMC.instr-free-heap n) tt prog fs refl
-  step-log (SMC.load-at n) prog fs = silent (SMC.load-at n) tt prog fs refl
-  step-log (SMC.store-at n) prog fs = silent (SMC.store-at n) tt prog fs refl
-  step-log (SMC.addr-at n) prog fs = silent (SMC.addr-at n) tt prog fs refl
+  step-log (SMC.instr-free-chain n f l) prog fs = silent (SMC.instr-free-chain n f l) tt prog fs refl
   step-log (SMC.instr-room n) prog fs = silent (SMC.instr-room n) tt prog fs refl
+  step-log (SMC.instr-list n) prog fs = silent (SMC.instr-list n) tt prog fs refl
   step-log (SMC.instr-ctrl c) prog fs = silent (SMC.instr-ctrl c) tt prog fs refl
-
 
   chain-log : ∀ {prog k fs fs'} (r : FlatSteps prog k fs fs')
             → flog fs' ≡ flog fs ++ chain-events r
@@ -412,9 +345,11 @@ module FlatEventTrace {FS : FrameSemantics} where
   ------------------------------------------------------------------------
   private
     leave-or-free : ∀ (i : AbstractInstr) → (i ≡ SMC.instr-ctrl SMC.c-leave) ⊎ LeftFree i
+    leave-or-free (SMC.instr-load _ _) = inj₂ tt
+    leave-or-free (SMC.instr-store _ _) = inj₂ tt
     leave-or-free (SMC.instr-ctrl (SMC.c-label _)) = inj₂ tt
     leave-or-free (SMC.instr-ctrl (SMC.c-entry _ _)) = inj₂ tt
-    leave-or-free (SMC.instr-ctrl (SMC.c-start _)) = inj₂ tt
+    leave-or-free (SMC.instr-ctrl (SMC.c-start _ _)) = inj₂ tt
     leave-or-free (SMC.instr-ctrl SMC.c-leave) = inj₁ refl
     leave-or-free (SMC.instr-ctrl (SMC.c-call-fn _)) = inj₂ tt
     leave-or-free (SMC.instr-ctrl (SMC.c-ret _)) = inj₂ tt
@@ -422,36 +357,19 @@ module FlatEventTrace {FS : FrameSemantics} where
     leave-or-free (SMC.instr-ctrl (SMC.c-branch-tag-zero _)) = inj₂ tt
     leave-or-free SMC.instr-call-closure = inj₂ tt
     leave-or-free SMC.instr-save-closure-reg = inj₂ tt
-    leave-or-free (SMC.instr-alloc-stack _) = inj₂ tt
-    leave-or-free (SMC.instr-dealloc-stack _) = inj₂ tt
-    leave-or-free (SMC.instr-push-frame _) = inj₂ tt
-    leave-or-free SMC.instr-pop-frame = inj₂ tt
-    leave-or-free SMC.mov-to-output = inj₂ tt
-    leave-or-free SMC.mov-to-input = inj₂ tt
-    leave-or-free SMC.load-indirect = inj₂ tt
-    leave-or-free SMC.load-indirect-suc = inj₂ tt
-    leave-or-free (SMC.load-from-slot _) = inj₂ tt
-    leave-or-free (SMC.store-at-slot _) = inj₂ tt
-    leave-or-free SMC.store-indirect = inj₂ tt
-    leave-or-free SMC.store-indirect-suc = inj₂ tt
-    leave-or-free (SMC.lea-slot _) = inj₂ tt
-    leave-or-free (SMC.restore-input _) = inj₂ tt
-    leave-or-free (SMC.instr-reclaim-to _) = inj₂ tt
-    leave-or-free (SMC.worklist-init _) = inj₂ tt
-    leave-or-free (SMC.worklist-push _) = inj₂ tt
-    leave-or-free (SMC.worklist-pop _) = inj₂ tt
-    leave-or-free (SMC.worklist-check _) = inj₂ tt
     leave-or-free (SMC.instr-sigop _) = inj₂ tt
-    leave-or-free (SMC.instr-load-const _ _) = inj₂ tt
-    leave-or-free (SMC.instr-load-code-addr _) = inj₂ tt
-    leave-or-free (SMC.instr-load-tag-lit _) = inj₂ tt
-    leave-or-free (SMC.instr-alloc-heap _) = inj₂ tt
+    leave-or-free (SMC.instr-alloc-heap _ _) = inj₂ tt
     leave-or-free (SMC.instr-reg-op _) = inj₂ tt
     leave-or-free (SMC.instr-free-heap _) = inj₂ tt
-    leave-or-free (SMC.load-at _) = inj₂ tt
-    leave-or-free (SMC.store-at _) = inj₂ tt
-    leave-or-free (SMC.addr-at _) = inj₂ tt
+    leave-or-free (SMC.instr-free-chain _ _ _) = inj₂ tt
+    leave-or-free (SMC.instr-ctrl (SMC.c-branch-reg _ _ _)) = inj₂ tt
     leave-or-free (SMC.instr-room _) = inj₂ tt
+    leave-or-free (SMC.instr-list _) = inj₂ tt
+    leave-or-free (SMC.instr-ctrl (SMC.c-push _)) = inj₂ tt
+    leave-or-free (SMC.instr-ctrl (SMC.c-pop _)) = inj₂ tt
+    leave-or-free (SMC.instr-ctrl (SMC.c-push-at _ _)) = inj₂ tt
+    leave-or-free (SMC.instr-ctrl (SMC.c-keep _)) = inj₂ tt
+    leave-or-free (SMC.instr-ctrl (SMC.c-call-top _)) = inj₂ tt
 
     leave-halts : ∀ {prog k fs fs'} → halted (floc fs) ≡ true → FlatSteps prog k fs fs' → halted (floc fs') ≡ false → ⊥
     leave-halts h []            hp = true≢false (trans (sym h) hp)

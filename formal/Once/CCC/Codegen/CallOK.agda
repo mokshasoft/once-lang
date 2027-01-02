@@ -11,9 +11,9 @@
 
 module Once.CCC.Codegen.CallOK where
 
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ)
-open import Data.Unit using (⊤; tt)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (Σ)
+open import Data.Unit.Base using (⊤; tt)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.IRTy using (IRTy)
 open import Once.SigOp.Info using (SigOpInfo)

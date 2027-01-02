@@ -23,11 +23,11 @@ module Once.Memory.StackSlots
   (sg : StackGrowth)
   where
 
-open import Data.Nat using (ℕ; zero)
+open import Data.Nat.Base using (ℕ; zero)
 open import Data.Nat.Properties using (≤-irrelevant)
-open import Data.Product using (_,_)
+open import Data.Product.Base using (_,_)
 open import Relation.Binary.Definitions using (DecidableEquality)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; sym; subst; refl; cong₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; sym; subst; refl; cong₂)
 open import Relation.Nullary using (yes; no)
 import Data.Nat.Properties as ℕP
 

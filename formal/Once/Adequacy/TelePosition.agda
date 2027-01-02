@@ -15,16 +15,16 @@ module Once.Adequacy.TelePosition where
 import Once.TypeCheck.ElaborateSound
 
 import Once.Spec.Context as SCx
-open import Data.List using (List; []; _∷_; _++_; map)
+open import Data.List.Base using (List; []; _∷_; _++_; map)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.AllPairs using (AllPairs; []; _∷_)
-open import Data.Maybe using (just)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.String using (String)
+open import Data.Maybe.Base using (just)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.String.Base using (String)
 import Data.String as Str
 open import Data.Empty using (⊥-elim)
 open import Relation.Nullary using (Dec; yes; no)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans)
 
 open import Once.Spec.Type using (Type)
 import Once.Compile as C
@@ -44,14 +44,13 @@ import Data.Maybe as Maybe
 import Once.Adequacy.NameClash as NC
 import Data.String.Properties as StrProp
 import Relation.Nullary
-open import Data.Bool using (Bool; true; false)
-open import Data.Nat using (ℕ)
-open import Data.Sum using (inj₁; inj₂)
+open import Data.Bool.Base using (Bool; true; false)
+open import Data.Nat.Base using (ℕ)
+open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Sum.Properties using (inj₂-injective)
 open import Once.IR using (IR)
 open import Once.IRTy using (⌊_⌋)
 import Once.Spec.Type
-import Once.Type
 open import Once.TypeCheck.Scope using (PolyCtx; lookupPolyPrefix)
 open import Once.TypeCheck.Classify using (TopCtx)
 open import Once.Compile using (irFunOf; tableOf-go)

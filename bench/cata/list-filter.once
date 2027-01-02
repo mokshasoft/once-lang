@@ -1,0 +1,23 @@
+
+-- list-filter: the algebra returns the tail's result as is (drop) or stores it
+-- in a new cell (keep). Destination passing still applies: a dropped element
+-- leaves the hole open for the next one. Owned: a kept cell is relinked in place,
+-- a dropped one freed. Borrowed: a fresh cell per kept element.
+
+dropC : Int * Mu (K Unit + K Int * Id) -> Unit -> Mu (K Unit + K Int * Id)
+dropC p _ = snd p
+
+keepC : Int * Mu (K Unit + K Int * Id) -> Unit -> Mu (K Unit + K Int * Id)
+keepC p _ = In (inr p)
+
+filtCons : Int * Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+filtCons p = case (dropC p) (keepC p) (fst p % 3 == 0)
+
+filterL : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+filterL = cata (case nilL filtCons)
+
+owned : Mu (K Unit + K Int * Id) -> Int
+owned xs = chkL (filterL xs)
+
+borrowed : Mu (K Unit + K Int * Id) -> Int
+borrowed xs = chkL (filterL xs) + 1000 * sumL xs

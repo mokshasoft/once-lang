@@ -10,7 +10,8 @@ disagree, the decision is wrong or this page must change — openly.
 A fully verified, pure functional language whose programs **are mathematical
 objects** — morphisms of a category, built from natural transformations and
 structured recursion — with effects as arrows, compiled to bare metal without a
-garbage collector or a runtime, and proved correct without a single axiom.
+garbage collector or a runtime, running at the speed of hand-written assembly,
+and proved correct without a single axiom.
 
 ## Programming is mathematics
 
@@ -84,6 +85,37 @@ Spec where possible, so a change that breaks it fails the formal build:
   in its type, and a pure computation provably does nothing.
 - **Bare metal.** No garbage collector, no runtime system; memory is managed by
   the compiler from the program's structure.
+
+## Nothing known at compile time is kept at run time
+
+A compiled program stores and tests only what the compiler cannot know: the
+data the world answers with, and the choices that data drives. Anything that
+follows from the program's types or structure is decided when the program is
+compiled and emitted as code, never carried in a word at run time. So there
+are no reference counts, ownership flags or type tags, no stored sizes, and no
+code pointer where the compiler knows which function is meant. A sum's tag is
+kept only because which side was taken really is decided at run time.
+
+This is the counterpart of bare metal: no runtime system also means no runtime
+bookkeeping. A word stored for something the compiler already knew costs
+memory and time, and it is a fact the proof must track twice.
+
+## A functional interface, assembly performance
+
+The functional interface is for the programmer and the proof, not for the
+machine. A compiled Once program should run as fast as the assembly a careful
+programmer would write for the same task: the categorical plumbing —
+projections, pairing, swaps, the environment a closure sees — is bookkeeping
+the compiler does at compile time, and compiles to nothing. A value lives in a
+register while the target has one free, and in memory only when it does not; it
+is moved only when it must be, at a call or where control flow joins. A fold
+over a list is a loop over the list.
+
+So the abstraction is paid for in the compiler and its proof, never at run
+time. Where the generated code is slower than hand-written assembly, that gap
+is a defect of the compiler to be closed, not a cost of the language. The
+target-specific part stays small: a target supplies its instructions and its
+registers; placing values in them is generic, and proved once.
 
 ## Verified, without axioms
 

@@ -40,7 +40,7 @@ data T_AbstractInstr_8
     C_rem'45'rrr_22 Integer Integer Integer |
     C_cmp'45'rrr_24 MAlonzo.Code.Once.Arith.CmpOp.T_CmpOp_6 Integer
                     Integer Integer |
-    C_fcmp'45'rrr_26 MAlonzo.Code.Once.Arith.CmpOp.T_FCmpOp_72 Integer
+    C_fcmp'45'rrr_26 MAlonzo.Code.Once.Arith.CmpOp.T_FCmpOp_74 Integer
                      Integer Integer |
     C_div'45'safe'45'rrr_28 Integer Integer Integer |
     C_rem'45'safe'45'rrr_30 Integer Integer Integer |
@@ -289,7 +289,7 @@ d_step_114 v0 v1 v2 v3
                      (coe
                         d_bin'45'op_60
                         (coe
-                           MAlonzo.Code.Once.Arith.CmpOp.d_cmp'45'bit_62 (coe v0) (coe v4))
+                           MAlonzo.Code.Once.Arith.CmpOp.d_cmp'45'bit_64 (coe v0) (coe v4))
                         (coe
                            MAlonzo.Code.Once.Arith.Machine.AbsState.d__'91'_'93'_44
                            (coe MAlonzo.Code.Once.Arith.Machine.AbsState.d_regs_142 (coe v8))
@@ -316,7 +316,7 @@ d_step_114 v0 v1 v2 v3
                      (coe
                         d_bin'45'op_60
                         (coe
-                           MAlonzo.Code.Once.Arith.CmpOp.d_fcmp'45'bit_94 (coe v1) (coe v4))
+                           MAlonzo.Code.Once.Arith.CmpOp.d_fcmp'45'bit_96 (coe v1) (coe v4))
                         (coe
                            MAlonzo.Code.Once.Arith.Machine.AbsState.d__'91'_'93'_44
                            (coe MAlonzo.Code.Once.Arith.Machine.AbsState.d_regs_142 (coe v8))

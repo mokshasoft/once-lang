@@ -1,0 +1,3 @@
+-- inline2: two mixing steps written inline (the reference for `call`).
+f : Int * Int -> Int
+f p = (snd p * 31 + fst p) * 31 + fst p

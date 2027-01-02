@@ -51,11 +51,11 @@
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; AbstractTrace)
 open import Once.CCC.Label using (Label; once; callee; LabelId; EntryId; _≡ᵇᴸ_; _≡ᵇᴵ_; _≡ᵇᴱ_)
-open import Data.Nat using (ℕ; zero; suc; _+_)
-open import Data.Bool using (Bool; true; false)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.List using (List; []; _∷_; _++_; length; drop)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_)
+open import Data.Bool.Base using (Bool; true; false)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.List.Base using (List; []; _∷_; _++_; length; drop)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 import Once.Adequacy.ArchCorrectness.FlatCore.HeadView as HV
 
 module Once.Adequacy.ArchCorrectness.FlatCore.FlatComposition
@@ -96,8 +96,8 @@ module Once.Adequacy.ArchCorrectness.FlatCore.FlatComposition
   where
 
 open import Data.Nat.Properties using (+-identityʳ; +-suc; +-assoc)
-open import Relation.Binary.PropositionalEquality using (refl; cong; sym; trans)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (refl; cong; sym; trans)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Once.CCC.Machine.Flat
 open FlatMachine {FS} using (fetch; fl-go; fl-label-match; ft-go; ft-match)

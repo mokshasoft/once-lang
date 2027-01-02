@@ -24,6 +24,10 @@ module Once.Compile.Bridge
   , moduleWarnings
   , resolveImports
   , assemblyFromModule
+  , dumpCoreFromModule
+  , reportFromModule
+  , Alloc (..)
+  , toMArch
   ) where
 
 import Data.Maybe (isJust)
@@ -33,6 +37,7 @@ import Unsafe.Coerce (unsafeCoerce)
 import qualified MAlonzo.Code.Agda.Builtin.Sigma as MSigma
 import qualified MAlonzo.Code.Data.Sum.Base as MSum
 import qualified MAlonzo.Code.Once.Extract.Root as MR
+import qualified MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses as MAEC
 import qualified MAlonzo.Code.Once.Target.Arch as MTA
 import qualified MAlonzo.Code.Once.Parser.Module.Core as MMC
 import qualified MAlonzo.Code.Once.Spec.Surface.Syntax as MSS
@@ -91,7 +96,7 @@ toMArch RiscV64 = MTA.C_riscv64_12
 -- rather than silently producing a module with missing decls.
 parseSource :: Text -> Either Text Module
 parseSource source =
-  case MR.d_parse'45'source_34 runs (textToAgda source) of
+  case MR.d_parse'45'source_38 runs (textToAgda source) of
     MSum.C_inj'8321'_38 err -> Left (agdaToText err)
     MSum.C_inj'8322'_42 m   -> Right (Module (unsafeCoerce m))
 
@@ -103,9 +108,9 @@ parseSource source =
 -- checked by nobody.
 moduleImports :: Module -> [ImportRef]
 moduleImports (Module m) =
-  [ ImportRef (map agdaToText (MR.d_import'45'path_38 runs pr))
-              (fmap agdaToText (MR.d_import'45'alias_40 runs pr))
-  | pr <- MR.d_module'45'imports_36 runs m
+  [ ImportRef (map agdaToText (MR.d_import'45'path_42 runs pr))
+              (fmap agdaToText (MR.d_import'45'alias_44 runs pr))
+  | pr <- MR.d_module'45'imports_40 runs m
   ]
 
 -- | Is the module a program (it has a `main` the compiler compiles), or a
@@ -113,7 +118,7 @@ moduleImports (Module m) =
 -- on (`Adequacy.Compile.compile-mir`): `build` links an executable exactly when
 -- the theorem says there are bytes to run (D354).
 isProgram :: Resolved -> Bool
-isProgram (Resolved r) = isJust (MR.d_main'45'ir_42 runs r)
+isProgram (Resolved r) = isJust (MR.d_main'45'ir_46 runs r)
 
 -- | D123/D116: the rounding warnings this module has AT THIS TARGET, rendered.
 --
@@ -126,7 +131,7 @@ isProgram (Resolved r) = isJust (MR.d_main'45'ir_42 runs r)
 -- was only half true — the refusal was gone and the replacement unreachable.
 moduleWarnings :: Arch -> Text -> Resolved -> [Text]
 moduleWarnings arch src (Resolved m) =
-  map agdaToText (MR.d_warnings_46 runs (toMArch arch) (textToAgda src) (unsafeCoerce m))
+  map agdaToText (MR.d_warnings_50 runs (toMArch arch) (textToAgda src) (unsafeCoerce m))
 
 -- | Resolve the user's module against the module map: its references are
 -- resolved, and the signatures of the modules it imports are read from the
@@ -141,7 +146,7 @@ resolveImports
   -> Either Text Resolved
 resolveImports modMap (Module userMod) =
   let agdaMap = map mapEntry modMap
-      agdaResult = MR.d_resolve'45'imports_44 runs (unsafeCoerce agdaMap) (unsafeCoerce userMod)
+      agdaResult = MR.d_resolve'45'imports_48 runs (unsafeCoerce agdaMap) (unsafeCoerce userMod)
   in case agdaResult of
        MSum.C_inj'8321'_38 err -> Left (agdaToText err)
        MSum.C_inj'8322'_42 r   -> Right (Resolved (unsafeCoerce r))
@@ -152,8 +157,43 @@ resolveImports modMap (Module userMod) =
 
 -- | The assembly text of a resolved module, built for `arch` with or without
 -- the optimizer, or the compiler's error: the print of the file the verified
--- compiler emits (`Once.Compile.assemblyFromModule`), in allocation mode `Heap`,
--- the mode the apex covers (D352).
-assemblyFromModule :: Bool -> Arch -> Resolved -> Either Text Text
-assemblyFromModule doOpt arch (Resolved mod_) =
-  eitherText (MR.d_assembly_48 runs doOpt (toMArch arch) (unsafeCoerce mod_))
+-- compiler emits (plan 0.146 D466: a program's linear core image), the file the
+-- apex covers (D352, D353). Plan 0.159 T4e: the flags go to the driver's own
+-- dispatch (`Once.LinCore.Compile.Driver.assemblyFlags`), so every file written
+-- is a checked setting's (`Driver.Setting`, which the resource claims cover) or
+-- `--unchecked`'s; nothing is chosen here.
+-- The register lowering (proved: D755; the slot lowering is gone, plan 0.159 T5). D490: `unchecked`
+-- (`--unchecked`) builds the file without room checks (`Driver.assemblyᵛᵘ`): OUTSIDE the proof,
+-- running out of memory undetected.
+-- D625: `inlineAll` (`--inline`, on the register lowering) inlines every definition (D624's speed
+-- choice); without it a definition referenced once is inlined, the others stay direct calls.
+-- (plan 0.111 W3, D798: `needs`, each callee's declared stack words by its canonical name, the
+-- linked stub files' `#once stack` lines; `Extract.Root.assembly` builds `Window.needs-of` of them)
+assemblyFromModule :: Bool -> Alloc -> Bool -> Bool -> Bool -> Arch -> [([Text], Integer)] -> Resolved -> Either Text Text
+assemblyFromModule doOpt alloc inlineAlloc unchecked inlineAll arch needs (Resolved mod_) =
+  eitherText (MR.d_assembly_52 runs unchecked inlineAll (toMAlloc alloc) inlineAlloc doOpt (toMArch arch)
+                (unsafeCoerce (map needEntry needs)) (unsafeCoerce mod_))
+  where
+    needEntry :: ([Text], Integer) -> MSigma.T_Σ_14
+    needEntry (parts, w) = MSigma.C__'44'__32 (unsafeCoerce (map textToAgda parts :: [Text])) (unsafeCoerce w)
+
+-- | plan 0.159 T1: the `--vcode` path's linear core, printed (`--dump-core`; `Emit.dumpCoreᵛ`)
+dumpCoreFromModule :: Bool -> Bool -> Arch -> Resolved -> Either Text Text
+dumpCoreFromModule inlineAll doOpt arch (Resolved mod_) =
+  eitherText (MR.d_dump'45'core'45'vcode_64 runs inlineAll doOpt (toMArch arch) (unsafeCoerce mod_))
+
+-- | plan 0.159 T3b (D769): the `--vcode` image's decided fold blocks (`--report`; `Driver.reportᵛ`)
+reportFromModule :: Bool -> Bool -> Arch -> Resolved -> Either Text Text
+reportFromModule inlineAll doOpt arch (Resolved mod_) =
+  eitherText (MR.d_report'45'vcode_66 runs inlineAll doOpt (toMArch arch) (unsafeCoerce mod_))
+
+-- | D470: the cell allocator the compiled program uses (`--alloc`): the slab (a
+-- free list per node size, the default) or the pool (one list, every block the
+-- largest size).
+data Alloc = AllocSlab | AllocPool
+  deriving (Eq, Show)
+
+toMAlloc :: Alloc -> MAEC.T_Alloc_94
+toMAlloc AllocSlab = MAEC.C_alloc'45'slab_96
+toMAlloc AllocPool = MAEC.C_alloc'45'pool_98
+

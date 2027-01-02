@@ -8,9 +8,9 @@
 
 module Once.Adequacy.ModuleLaws where
 
-open import Data.Product using (_,_)
-open import Data.List using ([]; _∷_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
+open import Data.Product.Base using (_,_)
+open import Data.List.Base using ([]; _∷_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
 import Once.Parser as Parser
 open import Once.Module
 open Parser.FunInfo using (funName)

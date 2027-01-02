@@ -1,0 +1,15 @@
+
+-- list-count: the length, `cons x acc = 1 + acc`: the monoid (+, 0) over g(head) = 1, so a
+-- forward loop that never reads the head. Owned: each cell freed; borrowed: read only.
+
+oneCons : Int * Int -> Int
+oneCons p = 1 + snd p
+
+countL : Mu (K Unit + K Int * Id) -> Int
+countL = cata (case zeroI oneCons)
+
+owned : Mu (K Unit + K Int * Id) -> Int
+owned xs = countL xs
+
+borrowed : Mu (K Unit + K Int * Id) -> Int
+borrowed xs = countL xs + 1000 * countL xs

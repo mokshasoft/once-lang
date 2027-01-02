@@ -25,13 +25,13 @@
 module Once.Arith.Backend.X86-32.Emit where
 
 open import Data.Integer.Show using () renaming (show to showℤ)
-open import Data.Nat using (ℕ; _*_; _∸_)
+open import Data.Nat.Base using (ℕ; _*_; _∸_)
 open import Data.Nat.Show using () renaming (show to showℕ)
 open import Once.Float.Word using (round)
 open import Once.Spec.Float.Dyadic using (binary32)
-open import Data.List using (List; []; _∷_)
-open import Data.Product using (_×_; _,_)
-open import Data.String using (String; _++_)
+open import Data.List.Base using (List; []; _∷_)
+open import Data.Product.Base using (_×_; _,_)
+open import Data.String.Base using (String; _++_)
 
 open import Once.Arith.Backend.XInstr.Syntax
 open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne; FCmpOp; fcmp)
@@ -52,7 +52,7 @@ open import Once.Target.Symbol using (once-symbol-own)
 
 open import Once.Target.X86-32.PhysReg using (Reg; edx; edi; showReg; owner)
 open import Once.Target.RegConvention using (ccc)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 
 -- ia32 is register-POOR: CCC live-uses all 8 GPRs, so there are NO CCC-free
 -- registers. The arith block BORROWS edx/edi/ebx/esi (all `ccc`-owned) from the
@@ -100,9 +100,7 @@ canon-nan-32 dst =
 -- sequences one format narrower, with ONE difference forced by the register
 -- file: `%edx` is an ARITH register here (XR0), so the only GPR scratch is
 -- `%eax` (the `Xdiv-rrr`/`Xcmp-rrr` footprint, `ExecArith.writes`). The second
--- key therefore waits on the stack (`pushl`, as `Xdiv-rrr` stashes its
--- divisor) and is compared from memory; the `%esp` restore comes after the
--- `setcc`, since `addl` clobbers the flags. Both operands are copied to
+-- key therefore waits in `%ebx`, as `Xdiv-rrr`'s divisor does. Both operands are copied to
 -- `%xmm0`/`%xmm1` before anything is written, so `dst` may alias either.
 --
 -- IEEE row: `ucomiss` (unordered sets ZF, PF, CF), `==.`/`!=.` combining the
@@ -144,29 +142,28 @@ fset-32 dst =
   "    movzbl %al, %eax\n" ++
   "    movl %eax, " ++ dst ++ "\n"
 
--- | Key (or canonical pattern) of `b` pushed, of `a` in `%eax`, then the
--- compare `a − b`, `setcc`, and the stack restored.
-fstack-cmp-32 : String → String
-fstack-cmp-32 setcc =
-  "    cmpl (%esp), %eax\n" ++
-  "    " ++ setcc ++ " %al\n" ++
-  "    addl $4, %esp\n"
+-- | Key (or canonical pattern) of `b` in `%ebx` (the block saves it, D927), of `a` in
+-- `%eax`, then the compare `a − b` and `setcc`.
+fkey-cmp-32 : String → String
+fkey-cmp-32 setcc =
+  "    cmpl %ebx, %eax\n" ++
+  "    " ++ setcc ++ " %al\n"
 
 forder-32 : String → String → String → String
 forder-32 a b setcc =
   fload-32 a b ++
   fcanon-32 "%xmm1" "1" "2" ++ fkey-32 "3" "4" ++
-  "    pushl %eax\n" ++
+  "    movl %eax, %ebx\n" ++
   fcanon-32 "%xmm0" "5" "6" ++ fkey-32 "7" "8" ++
-  fstack-cmp-32 setcc
+  fkey-cmp-32 setcc
 
 fident-32 : String → String → String → String
 fident-32 a b setcc =
   fload-32 a b ++
   fcanon-32 "%xmm1" "1" "2" ++
-  "    pushl %eax\n" ++
+  "    movl %eax, %ebx\n" ++
   fcanon-32 "%xmm0" "3" "4" ++
-  fstack-cmp-32 setcc
+  fkey-cmp-32 setcc
 
 fcmp-text-32 : FCmpOp → (dst a b : String) → String
 fcmp-text-32 (fcmp float-rounded ‵<ᵈ) d a b =
@@ -206,7 +203,8 @@ instr-text (Xadd-rr dst src)  = "    addl " ++ reg-text src ++ ", " ++ reg-text 
 instr-text (Xsub-rr dst src)  = "    subl " ++ reg-text src ++ ", " ++ reg-text dst ++ "\n"
 instr-text (Ximul-rr dst src) = "    imull " ++ reg-text src ++ ", " ++ reg-text dst ++ "\n"
 -- D055 total signed division. `idivl` uses edx:eax implicitly; since %edx is
--- an arith register (XR0) here, the divisor is stashed on the stack so
+-- an arith register (XR0) here, the divisor waits in `%ebx` (the block saves it and holds no
+-- value in it; D927: it was pushed, a word past what the room check counts), so
 -- `cltd`/`idivl` can freely clobber %edx, and both operands are read before
 -- any clobber. Result in %eax. Guards div-by-0 and INT_MIN/-1 (both #DE).
 -- plan 0.108: a SIGNED comparison into a 0/1 word (see the x86-64 emitter;
@@ -224,14 +222,14 @@ instr-text (Xcmp-rrr o dst a b) =
         setcc c-eq = "sete"
         setcc c-ne = "setne"
 instr-text (Xdiv-rrr dst a b) =
-     "    pushl " ++ reg-text b ++ "\n" ++
+     "    movl " ++ reg-text b ++ ", %ebx\n" ++
      "    movl " ++ reg-text a ++ ", %eax\n" ++
-     "    cmpl $0, (%esp)\n" ++
+     "    cmpl $0, %ebx\n" ++
      "    jne 1f\n" ++
      "    movl $-1, %eax\n" ++            -- a / 0 = -1
      "    jmp 3f\n" ++
      "1:\n" ++
-     "    cmpl $-1, (%esp)\n" ++
+     "    cmpl $-1, %ebx\n" ++
      "    jne 2f\n" ++
      "    cmpl $0x80000000, %eax\n" ++
      "    jne 2f\n" ++
@@ -239,18 +237,17 @@ instr-text (Xdiv-rrr dst a b) =
      "    jmp 3f\n" ++
      "2:\n" ++
      "    cltd\n" ++
-     "    idivl (%esp)\n" ++
+     "    idivl %ebx\n" ++
      "3:\n" ++
-     "    addl $4, %esp\n" ++
      "    movl %eax, " ++ reg-text dst ++ "\n"
 instr-text (Xrem-rrr dst a b) =
-     "    pushl " ++ reg-text b ++ "\n" ++
+     "    movl " ++ reg-text b ++ ", %ebx\n" ++
      "    movl " ++ reg-text a ++ ", %eax\n" ++
-     "    cmpl $0, (%esp)\n" ++
+     "    cmpl $0, %ebx\n" ++
      "    jne 1f\n" ++
      "    jmp 3f\n" ++                    -- a % 0 = a  (a already in %eax)
      "1:\n" ++
-     "    cmpl $-1, (%esp)\n" ++
+     "    cmpl $-1, %ebx\n" ++
      "    jne 2f\n" ++
      "    cmpl $0x80000000, %eax\n" ++
      "    jne 2f\n" ++
@@ -258,29 +255,26 @@ instr-text (Xrem-rrr dst a b) =
      "    jmp 3f\n" ++
      "2:\n" ++
      "    cltd\n" ++
-     "    idivl (%esp)\n" ++
+     "    idivl %ebx\n" ++
      "    movl %edx, %eax\n" ++           -- remainder is in %edx
      "3:\n" ++
-     "    addl $4, %esp\n" ++
      "    movl %eax, " ++ reg-text dst ++ "\n"
 -- Guard-ELIDED div/rem (divisor a compile-time-safe literal, ≠ 0, ≠ −1 — see
 -- `compile-go`'s `safe-divisor?`). BARE cltd/idivl, no #DE guard. The divisor
--- is still stashed on the stack so cltd/idivl may freely clobber %edx (an arith
--- register), and both operands are read before any clobber.
+-- waits in %ebx here too, so cltd/idivl may freely clobber %edx (an arith register),
+-- and both operands are read before any clobber.
 instr-text (Xdiv-safe-rrr dst a b) =
-     "    pushl " ++ reg-text b ++ "\n" ++
+     "    movl " ++ reg-text b ++ ", %ebx\n" ++
      "    movl " ++ reg-text a ++ ", %eax\n" ++
      "    cltd\n" ++
-     "    idivl (%esp)\n" ++
-     "    addl $4, %esp\n" ++
+     "    idivl %ebx\n" ++
      "    movl %eax, " ++ reg-text dst ++ "\n"
 instr-text (Xrem-safe-rrr dst a b) =
-     "    pushl " ++ reg-text b ++ "\n" ++
+     "    movl " ++ reg-text b ++ ", %ebx\n" ++
      "    movl " ++ reg-text a ++ ", %eax\n" ++
      "    cltd\n" ++
-     "    idivl (%esp)\n" ++
+     "    idivl %ebx\n" ++
      "    movl %edx, %eax\n" ++           -- remainder is in %edx
-     "    addl $4, %esp\n" ++
      "    movl %eax, " ++ reg-text dst ++ "\n"
 -- Strength-reduced multiply by a power-of-two literal: left shift by `imm`
 -- (32-bit widths; `imm ≤ 30 < 32`, so the shift count is in range).

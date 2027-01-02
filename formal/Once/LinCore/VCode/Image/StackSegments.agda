@@ -1,0 +1,220 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.VCode.Image.StackSegments — plan 0.159 T4e (D515's route on the register path):
+-- ★ THE `--vcode` IMAGE HAS SEGMENTS, so its stack never slowly grows.
+--
+-- The image `progC mainF VP` is the start (`c-start (frOf mainF)`, then main's body), then each
+-- function `g` (its entry `c-entry (name g) (frOf g)`, then its parameters' copy-in and its body):
+-- one static frame per function (`Emit.frOf`). So the openers are the start and the entries, and
+-- a segment is a function. What `Resources.StackBound.Seg` asks of the room-checked image
+-- (`StackTag.SegRoom`), for ANY main and functions (no program evaluated, D701):
+--   * the start at 0 only (`EmittedFields.E.em-start`); every entry guarded
+--     (`Guarded.G.em-guard`, from the functions' targets);
+--   * no opener inside a function: no entry (`Entries.restNE`, `Body.bodyNE`), no start
+--     (`EmittableI`, `EmittedFields.E.tailS`);
+--   * TAGS by function: `Lab l j` — `l` is a label `labOf` of the name of function `j` of
+--     `mainF ∷ VP`, `Bud j` its frame. A function's labels are its own (`SymbolsAny.F.funOwn`,
+--     `IF.bodyOwn`), its jumps and branches name its own labels (`funCl`, `IF.bodyCl`: its
+--     targets checked), so where a label is named the scan `G` is its function's frame; the
+--     functions' names apart (`NamesU`) and `labOf` injective (`ImageFacts.labOf-inj`) make
+--     `Lab l` name one function.
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+import Once.Spec.Name
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.IR.Semantics.Trace using (FFIAnswers)
+open import Once.LinCore.Core.FlatTypes using (Base)
+open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
+open import Data.Nat using (ℕ)
+
+module Once.LinCore.VCode.Image.StackSegments (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) {FS : FrameSemantics} where
+
+open import Data.Nat using (zero; suc; _+_)
+open import Data.Nat.Properties using (+-identityʳ; +-suc)
+open import Data.Bool using (Bool; true)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Data.List using (List; []; _∷_)
+import Data.List
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+import Data.List.Relation.Unary.All
+open import Data.List.Relation.Unary.All.Properties using (++⁻)
+open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
+open import Once.CCC.Label using (LabelId; EntryId)
+open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.Flat using (module FlatMachine)
+open import Once.CCC.Machine.FrameFree using (EmittableI)
+open import Once.CCC.Machine.Footprint using (FpView; fpView; fv-ctrl; fv-alloc; fv-free; fv-chain; fv-room; fv-other)
+open import Once.CCC.Codegen.RoomChecks using (module Rooms)
+open import Once.LinCore.Core.FlatTypes using (Lit)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun)
+open import Once.LinCore.VCode.Check.Soundness fmt using (targetsF)
+open import Once.LinCore.VCode.Compile.Emit fmt using (labOf)
+open import Once.LinCore.VCode.Image.EmittedFields fmt {FS} using (VS; module E)
+open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (LdC)
+open import Once.LinCore.LabelsC fmt ans bw using (module LabsC)
+open import Once.LinCore.Resources.StackBound {FS} using (Seg; opens; opens-at)
+open import Once.LinCore.StackTag {FS} using (module Tags; module SegRoom)
+open import Once.LinCore.VCode.Image.OwnLabels fmt ans bw {FS} using (seg-lab)
+import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Image.SymbolsAny
+import Once.LinCore.VCode.Image.Guarded
+import Once.LinCore.VCode.Image.ThroughRegister
+import Once.LinCore.VCode.Image.ThroughRegisterTags
+import Once.LinCore.VCode.Emit.ImageFacts
+
+open FlatMachine {FS} using (FlatState; entry-of?)
+
+private
+  just≢nothing : ∀ {A : Set} {a : A} → just a ≡ nothing → ⊥
+  just≢nothing ()
+
+  tail-all : ∀ {P : AbstractInstr → Set} {x xs} → All P (x ∷ xs) → All P xs
+  tail-all (_ ∷ a) = a
+
+------------------------------------------------------------------------
+-- 1. No opener inside a function
+------------------------------------------------------------------------
+
+private
+  op-none : ∀ x → FpView x → entry-of? x ≡ nothing → EmittableI x → opens x ≡ nothing
+  op-none .(instr-ctrl (c-entry _ _)) (fv-ctrl (c-entry _ _)) () _
+  op-none .(instr-ctrl (c-start _ _)) (fv-ctrl (c-start _ _)) _ ()
+  op-none .(instr-ctrl (c-label _)) (fv-ctrl (c-label _)) _ _ = refl
+  op-none .(instr-ctrl (c-jmp _)) (fv-ctrl (c-jmp _)) _ _ = refl
+  op-none .(instr-ctrl (c-branch-tag-zero _)) (fv-ctrl (c-branch-tag-zero _)) _ _ = refl
+  op-none .(instr-ctrl (c-branch-reg _ _ _)) (fv-ctrl (c-branch-reg _ _ _)) _ _ = refl
+  op-none .(instr-ctrl (c-ret _)) (fv-ctrl (c-ret _)) _ _ = refl
+  op-none .(instr-ctrl (c-call-fn _)) (fv-ctrl (c-call-fn _)) _ _ = refl
+  op-none .(instr-ctrl c-leave) (fv-ctrl c-leave) _ _ = refl
+  op-none .(instr-ctrl (c-push _)) (fv-ctrl (c-push _)) _ _ = refl
+  op-none .(instr-ctrl (c-pop _)) (fv-ctrl (c-pop _)) _ _ = refl
+  op-none .(instr-ctrl (c-push-at _ _)) (fv-ctrl (c-push-at _ _)) _ _ = refl
+  op-none .(instr-ctrl (c-keep _)) (fv-ctrl (c-keep _)) _ _ = refl
+  op-none .(instr-ctrl (c-call-top _)) (fv-ctrl (c-call-top _)) _ _ = refl
+  op-none .(instr-room _) (fv-room _) _ _ = refl
+  op-none .(instr-alloc-heap _ _) (fv-alloc _ _) _ _ = refl
+  op-none .(instr-free-heap _) (fv-free _) _ _ = refl
+  op-none .(instr-free-chain _ _ _) (fv-chain _ _ _) _ _ = refl
+  op-none x (fv-other ct _ _) _ _ = cong opens-at ct
+
+opens-ne : ∀ xs → All (λ x → entry-of? x ≡ nothing) xs → All VS xs → All (λ x → opens x ≡ nothing) xs
+opens-ne []       []       []       = []
+opens-ne (x ∷ xs) (n ∷ ns) (v ∷ vs) = op-none x (fpView x) n (proj₁ v) ∷ opens-ne xs ns vs
+
+------------------------------------------------------------------------
+-- 3. The functions by index, their names apart
+------------------------------------------------------------------------
+
+nth : List (VFun ℕ) → ℕ → Maybe (VFun ℕ)
+nth []       j       = nothing
+nth (g ∷ gs) zero    = just g
+nth (g ∷ gs) (suc j) = nth gs j
+
+NamesU : List (VFun ℕ) → Set
+NamesU = Once.LinCore.VCode.Emit.ImageFacts.NamesU fmt {FS}
+
+private
+  nth-all : ∀ {P : VFun ℕ → Set} gs j {g} → All P gs → nth gs j ≡ just g → P g
+  nth-all (h ∷ hs) zero    (p ∷ ps) refl = p
+  nth-all (h ∷ hs) (suc j) (p ∷ ps) e    = nth-all hs j ps e
+
+-- two indices of functions with one name are one
+nth-inj : ∀ gs → NamesU gs → ∀ j j′ {g g′} → nth gs j ≡ just g → nth gs j′ ≡ just g′ → VFun.name g ≡ VFun.name g′ → j ≡ j′
+nth-inj (h ∷ hs) nu zero    zero     e e′ q = refl
+nth-inj (h ∷ hs) nu zero    (suc j′) refl e′ q = ⊥-elim (nth-all {λ g → VFun.name h ≢ VFun.name g} hs j′ (proj₁ nu) e′ q)
+nth-inj (h ∷ hs) nu (suc j) zero     e refl q = ⊥-elim (nth-all {λ g → VFun.name h ≢ VFun.name g} hs j (proj₁ nu) e (sym q))
+nth-inj (h ∷ hs) nu (suc j) (suc j′) e e′ q = cong suc (nth-inj hs (proj₂ nu) j j′ e e′ q)
+
+------------------------------------------------------------------------
+-- 4. ★★ The image: its tags, its segments, its stack bounded
+------------------------------------------------------------------------
+
+module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool) where
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; usesF)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (funC; funsC; progC; frOf)
+  open Once.LinCore.VCode.Image.SymbolsAny.F fmt ans bw {FS} ldConst ld k ro H free using (module IF; funOwn; funCl; bodyOwn)
+  private
+    module EE = E ldConst ld k ro H free using (em-start; tailS; module EN)
+    module GD = Once.LinCore.VCode.Image.Guarded.G fmt {FS} ldConst ld k ro H free using (em-guard)
+
+  -- a function's frame, none's 0
+  frM : Maybe (VFun ℕ) → ℕ
+  frM (just g) = frOf g
+  frM nothing  = 0
+
+  -- main's body
+  bodyM : VFun ℕ → AbstractTrace
+  bodyM mainF = InFun.bodyC (VFun.name mainF) (bufOf mainF) (frOf mainF) (colOf mainF) (usesF mainF) mainF
+
+  module At (mainF : VFun ℕ) (VP : List (VFun ℕ)) (nu : NamesU (mainF ∷ VP))
+            (tm : targetsF mainF ≡ true) (ts : All (λ g → targetsF g ≡ true) VP) where
+
+    Fs : List (VFun ℕ)
+    Fs = mainF ∷ VP
+
+    -- ★ `l` is a label of function `j`; `j`'s frame
+    Lab : LabelId → ℕ → Set
+    Lab l j = Σ (VFun ℕ) λ g → nth Fs j ≡ just g × Σ ℕ λ t → l ≡ labOf (VFun.name g) t
+
+    Bud : ℕ → ℕ
+    Bud j = frM (nth Fs j)
+
+    uniq : ∀ l {j j′} → Lab l j → Lab l j′ → j ≡ j′
+    uniq l {j} {j′} (g , ng , t , e) (g′ , ng′ , t′ , e′) =
+      nth-inj Fs nu j j′ ng ng′
+        (proj₁ (Once.LinCore.VCode.Emit.ImageFacts.labOf-inj fmt {FS} (VFun.name g) (VFun.name g′) t t′ (trans (sym e) e′)))
+
+    open Tags Lab Bud using (Tag; tag-++; tag-seg; tag-free)
+
+    private
+      bud-at : ∀ j {g} → nth Fs j ≡ just g → Bud j ≡ frOf g
+      bud-at j e = cong frM e
+
+    -- a function's segment
+    funTag : ∀ h j → nth Fs j ≡ just h → targetsF h ≡ true → All VS (funC h) → ∀ g₀ → Tag g₀ (funC h)
+    funTag h j nj t vs g₀ =
+      tag-seg g₀ (instr-ctrl (c-entry (VFun.name h) (frOf h))) (frOf h) (Data.List.drop 1 (funC h)) j refl refl
+        (opens-ne (Data.List.drop 1 (funC h)) (EE.EN.restNE h) (tail-all vs))
+        (λ q l e n → h , nj , seg-lab (funC h) (funOwn h) (funCl h t) (suc q) l e n)
+        (bud-at j nj)
+
+    funsTag : ∀ VP′ j → (∀ i {g} → nth VP′ i ≡ just g → nth Fs (j + i) ≡ just g) → All (λ g → targetsF g ≡ true) VP′
+            → All VS (funsC VP′) → ∀ g₀ → Tag g₀ (funsC VP′)
+    funsTag []        j hp []       vs g₀ = tag-free g₀ [] (λ q ())
+    funsTag (h ∷ hs) j hp (t ∷ ts′) vs g₀ =
+      let (vh , vr) = ++⁻ (funC h) vs
+      in tag-++ g₀ (funC h) (funsC hs)
+           (funTag h j (subst (λ n → nth Fs n ≡ just h) (+-identityʳ j) (hp 0 refl)) t vh g₀)
+           (funsTag hs (suc j) (λ i {g} e → subst (λ n → nth Fs n ≡ just g) (+-suc j i) (hp (suc i) e)) ts′ vr _)
+
+    -- main's segment: the start, then main's body
+    mainTag : All VS (bodyM mainF) → Tag 0 (instr-ctrl (c-start (frOf mainF) start-stack-words) ∷ bodyM mainF)
+    mainTag vs =
+      tag-seg 0 (instr-ctrl (c-start (frOf mainF) start-stack-words)) (frOf mainF) (bodyM mainF) 0 refl refl
+        (opens-ne (bodyM mainF)
+           (EE.EN.bodyNE mainF)
+           vs)
+        (λ q l e n → mainF , refl , seg-lab (bodyM mainF) (bodyOwn mainF) (IF.bodyCl mainF mainF tm) q l e n)
+        refl
+
+    -- ★ the image's tags
+    image-tag : Tag 0 (progC mainF VP)
+    image-tag =
+      let (vm , vf) = ++⁻ (bodyM mainF) (EE.tailS mainF VP)
+      in tag-++ 0 (instr-ctrl (c-start (frOf mainF) start-stack-words) ∷ bodyM mainF) (funsC VP)
+           (mainTag vm) (funsTag VP 1 (λ i e → e) ts vf _)
+
+    -- ★★ the room-checked image emitted, the plain one's through the frame's register (`ThroughRegister.Via`), has segments
+    seg : ∀ {rF R} → Once.LinCore.VCode.Image.ThroughRegister.Via {FS} rF (progC mainF VP) R → Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) R)
+    seg {rF} {R} v =
+      SegRoom.seg Lab Bud uniq R
+        (λ p b r e → EE.em-start mainF VP p b r (Once.LinCore.VCode.Image.ThroughRegister.back-own {FS} rF v p (Once.LinCore.VCode.Image.ThroughRegister.ctrl-own {FS} rF _) e))
+        (Once.LinCore.VCode.Image.ThroughRegisterTags.guards {FS} rF v (GD.em-guard mainF VP tm ts))
+        (Once.LinCore.VCode.Image.ThroughRegisterTags.tags {FS} rF Lab Bud v image-tag)

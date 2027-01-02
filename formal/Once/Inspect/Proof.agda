@@ -6,9 +6,10 @@
 -- `once build` compiles (D352).
 --
 -- Stated as a factorization, not as "both call the same function" (which is
--- `refl` and catches nothing): every file the build emits is the emission of
--- exactly the functions the dump prints. A build that stopped going through
--- those functions fails this proof.
+-- `refl` and catches nothing): every program file the build emits is the image
+-- of exactly the sources whose functions the dump prints (plan 0.146 D467: the
+-- linear core's image, built from the unoptimized sources). A build that
+-- stopped going through those sources fails this proof.
 ------------------------------------------------------------------------
 
 module Once.Inspect.Proof where
@@ -24,10 +25,15 @@ open import Relation.Nullary using (Dec; yes; no)
 open import Once.IR using (Heap)
 open import Once.Target.Arch using (Arch)
 open import Once.Compile
-  using ( CompiledFun; emit-at; findMain; emitFromCompiled; compileEntries; emptyCScope
-        ; cfm-file-gated; cfm-file-ef; compileFileFromModule
-        ; compileResolvedModule; compileResolvedModule-aux )
+  using ( CompiledFun; moduleToIR; compileResolvedModule; compileResolvedModule-aux )
 open import Once.Compile.Emit using (FileOf)
+open import Data.List using (map)
+open import Data.Maybe using (just)
+open import Relation.Binary.PropositionalEquality using (trans)
+open import Once.CompileSrc using (srcModule; toCF; mapCF; module-src)
+open import Once.Compile.Source using (CompiledSrc)
+open import Once.LinCore.Compile.Driver using (coreFileAt)
+open import Once.Adequacy.CertifiedFile using (certified; WrittenFrom; certified-from)
 open import Once.Denotation.Admissible using (AdmissibleM; admissibleM?)
 open import Once.Parser using (Entry; extractFunctions)
 open import Once.Parser.Module.Core using (Resolved)
@@ -39,47 +45,29 @@ open import Once.Module using (ModTele; MainsEffUU)
 open import Once.Adequacy.AcceptSound using (ce-sound; scopeOf)
 open import Once.Adequacy.ModuleComplete using (ce-complete; ce-mains)
 import Once.Compile as C
+open import Once.Spec.Name using (CanonicalName)
+open import Data.Nat.Base using (ℕ)
 
--- | The build's file, from the functions it compiled.
-EmittedFrom : ∀ (arch : Arch) → List CompiledFun → FileOf arch → Set
-EmittedFrom arch cfs F = F ≡ emit-at arch cfs (findMain cfs)
+-- | A built program's file is the one the certified driver writes of its sources (`WrittenFrom`: at
+-- their `main`), and those are the functions `dumpIR`
+-- prints (`once elaborate`: the sources' IR, `CompileSrc.module-src`). The build does not run
+-- the optimizer (D461), so `once optimize` shows an IR the file is not built from.
+ShowsWhatBuilds : Set
+ShowsWhatBuilds =
+  ∀ (doOpt : Bool) (arch : Arch) (needs : CanonicalName → ℕ) (mod : Resolved) (F : FileOf arch)
+  → coreFileAt certified doOpt arch needs mod ≡ inj₂ F
+  → ∀ ir → moduleToIR mod ≡ just ir
+  → Σ[ srcs ∈ List CompiledSrc ]
+      ( srcModule Heap false mod ≡ inj₂ srcs
+      × dumpIR false mod ≡ inj₂ (showCompiledFuns (map toCF srcs))
+      × WrittenFrom arch needs srcs F )
 
-private
-  emitted : ∀ (arch : Arch) (r : String ⊎ List CompiledFun) (F : FileOf arch)
-          → emitFromCompiled arch r ≡ inj₂ F → Σ[ cfs ∈ List CompiledFun ] (r ≡ inj₂ cfs × EmittedFrom arch cfs F)
-  emitted arch (inj₁ _)   F ()
-  emitted arch (inj₂ cfs) F refl = cfs , refl , refl
-
-  gated : ∀ (doOpt : Bool) (arch : Arch) (mod : Resolved) (es : List Entry)
-            (d : Dec (AdmissibleM arch (Resolved.rmodule mod))) (F : FileOf arch)
-        → cfm-file-gated Heap doOpt arch mod es d ≡ inj₂ F
-        → Σ[ cfs ∈ List CompiledFun ] (compileEntries Heap doOpt emptyCScope es ≡ inj₂ cfs × EmittedFrom arch cfs F)
-  gated doOpt arch mod es (no _)  F ()
-  gated doOpt arch mod es (yes _) F eq = emitted arch (compileEntries Heap doOpt emptyCScope es) F eq
-
-  via-ef : ∀ (doOpt : Bool) (arch : Arch) (mod : Resolved) (ef : String ⊎ List Entry) (F : FileOf arch)
-         → cfm-file-ef Heap doOpt arch mod ef ≡ inj₂ F
-         → Σ[ cfs ∈ List CompiledFun ] (compileResolvedModule-aux Heap doOpt mod ef ≡ inj₂ cfs × EmittedFrom arch cfs F)
-  via-ef doOpt arch mod (inj₁ _)  F ()
-  via-ef doOpt arch mod (inj₂ es) F eq =
-    gated doOpt arch mod es (admissibleM? arch (Resolved.rmodule mod)) F eq
-
--- | A built file is the emission of the compiled functions, and those are the
--- functions `dumpIR` prints, at the same optimizer setting.
-build-factors : ∀ (doOpt : Bool) (arch : Arch) (mod : Resolved) (F : FileOf arch)
-              → compileFileFromModule Heap doOpt arch mod ≡ inj₂ F
-              → Σ[ cfs ∈ List CompiledFun ]
-                  ( compileResolvedModule Heap doOpt mod ≡ inj₂ cfs
-                  × dumpIR doOpt mod ≡ inj₂ (showCompiledFuns cfs)
-                  × EmittedFrom arch cfs F )
-build-factors doOpt arch mod F eq = with-dump (via-ef doOpt arch mod (extractFunctions mod) F eq)
-  where
-    with-dump : Σ[ cfs ∈ List CompiledFun ] (compileResolvedModule Heap doOpt mod ≡ inj₂ cfs × EmittedFrom arch cfs F)
-              → Σ[ cfs ∈ List CompiledFun ]
-                  ( compileResolvedModule Heap doOpt mod ≡ inj₂ cfs
-                  × dumpIR doOpt mod ≡ inj₂ (showCompiledFuns cfs)
-                  × EmittedFrom arch cfs F )
-    with-dump (cfs , crm , em) = cfs , crm , cong showCompiled crm , em
+build-factors : ShowsWhatBuilds
+build-factors doOpt arch needs mod F e ir mi =
+  let (srcs , se , w) = certified-from arch needs doOpt mod F e ir mi
+  in srcs , se
+     , trans (cong showCompiled (module-src Heap false mod)) (cong (λ r → showCompiled (mapCF r)) se)
+     , w
 
 ------------------------------------------------------------------------
 -- `once check` accepts exactly the modules the compiler types: a typed
@@ -119,13 +107,7 @@ check-decides mod = mk⇔
 
 record VerifiedInspector : Set where
   field
-    shows-what-builds :
-      ∀ (doOpt : Bool) (arch : Arch) (mod : Resolved) (F : FileOf arch)
-      → compileFileFromModule Heap doOpt arch mod ≡ inj₂ F
-      → Σ[ cfs ∈ List CompiledFun ]
-          ( compileResolvedModule Heap doOpt mod ≡ inj₂ cfs
-          × dumpIR doOpt mod ≡ inj₂ (showCompiledFuns cfs)
-          × EmittedFrom arch cfs F )
+    shows-what-builds : ShowsWhatBuilds
 
 verifiedInspector : VerifiedInspector
 verifiedInspector = record { shows-what-builds = build-factors }

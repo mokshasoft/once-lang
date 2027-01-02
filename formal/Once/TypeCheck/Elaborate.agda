@@ -63,8 +63,10 @@ open import Once.Spec.Float.Value using (Sign)
 open import Once.Spec.Theory using (NumTy; ⌜_⌝ⁿ; Has; Neg; symCod; ‵neg)
   renaming (int to nint)
 open import Once.TypeCheck.NumTable
-  using (NumView; is-num; not-num; numView; _≟ⁿ_; has?)
-open import Once.Surface.Numeric using (numBin; toFloatIR)
+  using (NumView; is-num; not-num; numView; _≟ⁿ_; has?; binDom;
+         pairDom; binary?)
+open import Once.Surface.Numeric using (numBin)
+open import Once.Surface.Map using (Map; mp-toFloat)
 open import Once.Spec.Surface.Operator using (binSym; BinSym)
 open BinSym using (theory; shape)
 open import Once.Spec.Float.Decimal using (signedDecimal)
@@ -85,6 +87,7 @@ open import Once.Spec.Context using () renaming (Ctx to SCtx)
 open import Once.Surface.Syntax as Surface using () renaming (Expr to SExpr)
 open import Once.Spec.Context using () renaming (_∷_ to _∷ᵘ_)
 open import Once.Surface.Elaborate as Elab using ()
+open import Once.SourcePath using (unplaced)
 
 open import Once.TypeCheck.Scope
 open import Once.TypeCheck.Classify
@@ -257,7 +260,7 @@ given-cata-dec : ∀ {m} (ctx : NamedCtx m) (alg : Syn.Expr) (F : Once.Spec.Type
                         ≡ (⟦ F ⟧F A Once.Spec.Type.⇒[ Once.Spec.Grade.mk-kind Once.Spec.Grade.Many π ] A))
                → GivenElabResult (NamedCtx.debruijn ctx) (Once.Spec.Type.μ F) π
 given-cata-dec ctx alg F π wfF X A k Ψ algE d fr (yes refl) = withUnit (failure (BuiltinTypeMismatch "cata")) π λ u →
-  success A (Once.Spec.Grade.Many Surface.*ᵘ Ψ) (Surface.cata wfF algE) (suc d) fr
+  success A (Once.Spec.Grade.Many Surface.*ᵘ Ψ) (Surface.cata {at = unplaced} wfF algE) (suc d) fr
 given-cata-dec ctx alg F π wfF X A k Ψ algE d fr (no _) = failure (BuiltinTypeMismatch "cata")
 
 given-cata : ∀ {m} (ctx : NamedCtx m) (alg : Syn.Expr) (F : Once.Spec.Type.Fun m) (π : Once.Spec.Grade.Purity)
@@ -974,7 +977,7 @@ mapSchema _          = PTVar "a" ⇒ω PTVar "a"
 -- of the table synthesizes.
 inferConst : ∀ {m} (ctx : NamedCtx m) (g : G.Gen) → G.IsConstant (G.kind g) → InferElabResult (NamedCtx.debruijn ctx)
 inferConst ctx G.unit    _ = success Unit _ Surface.unit 0 0
-inferConst ctx G.toFloat _ = success (Int ⇒ω⟨ Once.Spec.Grade.pure ⟩ Float) _ (Surface.lift-morphism toFloatIR) 0 0
+inferConst ctx G.toFloat _ = success (Int ⇒ω⟨ Once.Spec.Grade.pure ⟩ Float) _ (Surface.lift-morphism mp-toFloat) 0 0
 inferConst ctx G.id ()
 inferConst ctx G.compose ()
 inferConst ctx G.fst ()
@@ -1000,14 +1003,14 @@ inferGen ctx g (gk-comb₂ _) = failure (genErr g)
 
 -- `d-map`: a structure map out of a given domain, at its least codomain.
 givenMap : ∀ {m} (ctx : NamedCtx m) (g : G.Gen) (A : Ty m) (π : Once.Spec.Grade.Purity)
-         → Maybe (Σ[ B ∈ Ty m ] IR ⌊ A ⌋ ⌊ B ⌋) → GivenElabResult (NamedCtx.debruijn ctx) A π
+         → Maybe (Σ[ B ∈ Ty m ] Map A B) → GivenElabResult (NamedCtx.debruijn ctx) A π
 givenMap ctx g A π (just (B , mI)) = success B Surface.zeroUsage (Surface.lift-morphism mI) 0 0
 givenMap ctx g A π nothing         = failure (NoInstance (G.word g) (mapDomSchema g) A)
 
 -- `c-map`: a structure map at a given arrow.
 checkMapAt : ∀ {m} (ctx : NamedCtx m) (g : G.Gen) {T : Ty m} → ArrowTarget T → CheckElabResult (NamedCtx.debruijn ctx) T
 checkMapAt-go : ∀ {m} (ctx : NamedCtx m) (g : G.Gen) (A : Ty m) (π : Once.Spec.Grade.Purity) (B : Ty m)
-              → Maybe (IR ⌊ A ⌋ ⌊ B ⌋) → CheckElabResult (NamedCtx.debruijn ctx) (A ⇒ω⟨ π ⟩ B)
+              → Maybe (Map A B) → CheckElabResult (NamedCtx.debruijn ctx) (A ⇒ω⟨ π ⟩ B)
 checkMapAt-go ctx g A π B (just mI) = success Surface.zeroUsage (Surface.lift-morphism mI) 0 0
 checkMapAt-go ctx g A π B nothing   = failure (NoInstance (G.word g) (mapSchema g) (A ⇒ω⟨ π ⟩ B))
 checkMapAt ctx g (arrow-at A π B) = checkMapAt-go ctx g A π B (mapAt? (NamedCtx.kinds ctx) g A B)
@@ -1017,7 +1020,7 @@ checkMapAt ctx g {T} arrow-other  = failure (NoInstance (G.word g) (mapSchema g)
 -- the map's domain, and the map is applied (`s-app-spine` over `d-map`).
 inferMapSpine : ∀ {m} (ctx : NamedCtx m) (g : G.Gen) → InferElabResult (NamedCtx.debruijn ctx) → InferElabResult (NamedCtx.debruijn ctx)
 inferMapSpine-go : ∀ {m} (ctx : NamedCtx m) (g : G.Gen) {X : Ty m} {Ψ : Surface.Usage (NamedCtx.size ctx)}
-                 → SExpr (NamedCtx.debruijn ctx) Ψ X → (d fr : ℕ) → Maybe (Σ[ B ∈ Ty m ] IR ⌊ X ⌋ ⌊ B ⌋)
+                 → SExpr (NamedCtx.debruijn ctx) Ψ X → (d fr : ℕ) → Maybe (Σ[ B ∈ Ty m ] Map X B)
                  → InferElabResult (NamedCtx.debruijn ctx)
 inferMapSpine-go ctx g xE d fr (just (B , mI)) = success B _ (Surface.morph-app mI xE) (suc d) fr
 inferMapSpine-go ctx g xE d fr nothing         = failure (spineErr g)
@@ -1040,7 +1043,7 @@ givenCata-alg : ∀ {m} (ctx : NamedCtx m) (F : Once.Spec.Type.Fun m) (π : Once
               → Dec (⟦ F ⟧F A <: A₁) → Dec (π′ ⊑π π)
               → GivenElabResult (NamedCtx.debruijn ctx) (Once.Spec.Type.μ F) π
 givenCata-alg ctx F π w A₁ A π′ algE d fr (yes p) (yes o) =
-  success A _ (Surface.cata w (Surface.coerce (sub-arr {q = Once.Spec.Grade.Many} p (<:-refl A) o) algE)) (suc d) fr
+  success A _ (Surface.cata {at = unplaced} w (Surface.coerce (sub-arr {q = Once.Spec.Grade.Many} p (<:-refl A) o) algE)) (suc d) fr
 givenCata-alg ctx F π w A₁ A π′ algE d fr (no _) _ = failure (BuiltinTypeMismatch "cata")
 givenCata-alg ctx F π w A₁ A π′ algE d fr (yes _) (no _) = failure (BuiltinTypeMismatch "cata")
 givenCata-wf ctx F π nothing  r = failure (BuiltinTypeMismatch "cata")
@@ -1207,7 +1210,7 @@ mutual
   checkMapApp : ∀ {m} (ctx : NamedCtx m) (f : Syn.Expr) (g : G.Gen) (x : Syn.Expr) (T : Ty m) → Dec (G.FromCodomain (G.kind g))
               → CheckElabResult (NamedCtx.debruijn ctx) T
   checkMapApp-go : ∀ {m} (ctx : NamedCtx m) (g : G.Gen) (x : Syn.Expr) (T : Ty m)
-                 → Maybe (Σ[ A ∈ Ty m ] IR ⌊ A ⌋ ⌊ T ⌋) → CheckElabResult (NamedCtx.debruijn ctx) T
+                 → Maybe (Σ[ A ∈ Ty m ] Map A T) → CheckElabResult (NamedCtx.debruijn ctx) T
   -- The mediators.
   checkComb₁ : ∀ {m} (ctx : NamedCtx m) (g : G.Gen) (arg : Syn.Expr) (T : Ty m) → CheckElabResult (NamedCtx.debruijn ctx) T
   checkComb₂ : ∀ {m} (ctx : NamedCtx m) (g : G.Gen) (f h : Syn.Expr) (T : Ty m) → CheckElabResult (NamedCtx.debruijn ctx) T
@@ -1493,7 +1496,7 @@ mutual
   checkCataGo ctx alg F A π nothing = failure (BuiltinTypeMismatch "cata")
   checkCataGo ctx alg F A π (just wfF) with checkElab ctx alg (⟦ F ⟧F A ⇒ω⟨ π ⟩ A)
   ... | failure err = failure err
-  ... | success Ψ algE d fr = success _ (Surface.cata wfF algE) (suc d) fr
+  ... | success Ψ algE d fr = success _ (Surface.cata {at = unplaced} wfF algE) (suc d) fr
 
   -- `c-ana`: at `eff`, into `T∞ B` (the round a block); otherwise a stream.
   checkAnaOn ctx coalg _ (ana-at A π₀ F π ua) = checkAnaGo ctx coalg F A π₀ π (wfFun? (NamedCtx.kinds ctx) F)

@@ -19,29 +19,28 @@ import Once.TypeCheck.Elaborate as TE
 import Once.Context as Srf
 
 open import Once.TypeCheck.Classify using (TopCtx)
-open import Data.Bool using (Bool; false; true)
+open import Data.Bool.Base using (Bool; false; true)
 open import Data.Empty using (⊥-elim)
 import Data.String.Properties
 open import Relation.Nullary using (Dec; yes; no)
 open import Once.Denotation.Admissible using (AdmissibleM; admissibleM?)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Product using (Σ-syntax; _,_)
-open import Data.List using (List; []; _∷_)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Product.Base using (Σ-syntax; _,_)
+open import Data.List.Base using (List; []; _∷_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Once.Functor.Decide using (isConcrete?)
 open import Once.Type.Honest using (honest?)
 open import Once.Type.Instance using (rigidOf; arityOf; kindsOf)
 open import Once.Principal using (below)
 open import Data.String using (String; _==_)
-open import Data.Unit using (⊤)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong)
-open import Function using (case_of_)
+open import Data.Unit.Base using (⊤)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong)
+open import Function.Base using (case_of_)
 
 open import Once.IR using (IR)
 open import Once.IRTy using (⌊_⌋)
 open import Once.Spec.Type using (Unit)
 import Once.Compile as C
-import Once.Compile.Emit as Emit
 import Once.IR as IR
 import Once.Parser as Parser
 import Once.Type.Core as Type
@@ -250,7 +249,7 @@ crm-doOpt doOpt m eq =
 
 ------------------------------------------------------------------------
 -- A compiled module Builds: `compileResolvedModule doOpt ≡ inj₂ _` ⇒
--- `compileFileFromModule doOpt ≡ inj₂ _` (shared `compileEntries` call).
+-- `checkModule doOpt ≡ inj₂ _` (shared `compileEntries` call).
 ------------------------------------------------------------------------
 
 -- D115: the BUILD stage is now gated on admissibility, so "a module with a
@@ -263,14 +262,14 @@ cfm-built-gated : ∀ (doOpt : Bool) (arch : Arch) (m : P.Resolved) (es : List P
   (d : Dec (AdmissibleM arch (P.Resolved.rmodule m))) → AdmissibleM arch (P.Resolved.rmodule m) →
   {c : List C.CompiledFun} →
   C.compileEntries IR.Heap doOpt C.emptyCScope es ≡ inj₂ c →
-  Σ-syntax (Emit.FileOf arch) (λ F → C.cfm-file-gated IR.Heap doOpt arch m es d ≡ inj₂ F)
-cfm-built-gated doOpt arch m es (yes _)  adm eq = _ , cong (C.emitFromCompiled arch) eq
+  Σ-syntax (List C.CompiledFun) (λ c′ → C.checkGated IR.Heap doOpt arch m es d ≡ inj₂ c′)
+cfm-built-gated doOpt arch m es (yes _)  adm eq = _ , eq
 cfm-built-gated doOpt arch m es (no ¬adm) adm eq = ⊥-elim (¬adm adm)
 
 cfm-built-aux : ∀ (doOpt : Bool) (arch : Arch) (m : P.Resolved) → AdmissibleM arch (P.Resolved.rmodule m) →
   (ef : String ⊎ List Parser.Entry) {c : List C.CompiledFun} →
   C.compileResolvedModule-aux IR.Heap doOpt m ef ≡ inj₂ c →
-  Σ-syntax (Emit.FileOf arch) (λ F → C.cfm-file-ef IR.Heap doOpt arch m ef ≡ inj₂ F)
+  Σ-syntax (List C.CompiledFun) (λ c′ → C.checkEf IR.Heap doOpt arch m ef ≡ inj₂ c′)
 cfm-built-aux doOpt arch m adm (inj₁ err) ()
 cfm-built-aux doOpt arch m adm (inj₂ es) eq =
   cfm-built-gated doOpt arch m es (admissibleM? arch (P.Resolved.rmodule m)) adm eq
@@ -278,7 +277,7 @@ cfm-built-aux doOpt arch m adm (inj₂ es) eq =
 cfm-built-from-crm : ∀ (doOpt : Bool) (arch : Arch) (m : P.Resolved) → AdmissibleM arch (P.Resolved.rmodule m) →
   {c : List C.CompiledFun} →
   C.compileResolvedModule IR.Heap doOpt m ≡ inj₂ c →
-  Σ-syntax (Emit.FileOf arch) (λ F → C.compileFileFromModule IR.Heap doOpt arch m ≡ inj₂ F)
+  Σ-syntax (List C.CompiledFun) (λ c′ → C.checkModule IR.Heap doOpt arch m ≡ inj₂ c′)
 cfm-built-from-crm doOpt arch m adm eq =
   cfm-built-aux doOpt arch m adm (Parser.extractFunctions m) eq
 
@@ -313,7 +312,7 @@ moduleToIR-inj₂ m eq = mtir-aux-inj₂ (C.compileResolvedModule IR.Heap false 
 main⇒built : ∀ (arch : Arch) (doOpt : Bool) (m : P.Resolved) (ir : IR ⌊ Unit {0} ⌋ ⌊ Unit {0} ⌋) →
   AdmissibleM arch (P.Resolved.rmodule m) →
   moduleToIR m ≡ just ir →
-  Σ-syntax (Emit.FileOf arch) (λ F → C.compileFileFromModule IR.Heap doOpt arch m ≡ inj₂ F)
+  Σ-syntax (List C.CompiledFun) (λ c′ → C.checkModule IR.Heap doOpt arch m ≡ inj₂ c′)
 main⇒built arch doOpt m ir adm mi =
   let (funs  , crm-false)  = moduleToIR-inj₂ m mi
       (funs' , crm-doOpt') = crm-doOpt doOpt m crm-false

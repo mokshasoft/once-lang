@@ -21,9 +21,9 @@
 
 module Once.Arith.Backend.X86-64.Confine where
 
-open import Data.List using (List; []; _∷_)
+open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Relation.Binary.PropositionalEquality using (_≢_)
+open import Relation.Binary.PropositionalEquality.Core using (_≢_)
 
 open import Once.Arith.Backend.XInstr.Syntax
 open import Once.Target.X86-64.PhysReg using (Reg; rax; rdx; owner; convention)

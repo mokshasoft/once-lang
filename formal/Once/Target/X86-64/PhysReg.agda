@@ -10,22 +10,32 @@
 -- CCC/arith register disjointness DEFINITIONAL (a `refl`) rather than an
 -- informal comment papered over by `x86-flat-from-obs`.
 --
--- Partition (from the 0.55 concrete-register audit of CCC's codegen):
---   * io   — rdi (Input1 / arith block input), rax (Output / arith result):
---            the calling-convention registers the arith block reads/writes
---            on purpose.
---   * ccc  — registers CCC keeps live across a SigOp call: rcx rbx rbp rsi
---            rsp, plus r12 (closure ptr) and r15 (heap-top ptr).
---   * arith— the arith block's private working registers (r8 r9 r10 r11):
---            chosen to be BOTH caller-saved (a `call` already clobbers them,
---            so the frameless block owes no callee-save) AND in the set CCC
---            never emits (so disjointness with `ccc` is definitional).
---   * free — rdx r13 r14 (emitted by neither today).
+-- Partition (the 0.55 audit, corrected by plan 0.111 S0/S2.5, 2026-12-10,
+-- against the emitted corpus of both paths):
+--   * io   — rdi (Input1 / arith block input / an external call's
+--            argument, `Once.Target.X86-64.ABI`), rax (Output / arith
+--            result / an external call's answer). rdi is caller-saved: it
+--            does not survive an external call (plan 0.111 S3a).
+--   * ccc  — rbx rbp rsp r12 (closure ptr) r15 (frontier), all preserved
+--            by the convention: the only registers whose values live
+--            across an external call. rcx and rsi are owned here by
+--            history but NEITHER path emits them (S0), so nothing of CCC's
+--            sits in a caller-saved register at a call.
+--   * arith— the arith block's working registers (r8 r9 r10 r11),
+--            caller-saved, so the frameless block owes no callee-save. CCC
+--            ALSO emits r11 (the room checks' scratch, `heap-code`/
+--            `stack-code` in `CCC/Target/X86-64/AbstractToX86`) and r8 (the
+--            r-sigop spare, `RegSigop`); the disjointness with `ccc` is of
+--            roles (neither use is live across a block or a call), not of
+--            emitted registers.
+--   * free — rdx r13 r14 by role. Emitted nonetheless: r13 r14 are the
+--            VCode lowering's general registers (`reg-for` in
+--            `AbstractToX86`), rdx the arith division's scratch.
 ------------------------------------------------------------------------
 
 module Once.Target.X86-64.PhysReg where
 
-open import Data.String using (String)
+open import Data.String.Base using (String)
 
 ------------------------------------------------------------------------
 -- The 16 general-purpose registers
@@ -67,6 +77,44 @@ showReg r13 = "%r13"
 showReg r14 = "%r14"
 showReg r15 = "%r15"
 
+-- (plan 0.165 step 1 PROTOTYPE) a register's low byte (`setcc`'s destination)
+showReg8 : Reg → String
+showReg8 rax = "%al"
+showReg8 rbx = "%bl"
+showReg8 rcx = "%cl"
+showReg8 rdx = "%dl"
+showReg8 rsi = "%sil"
+showReg8 rdi = "%dil"
+showReg8 rbp = "%bpl"
+showReg8 rsp = "%spl"
+showReg8 r8  = "%r8b"
+showReg8 r9  = "%r9b"
+showReg8 r10 = "%r10b"
+showReg8 r11 = "%r11b"
+showReg8 r12 = "%r12b"
+showReg8 r13 = "%r13b"
+showReg8 r14 = "%r14b"
+showReg8 r15 = "%r15b"
+
+-- (D813) a register's low double word (`clr`'s `xorl`, which zeroes the whole register)
+showReg32 : Reg → String
+showReg32 rax = "%eax"
+showReg32 rbx = "%ebx"
+showReg32 rcx = "%ecx"
+showReg32 rdx = "%edx"
+showReg32 rsi = "%esi"
+showReg32 rdi = "%edi"
+showReg32 rbp = "%ebp"
+showReg32 rsp = "%esp"
+showReg32 r8  = "%r8d"
+showReg32 r9  = "%r9d"
+showReg32 r10 = "%r10d"
+showReg32 r11 = "%r11d"
+showReg32 r12 = "%r12d"
+showReg32 r13 = "%r13d"
+showReg32 r14 = "%r14d"
+showReg32 r15 = "%r15d"
+
 ------------------------------------------------------------------------
 -- Ownership partition — makes CCC/arith disjointness definitional
 ------------------------------------------------------------------------
@@ -97,9 +145,10 @@ owner r14 = free
 -- priority order. `k = length arith-budget` scales the arith compiler.
 ------------------------------------------------------------------------
 
-open import Data.List using (List; []; _∷_)
+open import Data.List.Base using (List; []; _∷_)
+open import Once.Target.GpOrder using (GpOrder)
 import Data.List.Relation.Unary.All as All
-open import Relation.Binary.PropositionalEquality using (refl)
+open import Relation.Binary.PropositionalEquality.Core using (refl)
 
 arith-budget : List Reg
 arith-budget = r8 ∷ r9 ∷ r10 ∷ r11 ∷ []
@@ -110,3 +159,15 @@ convention : RegConvention
 convention = record
   { Reg = Reg ; showReg = showReg ; owner = owner ; arith-budget = arith-budget
   ; budget-owned = refl All.∷ refl All.∷ refl All.∷ refl All.∷ All.[] }
+
+------------------------------------------------------------------------
+-- The register lowering's allocatable registers, in allocation order (plan 0.166 step 5, D792;
+-- `Once.Target.GpOrder`): the caller-saved block a buffer SigOp may write, then the kept ones.
+-- The block: `r8 r9 r10` (the arith blocks write them) and `rcx rsi` (an external call's), spike 2b
+-- (D786). Kept: `rbx rbp r13 r14`, callee-saved for C. Within each part the registers an instruction
+-- names without a REX prefix come first (`rcx rsi`, `rbx rbp`): the low colours are the most used
+-- (the freeze: `rbx` -> `r10` cost `monoid-or` 1.3 KB). `rdx` (the inline SigOps' spare: the multiply and the divide write it, plan 0.159 C11) and `r11`
+-- (the room checks') are not allocatable. D814 (PROTOTYPE): nor `r14`, the first free list's head for the whole
+-- program (`AbstractToX86.place-of`, the hand's register), so design B's frame register `Gp (k ∸ 1)` is `r13`.
+gp-order : GpOrder Reg
+gp-order = record { block = rcx ∷ rsi ∷ r8 ∷ r9 ∷ r10 ∷ [] ; kept₀ = rbx ; kept = rbp ∷ r13 ∷ [] }

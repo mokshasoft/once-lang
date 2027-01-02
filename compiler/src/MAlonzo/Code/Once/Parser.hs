@@ -857,7 +857,7 @@ d_allOpNameChars_396 v0
       (:) v1 v2
         -> coe
              MAlonzo.Code.Data.Bool.Base.d__'8743'__24
-             (coe MAlonzo.Code.Once.Name.Chars.d_isOpNameChar_18 (coe v1))
+             (coe MAlonzo.Code.Once.Name.Chars.d_isOpNameChar_26 (coe v1))
              (coe d_allOpNameChars_396 (coe v2))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Parser.opCharsB

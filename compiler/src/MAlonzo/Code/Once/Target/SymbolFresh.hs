@@ -201,7 +201,7 @@ du_L_138 v0
   = coe
       MAlonzo.Code.Data.List.Base.du_length_268
       (coe
-         MAlonzo.Code.Once.Target.SymbolInjective.d_zencL_142
+         MAlonzo.Code.Once.Target.SymbolInjective.d_zencL_194
          (coe MAlonzo.Code.Agda.Builtin.String.d_primStringToList_12 v0))
 -- Once.Target.SymbolFresh._._.mangle-shape
 d_mangle'45'shape_140 ::
@@ -257,10 +257,10 @@ du_R_156 v0 v1
   = coe
       MAlonzo.Code.Data.String.Base.d__'43''43'__20
       ("_" :: Data.Text.Text)
-      (MAlonzo.Code.Once.Target.Symbol.d_join'45'us_48
+      (MAlonzo.Code.Once.Target.Symbol.d_join'45'us_64
          (coe
             MAlonzo.Code.Data.List.Base.du_map_22
-            (coe MAlonzo.Code.Once.Target.Symbol.d_mangle'45'component_44)
+            (coe MAlonzo.Code.Once.Target.Symbol.d_mangle'45'component_60)
             (coe
                MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe v0) (coe v1))))
 -- Once.Target.SymbolFresh.host-leave-symbol
@@ -290,3 +290,14 @@ d_leave'8802'exhausted_176 ::
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20
 d_leave'8802'exhausted_176 = erased
+-- Once.Target.SymbolFresh.alloc-record-symbol
+d_alloc'45'record'45'symbol_178 ::
+  MAlonzo.Code.Agda.Builtin.String.T_String_6
+d_alloc'45'record'45'symbol_178
+  = coe ("once_alloc_record" :: Data.Text.Text)
+-- Once.Target.SymbolFresh.record≢osp
+d_record'8802'osp_182 ::
+  MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
+  MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20
+d_record'8802'osp_182 = erased

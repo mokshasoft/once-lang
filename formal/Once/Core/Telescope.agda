@@ -22,10 +22,10 @@ open import Once.Spec.Signature using (Signature)
 
 module Once.Core.Telescope (Σ : Signature) where
 
-open import Data.Nat using (ℕ; zero; suc)
+open import Data.Nat.Base using (ℕ; zero; suc)
 open import Data.Fin using (Fin; zero; suc)
-open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
+open import Data.Unit.Base using (⊤; tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst)
 
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Type using (∅ₖ; TySub; Respects; _⟨_⟩)

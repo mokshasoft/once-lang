@@ -1,0 +1,24 @@
+
+-- list-scan: scanr (+). The algebra READS the tail's result (its running sum)
+-- to build the cell's payload, so the payload is known only on the way back:
+-- a backward pass (or, since + is associative, a total first and a forward
+-- loop subtracting: an algebraic rewrite, not a shape the compiler sees).
+-- Owned: in place on the way back. Borrowed: a fresh cell per element.
+
+scNil : Unit -> Int * Mu (K Unit + K Int * Id)
+scNil _ = (0, In (inl unit))
+
+scCons : Int * (Int * Mu (K Unit + K Int * Id)) -> Int * Mu (K Unit + K Int * Id)
+scCons p = (fst p + fst (snd p), In (inr (fst p + fst (snd p), snd (snd p))))
+
+scanL : Mu (K Unit + K Int * Id) -> Int * Mu (K Unit + K Int * Id)
+scanL = cata (case scNil scCons)
+
+scanOut : Int * Mu (K Unit + K Int * Id) -> Int
+scanOut r = fst r + chkL (snd r)
+
+owned : Mu (K Unit + K Int * Id) -> Int
+owned xs = scanOut (scanL xs)
+
+borrowed : Mu (K Unit + K Int * Id) -> Int
+borrowed xs = scanOut (scanL xs) + 1000 * sumL xs

@@ -14,7 +14,7 @@
 module Once.Arith.Backend.X86-64.Preserve where
 
 open import Data.Empty using (⊥-elim)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans)
 
 open import Once.Arith.Backend.X86-64.Confine using (writes; confined; NotCCC)
 open import Once.CCC.Target.X86-64.Semantics using (RegFile; readReg; writeReg)

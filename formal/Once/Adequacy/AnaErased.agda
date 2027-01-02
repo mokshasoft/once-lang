@@ -16,7 +16,7 @@
 -- confined to ONE same-functor bisimulation `sem-ana-anaS` (mirroring the existing
 -- `sem-ana-Out-bisim` template): `sem-ana` factors through the νS-level `anaS`.
 -- The cross-functor transport `anaS-subst-nat` is then a cheap match-to-refl.
--- Uses the codebase's accepted `bisimS-to-eq` axiom (as `sem-ana-Out-id` does).
+-- No axiom: the bisimulation is the result (`bisimS-to-eq` is gone, plan 0.159).
 ------------------------------------------------------------------------
 
 open import Once.Spec.Type using (Fun; KCtx; WFFun; Base; b-var)

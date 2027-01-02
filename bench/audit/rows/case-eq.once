@@ -1,0 +1,3 @@
+-- case-eq: a case on a runtime `==` (false = Left almost always; i = 7 takes Right).
+f : Int * Int -> Int
+f p = destruct (fst p == 7) of { Left u -> snd p * 31 + fst p ; Right v -> snd p * 31 + 1 }

@@ -17,24 +17,33 @@
 --   * `PcRel i p`: `p` is `φ t i`, or the check just before it.
 ------------------------------------------------------------------------
 
-module Once.CCC.Codegen.RoomChecksSim where
+open import Data.Nat.Base using (ℕ)
+open import Once.Spec.Name using (CanonicalName)
 
-open import Data.Bool using (Bool; true; false)
+-- (at the rooms the pass runs at: `RoomChecks.Rooms`)
+module Once.CCC.Codegen.RoomChecksSim (rooms : CanonicalName → ℕ) where
+
+open import Data.Bool.Base using (Bool; true; false)
 open import Data.List using (List; []; _∷_; map)
 open import Data.Maybe using (Maybe; just; nothing) renaming (map to mmap)
-open import Data.Nat using (ℕ; zero; suc)
-open import Data.Product using (Σ; _×_; _,_)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Nat.Base using (zero; suc; _≡ᵇ_)
+open import Data.Product.Base using (Σ; _×_; _,_)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.CCC.Machine.SMCore using (AbstractInstr; AbstractTrace; instr-room)
-open import Once.CCC.Codegen.RoomChecks using (boundary?; stretch; room-checks; max-entry)
-open import Once.CCC.Codegen.RoomChecksFacts using (ψ; φ; bump; module RoomFacts)
+open import Once.CCC.Machine.SMCore using (AbstractInstr; AbstractTrace; instr-room; Room; module AllocState)
+open import Once.CCC.Machine.InstrSlot using (slot-of)
+open import Once.CCC.Codegen.RoomChecks using (boundary?; stretch; checks; re; module Rooms)
+open Rooms rooms using (room-checks; room-checks-def; pick; rsv-of)
+open import Once.CCC.Codegen.RoomReserve using (module ReserveRun)
+import Relation.Binary.PropositionalEquality
+open import Once.CCC.Codegen.StackDepth using (o-start; owner-from)
+open import Once.CCC.Codegen.RoomChecksFacts rooms using (ψ; φ; bump; module RoomFacts)
 
 module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
   open FlatMachine {FS}
-  open FlatState using (fret; flink; fpc; floc; fclosure)
+  open FlatState using (fret; flink; fpc; floc; fclosure; falloc)
   open RoomFacts {FS}
 
   P′ : AbstractTrace
@@ -52,25 +61,28 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
   -- the image-with-checks pc `p` stands for the original pc `i`: at its image,
   -- or on the check just before it
   PcRel : ℕ → ℕ → Set
-  PcRel i p = (p ≡ φ t i) ⊎ ((suc p ≡ φ t i) × Σ ℕ (λ k → fetch P′ p ≡ just (instr-room k)))
+  PcRel i p = (p ≡ φ t i) ⊎ ((suc p ≡ φ t i) × Σ Room (λ k → fetch P′ p ≡ just (instr-room k)))
 
   private
     -- past an instruction `x`: one place further, or two with `x`'s check between
     after-x : ∀ (c : ℕ) (x : AbstractInstr) → fetch t c ≡ just x
             → (b : Bool) → boundary? x ≡ b → PcRel (suc c) (suc (φ t c))
     after-x c x e false bf =
-      inj₁ (cong suc (sym (trans (ψ-next t c e) (cong (λ z → suc (bump z (ψ t c))) bf))))
+      inj₁ (sym (trans (ψ-next t c e) (cong (λ z → suc (bump z (ψ t c))) bf)))
     after-x c x e true  bt =
-      inj₂ ( cong suc (sym (trans (ψ-next t c e) (cong (λ z → suc (bump z (ψ t c))) bt)))
-           , stretch (max-entry t) (Data.List.drop (suc c) t)
-           , check-at (max-entry t) t c e bt )
+      inj₂ ( sym (trans (ψ-next t c e) (cong (λ z → suc (bump z (ψ t c))) bt))
+           , stretch (pick t) (owner-from o-start t c) (Data.List.drop (suc c) t)
+           , Relation.Binary.PropositionalEquality.subst (λ p → fetch p (suc (φ t c)) ≡ just (instr-room (stretch (pick t) (owner-from o-start t c) (Data.List.drop (suc c) t))))
+               (sym (room-checks-def t))
+               (trans (ReserveRun.fetch-reserve {FS} (rsv-of t) (checks (pick t) o-start t) (suc (φ t c)))
+                      (cong (mmap (re (rsv-of t))) (check-at (pick t) o-start t c e bt))) )
 
   -- ONE PLACE ON: after the instruction at `c` (or a return to `suc c`), the
   -- image with checks is at `suc (φ t c)` — which stands for `suc c`.
   pcRel-after : ∀ (c : ℕ) → PcRel (suc c) (suc (φ t c))
   pcRel-after c with fetch t c in e
   ... | just x  = after-x c x e (boundary? x) refl
-  ... | nothing = inj₁ (cong suc (sym (ψ-next-nothing t c e)))
+  ... | nothing = inj₁ (sym (ψ-next-nothing t c e))
 
   -- …so a return address maps to a pc that stands for it.
   pcRel-ret : ∀ (r : ℕ) → PcRel r (ret-map r)
@@ -85,12 +97,10 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
   -- memory or frames — and every control step is the scan's commutation.
   ------------------------------------------------------------------------
   open import Once.CCC.Machine.SMCore
-    using ( mov-to-output; mov-to-input; load-indirect; load-indirect-suc; load-from-slot; store-at-slot
-          ; store-indirect; store-indirect-suc; lea-slot; restore-input; instr-alloc-stack; instr-dealloc-stack
-          ; instr-reclaim-to; instr-push-frame; instr-pop-frame; instr-call-closure; worklist-init
-          ; worklist-push; worklist-pop; worklist-check; instr-sigop; instr-load-const; instr-load-code-addr
-          ; instr-save-closure-reg; instr-load-tag-lit; instr-alloc-heap; instr-reg-op; out-nz; instr-ctrl
-          ; instr-free-heap; load-at; store-at; addr-at; c-label; c-jmp; c-branch-tag-zero; c-entry; c-ret; c-call-fn; c-start; c-leave; SV-Ptr; SV-Tag; SV-Lit; SV-Code; readReg; Output; module LocState )
+    using ( instr-load; instr-store; mov-to-output; mov-to-input; load-from-slot; store-at-slot
+          ; lea-slot; restore-input; instr-call-closure; instr-sigop; instr-load-const; instr-load-code-addr
+          ; instr-save-closure-reg; instr-load-tag-lit; instr-alloc-heap; instr-reg-op; out-nz; out-z; r-dead; instr-ctrl
+          ; instr-free-heap; instr-free-chain; r-sigop; c-branch-reg; load-at; store-at; addr-at; c-label; c-jmp; c-branch-tag-zero; c-entry; c-ret; c-call-fn; c-start; c-leave; SV-Ptr; SV-Tag; SV-Lit; SV-Code; readReg; Output; module LocState )
   open import Once.CCC.Label using (e-thunk; e-fn)
   open import Once.CCC.Machine.Locations using (AtDynamic; AtStack)
   open import Once.Memory.HeapAddress using (sucHL)
@@ -131,13 +141,57 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
     call-to fs nothing  = φ t (fpc fs) , refl , inj₁ refl
 
     -- a return to what the stack holds
-    ret-to : ∀ (fs : FlatState) (rs : List ℕ)
-           → Σ ℕ (λ p → (do-ret (map ret-map rs) (lift fs (φ t (fpc fs))) ≡ lift (do-ret rs fs) p)
-                      × PcRel (fpc (do-ret rs fs)) p)
-    ret-to fs []       = φ t (fpc fs) , refl , inj₁ refl
-    ret-to fs (r ∷ rs) = ret-map r , refl , pcRel-ret r
+    -- (B1.7b: …or a fault, the gate deciding the same on both sides: the lift keeps the frame)
+    ret-to : ∀ (b : ℕ) (fs : FlatState) (rs : List ℕ)
+           → Σ ℕ (λ p → (do-ret b (map ret-map rs) (lift fs (φ t (fpc fs))) ≡ lift (do-ret b rs fs) p)
+                      × PcRel (fpc (do-ret b rs fs)) p)
+    ret-to b fs []       = φ t (fpc fs) , refl , inj₁ refl
+    ret-to b fs (r ∷ rs) = land (FlatMachine.by-call {FS} (AllocState.marks (falloc fs)) Data.Bool.Base.∧ (b ≡ᵇ AllocState.frame-slots (falloc fs)))
+      where
+        land : ∀ tb → Σ ℕ (λ p → (ret-land tb (ret-map r) (map ret-map rs) (lift fs (φ t (fpc fs))) ≡ lift (ret-land tb r rs fs) p)
+                                × PcRel (fpc (ret-land tb r rs fs)) p)
+        land true  = ret-map r , refl , pcRel-ret r
+        land false = φ t (fpc fs) , refl , inj₁ refl
 
   private
+    -- a straight step, gated the same on both sides (the lift keeps the state
+    -- but the pc): it moves on, or faults where it stands
+    straight-lift : ∀ (fs : FlatState) (i : AbstractInstr)
+                  → Σ ℕ (λ p → (flat-step-straight i (lift fs (φ t (fpc fs))) ≡ lift (flat-step-straight i fs) p)
+                             × PcRel (fpc (flat-step-straight i fs)) p)
+    straight-lift fs i = go (gate-ok i (floc fs) (falloc fs)) refl
+      where
+        q = φ t (fpc fs)
+        go : ∀ b → gate-ok i (floc fs) (falloc fs) ≡ b
+           → Σ ℕ (λ p → (flat-step-straight i (lift fs q) ≡ lift (flat-step-straight i fs) p)
+                      × PcRel (fpc (flat-step-straight i fs)) p)
+        go true e = suc q , trans (straight-pass i (lift fs q) e) (cong (λ z → lift z (suc q)) (sym X))
+                          , Relation.Binary.PropositionalEquality.subst (λ z → PcRel z (suc q)) (sym (cong fpc X)) (pcRel-after (fpc fs))
+          where X = straight-pass i fs e
+        go false e = q , trans (cong (λ b → straight-at b i (lift fs q)) e) (cong (λ z → lift z q) (sym Y))
+                       , Relation.Binary.PropositionalEquality.subst (λ z → PcRel z q) (sym (cong fpc Y)) (inj₁ refl)
+          where Y = cong (λ b → straight-at b i fs) e
+
+    -- D770: the closure save, by its register check: it moves on either way
+    save-lift : ∀ (fs : FlatState) b
+              → Σ ℕ (λ p → (save-closure-at b (lift fs (φ t (fpc fs))) ≡ lift (save-closure-at b fs) p)
+                         × PcRel (fpc (save-closure-at b fs)) p)
+    save-lift fs true  = suc (φ t (fpc fs)) , refl , pcRel-after (fpc fs)
+    save-lift fs false = suc (φ t (fpc fs)) , refl , pcRel-after (fpc fs)
+
+    -- plan 0.159: a push of a word in memory, by its test and its word; a pop, by the frame it is in
+    push-lift : ∀ (fs : FlatState) mt mw
+              → Σ ℕ (λ p → (push-if mt mw (lift fs (φ t (fpc fs))) ≡ lift (push-if mt mw fs) p) × PcRel (fpc (push-if mt mw fs)) p)
+    push-lift fs (just true)  mw       = suc (φ t (fpc fs)) , refl , pcRel-after (fpc fs)
+    push-lift fs (just false) (just v) = suc (φ t (fpc fs)) , refl , pcRel-after (fpc fs)
+    push-lift fs (just false) nothing  = φ t (fpc fs) , refl , inj₁ refl
+    push-lift fs nothing      mw       = φ t (fpc fs) , refl , inj₁ refl
+
+    pop-lift : ∀ (fs : FlatState) b r
+             → Σ ℕ (λ p → (pop-at b r (lift fs (φ t (fpc fs))) ≡ lift (pop-at b r fs) p) × PcRel (fpc (pop-at b r fs)) p)
+    pop-lift fs true  r = suc (φ t (fpc fs)) , refl , pcRel-after (fpc fs)
+    pop-lift fs false r = φ t (fpc fs) , refl , inj₁ refl
+
     -- the tag branch, by what its test found
     branch-at : ∀ (fs : FlatState) (n : _) (mb : Maybe Bool)
               → Σ ℕ (λ p → (do-branch-test mb n P′ (lift fs (φ t (fpc fs))) ≡ lift (do-branch-test mb n t fs) p)
@@ -147,10 +201,18 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
     branch-at fs n (just true)  with jump-to fs (find-label t n)
     ... | p , e , r = p , trans (cong (λ z → do-jump z (lift fs (φ t (fpc fs)))) (find-label-room t n)) e , r
 
+    -- a direct call
+    call-lift : ∀ (fs : FlatState) (f : _)
+              → Σ ℕ (λ p → (do-call-at (find-entry P′ (e-fn f)) (lift fs (φ t (fpc fs))) ≡ lift (do-call-at (find-entry t (e-fn f)) fs) p)
+                         × PcRel (fpc (do-call-at (find-entry t (e-fn f)) fs)) p)
+    call-lift fs f = let (p , e , r) = call-to fs (find-entry t (e-fn f))
+                     in p , trans (cong (λ z → do-call-at z (lift fs (φ t (fpc fs)))) (find-entry-room t (e-fn f))) e , r
+
     -- `out-nz`, by the value it reads
     nz-at : ∀ (fs : FlatState) v
           → Σ ℕ (λ p → (do-nz v (lift fs (φ t (fpc fs))) ≡ lift (do-nz v fs) p) × PcRel (fpc (do-nz v fs)) p)
-    nz-at fs (SV-Lit fits-int _)   = suc (φ t (fpc fs)) , refl , pcRel-after (fpc fs)
+    -- (D770: on a word, the straight step with its register check)
+    nz-at fs (SV-Lit fits-int _)   = straight-lift fs (instr-reg-op out-nz)
     nz-at fs (SV-Lit fits-float _) = suc (φ t (fpc fs)) , refl , pcRel-after (fpc fs)
     nz-at fs (SV-Tag _)            = suc (φ t (fpc fs)) , refl , pcRel-after (fpc fs)
     nz-at fs (SV-Ptr _)            = suc (φ t (fpc fs)) , refl , pcRel-after (fpc fs)
@@ -177,49 +239,59 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
     sv-at fs (SV-Lit _ _)            = φ t (fpc fs) , refl , inj₁ refl
     sv-at fs (SV-Code _)             = φ t (fpc fs) , refl , inj₁ refl
 
+  private
+    -- B1.7b (D458): a slot instruction, gated the same on both sides (the lift
+    -- keeps the frame): it moves on, or faults where it stands
+    -- (D470: a free is gated the same way, by `free-ok`)
+    gated′ : ∀ (fs : FlatState) (i : AbstractInstr) → (∀ prog fs′ → flat-exec-instr i prog fs′ ≡ flat-step-straight i fs′)
+           → StepLift fs i
+    gated′ fs i st = go (gate-ok i (floc fs) (falloc fs)) refl
+      where
+        q = φ t (fpc fs)
+        go : ∀ b → gate-ok i (floc fs) (falloc fs) ≡ b → StepLift fs i
+        go true e = on fs i (trans (trans (st P′ (lift fs q)) (straight-pass i (lift fs q) e))
+                                   (cong (λ z → lift z (suc q)) (sym X)))
+                            (cong fpc X)
+          where X = trans (st t fs) (straight-pass i fs e)
+        go false e = stay fs i (trans (trans (st P′ (lift fs q)) (cong (λ b → straight-at b i (lift fs q)) e))
+                                      (cong (λ z → lift z q) (sym Y)))
+                              (cong fpc Y)
+          where Y = trans (st t fs) (cong (λ b → straight-at b i fs) e)
+
+    gated : ∀ (fs : FlatState) (i : AbstractInstr) {k} → slot-of i ≡ just k → StepLift fs i
+    gated fs i sk = gated′ fs i (λ prog fs′ → slot-straight i prog fs′ sk)
+
   step-lift : ∀ (fs : FlatState) (i : AbstractInstr) → StepLift fs i
-  step-lift fs i@mov-to-output = on fs i refl refl
-  step-lift fs i@mov-to-input = on fs i refl refl
-  step-lift fs i@load-indirect = on fs i refl refl
-  step-lift fs i@load-indirect-suc = on fs i refl refl
-  step-lift fs i@(load-from-slot _) = on fs i refl refl
-  step-lift fs i@(store-at-slot _) = on fs i refl refl
-  step-lift fs i@store-indirect = on fs i refl refl
-  step-lift fs i@store-indirect-suc = on fs i refl refl
-  step-lift fs i@(lea-slot _) = on fs i refl refl
-  step-lift fs i@(restore-input _) = on fs i refl refl
-  step-lift fs i@(instr-alloc-stack _) = on fs i refl refl
-  step-lift fs i@(instr-dealloc-stack _) = on fs i refl refl
-  step-lift fs i@(instr-reclaim-to _) = on fs i refl refl
-  step-lift fs i@(instr-push-frame _) = on fs i refl refl
-  step-lift fs i@instr-pop-frame = on fs i refl refl
+  step-lift fs i@(instr-load _ _) = gated′ fs i (λ _ _ → refl)
+  step-lift fs i@(instr-store _ _) = gated′ fs i (λ _ _ → refl)
   step-lift fs instr-call-closure       = sv-at fs (fclosure fs)
-  step-lift fs i@(worklist-init _) = on fs i refl refl
-  step-lift fs i@(worklist-push _) = on fs i refl refl
-  step-lift fs i@(worklist-pop _) = on fs i refl refl
-  step-lift fs i@(worklist-check _) = on fs i refl refl
   step-lift fs i@(instr-sigop _) = on fs i refl refl
-  step-lift fs i@(instr-load-const _ _) = on fs i refl refl
-  step-lift fs i@(instr-load-code-addr _) = on fs i refl refl
-  step-lift fs i@instr-save-closure-reg = on fs i refl refl
-  step-lift fs i@(instr-load-tag-lit _) = on fs i refl refl
-  step-lift fs i@(instr-alloc-heap _) = on fs i refl refl
+  step-lift fs instr-save-closure-reg = save-lift fs (Once.CCC.Machine.SMCore.regRd (floc fs) Once.CCC.Machine.SMCore.Input1)
+  step-lift fs i@(instr-alloc-heap _ _) = gated′ fs i (λ _ _ → refl)
+  step-lift fs i@(instr-reg-op out-z) = gated′ fs i (λ _ _ → refl)
+  step-lift fs i@(instr-reg-op (r-dead _)) = gated′ fs i (λ _ _ → refl)
   step-lift fs (instr-reg-op out-nz)    = nz-at fs (readReg (LocState.regs (floc fs)) Output)
-  step-lift fs i@(instr-free-heap _) = on fs i refl refl
-  step-lift fs i@(load-at _) = on fs i refl refl
-  step-lift fs i@(store-at _) = on fs i refl refl
-  step-lift fs i@(addr-at _) = on fs i refl refl
+  step-lift fs i@(instr-reg-op (Once.CCC.Machine.SMCore.r-bit _)) = gated′ fs i (λ _ _ → refl)
+  step-lift fs i@(Once.CCC.Machine.SMCore.instr-list _) = gated′ fs i (λ _ _ → refl)
+  step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-push r)) = push-lift fs (just false) (Once.CCC.Machine.SMCore.opndWord (floc fs) (Once.CCC.Machine.SMCore.ro-reg r))
+  step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-keep r)) = push-lift fs (just false) (Once.CCC.Machine.SMCore.opndWord (floc fs) (Once.CCC.Machine.SMCore.ro-reg r))
+  step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-push-at r k)) = push-lift fs (reg-test (falloc fs) (floc fs) (Once.CCC.Machine.SMCore.cd-mem r k)) (Once.CCC.Machine.SMCore.opndWord (floc fs) (Once.CCC.Machine.SMCore.ro-at r k))
+  step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-pop r)) = pop-lift fs (FlatMachine.pop-ok {FS} r (falloc fs)) r
+  step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-call-top f)) = call-lift fs f
+  step-lift fs i@(instr-free-heap _) = gated′ fs i (λ _ _ → refl)
+  step-lift fs i@(instr-free-chain _ _ _) = gated′ fs i (λ _ _ → refl)
+  step-lift fs i@(instr-reg-op (r-sigop _ _ _)) = gated′ fs i (λ _ _ → refl)
+  step-lift fs (instr-ctrl (c-branch-reg r z n)) = branch-at fs n (polar z (reg-test (falloc fs) (floc fs) r))
   step-lift fs i@(instr-room _) = on fs i refl refl
   step-lift fs i@(instr-ctrl (c-label _)) = on fs i refl refl
   step-lift fs i@(instr-ctrl (c-entry _ _)) = on fs i refl refl
-  step-lift fs i@(instr-ctrl (c-start _)) = on fs i refl refl
+  step-lift fs i@(instr-ctrl (c-start _ _)) = on fs i refl refl
   step-lift fs i@(instr-ctrl c-leave) = stay fs i refl refl
-  step-lift fs (instr-ctrl (c-ret _))           = ret-to fs (fret fs)
+  step-lift fs (instr-ctrl (c-ret b))           = ret-to b fs (fret fs)
   step-lift fs (instr-ctrl (c-jmp n)) with jump-to fs (find-label t n)
   ... | p , e , r = p , trans (cong (λ z → do-jump z (lift fs (φ t (fpc fs)))) (find-label-room t n)) e , r
-  step-lift fs (instr-ctrl (c-branch-tag-zero n)) = branch-at fs n (tag-test (flat-read-tag (floc fs)))
-  step-lift fs (instr-ctrl (c-call-fn f)) with call-to fs (find-entry t (e-fn f))
-  ... | p , e , r = p , trans (cong (λ z → do-call-at z (lift fs (φ t (fpc fs)))) (find-entry-room t (e-fn f))) e , r
+  step-lift fs (instr-ctrl (c-branch-tag-zero n)) = branch-at fs n (tag-test (flat-read-tag (falloc fs) (floc fs)))
+  step-lift fs (instr-ctrl (c-call-fn f)) = call-lift fs f
 
   ------------------------------------------------------------------------
   -- THE RUN NEVER FAULTS, with checks too (D367 carried across the pass). A run
@@ -240,15 +312,19 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
     with just-injective (trans (sym f) fk)
   ... | refl = sound-lift fs (suc p) (inj₁ sp) snd rest
   -- at the image: the original's own step
-  sound-lift fs p {g} (inj₁ refl) snd (_∷_ {i = i′} (h , f) rest)
-    with step-lift fs i′
-  ... | p′ , e , pr′ =
-    sound-lift (flat-exec-instr i′ t fs) p′ {g} pr′
-      (sound-step snd h (trans (sym (fetch-room t (fpc fs))) f))
-      (subst-run e rest)
+  -- (D492 stage 4: the image's instruction, its reserve set — which the step ignores)
+  sound-lift fs p {g} (inj₁ refl) snd (_∷_ {i = i′} (h , f) rest) = at (fetch-room-back t (fpc fs) f)
     where
       subst-run : ∀ {a b c : FlatState} {m : ℕ} → a ≡ b → FlatSteps P′ m a c → FlatSteps P′ m b c
       subst-run refl r = r
+      at : Σ AbstractInstr (λ y → fetch t (fpc fs) ≡ just y × re (rsv-of t) y ≡ i′) → LocState.faulted (floc g) ≡ false
+      at (y , fy , ey) = go (step-lift fs y)
+        where
+          go : StepLift fs y → LocState.faulted (floc g) ≡ false
+          go (p′ , e , pr′) =
+            sound-lift (flat-exec-instr y t fs) p′ {g} pr′ (sound-step snd h fy)
+              (subst-run (trans (cong (λ j → flat-exec-instr j P′ (lift fs (φ t (fpc fs)))) (sym ey))
+                                (trans (ReserveRun.exec-re {FS} (rsv-of t) y P′ (lift fs (φ t (fpc fs)))) e)) rest)
 
   -- …so the image with checks, from the lift of a sound state, is sound.
   sound-room : ∀ (fs : FlatState) (p : ℕ) → PcRel (fpc fs) p → Sound t fs → Sound P′ (lift fs p)

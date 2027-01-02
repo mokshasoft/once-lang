@@ -57,6 +57,9 @@ layer5Tests = testGroup "Layer5"
       -- (6, emitted last) alone would not.
       , traceCases "the loop's round runs once per layer, in order (D309)"
                    "loop-emit" [3, 2, 1, 0, 6] Returned
+      -- plan 0.159: a fold whose algebra drops what `emit` returns keeps the call
+      , traceCases "a fold keeps a call whose result it drops"
+                   "layer5-cata-emit-dropped" [3, 2, 1, 4, 3, 2, 9] Returned
       ]
   , testGroup "a server never ends (D317)"
       -- FAILING until plan 0.146 (memory by a linear core; these are its gate)
@@ -67,6 +70,8 @@ layer5Tests = testGroup "Layer5"
       -- failure, not the segfault it was.
       [ foreverCases "a server that emits each round runs on" "loop-forever-emit" [0, 1, 2, 3, 4]
       , foreverCases "a silent server runs on and is never observed" "loop-forever-silent" []
+        -- the state is a list, rebuilt each round: passes only if the old nodes are freed
+      , foreverCases "a server whose state is a list runs on" "loop-forever-list" [100, 0, 101, 1, 102]
       ]
   , testGroup "memory runs out observably (plan 0.123 A.5)"
       -- A program whose LIVE data grows without bound ends `exhausted` on every

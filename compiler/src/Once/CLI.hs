@@ -13,6 +13,7 @@ module Once.CLI
   , BuildOptions (..)
   , StageOptions (..)
   , CheckOptions (..)
+  , StatsOptions (..)
   , FmtOptions (..)
   , FmtMode (..)
   , OutputMode (..)
@@ -25,7 +26,7 @@ module Once.CLI
 
 import Control.Exception (try, SomeException)
 import Control.Monad (foldM, forM, forM_, unless, when)
-import Data.Char (isSpace)
+import Data.Char (isAlphaNum, isDigit, isSpace)
 import Data.List (isPrefixOf, intercalate, nub)
 import qualified Data.Text as T
 import qualified Data.Text.IO as TIO
@@ -56,7 +57,7 @@ data Command
   | Elaborate StageOptions
   | Optimize StageOptions
   | Fmt FmtOptions
-  | Stats StageOptions
+  | Stats StatsOptions
   deriving (Eq, Show)
 
 -- | `once fmt` (plan 0.124): rewrite files in place, check them, or print one.
@@ -137,6 +138,13 @@ data BuildOptions = BuildOptions
   , buildTarget    :: Maybe Target                -- ^ Target architecture (default: hostTarget; Nothing on an unknown host)
   , buildSaveTemps :: Bool                        -- ^ Keep intermediate files (.s, .o)
   , buildOptimize  :: Bool                        -- ^ Run optimizer (default: True)
+  , buildAlloc     :: Bridge.Alloc                -- ^ D470: the cell allocator (`--alloc`, default: slab)
+  , buildInlineAlloc :: Bool                      -- ^ D482: inline the allocator at each site (`--inline-alloc`; default: a call)
+  , buildUnchecked :: Bool                        -- ^ D490: no room checks (`--unchecked`): OUTSIDE the proof
+  , buildInlineAll :: Bool                        -- ^ D624/D625: every definition inlined (`--inline`, speed); default: single uses only (size)
+  , buildDumpCore  :: Bool                        -- ^ plan 0.159 T1: write the `--vcode` path's linear core to OUTPUT.core (`--dump-core`)
+  , buildReport    :: Bool                        -- ^ plan 0.159 T3b (D769): write the `--vcode` image's fold decisions to OUTPUT.report (`--report`)
+  , buildRequireLinear :: Bool                    -- ^ D501: refuse a program that is not linear (`--require-linear`)
   -- Future options (not yet wired to Agda)
   , buildStrata    :: Maybe FilePath              -- ^ Strata directory path
   , buildInterp    :: Maybe FilePath              -- ^ Legacy interpretation path
@@ -147,10 +155,19 @@ data BuildOptions = BuildOptions
   } deriving (Eq, Show)
 
 -- | Options for the check command
+-- | `stats [--target ARCH] [-o FILE] FILE`: the static costs of the image the default build emits at the
+-- target (default: the host's, as `build`; plan 0.159 T5: the register lowering's image is per arch).
+data StatsOptions = StatsOptions
+  { statsInput  :: FilePath
+  , statsOutput :: Maybe FilePath
+  , statsTarget :: Maybe Target
+  } deriving (Eq, Show)
+
 data CheckOptions = CheckOptions
   { checkInput  :: FilePath
   , checkOutput :: Maybe FilePath
   , checkTarget :: Maybe Target   -- ^ whose warnings to report (default: the host, as `build`)
+  , checkRequireLinear :: Bool    -- ^ D501: refuse a program that is not linear (`--require-linear`)
   } deriving (Eq, Show)
 
 ------------------------------------------------------------------------
@@ -224,7 +241,7 @@ runCheck opts = do
       TIO.putStrLn $ "Error: " <> T.pack err
       exitFailure
     Right (mod_, _, _) -> do
-      mapM_ (\arch -> emitWarnings arch source mod_) (checkTarget opts >>= bridgeArch)
+      mapM_ (\arch -> emitWarnings (checkRequireLinear opts) arch source mod_) (checkTarget opts >>= bridgeArch)
       case Inspect.check mod_ of
         Right () -> do
           emitStage (checkOutput opts) "Typecheck OK\n"
@@ -271,10 +288,14 @@ runFmt opts = do
 -- Stats Command
 ------------------------------------------------------------------------
 
--- | The static costs of the program image the build emits (optimized), one
+-- | The static costs of the program image the build emits at the target (optimized), one
 -- `key value` line each (`Once.Measure`; MERGE.md §1, `tests/codegen-measure.sh`).
-runStats :: StageOptions -> IO ()
-runStats opts = runInspection (stageInput opts) (stageOutput opts) (Measure.statsFromModule True)
+runStats :: StatsOptions -> IO ()
+runStats opts = case statsTarget opts >>= bridgeArch of
+  Nothing   -> do
+    hPutStrLn stderr "stats: no target (pass --target x86_64|x86_32|riscv64)"
+    exitFailure
+  Just arch -> runInspection (statsInput opts) (statsOutput opts) (Measure.statsFromModule True arch)
 
 ------------------------------------------------------------------------
 -- Build Command
@@ -331,14 +352,48 @@ runBuild opts = do
 --
 -- Arch-relative on purpose (D113): the same literal is exact at one target's
 -- format and rounded at another's.
-emitWarnings :: Bridge.Arch -> T.Text -> Bridge.Resolved -> IO ()
-emitWarnings arch src m = mapM_ (hPutStrLn stderr . T.unpack) (Bridge.moduleWarnings arch src m)
+--
+-- D501: with `--require-linear` (the first argument), a "not linear (a copy
+-- here)" warning (`Once.Warnings.linearWarnings`) refuses the program: no such
+-- warning is the premise of the bridge half of `NoCopy` (`LinCore.NoCopyCore`).
+emitWarnings :: Bool -> Bridge.Arch -> T.Text -> Bridge.Resolved -> IO ()
+emitWarnings requireLinear arch src m = do
+  let ws = Bridge.moduleWarnings arch src m
+  mapM_ (hPutStrLn stderr . T.unpack) ws
+  when (requireLinear && any (notLinearPrefix `T.isPrefixOf`) ws) $ do
+    hPutStrLn stderr "Error: --require-linear: the program is not linear (a value with cells is copied; see above)"
+    exitFailure
+  where notLinearPrefix = T.pack "warning: not linear"
+
+-- | The assembly of a resolved module: the verified compiler's file (the register lowering,
+-- proved by `Once.Adequacy.VCodeCorrect`, D755; the only lowering since plan 0.159 T5).
+assemblyOf :: BuildOptions -> Bridge.Arch -> [([T.Text], Integer)] -> Bridge.Resolved -> IO (Either T.Text T.Text)
+assemblyOf opts arch needs mod_ = do
+  when (buildUnchecked opts) $
+    hPutStrLn stderr ("warning: --unchecked: the program has no room checks. Running out of memory (stack or "
+                      ++ "cells) is not detected, so the verification does not cover this build: a run that "
+                      ++ "runs out writes past its region.")
+  pure (Bridge.assemblyFromModule (buildOptimize opts) (buildAlloc opts) (buildInlineAlloc opts) (buildUnchecked opts) (buildInlineAll opts) arch needs mod_)
 
 runVerifiedBuild :: BuildOptions -> FilePath -> Bridge.Arch -> T.Text -> Bridge.Resolved
                  -> FilePath -> [[T.Text]] -> IO ()
 runVerifiedBuild opts outputBase arch source mod_ strataDir importPaths = do
-  emitWarnings arch source mod_
-  case Bridge.assemblyFromModule (buildOptimize opts) arch mod_ of
+  emitWarnings (buildRequireLinear opts) arch source mod_
+  -- plan 0.159 T1: `--dump-core` writes the `--vcode` path's linear core to OUTPUT.core (a debug print)
+  when (buildDumpCore opts) $
+    case Bridge.dumpCoreFromModule (buildInlineAll opts) (buildOptimize opts) arch mod_ of
+      Right coreText -> TIO.writeFile (outputBase ++ ".core") coreText
+      Left err       -> hPutStrLn stderr ("--dump-core: " ++ T.unpack err)
+  -- plan 0.159 T3b (D769): `--report` writes the `--vcode` image's decided fold blocks to OUTPUT.report
+  -- (`Driver.reportᵛ`: the verdicts the lowering chose by, over the image's own keys)
+  when (buildReport opts) $
+    case Bridge.reportFromModule (buildInlineAll opts) (buildOptimize opts) arch mod_ of
+      Right reportText -> TIO.writeFile (outputBase ++ ".report") reportText
+      Left err         -> hPutStrLn stderr ("--report: " ++ T.unpack err)
+  -- plan 0.111 W3 (D798): the callees' declared stack words, read off the stub files the link uses
+  needs <- orDie "Error" =<< stackNeeds strataDir arch (buildHost opts) importPaths
+  asm <- assemblyOf opts arch needs mod_
+  case asm of
     Right asmText -> do
       let asmPath = outputBase ++ ".s"
           objPath = outputBase ++ ".o"
@@ -437,9 +492,10 @@ runImageBuild opts = do
     (mod_, strataDir, importPaths) <- orDie "Error" =<< loadAndResolve input (buildStrata opts) source
     unless (Bridge.isProgram mod_) $
       orDie "Error" (Left (input ++ " defines no `main`, so it cannot be a program of an image"))
-    emitWarnings arch source mod_
-    asmText <- orDie "Compilation error"
-                 (either (Left . T.unpack) Right (Bridge.assemblyFromModule (buildOptimize opts) arch mod_))
+    emitWarnings (buildRequireLinear opts) arch source mod_
+    needs <- orDie "Error" =<< stackNeeds strataDir arch (buildHost opts) importPaths
+    asm <- assemblyOf opts arch needs mod_
+    asmText <- orDie "Compilation error" (either (Left . T.unpack) Right asm)
     let base    = outputBase ++ ".p" ++ show n
         asmPath = base ++ ".s"
         objPath = base ++ ".o"
@@ -511,9 +567,7 @@ assembleHost strataDir outputBase arch host = do
 -- Interpretation under `Interpretations/<E>/…` where `Hosts/<E>` is a Host
 -- (`Linux`, `SeL4`) belongs to that environment: it links only under that
 -- Host, and its code is beside its signature. Any other (a portable one,
--- `Test/Emit`) takes its code from the Host's directory first
--- (`Hosts/<host>/Interpretations/…/<Module>.<arch>`), then from beside its
--- signature.
+-- `Test/Emit`) takes its code where `implFileFor` finds it.
 assembleImplFiles :: FilePath -> FilePath -> Bridge.Arch -> String -> [[T.Text]] -> IO (Either String [FilePath])
 assembleImplFiles strataDir outputBase arch host paths = go paths []
   where
@@ -531,10 +585,7 @@ assembleImplFiles strataDir outputBase arch host paths = go paths []
           pure (Left ("I." ++ intercalate "." (drop 1 parts) ++ " is an Interpretation of the "
                       ++ env ++ " Host; this image is for the Host " ++ host))
         _ -> do
-          let hostImpl = strataDir </> "Hosts" </> host
-                           </> intercalate "/" parts ++ "." ++ archImplExtension arch
-          fromHost <- doesFileExist hostImpl
-          let implPath = if fromHost then hostImpl else importPathToImplPath strataDir arch p
+          implPath <- implFileFor strataDir arch host p
           exists <- doesFileExist implPath
           if not exists
             then go rest acc  -- Skip: no impl for this arch (may be intentional)
@@ -558,13 +609,58 @@ assembleImplFiles strataDir outputBase arch host paths = go paths []
                 Left err -> pure (Left ("Failed to alias symbols in " ++ implPath ++ ": " ++ err))
                 Right _  -> go rest (objPath : acc)
 
-    -- The canonical name segments for an interpretation module: the import
-    -- path with the `I` → `Interpretations` rule applied (matching
-    -- importPathToImplPath and what the codegen mangles).
-    canonicalParts :: [T.Text] -> [String]
-    canonicalParts pathParts = case map T.unpack pathParts of
-      ("I" : rest) -> "Interpretations" : rest
-      other        -> other
+    canonicalParts = interpCanonicalParts
+
+-- | The canonical name segments for an interpretation module: the import
+-- path with the `I` → `Interpretations` rule applied (matching
+-- importPathToImplPath and what the codegen mangles).
+interpCanonicalParts :: [T.Text] -> [String]
+interpCanonicalParts pathParts = case map T.unpack pathParts of
+  ("I" : rest) -> "Interpretations" : rest
+  other        -> other
+
+-- | Plan 0.140 §3.3: the file an Interpretation's code is taken from under a Host: the Host's own
+-- (`Hosts/<host>/Interpretations/…/<Module>.<arch>`) when it has one, else the one beside the
+-- signature. The link and the declared stack words (`stackNeeds`) both read this file.
+implFileFor :: FilePath -> Bridge.Arch -> String -> [T.Text] -> IO FilePath
+implFileFor strataDir arch host p = do
+  let hostImpl = strataDir </> "Hosts" </> host
+                   </> intercalate "/" (interpCanonicalParts p) ++ "." ++ archImplExtension arch
+  fromHost <- doesFileExist hostImpl
+  pure (if fromHost then hostImpl else importPathToImplPath strataDir arch p)
+
+-- | Plan 0.111 W3 (D798): each callee's declared stack words, the lines `#once stack <name> <words>`
+-- of the imported interpretations' stub files for this arch and Host, by the operation's canonical name (the
+-- module's path, then the name). That the stub keeps within them is its author's premise
+-- (`CPU.Implements.within`); `formal/scripts/stub-abi-sweep.py` measures the shipped stubs against
+-- them. There is no default: a declared operation the stub file defines (one the program can link)
+-- without its line is refused, naming it.
+stackNeeds :: FilePath -> Bridge.Arch -> String -> [[T.Text]] -> IO (Either String [([T.Text], Integer)])
+stackNeeds strataDir arch host paths = fmap (fmap concat . sequence) (mapM one paths)
+  where
+    one p = do
+      implPath <- implFileFor strataDir arch host p
+      exists <- doesFileExist implPath
+      if not exists
+        then pure (Right [])
+        else do
+          -- char8: a stub's comments need not be in the locale's encoding (as the Host's)
+          src <- withFile implPath ReadMode (\h -> hSetEncoding h char8 >> TIO.hGetContents h)
+          ops <- map (T.dropWhileEnd (== ':')) <$> interpOpNames (importPathToFilePath strataDir p)
+          let ls       = T.lines src
+              declared = [ (n, read (T.unpack w) :: Integer)
+                         | l <- ls, [h, k, n, w] <- [T.words l]
+                         , h == T.pack "#once", k == T.pack "stack", not (T.null w), T.all isDigit w ]
+              code     = [ l | l <- ls, not (T.pack "#" `T.isPrefixOf` T.stripStart l) ]
+              ident c  = isAlphaNum c || c == '_'
+              defines op = any (\l -> op `elem` T.split (not . ident) l) code
+              missing  = [ op | op <- ops, defines op, op `notElem` map fst declared ]
+              parts    = map T.pack (interpCanonicalParts p)
+          pure $ case missing of
+            [] -> Right [ (parts ++ [n], w) | (n, w) <- declared ]
+            ms -> Left (implPath ++ ": no `#once stack <name> <words>` line for "
+                        ++ intercalate ", " (map T.unpack ms)
+                        ++ " (a callee's stack words are declared beside its code; plan 0.111 W3)")
 
 -- | Extract an interpretation module's operation names — the `signature <name>`
 -- declarations in its `.once` file. These are the external SigOps whose symbols
@@ -611,8 +707,12 @@ archAsFlags Bridge.X86_32 = ["--32"]
 archAsFlags _             = []
 
 archLdFlags :: Bridge.Arch -> [String]
-archLdFlags Bridge.X86_32 = ["-m", "elf_i386"]
-archLdFlags _             = []
+archLdFlags Bridge.X86_32  = ["-m", "elf_i386"]
+-- D472: no linker relaxation on riscv64. A `.bss` symbol near the global
+-- pointer (the program's allocator record) would have its `lla` relaxed to a
+-- `gp`-relative add, and no Host sets `gp`: the code addresses what it says.
+archLdFlags Bridge.RiscV64 = ["--no-relax"]
+archLdFlags _              = []
 
 -- | Assemble a .s file to .o using the system assembler
 -- Checks AS environment variable, falls back to "as"

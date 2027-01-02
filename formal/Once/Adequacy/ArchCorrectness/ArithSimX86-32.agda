@@ -9,12 +9,12 @@
 --   * arith registers edx (XR0) / edi (XR1); io/output/div-result reg = eax;
 --     input pointer = ecx; scratch at ADDITIVE `4·slot(%esp)` (so sa-inj is
 --     unconditionally provable, like riscv).
---   * div/rem are DOUBLE-write {arith-reg dst, eax} (idivl returns via eax; the
+--   * div/rem are writes of {ebx, arith-reg dst, eax} (idivl returns via eax; the
 --     %edx clobber is the destination write since compile-go emits dst=XR0) —
 --     so they peel eax, like arg/sdiv.
 --   * x86-32 has no arith Preserve module (its regs are CCC-BORROWED), so the
 --     scratch-addr / input-pointer step-invariance (sa-inv / pl-inv) are proved
---     DIRECTLY: arith writes only {edx, edi, eax}, never esp or ecx (`safe-inv`).
+--     DIRECTLY: arith writes only {edx, edi, eax, ebx}, never esp or ecx (`safe-inv`).
 --
 -- Residuals (per-arch memory-layout, same class as the other instances):
 -- pl-inv-spill (input↔scratch disjointness). sa-inj is PROVED (additive).
@@ -25,12 +25,12 @@ module Once.Adequacy.ArchCorrectness.ArithSimX86-32 where
 open import Data.Nat using (ℕ; _+_; _*_; _≡ᵇ_; _<_; _≤_)
 open import Data.Nat.Properties using (≡⇒≡ᵇ; <-irrefl; <-≤-trans; m≤m+n; +-monoʳ-<)
 open import Data.Sum using (_⊎_; [_,_]′)
-open import Data.Bool using (true; false; T)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.List using ([]; _∷_)
-open import Data.Unit using (tt; ⊤)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
-open import Relation.Nullary using (¬_)
+open import Data.Bool.Base using (true; false; T)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.List.Base using ([]; _∷_)
+open import Data.Unit.Base using (tt; ⊤)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Nullary.Negation.Core using (¬_)
 open import Data.Empty using (⊥-elim)
 
 open import Once.Arith.Backend.XInstr.Syntax as XI using (XInstr; XReg; XScratch)
@@ -40,7 +40,7 @@ open import Once.Float.Word using (round)
 open import Once.Spec.Float.Dyadic using (binary32)
 open XI using (XR0; XR1)
 open import Once.Arith.Machine.Shape using (InputPath; ⌊_⌋ᴾ; flat-off; flat-addr; InputShape; Path)
-open import Once.Target.X86-32.PhysReg using (Reg; eax; ecx; esp)
+open import Once.Target.X86-32.PhysReg using (Reg; eax; ebx; ecx; esp)
 open import Once.Arith.Backend.X86-32.Emit using (arith-reg)
 import Once.CCC.Target.X86-32.Semantics as X32
 open X32 using (State; readReg; writeReg; readMem; writeMem; RegFile; Word)
@@ -151,17 +151,26 @@ readReg-wr-eax-arith : ∀ (rf : RegFile) (x : XReg) (v : Word)
 readReg-wr-eax-arith rf XR0 v = refl
 readReg-wr-eax-arith rf XR1 v = refl
 
+readReg-wr-ebx-arith : ∀ (rf : RegFile) (x : XReg) (v : Word)
+                     → readReg (writeReg rf ebx v) (arith-reg x) ≡ readReg rf (arith-reg x)
+readReg-wr-ebx-arith rf XR0 v = refl
+readReg-wr-ebx-arith rf XR1 v = refl
+
 readReg-wr-eax-same : ∀ (rf : RegFile) (v : Word) → readReg (writeReg rf eax v) eax ≡ v
 readReg-wr-eax-same rf v = refl
 
 wr-arith-esp : ∀ rf x v → readReg (writeReg rf (arith-reg x) v) esp ≡ readReg rf esp
 wr-arith-esp rf XR0 v = refl
 wr-arith-esp rf XR1 v = refl
+wr-ebx-esp : ∀ rf v → readReg (writeReg rf ebx v) esp ≡ readReg rf esp
+wr-ebx-esp rf v = refl
 wr-eax-esp : ∀ rf v → readReg (writeReg rf eax v) esp ≡ readReg rf esp
 wr-eax-esp rf v = refl
 wr-arith-ecx : ∀ rf x v → readReg (writeReg rf (arith-reg x) v) ecx ≡ readReg rf ecx
 wr-arith-ecx rf XR0 v = refl
 wr-arith-ecx rf XR1 v = refl
+wr-ebx-ecx : ∀ rf v → readReg (writeReg rf ebx v) ecx ≡ readReg rf ecx
+wr-ebx-ecx rf v = refl
 wr-eax-ecx : ∀ rf v → readReg (writeReg rf eax v) ecx ≡ readReg rf ecx
 wr-eax-ecx rf v = refl
 
@@ -195,23 +204,23 @@ rf-other (XI.Ximul-rr d src) s x h = readReg-wr-arith-other (regs s) d x (V (XI.
 rf-other (XI.Xneg-r d) s x h = readReg-wr-arith-other (regs s) d x (V (XI.Xneg-r d) s) (¬d≡x d x h)
 rf-other (XI.Xshl-rri d src imm) s x h = readReg-wr-arith-other (regs s) d x (V (XI.Xshl-rri d src imm) s) (¬d≡x d x h)
 rf-other (XI.Xdiv-rrr d a b) s x h =
-  trans (readReg-wr-eax-arith (writeReg (regs s) (arith-reg d) (V (XI.Xdiv-rrr d a b) s)) x (V (XI.Xdiv-rrr d a b) s))
-        (readReg-wr-arith-other (regs s) d x (V (XI.Xdiv-rrr d a b) s) (¬d≡x d x h))
+  trans (readReg-wr-eax-arith (writeReg (writeReg (regs s) ebx (V (XI.Xdiv-rrr d a b) s)) (arith-reg d) (V (XI.Xdiv-rrr d a b) s)) x (V (XI.Xdiv-rrr d a b) s))
+  (trans (readReg-wr-arith-other (writeReg (regs s) ebx (V (XI.Xdiv-rrr d a b) s)) d x (V (XI.Xdiv-rrr d a b) s) (¬d≡x d x h)) (readReg-wr-ebx-arith (regs s) x (V (XI.Xdiv-rrr d a b) s)))
 rf-other (XI.Xrem-rrr d a b) s x h =
-  trans (readReg-wr-eax-arith (writeReg (regs s) (arith-reg d) (V (XI.Xrem-rrr d a b) s)) x (V (XI.Xrem-rrr d a b) s))
-        (readReg-wr-arith-other (regs s) d x (V (XI.Xrem-rrr d a b) s) (¬d≡x d x h))
+  trans (readReg-wr-eax-arith (writeReg (writeReg (regs s) ebx (V (XI.Xrem-rrr d a b) s)) (arith-reg d) (V (XI.Xrem-rrr d a b) s)) x (V (XI.Xrem-rrr d a b) s))
+  (trans (readReg-wr-arith-other (writeReg (regs s) ebx (V (XI.Xrem-rrr d a b) s)) d x (V (XI.Xrem-rrr d a b) s) (¬d≡x d x h)) (readReg-wr-ebx-arith (regs s) x (V (XI.Xrem-rrr d a b) s)))
 rf-other (XI.Xcmp-rrr o d a b) s x h =
   trans (readReg-wr-eax-arith (writeReg (regs s) (arith-reg d) (V (XI.Xcmp-rrr o d a b) s)) x (V (XI.Xcmp-rrr o d a b) s))
         (readReg-wr-arith-other (regs s) d x (V (XI.Xcmp-rrr o d a b) s) (¬d≡x d x h))
 rf-other (XI.Xfcmp-rrr o d a b) s x h =
-  trans (readReg-wr-eax-arith (writeReg (regs s) (arith-reg d) (V (XI.Xfcmp-rrr o d a b) s)) x (V (XI.Xfcmp-rrr o d a b) s))
-        (readReg-wr-arith-other (regs s) d x (V (XI.Xfcmp-rrr o d a b) s) (¬d≡x d x h))
+  trans (readReg-wr-eax-arith (writeReg (writeReg (regs s) ebx (V (XI.Xfcmp-rrr o d a b) s)) (arith-reg d) (V (XI.Xfcmp-rrr o d a b) s)) x (V (XI.Xfcmp-rrr o d a b) s))
+  (trans (readReg-wr-arith-other (writeReg (regs s) ebx (V (XI.Xfcmp-rrr o d a b) s)) d x (V (XI.Xfcmp-rrr o d a b) s) (¬d≡x d x h)) (readReg-wr-ebx-arith (regs s) x (V (XI.Xfcmp-rrr o d a b) s)))
 rf-other (XI.Xdiv-safe-rrr d a b) s x h =
-  trans (readReg-wr-eax-arith (writeReg (regs s) (arith-reg d) (V (XI.Xdiv-safe-rrr d a b) s)) x (V (XI.Xdiv-safe-rrr d a b) s))
-        (readReg-wr-arith-other (regs s) d x (V (XI.Xdiv-safe-rrr d a b) s) (¬d≡x d x h))
+  trans (readReg-wr-eax-arith (writeReg (writeReg (regs s) ebx (V (XI.Xdiv-safe-rrr d a b) s)) (arith-reg d) (V (XI.Xdiv-safe-rrr d a b) s)) x (V (XI.Xdiv-safe-rrr d a b) s))
+  (trans (readReg-wr-arith-other (writeReg (regs s) ebx (V (XI.Xdiv-safe-rrr d a b) s)) d x (V (XI.Xdiv-safe-rrr d a b) s) (¬d≡x d x h)) (readReg-wr-ebx-arith (regs s) x (V (XI.Xdiv-safe-rrr d a b) s)))
 rf-other (XI.Xrem-safe-rrr d a b) s x h =
-  trans (readReg-wr-eax-arith (writeReg (regs s) (arith-reg d) (V (XI.Xrem-safe-rrr d a b) s)) x (V (XI.Xrem-safe-rrr d a b) s))
-        (readReg-wr-arith-other (regs s) d x (V (XI.Xrem-safe-rrr d a b) s) (¬d≡x d x h))
+  trans (readReg-wr-eax-arith (writeReg (writeReg (regs s) ebx (V (XI.Xrem-safe-rrr d a b) s)) (arith-reg d) (V (XI.Xrem-safe-rrr d a b) s)) x (V (XI.Xrem-safe-rrr d a b) s))
+  (trans (readReg-wr-arith-other (writeReg (regs s) ebx (V (XI.Xrem-safe-rrr d a b) s)) d x (V (XI.Xrem-safe-rrr d a b) s) (¬d≡x d x h)) (readReg-wr-ebx-arith (regs s) x (V (XI.Xrem-safe-rrr d a b) s)))
 rf-other (XI.Xsdiv-pow2-rri d src imm) s x h =
   trans (readReg-wr-eax-arith (writeReg (regs s) (arith-reg d) (V (XI.Xsdiv-pow2-rri d src imm) s)) x (V (XI.Xsdiv-pow2-rri d src imm) s))
         (readReg-wr-arith-other (regs s) d x (V (XI.Xsdiv-pow2-rri d src imm) s) (¬d≡x d x h))
@@ -246,59 +255,60 @@ readMem-writeMem-other m addr val a neq with a ≡ᵇ addr in eq
 sa-inj : ∀ s sc sc' → ¬ (XScratch.slot sc ≡ XScratch.slot sc') → ¬ (scratch-addr s sc ≡ scratch-addr s sc')
 sa-inj s sc sc' = additive-sa-inj (readReg (regs s) esp) 4 (XScratch.slot sc) (XScratch.slot sc')
 
--- esp/ecx are NEVER written by arith (writes ⊆ {edx, edi, eax}); one shared
+-- esp/ecx are NEVER written by arith (writes ⊆ {edx, edi, eax, ebx}); one shared
 -- 16-way proof, reused for both (safe-inv), parameterised by the two frame
 -- lemmas. Peel eax for the io-clobbering instructions.
 safe-inv : (R : Reg)
          → (∀ rf x v → readReg (writeReg rf (arith-reg x) v) R ≡ readReg rf R)
+         → (∀ rf v → readReg (writeReg rf ebx v) R ≡ readReg rf R)
          → (∀ rf v → readReg (writeReg rf eax v) R ≡ readReg rf R)
          → ∀ i s → readReg (regs (EA.exec1 val-x86-32 i s)) R ≡ readReg (regs s) R
-safe-inv R wa we (XI.Xmov-imm d z) s = wa (regs s) d (V (XI.Xmov-imm d z) s)
-safe-inv R wa we (XI.Xmov-rr d src) s = wa (regs s) d (V (XI.Xmov-rr d src) s)
-safe-inv R wa we (XI.Xmov-m-r d sc) s = wa (regs s) d (V (XI.Xmov-m-r d sc) s)
-safe-inv R wa we (XI.Xmov-arg d p kₒ) s =
+safe-inv R wa wb we (XI.Xmov-imm d z) s = wa (regs s) d (V (XI.Xmov-imm d z) s)
+safe-inv R wa wb we (XI.Xmov-rr d src) s = wa (regs s) d (V (XI.Xmov-rr d src) s)
+safe-inv R wa wb we (XI.Xmov-m-r d sc) s = wa (regs s) d (V (XI.Xmov-m-r d sc) s)
+safe-inv R wa wb we (XI.Xmov-arg d p kₒ) s =
   trans (we (writeReg (regs s) (arith-reg d) (V (XI.Xmov-arg d p kₒ) s)) (V (XI.Xmov-arg d p kₒ) s))
         (wa (regs s) d (V (XI.Xmov-arg d p kₒ) s))
-safe-inv R wa we (XI.Xadd-rr d src) s = wa (regs s) d (V (XI.Xadd-rr d src) s)
-safe-inv R wa we (XI.Xsub-rr d src) s = wa (regs s) d (V (XI.Xsub-rr d src) s)
-safe-inv R wa we (XI.Ximul-rr d src) s = wa (regs s) d (V (XI.Ximul-rr d src) s)
-safe-inv R wa we (XI.Xfadd-rr d src2) s = wa (regs s) d (V (XI.Xfadd-rr d src2) s)
-safe-inv R wa we (XI.Xfsub-rr d src2) s = wa (regs s) d (V (XI.Xfsub-rr d src2) s)
-safe-inv R wa we (XI.Xfmul-rr d src2) s = wa (regs s) d (V (XI.Xfmul-rr d src2) s)
-safe-inv R wa we (XI.Xfdiv-rrr d a b) s = wa (regs s) d (V (XI.Xfdiv-rrr d a b) s)
-safe-inv R wa we (XI.Xfsubr-rr d src2) s = wa (regs s) d (V (XI.Xfsubr-rr d src2) s)
-safe-inv R wa we (XI.Xfneg-r d) s = wa (regs s) d (V (XI.Xfneg-r d) s)
-safe-inv R wa we (XI.Xi2f-r d src2) s = wa (regs s) d (V (XI.Xi2f-r d src2) s)
-safe-inv R wa we (XI.Xmov-fimm d src2) s = wa (regs s) d (V (XI.Xmov-fimm d src2) s)
-safe-inv R wa we (XI.Xmov-farg d src2 kₒ) s = wa (regs s) d (V (XI.Xmov-farg d src2 kₒ) s)
-safe-inv R wa we (XI.Xneg-r d) s = wa (regs s) d (V (XI.Xneg-r d) s)
-safe-inv R wa we (XI.Xshl-rri d src imm) s = wa (regs s) d (V (XI.Xshl-rri d src imm) s)
-safe-inv R wa we (XI.Xdiv-rrr d a b) s =
-  trans (we (writeReg (regs s) (arith-reg d) (V (XI.Xdiv-rrr d a b) s)) (V (XI.Xdiv-rrr d a b) s))
-        (wa (regs s) d (V (XI.Xdiv-rrr d a b) s))
-safe-inv R wa we (XI.Xrem-rrr d a b) s =
-  trans (we (writeReg (regs s) (arith-reg d) (V (XI.Xrem-rrr d a b) s)) (V (XI.Xrem-rrr d a b) s))
-        (wa (regs s) d (V (XI.Xrem-rrr d a b) s))
-safe-inv R wa we (XI.Xcmp-rrr o d a b) s =
+safe-inv R wa wb we (XI.Xadd-rr d src) s = wa (regs s) d (V (XI.Xadd-rr d src) s)
+safe-inv R wa wb we (XI.Xsub-rr d src) s = wa (regs s) d (V (XI.Xsub-rr d src) s)
+safe-inv R wa wb we (XI.Ximul-rr d src) s = wa (regs s) d (V (XI.Ximul-rr d src) s)
+safe-inv R wa wb we (XI.Xfadd-rr d src2) s = wa (regs s) d (V (XI.Xfadd-rr d src2) s)
+safe-inv R wa wb we (XI.Xfsub-rr d src2) s = wa (regs s) d (V (XI.Xfsub-rr d src2) s)
+safe-inv R wa wb we (XI.Xfmul-rr d src2) s = wa (regs s) d (V (XI.Xfmul-rr d src2) s)
+safe-inv R wa wb we (XI.Xfdiv-rrr d a b) s = wa (regs s) d (V (XI.Xfdiv-rrr d a b) s)
+safe-inv R wa wb we (XI.Xfsubr-rr d src2) s = wa (regs s) d (V (XI.Xfsubr-rr d src2) s)
+safe-inv R wa wb we (XI.Xfneg-r d) s = wa (regs s) d (V (XI.Xfneg-r d) s)
+safe-inv R wa wb we (XI.Xi2f-r d src2) s = wa (regs s) d (V (XI.Xi2f-r d src2) s)
+safe-inv R wa wb we (XI.Xmov-fimm d src2) s = wa (regs s) d (V (XI.Xmov-fimm d src2) s)
+safe-inv R wa wb we (XI.Xmov-farg d src2 kₒ) s = wa (regs s) d (V (XI.Xmov-farg d src2 kₒ) s)
+safe-inv R wa wb we (XI.Xneg-r d) s = wa (regs s) d (V (XI.Xneg-r d) s)
+safe-inv R wa wb we (XI.Xshl-rri d src imm) s = wa (regs s) d (V (XI.Xshl-rri d src imm) s)
+safe-inv R wa wb we (XI.Xdiv-rrr d a b) s =
+  trans (we (writeReg (writeReg (regs s) ebx (V (XI.Xdiv-rrr d a b) s)) (arith-reg d) (V (XI.Xdiv-rrr d a b) s)) (V (XI.Xdiv-rrr d a b) s))
+  (trans (wa (writeReg (regs s) ebx (V (XI.Xdiv-rrr d a b) s)) d (V (XI.Xdiv-rrr d a b) s)) (wb (regs s) (V (XI.Xdiv-rrr d a b) s)))
+safe-inv R wa wb we (XI.Xrem-rrr d a b) s =
+  trans (we (writeReg (writeReg (regs s) ebx (V (XI.Xrem-rrr d a b) s)) (arith-reg d) (V (XI.Xrem-rrr d a b) s)) (V (XI.Xrem-rrr d a b) s))
+  (trans (wa (writeReg (regs s) ebx (V (XI.Xrem-rrr d a b) s)) d (V (XI.Xrem-rrr d a b) s)) (wb (regs s) (V (XI.Xrem-rrr d a b) s)))
+safe-inv R wa wb we (XI.Xcmp-rrr o d a b) s =
   trans (we (writeReg (regs s) (arith-reg d) (V (XI.Xcmp-rrr o d a b) s)) (V (XI.Xcmp-rrr o d a b) s))
         (wa (regs s) d (V (XI.Xcmp-rrr o d a b) s))
-safe-inv R wa we (XI.Xfcmp-rrr o d a b) s =
-  trans (we (writeReg (regs s) (arith-reg d) (V (XI.Xfcmp-rrr o d a b) s)) (V (XI.Xfcmp-rrr o d a b) s))
-        (wa (regs s) d (V (XI.Xfcmp-rrr o d a b) s))
-safe-inv R wa we (XI.Xdiv-safe-rrr d a b) s =
-  trans (we (writeReg (regs s) (arith-reg d) (V (XI.Xdiv-safe-rrr d a b) s)) (V (XI.Xdiv-safe-rrr d a b) s))
-        (wa (regs s) d (V (XI.Xdiv-safe-rrr d a b) s))
-safe-inv R wa we (XI.Xrem-safe-rrr d a b) s =
-  trans (we (writeReg (regs s) (arith-reg d) (V (XI.Xrem-safe-rrr d a b) s)) (V (XI.Xrem-safe-rrr d a b) s))
-        (wa (regs s) d (V (XI.Xrem-safe-rrr d a b) s))
-safe-inv R wa we (XI.Xsdiv-pow2-rri d src imm) s =
+safe-inv R wa wb we (XI.Xfcmp-rrr o d a b) s =
+  trans (we (writeReg (writeReg (regs s) ebx (V (XI.Xfcmp-rrr o d a b) s)) (arith-reg d) (V (XI.Xfcmp-rrr o d a b) s)) (V (XI.Xfcmp-rrr o d a b) s))
+  (trans (wa (writeReg (regs s) ebx (V (XI.Xfcmp-rrr o d a b) s)) d (V (XI.Xfcmp-rrr o d a b) s)) (wb (regs s) (V (XI.Xfcmp-rrr o d a b) s)))
+safe-inv R wa wb we (XI.Xdiv-safe-rrr d a b) s =
+  trans (we (writeReg (writeReg (regs s) ebx (V (XI.Xdiv-safe-rrr d a b) s)) (arith-reg d) (V (XI.Xdiv-safe-rrr d a b) s)) (V (XI.Xdiv-safe-rrr d a b) s))
+  (trans (wa (writeReg (regs s) ebx (V (XI.Xdiv-safe-rrr d a b) s)) d (V (XI.Xdiv-safe-rrr d a b) s)) (wb (regs s) (V (XI.Xdiv-safe-rrr d a b) s)))
+safe-inv R wa wb we (XI.Xrem-safe-rrr d a b) s =
+  trans (we (writeReg (writeReg (regs s) ebx (V (XI.Xrem-safe-rrr d a b) s)) (arith-reg d) (V (XI.Xrem-safe-rrr d a b) s)) (V (XI.Xrem-safe-rrr d a b) s))
+  (trans (wa (writeReg (regs s) ebx (V (XI.Xrem-safe-rrr d a b) s)) d (V (XI.Xrem-safe-rrr d a b) s)) (wb (regs s) (V (XI.Xrem-safe-rrr d a b) s)))
+safe-inv R wa wb we (XI.Xsdiv-pow2-rri d src imm) s =
   trans (we (writeReg (regs s) (arith-reg d) (V (XI.Xsdiv-pow2-rri d src imm) s)) (V (XI.Xsdiv-pow2-rri d src imm) s))
         (wa (regs s) d (V (XI.Xsdiv-pow2-rri d src imm) s))
-safe-inv R wa we (XI.Xmov-out src) s = we (regs s) (V (XI.Xmov-out src) s)
-safe-inv R wa we (XI.Xmov-r-m sc src) s = refl
+safe-inv R wa wb we (XI.Xmov-out src) s = we (regs s) (V (XI.Xmov-out src) s)
+safe-inv R wa wb we (XI.Xmov-r-m sc src) s = refl
 
 sa-inv : ∀ i s sc → scratch-addr (EA.exec1 val-x86-32 i s) sc ≡ scratch-addr s sc
-sa-inv i s sc = cong (λ r → r + (4 * XScratch.slot sc)) (safe-inv esp wr-arith-esp wr-eax-esp i s)
+sa-inv i s sc = cong (λ r → r + (4 * XScratch.slot sc)) (safe-inv esp wr-arith-esp wr-ebx-esp wr-eax-esp i s)
 
 mem-keep : ∀ i s addr → NonSpill i → readMem (memory (EA.exec1 val-x86-32 i s)) addr ≡ readMem (memory s) addr
 mem-keep (XI.Xmov-imm _ _)         s addr _ = refl
@@ -347,7 +357,7 @@ mem-spill-miss sc' src s addr ne =
 pl-inv-ns : ∀ i s p k → memory (EA.exec1 val-x86-32 i s) ≡ memory s
           → path-load (EA.exec1 val-x86-32 i s) p k ≡ path-load s p k
 pl-inv-ns i s p k meq =
-  trans (cong (λ a → path-load-go (EA.exec1 val-x86-32 i s) a p k) (safe-inv ecx wr-arith-ecx wr-eax-ecx i s))
+  trans (cong (λ a → path-load-go (EA.exec1 val-x86-32 i s) a p k) (safe-inv ecx wr-arith-ecx wr-ebx-ecx wr-eax-ecx i s))
         (plg-mem-cong (EA.exec1 val-x86-32 i s) s (readReg (regs s) ecx) p k meq)
 
 -- The GLOBAL region model (RuntimeContract linker guarantee) at the x86-32 layout.
@@ -357,7 +367,7 @@ open Regions using (InStack; InHeap)
 open import Once.Adequacy.ArchCorrectness.ArithSimPathLoadRegion
   InStack InHeap stackAddr-write-preserves-heap def word-bytes
   using (plg)
-open import Data.Product using (_×_; _,_)
+open import Data.Product.Base using (_×_; _,_)
 
 
 pathloadgo≡plg : ∀ s addr p k → path-load-go s addr p k ≡ plg (memory s) addr p k
@@ -388,7 +398,7 @@ module _ (N : ℕ) where
   out-e1 i s []      k _ = tt
   out-e1 i s (x ∷ p) k o =
     subst₂′ (λ b t → (flat-addr 4 b (x ∷ p) k < t) ⊎ (t + N ≤ flat-addr 4 b (x ∷ p) k))
-            (sym (safe-inv ecx wr-arith-ecx wr-eax-ecx i s)) (sym (safe-inv esp wr-arith-esp wr-eax-esp i s)) o
+            (sym (safe-inv ecx wr-arith-ecx wr-ebx-ecx wr-eax-ecx i s)) (sym (safe-inv esp wr-arith-esp wr-ebx-esp wr-eax-esp i s)) o
     where subst₂′ : ∀ {A B : Set} (P : A → B → Set) {a a′ b b′} → a ≡ a′ → b ≡ b′ → P a b → P a′ b′
           subst₂′ P refl refl q = q
 
@@ -468,11 +478,11 @@ module _ (N : ℕ) where
     (λ d s      → readReg-wr-arith-same (regs s) d _)
     (λ d src imm s → readReg-wr-arith-same (regs s) d _)
     -- rt-div rt-rem rt-cmp rt-div-safe rt-rem-safe (peel eax — double-write)
-    (λ d a b s  → trans (readReg-wr-eax-arith (writeReg (regs s) (arith-reg d) _) d _) (readReg-wr-arith-same (regs s) d _))
-    (λ d a b s  → trans (readReg-wr-eax-arith (writeReg (regs s) (arith-reg d) _) d _) (readReg-wr-arith-same (regs s) d _))
-    (λ o d a b s → trans (readReg-wr-eax-arith (writeReg (regs s) (arith-reg d) _) d _) (readReg-wr-arith-same (regs s) d _))
-    (λ d a b s  → trans (readReg-wr-eax-arith (writeReg (regs s) (arith-reg d) _) d _) (readReg-wr-arith-same (regs s) d _))
-    (λ d a b s  → trans (readReg-wr-eax-arith (writeReg (regs s) (arith-reg d) _) d _) (readReg-wr-arith-same (regs s) d _))
+    (λ d a b s  → trans (readReg-wr-eax-arith _ d _) (readReg-wr-arith-same _ d _))
+    (λ d a b s  → trans (readReg-wr-eax-arith _ d _) (readReg-wr-arith-same _ d _))
+    (λ o d a b s → trans (readReg-wr-eax-arith _ d _) (readReg-wr-arith-same _ d _))
+    (λ d a b s  → trans (readReg-wr-eax-arith _ d _) (readReg-wr-arith-same _ d _))
+    (λ d a b s  → trans (readReg-wr-eax-arith _ d _) (readReg-wr-arith-same _ d _))
     -- rt-sdiv (peel eax)
     (λ d src imm s → trans (readReg-wr-eax-arith (writeReg (regs s) (arith-reg d) _) d _)
                            (readReg-wr-arith-same (regs s) d _))
@@ -493,7 +503,7 @@ module _ (N : ℕ) where
       -- rt-fdiv: three-address, so four binders rather than three.
       (λ d a b s  → readReg-wr-arith-same (regs s) d _)
       -- rt-fcmp (peel eax — double-write, as rt-cmp)
-      (λ o d a b s → trans (readReg-wr-eax-arith (writeReg (regs s) (arith-reg d) _) d _) (readReg-wr-arith-same (regs s) d _))
+      (λ o d a b s → trans (readReg-wr-eax-arith _ d _) (readReg-wr-arith-same _ d _))
     using (IOksWF; R-input; arith-block-correct; leafWord)
 
 ------------------------------------------------------------------------
@@ -501,7 +511,8 @@ module _ (N : ℕ) where
 -- block's frame (`call-frame`, D394): the return address and the four borrowed
 -- registers pushed below `esp`, then `4n` of scratch. Each typed leaf of the
 -- input is the input register `ecx` (a scalar, D396/D398) or the word at
--- `ecx + 4k` (D391) below that frame.
+-- `ecx + 4k` (D391) below that frame — or, D454 (d), at or above `esp` (the
+-- caller's stack, a live frame's window).
 ------------------------------------------------------------------------
 open import Once.Arith.Backend.X86-32.Dispatch using (call-frame; dispatch-arith)
 open import Once.Arith.Machine.Shape using (⟦_⟧S; IntsBelow)
@@ -509,12 +520,22 @@ open import Once.Arith.Machine.AbsState using (init)
 open import Data.Nat using (_∸_)
 open import Data.Nat.Properties using (m∸n≤m; ∸-monoʳ-≤; ≤-trans; ≤-refl)
 open import Once.Target.X86-32.PhysReg using (ebx; esi; edx; edi)
-open import Data.Product using (proj₁; proj₂)
+open import Data.Product.Base using (proj₁; proj₂)
+
+import Data.Sum
+open import Data.Sum using (_⊎_)
+open import Data.Nat using (suc; s≤s)
+open import Data.Nat.Properties using (m∸n+n≡m; m+n≤o⇒m≤o∸n; +-comm)
+
+-- a word strictly below a nonzero bound
+sub-lt : ∀ m j → suc j Data.Nat.≤ m → m ∸ suc j < m
+sub-lt (suc m) j (s≤s le) = s≤s (m∸n≤m m j)
 
 EntryLeaf : ℕ → State → InputPath → ℕ → ℕ → Set
 EntryLeaf n s []      k w = readReg (regs s) ecx ≡ w
 EntryLeaf n s (x ∷ q) k w = (readMem (memory s) (readReg (regs s) ecx + 4 * k) ≡ just w)
-                          × (readReg (regs s) ecx + 4 * k < readReg (regs s) esp ∸ 20 ∸ 4 * n)
+                          × ((readReg (regs s) ecx + 4 * k < readReg (regs s) esp ∸ 20 ∸ 4 * n)
+                             ⊎ ((readReg (regs s) esp ≤ readReg (regs s) ecx + 4 * k) × (20 + 4 * n ≤ readReg (regs s) esp)))
 
 entry-at : ∀ n s {sh} (env : ⟦ sh ⟧S)
          → (∀ {m} (p : Path sh m) → EntryLeaf n s ⌊ p ⌋ᴾ (flat-off p) (Sim.leafWord (4 * n) p env))
@@ -524,16 +545,18 @@ entry-at n s {sh} env leaf = ri , wf
   where
     sp = readReg (regs s) esp
     -- a leaf below the frame misses every pushed word
-    off : ∀ {a} j → j Data.Nat.≤ 20 → a < sp ∸ 20 ∸ 4 * n → ¬ (a ≡ sp ∸ j)
-    off j j≤ lt eq = <-irrefl eq (<-≤-trans lt (≤-trans (m∸n≤m (sp ∸ 20) (4 * n)) (∸-monoʳ-≤ sp j≤)))
+    off : ∀ {a} j → suc j Data.Nat.≤ 20 → (a < sp ∸ 20 ∸ 4 * n) ⊎ ((sp ≤ a) × (20 + 4 * n ≤ sp)) → ¬ (a ≡ sp ∸ suc j)
+    off j j≤ (Data.Sum.inj₁ lt)        eq = <-irrefl eq (<-≤-trans lt (≤-trans (m∸n≤m (sp ∸ 20) (4 * n)) (∸-monoʳ-≤ sp j≤)))
+    off j j≤ (Data.Sum.inj₂ (le , rm)) eq =
+      <-irrefl (sym eq) (<-≤-trans (sub-lt sp j (≤-trans j≤ (≤-trans (m≤m+n 20 (4 * n)) rm))) le)
     ri-at : ∀ q k w → EntryLeaf n s q k w → path-load (call-frame val-x86-32 n s) q k ≡ w
     ri-at []      k w e        = e
     ri-at (x ∷ q) k w (m , lt) =
-      cong def (trans (readMem-writeMem-other m4 (sp ∸ 20) (readReg (regs s) edi) a (off 20 ≤-refl lt))
-               (trans (readMem-writeMem-other m3 (sp ∸ 16) (readReg (regs s) edx) a (off 16 (m≤m+n 16 4) lt))
-               (trans (readMem-writeMem-other m2 (sp ∸ 12) (readReg (regs s) esi) a (off 12 (m≤m+n 12 8) lt))
-               (trans (readMem-writeMem-other m1 (sp ∸ 8)  (readReg (regs s) ebx) a (off 8 (m≤m+n 8 12) lt))
-               (trans (readMem-writeMem-other (memory s) (sp ∸ 4) (Data.Nat.suc (State.pc s)) a (off 4 (m≤m+n 4 16) lt)) m)))))
+      cong def (trans (readMem-writeMem-other m4 (sp ∸ 20) (readReg (regs s) edi) a (off 19 ≤-refl lt))
+               (trans (readMem-writeMem-other m3 (sp ∸ 16) (readReg (regs s) edx) a (off 15 (m≤m+n 16 4) lt))
+               (trans (readMem-writeMem-other m2 (sp ∸ 12) (readReg (regs s) esi) a (off 11 (m≤m+n 12 8) lt))
+               (trans (readMem-writeMem-other m1 (sp ∸ 8)  (readReg (regs s) ebx) a (off 7 (m≤m+n 8 12) lt))
+               (trans (readMem-writeMem-other (memory s) (sp ∸ 4) (Data.Nat.suc (State.pc s)) a (off 3 (m≤m+n 4 16) lt)) m)))))
       where
         import Data.Nat
         a  = readReg (regs s) ecx + 4 * k
@@ -543,8 +566,12 @@ entry-at n s {sh} env leaf = ri , wf
         m4 = writeMem m3 (sp ∸ 16) (readReg (regs s) edx)
     out-at : ∀ q k w → EntryLeaf n s q k w → Out (4 * n) (call-frame val-x86-32 n s) q k
     out-at []      k w _        = tt
-    out-at (x ∷ q) k w (_ , lt) = Data.Sum.inj₁ lt
-      where import Data.Sum
+    out-at (x ∷ q) k w (_ , Data.Sum.inj₁ lt)        = Data.Sum.inj₁ lt
+    out-at (x ∷ q) k w (_ , Data.Sum.inj₂ (le , rm)) =
+      Data.Sum.inj₂ (subst (_≤ readReg (regs s) ecx + 4 * k) (sym (m∸n+n≡m fr))
+                       (≤-trans (m∸n≤m sp 20) le))
+      where fr : 4 * n ≤ sp ∸ 20
+            fr = m+n≤o⇒m≤o∸n (4 * n) (subst (_≤ sp) (+-comm 20 (4 * n)) rm)
     ri : Sim.R-input (4 * n) (init env) (call-frame val-x86-32 n s)
     ri p = ri-at ⌊ p ⌋ᴾ (flat-off p) _ (leaf p)
     wf : WF (4 * n) sh (call-frame val-x86-32 n s)

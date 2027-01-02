@@ -7,7 +7,10 @@
 # seL4_BootInfo's on ia32, checked against the pinned kernel.
 #
 # SigOp ABI: the argument in %ecx (a tuple is one flat block of words,
-# D381), the answer in %eax; every other register is preserved, %esi
+# D381), the answer in %eax (a tuple answer: written at the destination
+# the caller passes in %edx, dst, Once.Spec.ABI D768 D4 amending D451's
+# %eax; %eax = that destination on return); every other
+# register is preserved, %esi
 # (Once's heap pointer, and seL4's message-info register) too.
 #
 # ======================================================================
@@ -33,6 +36,7 @@
 .equ WORD_BITS, 32                  # = seL4_WordBits
 # end seL4 numbers
 
+#once stack wordBits 0
 .global wordBits
 .type wordBits, @function
 wordBits:
@@ -40,6 +44,7 @@ wordBits:
     ret
 .size wordBits, .-wordBits
 
+#once stack getBootInfo 0
 .global getBootInfo
 .type getBootInfo, @function
 getBootInfo:
@@ -47,6 +52,7 @@ getBootInfo:
     ret
 .size getBootInfo, .-getBootInfo
 
+#once stack getIPCBuffer 0
 .global getIPCBuffer
 .type getIPCBuffer, @function
 getIPCBuffer:
@@ -55,6 +61,7 @@ getIPCBuffer:
     ret
 .size getIPCBuffer, .-getIPCBuffer
 
+#once stack bootinfo_emptyStart 0
 .global bootinfo_emptyStart
 .type bootinfo_emptyStart, @function
 bootinfo_emptyStart:
@@ -62,6 +69,7 @@ bootinfo_emptyStart:
     ret
 .size bootinfo_emptyStart, .-bootinfo_emptyStart
 
+#once stack bootinfo_emptyEnd 0
 .global bootinfo_emptyEnd
 .type bootinfo_emptyEnd, @function
 bootinfo_emptyEnd:
@@ -69,6 +77,7 @@ bootinfo_emptyEnd:
     ret
 .size bootinfo_emptyEnd, .-bootinfo_emptyEnd
 
+#once stack bootinfo_untypedCount 0
 .global bootinfo_untypedCount
 .type bootinfo_untypedCount, @function
 bootinfo_untypedCount:
@@ -77,6 +86,7 @@ bootinfo_untypedCount:
     ret
 .size bootinfo_untypedCount, .-bootinfo_untypedCount
 
+#once stack bootinfo_untypedStart 0
 .global bootinfo_untypedStart
 .type bootinfo_untypedStart, @function
 bootinfo_untypedStart:
@@ -84,6 +94,7 @@ bootinfo_untypedStart:
     ret
 .size bootinfo_untypedStart, .-bootinfo_untypedStart
 
+#once stack bootinfo_initThreadTCB 0
 .global bootinfo_initThreadTCB
 .type bootinfo_initThreadTCB, @function
 bootinfo_initThreadTCB:
@@ -91,6 +102,7 @@ bootinfo_initThreadTCB:
     ret
 .size bootinfo_initThreadTCB, .-bootinfo_initThreadTCB
 
+#once stack bootinfo_initThreadCNode 0
 .global bootinfo_initThreadCNode
 .type bootinfo_initThreadCNode, @function
 bootinfo_initThreadCNode:
@@ -98,6 +110,7 @@ bootinfo_initThreadCNode:
     ret
 .size bootinfo_initThreadCNode, .-bootinfo_initThreadCNode
 
+#once stack bootinfo_initThreadVSpace 0
 .global bootinfo_initThreadVSpace
 .type bootinfo_initThreadVSpace, @function
 bootinfo_initThreadVSpace:
@@ -105,6 +118,7 @@ bootinfo_initThreadVSpace:
     ret
 .size bootinfo_initThreadVSpace, .-bootinfo_initThreadVSpace
 
+#once stack bootinfo_userImageFrames 0
 .global bootinfo_userImageFrames
 .type bootinfo_userImageFrames, @function
 bootinfo_userImageFrames:
@@ -113,6 +127,7 @@ bootinfo_userImageFrames:
     ret
 .size bootinfo_userImageFrames, .-bootinfo_userImageFrames
 
+#once stack bootinfo_domainInfo 0
 .global bootinfo_domainInfo
 .type bootinfo_domainInfo, @function
 bootinfo_domainInfo:
@@ -121,22 +136,24 @@ bootinfo_domainInfo:
 .size bootinfo_domainInfo, .-bootinfo_domainInfo
 
 # bootinfo_getUntyped : (bootinfo, index) -> ((paddr, sizeBits), isDevice)
+#once stack bootinfo_getUntyped 2
 .global bootinfo_getUntyped
 .type bootinfo_getUntyped, @function
 bootinfo_getUntyped:
     pushl   %ebx
+    pushl   %edx                        # %edx: the answer's destination (dst, D768 D4)
     movl    4(%ecx), %ebx               # index
     shll    $UNTYPED_DESC_SIZE_BITS, %ebx
     addl    (%ecx), %ebx                # + bootinfo
     addl    $BI_UNTYPED_LIST, %ebx      # = &untypedList[index]
-    movl    UD_PADDR(%ebx), %eax
-    movl    %eax, 0(%esi)               # flat: [paddr, sizeBits, isDevice]
+    movl    UD_PADDR(%ebx), %eax        # (the argument is read before the buffer is written)
+    movl    %eax, 0(%edx)               # in place: [paddr, sizeBits, isDevice]
     movzbl  UD_SIZE_BITS(%ebx), %eax
-    movl    %eax, 4(%esi)
+    movl    %eax, 4(%edx)
     movzbl  UD_IS_DEVICE(%ebx), %eax
-    movl    %eax, 8(%esi)
-    movl    %esi, %eax
-    addl    $12, %esi
+    movl    %eax, 8(%edx)
+    movl    %edx, %eax
+    popl    %edx
     popl    %ebx
     ret
 .size bootinfo_getUntyped, .-bootinfo_getUntyped

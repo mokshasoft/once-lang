@@ -80,21 +80,25 @@
 #                        nodeDepth, nodeOffset, numObjects) -> seL4_Error
 # Words: type, sizeBits, nodeIndex, nodeDepth, nodeOffset, numObjects;
 # cap: root.
+#once stack seL4_Untyped_Retype 28
 SEL4_INVOCATION seL4_Untyped_Retype, 8, RETYPE_INFO, w0=1, w1=2, w2=4, w3=5, w4=6, w5=7, c0=3
 
 # The object sizes : Unit -> Int
+#once stack seL4_NotificationBits 0
 .global seL4_NotificationBits
 .type seL4_NotificationBits, @function
 seL4_NotificationBits:
     movl    $NOTIFICATION_BITS, %eax
     ret
 
+#once stack seL4_TCBBits 0
 .global seL4_TCBBits
 .type seL4_TCBBits, @function
 seL4_TCBBits:
     movl    $TCB_BITS, %eax
     ret
 
+#once stack seL4_SlotBits 0
 .global seL4_SlotBits
 .type seL4_SlotBits, @function
 seL4_SlotBits:

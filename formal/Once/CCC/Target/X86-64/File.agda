@@ -19,21 +19,22 @@
 
 module Once.CCC.Target.X86-64.File where
 
-open import Data.Bool using (true; false)
-open import Data.List using (List; []; _∷_; _++_; map; length)
+open import Data.Bool.Base using (true; false)
+open import Data.List.Base using (List; []; _∷_; _++_; map; length)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; suc; _<_)
-open import Data.Product using (_×_; _,_; proj₁)
-open import Data.String using (String)
+open import Data.Product.Base using (_×_; _,_; proj₁)
+open import Data.String.Base using (String)
   renaming (_++_ to _++ˢ_)
-open import Data.Sum using (_⊎_)
+open import Data.Sum.Base using (_⊎_)
 import Data.Unit
 
 open import Once.CCC.Label using (labelSym; thunkSym)
 open import Once.Target.AsmSymbol using (AsmSym)
+open import Once.Target.Text using (join)
 open import Once.CCC.Target.X86-64.Syntax
 open import Once.CCC.Target.X86-64.Emit using (instrToLine)
 open import Once.Arith.Backend.XInstr.Syntax using (XProgram)
@@ -69,22 +70,31 @@ start-mark (just e) k with e Data.Nat.≡ᵇ k
 ... | true  = ".globl once_main\nonce_main:\n"
 ... | false = ""
 
-code-text : Maybe ℕ → ℕ → Program → String
-code-text e k []       = ""
-code-text e k (i ∷ is) = start-mark e k ++ˢ instrToLine i ++ˢ code-text e (suc k) is
+-- ★ D487: the text as its pieces, joined once (`Text.join`; a strict `++` per line copied the
+-- rest of the file at every line)
+code-lines : Maybe ℕ → ℕ → Program → List String
+code-lines e k []       = []
+code-lines e k (i ∷ is) = start-mark e k ∷ instrToLine i ∷ code-lines e (suc k) is
 
-blocks-text : List (String × Payload) → String
-blocks-text []               = ""
-blocks-text ((s , p) ∷ bs)   = emit-payload s p ++ˢ blocks-text bs
+blocks-lines : List (String × Payload) → List String
+blocks-lines []               = []
+blocks-lines ((s , p) ∷ bs)   = emit-payload s p ∷ blocks-lines bs
 
 -- D272: the externs are PART of the text. Leaving them out made `print` identify
 -- images that differ only in `externs`, and `as-faithful` then proved ⊥.
-externs-text : List String → String
-externs-text []       = ""
-externs-text (s ∷ ss) = ".extern " ++ˢ s ++ˢ "\n" ++ˢ externs-text ss
+externs-lines : List String → List String
+externs-lines []       = []
+externs-lines (s ∷ ss) = ".extern " ∷ s ∷ "\n" ∷ externs-lines ss
+
+-- D472: a program's file holds its allocator record, `rec-size` words of `.bss`
+-- at a local symbol (each program its own); a library's file (no entry) none
+record-text : Maybe ℕ → String
+record-text nothing  = ""
+record-text (just _) = "\n.section .bss\n.balign 8\nonce_alloc_record:\n    .skip 512\n"
 
 print : Image → String
-print F = preamble ++ˢ externs-text (externs F) ++ˢ code-text (entry F) 0 (code F) ++ˢ blocks-text (blocks F)
+print F = join (preamble ∷ externs-lines (externs F) ++ code-lines (entry F) 0 (code F) ++ blocks-lines (blocks F)
+                ++ record-text (entry F) ∷ [])
 
 ------------------------------------------------------------------------
 -- WHAT `as` (WITH `ld`) DEMANDS OF A FILE. Every symbol the text defines is
@@ -102,10 +112,18 @@ ref-syms : Instr → List String
 ref-syms (jmp l)               = labelSym l ∷ []
 ref-syms (je l)                = labelSym l ∷ []
 ref-syms (jne l)               = labelSym l ∷ []
+ref-syms (jcc _ l)             = labelSym l ∷ []
 ref-syms (call-l l)            = labelSym l ∷ []
 ref-syms (call-sym s)          = s ∷ []
+-- plan 0.159: the room check's failure jumps to the Host's symbol
+ref-syms (ja-sym s)            = s ∷ []
+ref-syms (jae-sym s)           = s ∷ []
 ref-syms (lea _ (rip+label n)) = thunkSym n ∷ []
-ref-syms (lea _ (rip+sym s))   = s ∷ []
+ref-syms (lea _ (rip+sym s _)) = s ∷ []
+ref-syms (mov (reg _) (mem (rip+sym s _))) = s ∷ []
+ref-syms (mov (mem (rip+sym s _)) _)       = s ∷ []
+-- D488 (a3): the cells' check compares with the limit's word
+ref-syms (cmp (reg _) (mem (rip+sym s _))) = s ∷ []
 {-# CATCHALL #-}
 ref-syms _                     = []
 
@@ -115,7 +133,7 @@ refs (i ∷ is) = ref-syms i ++ refs is
 
 start-defs : Maybe ℕ → List String
 start-defs nothing  = []
-start-defs (just _) = "once_main" ∷ []
+start-defs (just _) = "once_main" ∷ "once_alloc_record" ∷ []
 
 defs : Image → List String
 defs F = start-defs (entry F) ++ label-defs (code F) ++ map proj₁ (blocks F)

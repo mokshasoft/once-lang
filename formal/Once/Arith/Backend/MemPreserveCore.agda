@@ -11,10 +11,10 @@
 -- addresses alone — a 3-line proof, identical per arch).
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ; _<_; _≤_)
+open import Data.Nat.Base using (ℕ; _<_; _≤_)
 open import Data.Nat.Properties using (<-≤-trans; <⇒≢)
-open import Data.Maybe using (Maybe)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; _≢_)
+open import Data.Maybe.Base using (Maybe)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; _≢_)
 
 module Once.Arith.Backend.MemPreserveCore
   {Memory : Set}

@@ -1,0 +1,43 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- bench/cata/tree.prelude.once: the tree half of the cata suite (see README.md).
+-- run.sh joins: this prelude, a row (tree-*.once), `run : T -> Int` with
+-- `run t = owned t` (or `borrowed t`), and tree.main.once. The tree is full,
+-- BENCH_N levels deep, and asymmetric (a node's two children differ), so a
+-- mirror shows in the order-sensitive checksum. T = leaf | node (l, (v, r)).
+
+import I.Linux.Syscalls as S
+
+leafT : Unit -> Mu (K Unit + Id * (K Int * Id))
+leafT _ = In (inl unit)
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+-- the grower: a Nat cata to two trees, (A, B) ↦ (node A k B, node B 2k A)
+gZero : Unit -> Int * ((Mu (K Unit + Id * (K Int * Id))) * (Mu (K Unit + Id * (K Int * Id))))
+gZero _ = (1, (leafT unit, leafT unit))
+
+gSucc : Int * ((Mu (K Unit + Id * (K Int * Id))) * (Mu (K Unit + Id * (K Int * Id)))) -> Int * ((Mu (K Unit + Id * (K Int * Id))) * (Mu (K Unit + Id * (K Int * Id))))
+gSucc p = (fst p + 1, (In (inr (fst (snd p), (fst p, snd (snd p)))), In (inr (snd (snd p), (fst p * 2, fst (snd p))))))
+
+grow : Mu (K Unit + Id) -> Int * ((Mu (K Unit + Id * (K Int * Id))) * (Mu (K Unit + Id * (K Int * Id))))
+grow = cata (case gZero gSucc)
+
+pickT : Int * ((Mu (K Unit + Id * (K Int * Id))) * (Mu (K Unit + Id * (K Int * Id)))) -> Mu (K Unit + Id * (K Int * Id))
+pickT p = fst (snd p)
+
+-- sum: an associative-commutative reduction, the cheap way to consume a tree
+sumNode : Int * (Int * Int) -> Int
+sumNode t = fst t + (fst (snd t) + snd (snd t))
+
+sumT : Mu (K Unit + Id * (K Int * Id)) -> Int
+sumT = cata (case zeroI sumNode)
+
+-- the order-sensitive checksum of an output tree (a general fold)
+chkNode : Int * (Int * Int) -> Int
+chkNode t = fst t * 3 + fst (snd t) + snd (snd t) * 7
+
+chkT : Mu (K Unit + Id * (K Int * Id)) -> Int
+chkT = cata (case zeroI chkNode)

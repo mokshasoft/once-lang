@@ -18,17 +18,17 @@
 
 module Once.Adequacy.RewriteOwned where
 
-open import Data.Bool using (true; false)
+open import Data.Bool.Base using (true; false)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using (here)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.List.Relation.Unary.All using (All; []; _∷_) renaming (map to All-map)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 
 open import Once.Spec.Name using (bare)
 open import Once.Spec.Type using (Base; ∅ₖ)
@@ -43,6 +43,7 @@ open import Once.Arith.SigOp.Compare using (CmpAt; int-c; flt-c; cmp-of; cmp-blo
 open import Once.Arith.SigOp.Block using (block-name)
 open import Once.Arith.Machine.IR using (ArithBlock; mk-block; module ArithBlock; shape-as-type; numtype-as-type; MArithIR)
 open import Once.Arith.Type using (NInt; NFloat)
+import Once.CCC.Machine.SMCore as SMCore
 open ArithBlock using (block-body)
 open import Once.Arith.Machine.Rewrite using (rewrite-ir; walk-both; prefix-at; try-lift; bare-at; bare-sigop; shape-of; has-op; block-as-ir; sigop-blocks)
 open import Once.Arith.Machine.Recognise using (recognise-body; recognise-body-float)
@@ -88,6 +89,11 @@ private
 data BlockOf {X Y} (si : SigOpInfo X Y) : ArithBlock → Set where
   is-block : ∀ {sh n} (e : MArithIR sh n) (eA : X ≡ shape-as-type sh) (eB : Y ≡ numtype-as-type n)
            → sem si ≡ blockV e eA eB → BlockOf si (mk-block sh n e)
+
+-- D451: a block's answer is a register word, never in memory
+block-not-in-memory : ∀ {X Y} {si : SigOpInfo X Y} {b} → BlockOf si b → SMCore.in-memory? Y ≡ false
+block-not-in-memory (is-block {n = NInt}   e eA refl _) = refl
+block-not-in-memory (is-block {n = NFloat} e eA refl _) = refl
 
 Named : List ArithBlock → ∀ {X Y} → SigOpInfo X Y → Set
 Named bs si = Internal (sem si) → Σ ArithBlock (λ b → b ∈ bs × name si ≡ bare (block-name (block-body b)) × BlockOf si b)
@@ -150,7 +156,7 @@ private
   try-lift-owned {A} {II.Void}     ir = tt
   try-lift-owned {A} {_ II.* _}    ir = tt
   try-lift-owned {A} {_ II.+ _}    ir = tt
-  try-lift-owned {A} {_ II.⇛ _}    ir = tt
+  try-lift-owned {A} {_ II.⇛[ _ ] _}    ir = tt
   try-lift-owned {A} {II.μ-type _} ir = tt
   try-lift-owned {A} {II.ν-type _} ir = tt
 

@@ -22,37 +22,51 @@
 
 module Once.CCC.Machine.FrameFree where
 
-open import Data.Unit using (⊤; tt)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.List using ([]; _∷_; _++_)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.List.Base using ([]; _∷_; _++_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 
+import Once.CCC.Machine.ListOpKeeps
 open import Once.CCC.Machine.SMCore
 open AllocState using (next-slot; current-frame)
 open LocState using (stackMem; halted)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Bool using (true; false)
-open import Data.Nat using (ℕ)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Bool.Base using (true; false)
+open import Data.Nat.Base using (ℕ; suc)
+open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
+
+-- D528: the record's words (D470/D472) are inside the record, the region's
+-- first `rec-size` words, below the frontier — whichever register a load or a
+-- store uses. Every other operand is unconstrained here.
+PlaceW : Place → Set
+PlaceW (p-slot _)  = ⊤
+PlaceW (p-at _ _)  = ⊤
+PlaceW (p-rec k)   = RecW k
+
+SrcW : Src → Set
+SrcW (s-reg _)       = ⊤
+SrcW (s-word p)      = PlaceW p
+SrcW (s-addr-slot _) = ⊤
+SrcW (s-addr-at _ _) = ⊤
+SrcW (s-tag _)       = ⊤
+SrcW (s-const _ _)   = ⊤
+SrcW (s-code _)      = ⊤
 
 -- Shallow: no instruction carries a nested trace (plan 0.135).
 FrameFreeI : AbstractInstr → Set
-FrameFreeI (instr-alloc-stack _)     = ⊥
-FrameFreeI (instr-dealloc-stack _)   = ⊥
-FrameFreeI (instr-push-frame _)      = ⊥
-FrameFreeI instr-pop-frame           = ⊥
 -- `lea-slot` is the ONE INSTRUCTION THAT CREATES A STACK POINTER
 -- (`exec-abstract (lea-slot slot)` writes `SV-Ptr (AtStack …)`; nothing else
 -- in the machine does). Plan 0.63 step 2b: it is emitted only by the four
 -- STACK-MODE clauses of `ir-to-trace'` (`⟨_,_⟩ Stack`, `curry _ Stack`,
 -- `inl/inr Stack`), so a HEAP-MODED trace contains none — which is why the
--- walk below (`FrameFreeTrace`) is now conditional on `HeapModed`, and why
--- `FlatStackPtr`'s invariant could be simplified to "there is no stack
--- pointer". Not a fossil: it is live codegen, just not on the heap-moded
--- path the flat↔x86-64 correspondence runs over.
-FrameFreeI (lea-slot _)              = ⊥
+-- walk below (`FrameFreeTrace`) is now conditional on `HeapModed`.
+-- (plan 0.146, D453/D454: the new image takes stack addresses; `lea-slot`
+-- moves no frame, so it is frame-free, and every access through the pointer
+-- it makes is checked against a live frame's window)
 -- The two closure markers are NOT fossils — they are the opposite,
 -- scaffolding ahead of their producer (Plan 0.63 step 1 added the
 -- constructors; step 2b puts closure BODIES into `ir-to-trace`, which is
@@ -67,16 +81,14 @@ FrameFreeI (lea-slot _)              = ⊥
 -- mark, plus the honest `stack-room`), and `c-ret`'s additionally needs
 -- the `FlatCorr` field relating the ghost `fret` to the machine stack.
 FrameFreeI (instr-ctrl (c-entry _ _)) = ⊥
-FrameFreeI (instr-ctrl (c-start _)) = ⊥  -- plan 0.107: it reserves the outermost frame
-FrameFreeI (instr-free-heap _)      = ⊥  -- plan 0.123 M2: not emitted yet, so inside no fence
+FrameFreeI (instr-ctrl (c-start _ _)) = ⊥  -- plan 0.107: it reserves the outermost frame
 FrameFreeI (instr-room _)           = ⊥  -- D377: the room-check pass adds checks AFTER the image
+-- D470/D472: the record's words move no frame; inside the record, as `EmittableI` has them
+FrameFreeI (instr-load s _)         = SrcW s
+FrameFreeI (instr-store _ p)        = PlaceW p
 -- plan 0.123 B.4 α: the four fixed-offset forms are retired — the flat layout
 -- reads and writes at `load-at`/`store-at`/`addr-at` offsets, so no emitter
 -- produces them
-FrameFreeI load-indirect            = ⊥
-FrameFreeI load-indirect-suc        = ⊥
-FrameFreeI store-indirect           = ⊥
-FrameFreeI store-indirect-suc       = ⊥
 FrameFreeI (instr-ctrl (c-ret _))     = ⊥
 -- …and THE CALL joins them (D092): now that it is modelled, it pushes the
 -- caller's frame and enters one a slot down (`enter-call`), so it moves the
@@ -85,6 +97,12 @@ FrameFreeI (instr-ctrl (c-ret _))     = ⊥
 FrameFreeI instr-call-closure         = ⊥
 -- D245: the direct call moves the frame exactly as the closure call does.
 FrameFreeI (instr-ctrl (c-call-fn _)) = ⊥
+-- plan 0.159: a push enters a frame of one word and a pop leaves it; the checked call is a direct call
+FrameFreeI (instr-ctrl (c-push _)) = ⊥
+FrameFreeI (instr-ctrl (c-keep _)) = ⊥
+FrameFreeI (instr-ctrl (c-push-at _ _)) = ⊥
+FrameFreeI (instr-ctrl (c-pop _)) = ⊥
+FrameFreeI (instr-ctrl (c-call-top _)) = ⊥
 {-# CATCHALL #-}
 FrameFreeI _                         = ⊤
 
@@ -108,26 +126,21 @@ FrameFreeI _                         = ⊤
 -- widened version would claim a marker leaves `frame-slots` alone, which is
 -- exactly false.
 EmittableI : AbstractInstr → Set
-EmittableI (instr-alloc-stack _)     = ⊥
-EmittableI (instr-dealloc-stack _)   = ⊥
-EmittableI (instr-push-frame _)      = ⊥
-EmittableI instr-pop-frame           = ⊥
-EmittableI (lea-slot _)              = ⊥
+-- D453: the new image takes stack addresses (an area, a structured argument
+-- or answer by address); D454 checks every access through one
 -- plan 0.107: the program's START is not in any unit — it is the image's
 -- header (`ProgramImage.program-image`), at pc 0 only.
-EmittableI (instr-ctrl (c-start _))  = ⊥
--- plan 0.123 M2: a free is in the instruction set before the compiler emits
--- one (M4); until then no image holds it.
-EmittableI (instr-free-heap _)       = ⊥
+EmittableI (instr-ctrl (c-start _ _))  = ⊥
+-- (plan 0.146: the new image frees cells, `instr-free-heap`, emittable)
 -- D377: the image holds no check of its own; the room-check pass
 -- (`RoomChecks.room-checks`) adds them after it, to the lowered image.
 EmittableI (instr-room _)            = ⊥
+-- D470/D472: the allocator record's words, inside the record (the region's
+-- first `rec-size` words, below the frontier)
+EmittableI (instr-load s _)          = SrcW s
+EmittableI (instr-store _ p)         = PlaceW p
 -- plan 0.123 B.4 α: the four fixed-offset forms are retired (no emitter
 -- produces them; the flat layout uses the offset forms)
-EmittableI load-indirect             = ⊥
-EmittableI load-indirect-suc         = ⊥
-EmittableI store-indirect            = ⊥
-EmittableI store-indirect-suc        = ⊥
 {-# CATCHALL #-}
 EmittableI _                         = ⊤
 
@@ -136,38 +149,18 @@ EmittableI _                         = ⊤
 -- pointer inductions, `pcView`) take this; the dispatch, which runs only
 -- after the start, takes `EmittableI`.
 ImageI : AbstractInstr → Set
-ImageI (instr-ctrl (c-start _)) = ⊤
+ImageI (instr-ctrl (c-start _ _)) = ⊤
 {-# CATCHALL #-}
 ImageI i                        = EmittableI i
 
 emittable-image : ∀ (i : AbstractInstr) → EmittableI i → ImageI i
-emittable-image mov-to-output e = e
-emittable-image mov-to-input e = e
-emittable-image load-indirect e = e
-emittable-image load-indirect-suc e = e
-emittable-image store-indirect e = e
-emittable-image store-indirect-suc e = e
-emittable-image instr-pop-frame e = e
+emittable-image (instr-load _ _) e = e
+emittable-image (instr-store _ _) e = e
 emittable-image instr-call-closure e = e
 emittable-image instr-save-closure-reg e = e
-emittable-image (load-from-slot _) e = e
-emittable-image (store-at-slot _) e = e
-emittable-image (lea-slot _) e = e
-emittable-image (restore-input _) e = e
-emittable-image (instr-alloc-stack _) e = e
-emittable-image (instr-dealloc-stack _) e = e
-emittable-image (instr-reclaim-to _) e = e
-emittable-image (instr-push-frame _) e = e
-emittable-image (worklist-init _) e = e
-emittable-image (worklist-push _) e = e
-emittable-image (worklist-pop _) e = e
-emittable-image (worklist-check _) e = e
 emittable-image (instr-sigop _) e = e
-emittable-image (instr-load-code-addr _) e = e
-emittable-image (instr-load-tag-lit _) e = e
-emittable-image (instr-alloc-heap _) e = e
+emittable-image (instr-alloc-heap ar _) e = e
 emittable-image (instr-reg-op _) e = e
-emittable-image (instr-load-const _ _) e = e
 emittable-image (instr-ctrl (c-label _)) e = e
 emittable-image (instr-ctrl (c-jmp _)) e = e
 emittable-image (instr-ctrl (c-branch-tag-zero _)) e = e
@@ -175,57 +168,75 @@ emittable-image (instr-ctrl (c-call-fn _)) e = e
 emittable-image (instr-ctrl (c-ret _)) e = e
 emittable-image (instr-ctrl (c-entry _ _)) e = e
 emittable-image (instr-ctrl c-leave) e = e
-emittable-image (instr-ctrl (c-start _)) ()
-emittable-image (instr-free-heap _) ()
+emittable-image (instr-ctrl (c-start _ _)) ()
+emittable-image (instr-free-heap _) e = e
 emittable-image (instr-room _) e = e
-emittable-image (load-at _) e = e
-emittable-image (store-at _) e = e
-emittable-image (addr-at _) e = e
+emittable-image (instr-ctrl (c-branch-reg _ _ _)) e = e
+emittable-image (instr-free-chain _ _ _) e = e
+emittable-image (instr-list _) e = e
+emittable-image (instr-ctrl (c-push _)) e = e
+emittable-image (instr-ctrl (c-pop _)) e = e
+emittable-image (instr-ctrl (c-push-at _ _)) e = e
+emittable-image (instr-ctrl (c-keep _)) e = e
+emittable-image (instr-ctrl (c-call-top _)) e = e
+
+-- (plan 0.159 P1) WHAT THE ARCH LAYER COVERS of the instructions an image may hold: not a free list a loop holds itself,
+-- nor a word pushed but by the push mode (`c-keep`/`c-pop`, a walk's checked `c-push`/`c-push-at`) and its room check `l-room` (plan 0.159 arm 2; their arch
+-- steps owed, `Adequacy.ArchCorrectness.FlatCore.PushOwed`). A program with one is owed whole
+-- (`VCode.Top.Uncovered`); of a covered program it is what its check says (`VCode.Emit.Vop.VopShape.vopI`).
+CoveredI : AbstractInstr → Set
+-- (D814: a chain's splice, the head into its last block's link, is any program's that frees a chain)
+CoveredI (instr-list (l-link _ w))    = RecW w
+CoveredI (instr-list (l-next _ w))    = RecW w
+CoveredI (instr-list (l-take _ _))    = ⊥
+CoveredI (instr-list (l-give _ _))    = ⊥
+CoveredI (instr-list (l-bump _ _))    = ⊥
+-- (D834 option a) a push function's cell: popped or bumped under the stack pointer, the limit read where it is left
+-- (push-only: `PushZones.pushOnly`)
+CoveredI (instr-list (l-bumpt _ _))   = ⊤
+CoveredI (instr-list l-fits)          = ⊤
+{-# CATCHALL #-}
+CoveredI _                            = ⊤
+
+-- (plan 0.159 arm 2) the one list op an image of a covered program holds before the expansion: a push's room asked
+-- (no free list read; the chain's splice `l-link` comes at the expansion)
+RoomL : ListOp → Set
+RoomL (l-room _) = ⊤
+-- (D834 option a) …and a push function's cell and its limit
+RoomL (l-bumpt _ _) = ⊤
+RoomL l-fits        = ⊤
+{-# CATCHALL #-}
+RoomL _          = ⊥
 
 -- …and the fence is WEAKER, so every consumer that only needs "no fossil"
 -- can still be fed a frame-free witness. ENUMERATED on the ⊥ set (the
 -- catch-alls do not reduce on a variable).
 frame-free-emittable : ∀ (i : AbstractInstr) → FrameFreeI i → EmittableI i
-frame-free-emittable (instr-alloc-stack _)     ()
-frame-free-emittable (instr-dealloc-stack _)   ()
-frame-free-emittable (instr-push-frame _)      ()
-frame-free-emittable instr-pop-frame           ()
-frame-free-emittable (lea-slot _)              ()
+frame-free-emittable (instr-load _ _)        e = e
+frame-free-emittable (instr-store _ _)       e = e
 frame-free-emittable (instr-ctrl (c-entry _ _)) ()
-frame-free-emittable (instr-ctrl (c-start _)) ()
-frame-free-emittable (instr-free-heap _)       ()
+frame-free-emittable (instr-ctrl (c-start _ _)) ()
+frame-free-emittable (instr-free-heap _)       _ = tt
 frame-free-emittable (instr-room _)        ()
-frame-free-emittable (load-at _)           _ = tt
-frame-free-emittable (store-at _)          _ = tt
-frame-free-emittable (addr-at _)           _ = tt
 frame-free-emittable (instr-ctrl (c-call-fn _)) ()
 frame-free-emittable (instr-ctrl (c-ret _))     ()
 frame-free-emittable (instr-ctrl c-leave)                _ = tt
 frame-free-emittable (instr-ctrl (c-label _))            _ = tt
 frame-free-emittable (instr-ctrl (c-jmp _))              _ = tt
 frame-free-emittable (instr-ctrl (c-branch-tag-zero _))  _ = tt
-frame-free-emittable mov-to-output             _ = tt
-frame-free-emittable mov-to-input              _ = tt
-frame-free-emittable load-indirect             ()
-frame-free-emittable load-indirect-suc         ()
-frame-free-emittable (load-from-slot _)        _ = tt
-frame-free-emittable (store-at-slot _)         _ = tt
-frame-free-emittable store-indirect            ()
-frame-free-emittable store-indirect-suc        ()
-frame-free-emittable (restore-input _)         _ = tt
-frame-free-emittable (instr-reclaim-to _)      _ = tt
 frame-free-emittable instr-call-closure        _ = tt
-frame-free-emittable (worklist-init _)         _ = tt
-frame-free-emittable (worklist-push _)         _ = tt
-frame-free-emittable (worklist-pop _)          _ = tt
-frame-free-emittable (worklist-check _)        _ = tt
 frame-free-emittable (instr-sigop _)           _ = tt
-frame-free-emittable (instr-load-const _ _)    _ = tt
-frame-free-emittable (instr-load-code-addr _)  _ = tt
 frame-free-emittable instr-save-closure-reg    _ = tt
-frame-free-emittable (instr-load-tag-lit _)    _ = tt
-frame-free-emittable (instr-alloc-heap _)      _ = tt
+frame-free-emittable (instr-alloc-heap ar _)      _ = tt
 frame-free-emittable (instr-reg-op _)          _ = tt
+frame-free-emittable (instr-ctrl (c-branch-reg _ _ _)) _ = tt
+frame-free-emittable (instr-free-chain _ _ _)      _ = tt
+frame-free-emittable (instr-list _)            _ = tt
+frame-free-emittable (instr-ctrl (c-push _)) ()
+frame-free-emittable (instr-ctrl (c-keep _)) ()
+frame-free-emittable (instr-ctrl (c-push-at _ _)) ()
+frame-free-emittable (instr-ctrl (c-pop _)) ()
+frame-free-emittable (instr-ctrl (c-call-top _)) ()
 
 FrameFreeT : AbstractTrace → Set
 FrameFreeT []       = ⊤
@@ -288,42 +299,22 @@ module _ {FS : FrameSemantics} where
     ∀ (i : AbstractInstr) (s : LocState FS) (alloc : AllocState {FS})
     → FrameFreeI i
     → next-slot (proj₂ (exec-abstract i s alloc)) ≡ next-slot alloc
-  exec-abstract-preserves-next-slot mov-to-output            s alloc _ = refl
-  exec-abstract-preserves-next-slot mov-to-input             s alloc _ = refl
-  exec-abstract-preserves-next-slot load-indirect            s alloc _ = refl
-  exec-abstract-preserves-next-slot load-indirect-suc        s alloc _ = refl
-  exec-abstract-preserves-next-slot (load-from-slot k)       s alloc _ =
-    load-from-slot-alloc (stackMem s (current-frame alloc) k) s alloc
-  exec-abstract-preserves-next-slot (store-at-slot _)        s alloc _ = refl
-  exec-abstract-preserves-next-slot store-indirect           s alloc _ = refl
-  exec-abstract-preserves-next-slot store-indirect-suc       s alloc _ = refl
-  exec-abstract-preserves-next-slot (lea-slot _)             s alloc _ = refl
-  exec-abstract-preserves-next-slot (restore-input k)        s alloc _ =
-    restore-input-alloc (stackMem s (current-frame alloc) k) s alloc
-  exec-abstract-preserves-next-slot (instr-alloc-stack _)    s alloc ()
-  exec-abstract-preserves-next-slot (instr-dealloc-stack _)  s alloc ()
-  exec-abstract-preserves-next-slot (instr-free-heap _)      s alloc ()
+  -- D528: a load or a store leaves the allocator as it is
+  exec-abstract-preserves-next-slot (instr-load _ _)          s alloc _ = refl
+  exec-abstract-preserves-next-slot (instr-store _ _)         s alloc _ = refl
+  exec-abstract-preserves-next-slot (instr-free-heap _)      s alloc _ = refl
   exec-abstract-preserves-next-slot (instr-room _)      s alloc _ = refl
-  exec-abstract-preserves-next-slot (load-at _)         s alloc _ = refl
-  exec-abstract-preserves-next-slot (store-at _)        s alloc _ = refl
-  exec-abstract-preserves-next-slot (addr-at _)         s alloc _ = refl
-  exec-abstract-preserves-next-slot (instr-reclaim-to _)     s alloc _ = refl
-  exec-abstract-preserves-next-slot (instr-push-frame _)     s alloc ()
-  exec-abstract-preserves-next-slot instr-pop-frame          s alloc ()
   exec-abstract-preserves-next-slot instr-call-closure       s alloc _ = refl
-  exec-abstract-preserves-next-slot (worklist-init _)        s alloc _ = refl
-  exec-abstract-preserves-next-slot (worklist-push _)        s alloc _ = refl
-  exec-abstract-preserves-next-slot (worklist-pop k)         s alloc _ =
-    load-from-slot-alloc (stackMem s (current-frame alloc) k) s alloc
-  exec-abstract-preserves-next-slot (worklist-check _)       s alloc _ = refl
   exec-abstract-preserves-next-slot (instr-sigop _)          s alloc _ = refl
-  exec-abstract-preserves-next-slot (instr-load-const _ _)   s alloc _ = refl
-  exec-abstract-preserves-next-slot (instr-load-code-addr _) s alloc _ = refl
   exec-abstract-preserves-next-slot instr-save-closure-reg   s alloc _ = refl
-  exec-abstract-preserves-next-slot (instr-load-tag-lit _)   s alloc _ = refl
-  exec-abstract-preserves-next-slot (instr-alloc-heap _)     s alloc _ = refl
+  exec-abstract-preserves-next-slot (instr-alloc-heap ar _)     s alloc _ = refl
   exec-abstract-preserves-next-slot (instr-reg-op _)         s alloc _ = refl
   exec-abstract-preserves-next-slot (instr-ctrl _)           s alloc _ = refl
+  exec-abstract-preserves-next-slot (instr-list k)           s alloc _ = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ next-slot (λ _ _ _ → refl) k s alloc
+  -- D634: the chain free marks blocks freed, nothing else of the allocator
+  exec-abstract-preserves-next-slot (instr-free-chain _ cf cl)   s alloc _ =
+    Relation.Binary.PropositionalEquality.cong next-slot
+      (proj₂ (chain-alloc _ (suc (AllocState.next-heap-ref alloc)) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s alloc))
 
   -- …and the trace-level statement, by induction. The `halted` split mirrors
   -- `exec-trace`'s own: a halted state is returned untouched, so `next-slot`
@@ -372,47 +363,59 @@ module _ {FS : FrameSemantics} where
   restore-input-alloc-full (just _) s alloc k = refl
   restore-input-alloc-full nothing  s alloc k = refl
 
+  -- D454: the frame gate reads the live frames, not `next-slot`
+  gate-nsi : ∀ (al : AllocState {FS}) (k n : ℕ) (ml : Maybe (ValueLocation FS))
+           → ExecFinal.frame-gate {FS} al n ml ≡ ExecFinal.frame-gate {FS} (record al { next-slot = k }) n ml
+  gate-nsi al k n (just (AtStack f j))  = refl
+  gate-nsi al k n (just (AtDynamic hl)) = refl
+  gate-nsi al k n nothing               = refl
+
+  -- D528: a load's and a store's effect reads `current-frame`, the live frames
+  -- (`frame-gate`) or the record, never `next-slot`
+  load-src-nsi : ∀ (src : Src) (r : AbstractReg) (s : LocState FS) (alloc : AllocState {FS}) (k : ℕ)
+    → load-src src r s alloc ≡ load-src src r s (record alloc { next-slot = k })
+  load-src-nsi (s-reg _)          r s alloc k = refl
+  load-src-nsi (s-word (p-slot _)) r s alloc k = refl
+  load-src-nsi (s-word (p-at r′ j)) r s alloc k =
+    Relation.Binary.PropositionalEquality.cong (λ g → ExecFinal.exec-load-at-resolved {FS} j r g s) (gate-nsi alloc k j (sv-as-loc (readReg (LocState.regs s) r′)))
+  load-src-nsi (s-word (p-rec _)) r s alloc k = refl
+  load-src-nsi (s-addr-slot _)    r s alloc k = refl
+  load-src-nsi (s-addr-at _ _)    r s alloc k = refl
+  load-src-nsi (s-tag _)          r s alloc k = refl
+  load-src-nsi (s-const _ _)      r s alloc k = refl
+  load-src-nsi (s-code _)         r s alloc k = refl
+
+  store-place-nsi : ∀ (r : AbstractReg) (pl : Place) (s : LocState FS) (alloc : AllocState {FS}) (k : ℕ)
+    → store-place r pl s alloc ≡ store-place r pl s (record alloc { next-slot = k })
+  store-place-nsi r (p-slot _)  s alloc k = refl
+  store-place-nsi r (p-at r′ j) s alloc k =
+    Relation.Binary.PropositionalEquality.cong (λ g → ExecFinal.exec-store-at-resolved {FS} (ExecFinal.live-size alloc) j g (readReg (LocState.regs s) r) s) (gate-nsi alloc k j (sv-as-loc (readReg (LocState.regs s) r′)))
+  store-place-nsi r (p-rec _)   s alloc k = refl
+
+  -- (D641: a slot frontier's update keeps the sizes and the marks the chain's walk reads)
+  ns-keeps : ∀ k → KeepsMarks (λ a → record a { next-slot = k })
+  ns-keeps k = record { km-upd = λ a m → refl ; km-fr = λ a → refl ; km-size = λ a → refl }
+
   exec-abstract-state-nsi :
     ∀ (i : AbstractInstr) (s : LocState FS) (alloc : AllocState {FS}) (k : ℕ)
     → FrameFreeI i
     → proj₁ (exec-abstract i s alloc)
       ≡ proj₁ (exec-abstract i s (record alloc { next-slot = k }))
-  exec-abstract-state-nsi mov-to-output            s alloc k _ = refl
-  exec-abstract-state-nsi mov-to-input             s alloc k _ = refl
-  exec-abstract-state-nsi load-indirect            s alloc k _ = refl
-  exec-abstract-state-nsi load-indirect-suc        s alloc k _ = refl
-  exec-abstract-state-nsi (load-from-slot j)       s alloc k _ =
-    load-from-slot-state (stackMem s (current-frame alloc) j) s alloc _
-  exec-abstract-state-nsi (store-at-slot _)        s alloc k _ = refl
-  exec-abstract-state-nsi store-indirect           s alloc k _ = refl
-  exec-abstract-state-nsi store-indirect-suc       s alloc k _ = refl
-  exec-abstract-state-nsi (lea-slot _)             s alloc k _ = refl
-  exec-abstract-state-nsi (restore-input j)        s alloc k _ =
-    restore-input-state (stackMem s (current-frame alloc) j) s alloc _
-  exec-abstract-state-nsi (instr-alloc-stack _)    s alloc k ()
-  exec-abstract-state-nsi (instr-dealloc-stack _)  s alloc k ()
-  exec-abstract-state-nsi (instr-free-heap _)      s alloc k ()
+  exec-abstract-state-nsi (instr-load src r)      s alloc k _ = Relation.Binary.PropositionalEquality.cong (reg-guard (load-ok? src r s) s) (load-src-nsi src r s alloc k)
+  exec-abstract-state-nsi (instr-store r pl)      s alloc k _ = Relation.Binary.PropositionalEquality.cong (reg-guard (store-ok? r pl s) s) (store-place-nsi r pl s alloc k)
+  exec-abstract-state-nsi (instr-free-heap _)      s alloc k _ = refl
   exec-abstract-state-nsi (instr-room _)      s alloc k _ = refl
-  exec-abstract-state-nsi (load-at _)         s alloc k _ = refl
-  exec-abstract-state-nsi (store-at _)        s alloc k _ = refl
-  exec-abstract-state-nsi (addr-at _)         s alloc k _ = refl
-  exec-abstract-state-nsi (instr-reclaim-to _)     s alloc k _ = refl
-  exec-abstract-state-nsi (instr-push-frame _)     s alloc k ()
-  exec-abstract-state-nsi instr-pop-frame          s alloc k ()
   exec-abstract-state-nsi instr-call-closure       s alloc k _ = refl
-  exec-abstract-state-nsi (worklist-init _)        s alloc k _ = refl
-  exec-abstract-state-nsi (worklist-push _)        s alloc k _ = refl
-  exec-abstract-state-nsi (worklist-pop j)         s alloc k _ =
-    load-from-slot-state (stackMem s (current-frame alloc) j) s alloc _
-  exec-abstract-state-nsi (worklist-check _)       s alloc k _ = refl
   exec-abstract-state-nsi (instr-sigop _)          s alloc k _ = refl
-  exec-abstract-state-nsi (instr-load-const _ _)   s alloc k _ = refl
-  exec-abstract-state-nsi (instr-load-code-addr _) s alloc k _ = refl
   exec-abstract-state-nsi instr-save-closure-reg   s alloc k _ = refl
-  exec-abstract-state-nsi (instr-load-tag-lit _)   s alloc k _ = refl
-  exec-abstract-state-nsi (instr-alloc-heap _)     s alloc k _ = refl
+  exec-abstract-state-nsi (instr-alloc-heap ar _)     s alloc k _ = refl
   exec-abstract-state-nsi (instr-reg-op _)         s alloc k _ = refl
   exec-abstract-state-nsi (instr-ctrl _)           s alloc k _ = refl
+  exec-abstract-state-nsi (instr-list o)           s alloc k _ = Relation.Binary.PropositionalEquality.sym (Relation.Binary.PropositionalEquality.cong proj₁ (Once.CCC.Machine.ListOpKeeps.list-slot o s alloc k))
+  exec-abstract-state-nsi (instr-free-chain _ cf cl)   s alloc k _ =
+    Relation.Binary.PropositionalEquality.sym
+      (chain-state _ (suc (AllocState.next-heap-ref alloc)) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s
+                   alloc (ns-keeps k))
 
   -- The alloc half: re-threading with a different `next-slot` gives back the
   -- same alloc with that `next-slot`. Needed because the trace induction has to
@@ -422,42 +425,20 @@ module _ {FS : FrameSemantics} where
     → FrameFreeI i
     → proj₂ (exec-abstract i s (record alloc { next-slot = k }))
       ≡ record (proj₂ (exec-abstract i s alloc)) { next-slot = k }
-  exec-abstract-alloc-nsi mov-to-output            s alloc k _ = refl
-  exec-abstract-alloc-nsi mov-to-input             s alloc k _ = refl
-  exec-abstract-alloc-nsi load-indirect            s alloc k _ = refl
-  exec-abstract-alloc-nsi load-indirect-suc        s alloc k _ = refl
-  exec-abstract-alloc-nsi (load-from-slot j)       s alloc k _ =
-    load-from-slot-alloc-full (stackMem s (current-frame alloc) j) s alloc k
-  exec-abstract-alloc-nsi (store-at-slot _)        s alloc k _ = refl
-  exec-abstract-alloc-nsi store-indirect           s alloc k _ = refl
-  exec-abstract-alloc-nsi store-indirect-suc       s alloc k _ = refl
-  exec-abstract-alloc-nsi (lea-slot _)             s alloc k _ = refl
-  exec-abstract-alloc-nsi (restore-input j)        s alloc k _ =
-    restore-input-alloc-full (stackMem s (current-frame alloc) j) s alloc k
-  exec-abstract-alloc-nsi (instr-alloc-stack _)    s alloc k ()
-  exec-abstract-alloc-nsi (instr-dealloc-stack _)  s alloc k ()
-  exec-abstract-alloc-nsi (instr-free-heap _)      s alloc k ()
+  exec-abstract-alloc-nsi (instr-load _ _)         s alloc k _ = refl
+  exec-abstract-alloc-nsi (instr-store _ _)        s alloc k _ = refl
+  exec-abstract-alloc-nsi (instr-free-heap _)      s alloc k _ = refl
   exec-abstract-alloc-nsi (instr-room _)      s alloc k _ = refl
-  exec-abstract-alloc-nsi (load-at _)         s alloc k _ = refl
-  exec-abstract-alloc-nsi (store-at _)        s alloc k _ = refl
-  exec-abstract-alloc-nsi (addr-at _)         s alloc k _ = refl
-  exec-abstract-alloc-nsi (instr-reclaim-to _)     s alloc k _ = refl
-  exec-abstract-alloc-nsi (instr-push-frame _)     s alloc k ()
-  exec-abstract-alloc-nsi instr-pop-frame          s alloc k ()
   exec-abstract-alloc-nsi instr-call-closure       s alloc k _ = refl
-  exec-abstract-alloc-nsi (worklist-init _)        s alloc k _ = refl
-  exec-abstract-alloc-nsi (worklist-push _)        s alloc k _ = refl
-  exec-abstract-alloc-nsi (worklist-pop j)         s alloc k _ =
-    load-from-slot-alloc-full (stackMem s (current-frame alloc) j) s alloc k
-  exec-abstract-alloc-nsi (worklist-check _)       s alloc k _ = refl
   exec-abstract-alloc-nsi (instr-sigop _)          s alloc k _ = refl
-  exec-abstract-alloc-nsi (instr-load-const _ _)   s alloc k _ = refl
-  exec-abstract-alloc-nsi (instr-load-code-addr _) s alloc k _ = refl
   exec-abstract-alloc-nsi instr-save-closure-reg   s alloc k _ = refl
-  exec-abstract-alloc-nsi (instr-load-tag-lit _)   s alloc k _ = refl
-  exec-abstract-alloc-nsi (instr-alloc-heap _)     s alloc k _ = refl
+  exec-abstract-alloc-nsi (instr-alloc-heap ar _)     s alloc k _ = refl
   exec-abstract-alloc-nsi (instr-reg-op _)         s alloc k _ = refl
   exec-abstract-alloc-nsi (instr-ctrl _)           s alloc k _ = refl
+  exec-abstract-alloc-nsi (instr-list o)           s alloc k _ = Relation.Binary.PropositionalEquality.cong proj₂ (Once.CCC.Machine.ListOpKeeps.list-slot o s alloc k)
+  exec-abstract-alloc-nsi (instr-free-chain _ cf cl)   s alloc k _ =
+    chain-alloc-upd _ (suc (AllocState.next-heap-ref alloc)) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s
+                    alloc (ns-keeps k)
 
   ------------------------------------------------------------------------
   -- THE BRIDGE. Running a frame-free trace from a construction frontier

@@ -64,6 +64,15 @@ decision-log entry updates the rule it changes here, in the same commit.
 
 ## 3. Code generation
 
+- **The build is the register lowering (`--vcode`)**, the one path the apex covers: the driver's checked settings
+  are `--vcode`'s, and it is the only lowering: the slot lowering, its `--slot` flag and its proofs are deleted.
+  (D802 ← D776 ← D771, D525)
+- **Arguments and results in registers**: a call whose arguments fit in the arch's allocatable registers passes
+  them in `Gp 0…`, a return whose results fit returns them there, each by its own count; the moves are the checked
+  parallel move, the caller's buffer the fallback. The buffer's address is passed only when the arguments or the
+  results do not fit, and a function keeps it only when its largest return does not fit. (D780 ← D779, D778)
+- **`--unchecked`** drops the room checks from the default build's file: outside the proof, for comparison and
+  trusted inputs; the CLI warns. (D781 ← D490)
 - **Named definitions compile to direct calls** (`once_f(a)`); a closure is
   built only where a function is used as data. (D064)
 - **Closure convention**: a closure is `[env, code-addr]`; a call loads it into
@@ -269,6 +278,14 @@ decision-log entry updates the rule it changes here, in the same commit.
   machine values, the evaluator's computations, events) are the
   implementation's, related to the Spec's meaning by proved bridges, not a
   copy of it. (D336, D337 ← D333)
+- **The environment ending a run is the platform's, not the Spec's**: that the
+  environment does not end or block a run at an operation whose answer type is
+  inhabited is a named clause of the trusted platform contract. An external
+  callee's stack window is that operation's own: its stub declares its words
+  (`#once stack <name> <words>`), the CLI reads them, the room checks run at
+  `call-words + words`, and the apex is at every declaration of them, over
+  the implementations whose callees keep within them (`Spec.ABI` change at
+  merge; `Spec.Correct` unchanged). (D798 ← D777, D768)
 - **The two-cell heap build is one shared proof** (`curry`, `Ana`). (D190)
 
 ## 7. Proof engineering
@@ -397,6 +414,8 @@ decision-log entry updates the rule it changes here, in the same commit.
   the three layers are the **Strata** (`Generators`, `Derived`,
   `Interpretations`). (D028, D006, D016)
 - **Source positions ride on literal tokens only.** (D122)
+- **Decision numbers are per branch until the master merge**, which renumbers
+  the branch's entries from master's latest. (D777)
 
 ---
 

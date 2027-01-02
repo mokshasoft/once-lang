@@ -14,7 +14,7 @@
 -- every type is the image of one.
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 open import Data.Fin using (Fin)
 open import Once.Spec.Signature using (Signature)
 open import Once.Spec.Name using (CanonicalName)
@@ -23,7 +23,7 @@ open import Once.Spec.Core.Syntax using (Defs)
 module Once.Adequacy.SpecFront.TyRen (Σ : Signature) {s : ℕ} (S : Defs s) (nm : Fin s → CanonicalName) where
 
 open import Data.Fin using (zero)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 
 open import Once.Spec.Grade using (mk-kind; Many; pure; act; eff; pureᶠ; actᶠ)
 open import Once.Metatheory.Types using (⊑π-refl)

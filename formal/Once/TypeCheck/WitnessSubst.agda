@@ -16,7 +16,7 @@
 ------------------------------------------------------------------------
 
 open import Data.Fin using (Fin)
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Spec.Signature using (Signature)
 open import Once.Spec.Core.Syntax using (Defs)
@@ -35,7 +35,7 @@ module BT = Once.Spec.Signature.BTy
   using (_*_; _+_; float; int; unit; void)
 open import Once.Type.Closed using (sub0)
 import Once.Spec.Core.Derived
-open import Function using (_$_)
+open import Function.Base using (_$_)
 open import Once.Spec.Core.Syntax using (Tm; _⟪_⟫ₜ; _!!_; coerce; module Schema)
 open Schema using (type)
 open import Once.Core.Decl using (declS)

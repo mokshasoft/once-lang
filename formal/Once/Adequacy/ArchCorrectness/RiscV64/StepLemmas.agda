@@ -29,16 +29,17 @@
 
 module Once.Adequacy.ArchCorrectness.RiscV64.StepLemmas where
 
-open import Data.Nat using (zero; suc; _+_; _≡ᵇ_; _<ᵇ_)
-open import Data.List using ([]; _∷_; drop)
-open import Data.Bool using (true; false; if_then_else_)
-open import Data.Maybe using (just; nothing)
-open import Data.Integer using (ℤ)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _≡ᵇ_; _<ᵇ_)
+open import Data.List.Base using ([]; _∷_; drop)
+open import Data.Bool using (true; false; if_then_else_; not)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Integer.Base using (ℤ)
+import Data.Integer.Base
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong; cong₂)
 
 open import Once.CCC.Label using (thunk)
 open import Once.CCC.Target.RiscV64.Syntax
-open import Once.Target.RiscV64.PhysReg using (ra; zero)
+open import Once.Target.RiscV64.PhysReg using (ra; zero; s2; sp)
 open import Once.CCC.Target.RiscV64.Semantics
 
 open State using (regs; memory; pc; halted)
@@ -58,11 +59,33 @@ exec-1 hs snh hs' rewrite hs | snh | hs' = refl
 -- Per-instruction step lemmas.
 ------------------------------------------------------------------------
 
+-- THE ELIMINATORS (with-gate, plan 0.156): a step lemma added after the gate's
+-- baseline carries no `rewrite` of its own. It is `fetch-exec` (the fetch's one
+-- abstraction) followed by the clause's own reduction (`if_then_else_`,
+-- `skip-fwd`), or by `jump-to-exec` (the label's search). Each is the
+-- generalisation of a lemma that already carried the abstraction (step-label,
+-- step-beq-taken), which now reads out of it.
+
+-- THE FETCH: a step at a fetched instruction is that instruction's `execInstr`
+fetch-exec : ∀ {prog s i} → fetch prog (pc s) ≡ just i → step-not-halted prog s ≡ execInstr prog s i
+fetch-exec ft rewrite ft = refl
+
+-- a jump's landing: at the label found, or a halt when it is missing
+land : State → Maybe ℕ → Maybe State
+land s (just p) = just (record s { pc = p })
+land s nothing  = just (record s { halted = true })
+
+-- `jump-to` is the landing at the label's search, either outcome
+jump-to-exec : ∀ {prog s target} → jump-to prog s target ≡ land s (find-label prog target)
+jump-to-exec {prog} {s} {target} with find-label prog target
+... | just p  = refl
+... | nothing = refl
+
 -- label: pc advances, nothing else.
 step-label : ∀ {prog s n}
            → fetch prog (pc s) ≡ just (label n)
            → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
-step-label ft rewrite ft = refl
+step-label {prog} ft = fetch-exec {prog} ft
 
 -- nop: the same, and the only other instruction that touches nothing else.
 step-nop : ∀ {prog s}
@@ -248,13 +271,34 @@ step-beq-taken : ∀ {prog s rs1 rs2 target tgt}
                → (readReg (regs s) rs1 ≡ᵇ readReg (regs s) rs2) ≡ true
                → find-label prog target ≡ just tgt
                → step-not-halted prog s ≡ just (record s { pc = tgt })
-step-beq-taken ft eq fl rewrite ft | eq | fl = refl
+step-beq-taken {prog} {s} {rs1} {rs2} {target} ft eq fl =
+  trans (fetch-exec {prog} ft)
+    (trans (cong (λ b → if b then jump-to prog s target else just (record s { pc = pc s + 1 })) eq)
+      (trans (jump-to-exec {prog} {s} {target}) (cong (land s) fl)))
 
 step-beq-not : ∀ {prog s rs1 rs2 target}
              → fetch prog (pc s) ≡ just (beq rs1 rs2 target)
              → (readReg (regs s) rs1 ≡ᵇ readReg (regs s) rs2) ≡ false
              → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
 step-beq-not ft ne rewrite ft | ne = refl
+
+-- D642: `bne` (the register branch's other polarity)
+step-bne-taken : ∀ {prog s rs1 rs2 target tgt}
+               → fetch prog (pc s) ≡ just (bne rs1 rs2 target)
+               → (readReg (regs s) rs1 ≡ᵇ readReg (regs s) rs2) ≡ false
+               → find-label prog target ≡ just tgt
+               → step-not-halted prog s ≡ just (record s { pc = tgt })
+step-bne-taken {prog} {s} {rs1} {rs2} {target} ft ne fl =
+  trans (fetch-exec {prog} ft)
+    (trans (cong (λ b → if b then just (record s { pc = pc s + 1 }) else jump-to prog s target) ne)
+      (trans (jump-to-exec {prog} {s} {target}) (cong (land s) fl)))
+
+step-bne-not : ∀ {prog s rs1 rs2 target}
+             → fetch prog (pc s) ≡ just (bne rs1 rs2 target)
+             → (readReg (regs s) rs1 ≡ᵇ readReg (regs s) rs2) ≡ true
+             → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
+step-bne-not {prog} {s} {rs1} {rs2} {target} ft eq =
+  trans (fetch-exec {prog} ft) (cong (λ b → if b then just (record s { pc = pc s + 1 }) else jump-to prog s target) eq)
 
 -- Plan 0.123 A.4: the room check's skip, `bgeu rs1, rs2, 1f`, taken when
 -- rs1 ≥ rs2 (unsigned) and not when rs1 < rs2, and its `1:` target.
@@ -270,6 +314,20 @@ step-bgeu-not : ∀ {prog s rs1 rs2}
               → (readReg (regs s) rs1 <ᵇ readReg (regs s) rs2) ≡ true
               → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
 step-bgeu-not ft lt rewrite ft | lt = refl
+
+-- D492: the second forward label
+step-bgeu2-taken : ∀ {prog s rs1 rs2 tgt}
+                 → fetch prog (pc s) ≡ just (bgeu-fwd2 rs1 rs2)
+                 → (readReg (regs s) rs1 <ᵇ readReg (regs s) rs2) ≡ false
+                 → find-local-2 prog (pc s + 1) ≡ just tgt
+                 → step-not-halted prog s ≡ just (record s { pc = tgt })
+step-bgeu2-taken {prog} {s} ft lt fl = trans (fetch-exec {prog} ft) (cong₂ (skip-fwd s) lt fl)
+
+step-bgeu2-not : ∀ {prog s rs1 rs2}
+               → fetch prog (pc s) ≡ just (bgeu-fwd2 rs1 rs2)
+               → (readReg (regs s) rs1 <ᵇ readReg (regs s) rs2) ≡ true
+               → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
+step-bgeu2-not {prog} {s} ft lt = trans (fetch-exec {prog} ft) (cong (λ b → skip-fwd s b (find-local-2 prog (pc s + 1))) lt)
 
 step-local-1 : ∀ {prog s}
              → fetch prog (pc s) ≡ just local-1
@@ -287,6 +345,81 @@ find-local-1-past-call : ∀ {prog i nm}
   → find-local-1 prog i ≡ just (suc i)
 find-local-1-past-call {prog} {i} f1 f2
   rewrite drop-fetch {prog} {i} f1 | drop-fetch {prog} {suc i} f2 = refl
+
+step-local-2 : ∀ {prog s}
+             → fetch prog (pc s) ≡ just local-2
+             → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
+step-local-2 {prog} ft = fetch-exec {prog} ft
+
+-- a scan at a fetched instruction: it looks at that instruction first
+fl1-at : ∀ {prog i x} → fetch prog i ≡ just x → find-local-1 prog i ≡ find-local-1-go (x ∷ drop (suc i) prog) i
+fl1-at {prog} {i} f = cong (λ l → find-local-1-go l i) (drop-fetch {prog} {i} f)
+
+fl2-at : ∀ {prog i x} → fetch prog i ≡ just x → find-local-2 prog i ≡ find-local-2-go (x ∷ drop (suc i) prog) i
+fl2-at {prog} {i} f = cong (λ l → find-local-2-go l i) (drop-fetch {prog} {i} f)
+
+-- the `2:` scan, one instruction at a time
+skip2 : ∀ {prog i x} → fetch prog i ≡ just x → is-l2 x ≡ false → find-local-2 prog i ≡ find-local-2 prog (suc i)
+skip2 {prog} {i} f n = trans (fl2-at {prog} {i} f) (cong (λ b → l2-or b i (find-local-2 prog (suc i))) n)
+
+hit2 : ∀ {prog i} → fetch prog i ≡ just local-2 → find-local-2 prog i ≡ just i
+hit2 {prog} {i} f = fl2-at {prog} {i} f
+
+-- (plan 0.159 W4) a checked push's skip, `bltu rs1, rs2, 2f`: taken when the first is below the second
+step-bltu2-taken : ∀ {prog s rs1 rs2 tgt}
+                 → fetch prog (pc s) ≡ just (bltu-fwd2 rs1 rs2)
+                 → (readReg (regs s) rs1 <ᵇ readReg (regs s) rs2) ≡ true
+                 → find-local-2 prog (pc s + 1) ≡ just tgt
+                 → step-not-halted prog s ≡ just (record s { pc = tgt })
+step-bltu2-taken {prog} {s} ft lt fl = trans (fetch-exec {prog} ft) (cong₂ (skip-fwd s) (cong not lt) fl)
+
+step-bltu2-not : ∀ {prog s rs1 rs2}
+               → fetch prog (pc s) ≡ just (bltu-fwd2 rs1 rs2)
+               → (readReg (regs s) rs1 <ᵇ readReg (regs s) rs2) ≡ false
+               → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
+step-bltu2-not {prog} {s} ft lt = trans (fetch-exec {prog} ft) (cong (λ b → skip-fwd s (not b) (find-local-2 prog (pc s + 1))) lt)
+
+-- …and a cell's push skipped at a null, `beqz rs, 3f`
+step-beqz3-taken : ∀ {prog s rs tgt}
+                 → fetch prog (pc s) ≡ just (beqz-fwd3 rs)
+                 → (0 <ᵇ readReg (regs s) rs) ≡ false
+                 → find-local-3 prog (pc s + 1) ≡ just tgt
+                 → step-not-halted prog s ≡ just (record s { pc = tgt })
+step-beqz3-taken {prog} {s} ft z fl = trans (fetch-exec {prog} ft) (cong₂ (skip-fwd s) z fl)
+
+step-beqz3-not : ∀ {prog s rs}
+               → fetch prog (pc s) ≡ just (beqz-fwd3 rs)
+               → (0 <ᵇ readReg (regs s) rs) ≡ true
+               → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
+step-beqz3-not {prog} {s} ft z = trans (fetch-exec {prog} ft) (cong (λ b → skip-fwd s b (find-local-3 prog (pc s + 1))) z)
+
+step-local-3 : ∀ {prog s}
+             → fetch prog (pc s) ≡ just local-3
+             → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
+step-local-3 {prog} ft = fetch-exec {prog} ft
+
+fl3-at : ∀ {prog i x} → fetch prog i ≡ just x → find-local-3 prog i ≡ find-local-3-go (x ∷ drop (suc i) prog) i
+fl3-at {prog} {i} f = cong (λ l → find-local-3-go l i) (drop-fetch {prog} {i} f)
+
+-- past the checked push (`bltu ; call ; 2: ; addi ; sd`), the next `3:`
+find-local-3-past-push : ∀ {prog i nm r}
+  → fetch prog i ≡ just (bltu-fwd2 s2 sp) → fetch prog (1 + i) ≡ just (call-sym nm)
+  → fetch prog (2 + i) ≡ just local-2 → fetch prog (3 + i) ≡ just (addi sp sp (Data.Integer.Base.-_ (Data.Integer.Base.+ slot-size)))
+  → fetch prog (4 + i) ≡ just (sd r sp 0) → fetch prog (5 + i) ≡ just local-3
+  → find-local-3 prog i ≡ just (5 + i)
+find-local-3-past-push {prog} {i} f0 f1 f2 f3 f4 f5 =
+  trans (fl3-at {prog} {i} f0) (trans (fl3-at {prog} {1 + i} f1) (trans (fl3-at {prog} {2 + i} f2)
+    (trans (fl3-at {prog} {3 + i} f3) (trans (fl3-at {prog} {4 + i} f4) (fl3-at {prog} {5 + i} f5)))))
+
+-- D492: past the limit's store (`li r, n ; sub r, x, r ; lla-sym r′, m ; sd r, r′, 0`)
+find-local-1-past-lower : ∀ {prog i r r′ x n m o}
+  → fetch prog i ≡ just (li r n) → fetch prog (suc i) ≡ just (sub r x r)
+  → fetch prog (suc (suc i)) ≡ just (lla-sym r′ m) → fetch prog (suc (suc (suc i))) ≡ just (sd r r′ o)
+  → fetch prog (suc (suc (suc (suc i)))) ≡ just local-1
+  → find-local-1 prog i ≡ just (suc (suc (suc (suc i))))
+find-local-1-past-lower {prog} {i} f1 f2 f3 f4 f5 =
+  trans (fl1-at {prog} {i} f1) (trans (fl1-at {prog} {suc i} f2) (trans (fl1-at {prog} {suc (suc i)} f3)
+    (trans (fl1-at {prog} {suc (suc (suc i))} f4) (fl1-at {prog} {suc (suc (suc (suc i)))} f5))))
 
 -- …and `j` with its label RESOLVED, which is the form a block-step wants
 -- (`step-j` above leaves the `jump-to` unreduced). Same shape as

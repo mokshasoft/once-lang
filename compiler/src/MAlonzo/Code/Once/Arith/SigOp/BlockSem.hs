@@ -617,7 +617,7 @@ d_block'45'semM_160 v0 v1 v2 v3 v4
                    (coe v4)))
       MAlonzo.Code.Once.Arith.Machine.IR.C_acmp_46 v5 v6 v7
         -> coe
-             MAlonzo.Code.Once.Arith.CmpOp.d_cmp'45'bit_62
+             MAlonzo.Code.Once.Arith.CmpOp.d_cmp'45'bit_64
              (coe MAlonzo.Code.Once.Spec.Numerics.d_int'45'bits_14 (coe v3))
              (coe v5)
              (coe
@@ -630,7 +630,7 @@ d_block'45'semM_160 v0 v1 v2 v3 v4
                 (coe v4))
       MAlonzo.Code.Once.Arith.Machine.IR.C_afcmp_48 v5 v6 v7
         -> coe
-             MAlonzo.Code.Once.Arith.CmpOp.d_fcmp'45'bit_94
+             MAlonzo.Code.Once.Arith.CmpOp.d_fcmp'45'bit_96
              (coe MAlonzo.Code.Once.Spec.Numerics.d_float'45'format_16 (coe v3))
              (coe v5)
              (coe

@@ -16,21 +16,25 @@
 
 module Once.Adequacy.RoomChecksEvents where
 
-open import Data.Bool using (Bool; true; false)
+open import Data.Bool.Base using (Bool; true; false)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; zero; suc; _+_)
-open import Data.Product using (Σ; _×_; _,_)
-open import Data.Sum using (inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong)
-open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_)
+open import Data.Product.Base using (Σ; _×_; _,_)
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong)
+open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.CCC.Machine.SMCore using (AbstractInstr; AbstractTrace; instr-room; module LocState)
-open import Once.CCC.Codegen.RoomChecksFacts using (φ; module RoomFacts)
-open import Once.CCC.Codegen.RoomChecksSim using (module RoomSim)
+open import Once.CCC.Machine.SMCore using (AbstractInstr; AbstractTrace; instr-room; Room; module LocState)
+open import Once.CCC.Codegen.RoomChecks using (re; module Rooms)
+open import Once.CCC.Codegen.RoomReserve using (re-inv)
+import Data.Maybe
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open import Once.IR.Semantics.Out using (_▹_)
 
 module RoomEvents {FS : FrameSemantics} (t : AbstractTrace) where
+  open Rooms (FrameSemantics.fs-rooms FS) using (rsv-of)
+  open import Once.CCC.Codegen.RoomChecksFacts (FrameSemantics.fs-rooms FS) using (φ; module RoomFacts)
+  open import Once.CCC.Codegen.RoomChecksSim (FrameSemantics.fs-rooms FS) using (module RoomSim)
   open FlatMachine {FS}
   open FlatState using (fpc; floc)
   open RoomFacts {FS} using (fetch-room)
@@ -65,14 +69,26 @@ module RoomEvents {FS : FrameSemantics} (t : AbstractTrace) where
     ev-step n fs true  _ = 0 , refl , refl
     ev-step n fs false _ with ev-fetch n fs (fetch t (fpc fs))
     ... | m , ee , ec =
-      m , trans (cong (λ z → flat-events-fetch z m P′ (lift fs (φ t (fpc fs)))) (fetch-room t (fpc fs))) ee
-        , trans (cong (λ z → flat-ctrls-fetch z m P′ (lift fs (φ t (fpc fs)))) (fetch-room t (fpc fs))) ec
+      m , trans (cong (λ z → flat-events-fetch z m P′ (lift fs (φ t (fpc fs)))) (fetch-room t (fpc fs)))
+                (trans (ev-re m (lift fs (φ t (fpc fs))) (fetch t (fpc fs))) ee)
+        , trans (cong (λ z → flat-ctrls-fetch z m P′ (lift fs (φ t (fpc fs)))) (fetch-room t (fpc fs)))
+                (trans (ct-re m (lift fs (φ t (fpc fs))) (fetch t (fpc fs))) ec)
+      where
+        -- (D492 stage 4: the start's reserve, set by the pass, shows nowhere)
+        ev-re : ∀ (m′ : ℕ) (g : FlatState) (mi : Maybe AbstractInstr)
+              → flat-events-fetch (Data.Maybe.map (re (rsv-of t)) mi) m′ P′ g ≡ flat-events-fetch mi m′ P′ g
+        ev-re m′ g nothing  = refl
+        ev-re m′ g (just i) = re-inv (λ j → flat-events-fetch (just j) m′ P′ g) (λ _ _ _ → refl) (rsv-of t) i
+        ct-re : ∀ (m′ : ℕ) (g : FlatState) (mi : Maybe AbstractInstr)
+              → flat-ctrls-fetch (Data.Maybe.map (re (rsv-of t)) mi) m′ P′ g ≡ flat-ctrls-fetch mi m′ P′ g
+        ct-re m′ g nothing  = refl
+        ct-re m′ g (just i) = re-inv (λ j → flat-ctrls-fetch (just j) m′ P′ g) (λ _ _ _ → refl) (rsv-of t) i
 
 
   -- on a check: one more step, emitting nothing and counting nothing, to the
   -- image — given what the image shows (not recursive: `ev-rel` supplies it)
   chk : ∀ (n : ℕ) (fs : FlatState) (p : ℕ) → suc p ≡ φ t (fpc fs)
-      → ∀ (k : ℕ) → fetch P′ p ≡ just (instr-room k)
+      → ∀ (k : Room) → fetch P′ p ≡ just (instr-room k)
       → ∀ (m : ℕ) → flat-events m P′ (lift fs (φ t (fpc fs))) ≡ flat-events (suc n) t fs
       → flat-ctrls m P′ (lift fs (φ t (fpc fs))) ≡ flat-ctrls (suc n) t fs
       → (h : Bool) → LocState.halted (floc fs) ≡ h
@@ -97,11 +113,17 @@ module RoomEvents {FS : FrameSemantics} (t : AbstractTrace) where
   ...   | ee′ , ec′ = suc m , ee′ , ec′
 
 
+  -- D488: THE START'S FUEL: the lowered start is the image's own first
+  -- instruction (no check before it), so the fuel that matches the original's
+  -- `suc n` is a `suc N` from the start's image.
+  ev-start : ∀ (n : ℕ) (fs : FlatState) → Σ ℕ (λ N → Same (suc N) (lift fs (φ t (fpc fs))) (suc n) fs)
+  ev-start n fs = ev-step n fs (LocState.halted (floc fs)) refl
+
   -- THE BOOT'S FUEL: from a check state (the lowered start is one), the fuel
   -- that matches the original's `suc n` is of the form `suc (suc N)` — the check
   -- step, then the original's first step. (`ev-rel` hides that shape in a Σ.)
   ev-boot : ∀ (n : ℕ) (fs : FlatState) (p : ℕ) → suc p ≡ φ t (fpc fs)
-          → ∀ (k : ℕ) → fetch P′ p ≡ just (instr-room k)
+          → ∀ (k : Room) → fetch P′ p ≡ just (instr-room k)
           → Σ ℕ (λ N → Same (suc (suc N)) (lift fs p) (suc n) fs)
   ev-boot n fs p sp k fk with ev-step n fs (LocState.halted (floc fs)) refl
   ... | m , ee , ec with chk n fs p sp k fk (suc m) ee ec (LocState.halted (floc fs)) refl

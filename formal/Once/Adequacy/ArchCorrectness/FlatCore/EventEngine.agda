@@ -31,16 +31,20 @@
 -- about the ABSTRACT machine and was never arch-specific to begin with.
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; NonZero)
-open import Data.Bool using (Bool; true; false)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.List using (List; []; _++_; drop)
+open import Once.CCC.Codegen.RoomChecks using (r0)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _≤_; _<_; NonZero; _≡ᵇ_)
+open import Data.Bool.Base using (Bool; true; false; not)
+import Data.Bool.Base
+import Data.Maybe.Relation.Unary.All
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.List.Base using (List; []; _∷_; _++_; drop; length)
+open import Data.List.Properties using (++-assoc)
 open import Once.IR.Semantics.Out using (stop; _▹_)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open FrameSemantics using (frame-word)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles)
-open import Data.Sum using (_⊎_)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Once.SigOp.Info using (SigOpInfo; effect; Pure; Internal; External; module SigOpInfo)
 open SigOpInfo using (sem)
 open import Once.Target.Symbol using (once-symbol-path)
@@ -51,7 +55,7 @@ open import Once.IR.Semantics.Event using (SigOpEvent)
 import Once.Adequacy.ArchCorrectness.FlatCore.EngineInterface as EI
 
 open import Once.Spec.Float.Decimal using (Decimal)
-open import Data.Integer using (ℤ)
+open import Data.Integer.Base using (ℤ)
 
 module Once.Adequacy.ArchCorrectness.FlatCore.EventEngine
   -- Plan 0.63 (D089): the DEFINITION'S identity, which keys its labels.
@@ -79,12 +83,14 @@ module Once.Adequacy.ArchCorrectness.FlatCore.EventEngine
 open EI.Emitter   {FS} {Reg} E
 open EI.Machine   {FS} {Reg} {E} M
 open EI.TraceLoop {FS} {Reg} {E} {M} T
+open EI FS Reg using (Moves; moves-none; moves-one)
 
-open import Data.Product using (Σ; _,_; _×_; proj₁; proj₂)
+open import Data.Product.Base using (Σ; _,_; _×_; proj₁; proj₂)
 open import Once.Type using (fits-int; fits-float)
 open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.Maybe.Properties using (just-injective)
-open import Relation.Binary.PropositionalEquality using (refl; sym; trans; cong)
+open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong)
 
 ------------------------------------------------------------------------
 -- THE THREE LAYERS THIS SITS ON, instantiated here rather than passed in.
@@ -97,15 +103,15 @@ module FlatComposition = Once.Adequacy.ArchCorrectness.FlatCore.FlatComposition 
        mfetch mfetch-nil mfetch-zero mfetch-suc
        is-label? mk-label find-label-go find-label-nil skip-law
        label-hit label-miss headView
-  using (blk-len; blk-off; drop-compile; fetch-block-2nd; fetch-block-head; fetch-drop
-        ; find-thunk-corr)
+  using (blk-len; blk-off; drop-compile; fetch-block-2nd; fetch-block-head; fetch-block-nth; fetch-drop
+        ; find-thunk-corr; drop-len-++)
 open FlatComposition
 
 import Once.Adequacy.ArchCorrectness.FlatCore.CompiledCorrespondence
 module CompiledCorrespondence = Once.Adequacy.ArchCorrectness.FlatCore.CompiledCorrespondence
-       o FS slot-size word-eq Reg roles State rreg memory xhalted link-claim
+       o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base link-claim
        xpc (List Instr) compile-trace find-label blk-off blk-len exec modulus
-  using (BlockStep; BlockSteps; CompiledCorr; fetch-just-drop; fetch-nothing-drop; slot-heap-disj; store-guard; module BlockSteps; module CompiledCorr)
+  using (BlockStep; BlockSteps; condM; opndM; CondW; CondF; CompiledCorr; fetch-just-drop; fetch-nothing-drop; slot-heap-disj; store-guard; module BlockSteps; module CompiledCorr; module InSpace)
 open CompiledCorrespondence
 open CompiledCorrespondence.CompiledCorr using (pc-off; dataCorr)
 
@@ -117,41 +123,50 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
 module RunContext′ = Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size word-eq
   hiding (RunAt; module RunAt; mkRunAt; run-sound; run-emitted)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o FS slot-size word-eq
-  using (module RunLow; low-step-past)
+  using (module RunLow; low-step-past; run-ptr-bounds)
   renaming (RunLow to RunAt)
+open import Once.Adequacy.ArchCorrectness.FlatCore.ZfArrive o FS slot-size word-eq using (zf-arrive; Reads; inner?; clos-arrive)
+open import Once.CCC.Machine.ZeroFlag using (at; ZfKeep; Known; kn-set; kn-keep; zk; zk-st)
+open import Once.CCC.Machine.ClosureMoves using (known-at; MoveI; mv-load; mv-store; Saved; sv-save; sv-move)
 
 -- …and the data correspondence itself, which `CompiledCorrespondence` keeps
 -- private (an instance re-opened publicly would clash with the `C` every arch
 -- already binds). Same application, hence the same types.
 import Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence as FC
-module CFC = FC FS slot-size word-eq Reg roles State rreg memory xhalted
-  using (HeapView; enc-sv; slots; stack-eq-cur; module FlatCorr; module HeapView)
+module CFC = FC FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
+  using (HeapView; Floor; Fresh; mkFloor; mkFresh; extend-view; enc-sv; reg-eq; reg-rd-valid; slots; stack-eq-cur; stack-read; rec-gate-open; RegsReal; regs-off; inmem-0; ptr-inmem-suc; module FlatCorr; module HeapView)
 open CFC using (HeapView; slots)
 
 ------------------------------------------------------------------------
 -- THE TRACE LOOP. `RT.run-events` here IS the arch's `run-events`: both are
 -- the same application of `RunTraceCore.RunTrace`.
 ------------------------------------------------------------------------
-open RegRoles roles using (in1-reg; sp-reg)
+open RegRoles roles using (in1-reg; sp-reg; out-reg; clos-reg; clos-on)
 import Once.Arith.Backend.RunTraceCore as Core
 module RT = Core.RunTrace State (List Instr) Instr Payload
                           xhalted xpc mfetch mexecInstr matchCall ret-call dispatchArith
   using (ArithEnv; EvExtractor; run-events; run-events-arith; run-events-exhausted
         ; run-events-external; run-events-fetch-none; run-events-halted; run-events-leave
-        ; run-events-noncall)
+        ; run-events-noncall; run-events-ret)
 
 -- unqualified, as `CompiledCorrespondence` imports it: `halted`/`regs`/… are
 -- `LocState` fields that `Machine.Flat` itself picks up this way.
 -- (`hiding (Instr)`: the abstract machine has an `Instr` of its own, and this
 -- module's `Instr` is the CONCRETE one.)
 open import Once.CCC.Machine.SMCore hiding (Instr)
+import Data.Nat.Base
+import Once.Spec.Numerics
+import Once.CCC.FrameSemantics
 open AllocState using (next-heap-ref)
 open LocState using (halted; regs)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open FlatMachine {FS} using (FlatState; fetch; flat-exec-instr; module FlatState)
-open FlatState using (falloc; fclosure; fpc; floc)
+open FlatMachine {FS} using (FlatState; fetch; flat-exec-instr; straight-keeps; module FlatState)
+open FlatState using (falloc; fclosure; fpc; floc; fret)
 open MemOps {FS} using (readLoc)
-open import Once.CCC.Machine.FlatStoreWF FS using (FlatWF; flat-wf-step; cl-step; sv-below)
+open import Once.CCC.Machine.FlatStoreWF FS using (FlatWF; flat-wf-step; cl-step; sv-below; svm-below)
+import Once.Memory.HeapAddress as HA
+open import Once.CCC.Machine.Locations using (Slot)
+open import Once.CCC.Machine.FlatPtrBounds FS using (ClosB; clb-step)
 
 ------------------------------------------------------------------------
 -- THE FLAT-MACHINE INVARIANT carried through the event-trace induction.
@@ -175,6 +190,8 @@ record FlatInv (ev : RT.EvExtractor) (env : RT.ArithEnv)
     -- saying separately — load-bearing because the closure register's encoding
     -- must survive an allocation extending the heap view.
     inv-closure : sv-below (next-heap-ref (falloc fs)) (fclosure fs)
+    -- D819: …and in bounds of its block (`FlatPtrBounds.ClosB`), so a closure call reads no record word
+    inv-clb     : ClosB fs
     inv-ev      : ev ≡ ev-arch
     inv-env     : ArithTable prog env
     inv-run     : RunAt prog fs
@@ -196,6 +213,7 @@ flat-inv-step : ∀ {ev env} (i : AbstractInstr) (prog : AbstractTrace) (fs : Fl
 flat-inv-step i prog fs ftq h lf inv = record
   { inv-wf      = flat-wf-step i prog fs (inv-wf inv)
   ; inv-closure = cl-step i prog fs (inv-wf inv) (inv-closure inv)
+  ; inv-clb     = clb-step i prog fs (run-ptr-bounds prog fs (inv-run inv)) (inv-closure inv) (inv-clb inv)
   ; inv-ev      = inv-ev inv
   ; inv-env     = inv-env inv
   ; inv-run     = proj₁ nxt
@@ -203,6 +221,136 @@ flat-inv-step i prog fs ftq h lf inv = record
   ; inv-left    = trans (LeftPres.flat-exec-instr-left i lf prog fs) (inv-left inv)
   }
   where nxt = low-step-past prog fs i (inv-run inv) ftq h (inv-started inv)
+
+------------------------------------------------------------------------
+-- (decision B) THE FLAGS AT A COMPARE WITH 0, and how a step leaves them.
+-- Not a fact of the correspondence (`CompiledCorr`, which a block step
+-- re-establishes from its pre-state alone): it is the RUN's, that the compare
+-- is reached from its writer, over moves (`ZfArrive.zf-arrive`), so the
+-- induction carries it.
+------------------------------------------------------------------------
+-- the flags hold general register `g`'s zero test, `g` one of the target's
+Held : State → ℕ → Set
+Held s g = (regIn FS (Gp g) ≡ true) × zf-ok s (RegRoles.areg roles (Gp g))
+
+-- a running state at an instruction that reads the flags: they hold the zero test of the register the image's walk
+-- knows there (`ZeroFlag.at`)
+FlagsAt : AbstractTrace → FlatState → State → Set
+FlagsAt prog fs s = halted (floc fs) ≡ false → ∀ i g → fetch prog (fpc fs) ≡ just i → Reads i g
+                  → at nothing prog (fpc fs) ≡ just g → Held s g
+
+-- what a step owes the flags past it: nothing, unless it is a register SigOp (a writer, `ZfWriter`), or a move between
+-- registers or a store, which keeps what is known at it
+ZfPost : AbstractTrace → FlatState → AbstractInstr → State → Set
+ZfPost prog fs (instr-reg-op (r-sigop si as d)) s′ = ∀ g → ZfWriter (instr-reg-op (r-sigop si as d)) (Gp g) → Held s′ g
+ZfPost prog fs (instr-load (s-reg a) d)         s′ =
+  ∀ g → ZfKeep (instr-load (s-reg a) d) g → at nothing prog (fpc fs) ≡ just g → Held s′ g
+ZfPost prog fs (instr-store r p)                s′ =
+  ∀ g → ZfKeep (instr-store r p) g → at nothing prog (fpc fs) ≡ just g → Held s′ g
+{-# CATCHALL #-}
+ZfPost prog fs _                                s′ = ⊤
+
+zf-post : ∀ prog fs i s′ → ZfPost prog fs i s′ → ∀ g → Known (at nothing prog (fpc fs)) i g → Held s′ g
+zf-post prog fs .(instr-reg-op (r-sigop si as (Gp g))) s′ zp g (kn-set (zw si as .g e))    = zp g (zw si as g e)
+zf-post prog fs .(instr-load (s-reg a) d)              s′ zp g (kn-keep k (zk a d .g e)) = zp g (zk a d g e) k
+zf-post prog fs .(instr-store r p)                     s′ zp g (kn-keep k (zk-st r p .g)) = zp g (zk-st r p g) k
+
+-- …so past any step, by the arrival
+flags-post : ∀ prog fs i s′ → RunAt prog fs → fetch prog (fpc fs) ≡ just i → ZfPost prog fs i s′
+           → FlagsAt prog (flat-exec-instr i prog fs) s′
+flags-post prog fs i s′ run ftq zp hp j g fj rd k = zf-post prog fs i s′ zp g (zf-arrive prog fs i run ftq hp j g fj rd k)
+
+------------------------------------------------------------------------
+-- (D925) THE SAVED CLOSURE, where the target keeps it in a scratch register from its save to the call only (`Scratch`:
+-- `clos-on` false). The run's fact as the flags' is: the call is reached from the save over loads and stores
+-- (`ZfArrive.clos-arrive`), which write no such register. Where `clos-on`, the correspondence says it at every step
+-- (`FlatCorr.clos-eq`), and nothing is claimed here.
+------------------------------------------------------------------------
+Scratch : Set
+Scratch = Data.Bool.Base.T (not clos-on)
+
+ClosIs : HeapView → FlatState → State → Set
+ClosIs hv fs s = rreg s clos-reg ≡ CFC.enc-sv hv (fclosure fs)
+
+ClosAt : HeapView → AbstractTrace → FlatState → State → Set
+ClosAt hv prog fs s = Scratch → halted (floc fs) ≡ false → ∀ i → fetch prog (fpc fs) ≡ just i → inner? i ≡ true
+                    → known-at false prog (fpc fs) ≡ true → ClosIs hv fs s
+
+-- what a step owes past it: nothing, unless it is the save, or a load or store the closure was known at
+ClosPost : HeapView → AbstractTrace → FlatState → AbstractInstr → State → Set
+ClosPost hv prog fs instr-save-closure-reg s′ = Scratch → ClosIs hv (flat-exec-instr instr-save-closure-reg prog fs) s′
+ClosPost hv prog fs (instr-load a d)       s′ =
+  Scratch → known-at false prog (fpc fs) ≡ true → ClosIs hv (flat-exec-instr (instr-load a d) prog fs) s′
+ClosPost hv prog fs (instr-store r p)      s′ =
+  Scratch → known-at false prog (fpc fs) ≡ true → ClosIs hv (flat-exec-instr (instr-store r p) prog fs) s′
+{-# CATCHALL #-}
+ClosPost hv prog fs _                      s′ = ⊤
+
+clos-saved : ∀ {hv} prog fs i s′ → ClosPost hv prog fs i s′ → Scratch → Saved (known-at false prog (fpc fs)) i
+           → ClosIs hv (flat-exec-instr i prog fs) s′
+clos-saved prog fs .instr-save-closure-reg s′ cp sc sv-save                  = cp sc
+clos-saved prog fs .(instr-load a d)       s′ cp sc (sv-move (mv-load a d) k)  = cp sc k
+clos-saved prog fs .(instr-store r p)      s′ cp sc (sv-move (mv-store r p) k) = cp sc k
+
+clos-post : ∀ {hv} prog fs i s′ → RunAt prog fs → fetch prog (fpc fs) ≡ just i → ClosPost hv prog fs i s′
+          → ClosAt hv prog (flat-exec-instr i prog fs) s′
+clos-post {hv} prog fs i s′ run ftq cp sc hp j fj t k = clos-saved {hv} prog fs i s′ cp sc (clos-arrive prog fs i run ftq hp j fj t k)
+
+-- ★ the run's register facts, as the induction carries them
+RegsAt : HeapView → AbstractTrace → FlatState → State → Set
+RegsAt hv prog fs s = FlagsAt prog fs s × ClosAt hv prog fs s
+
+regs-post : ∀ {hv} prog fs i s′ → RunAt prog fs → fetch prog (fpc fs) ≡ just i → ZfPost prog fs i s′ → ClosPost hv prog fs i s′
+          → RegsAt hv prog (flat-exec-instr i prog fs) s′
+regs-post {hv} prog fs i s′ run ftq zp cp = flags-post prog fs i s′ run ftq zp , clos-post {hv} prog fs i s′ run ftq cp
+
+-- what a block step of a move or of the save reads that off: where the machine was before it (`clos-step`)
+ClosPre : HeapView → AbstractTrace → FlatState → AbstractInstr → State → Set
+ClosPre hv prog fs instr-save-closure-reg s = CompiledCorr hv prog fs s × (regRd (floc fs) Input1 ≡ true)
+ClosPre hv prog fs (instr-load a d)       s = CompiledCorr hv prog fs s × ClosAt hv prog fs s
+ClosPre hv prog fs (instr-store r p)      s = CompiledCorr hv prog fs s × ClosAt hv prog fs s
+{-# CATCHALL #-}
+ClosPre hv prog fs _                      s = ⊤
+
+-- (…from the target's own two facts, `Supply.move-keeps` and `save-sets`)
+MoveKeeps : Set
+MoveKeeps = Scratch → ∀ prog fs s s′ i → MoveI i → fetch prog (fpc fs) ≡ just i → xpc s ≡ blk-off prog (fpc fs) → xhalted s ≡ false
+          → exec (blk-len i) (compile-trace prog) s ≡ just s′ → rreg s′ clos-reg ≡ rreg s clos-reg
+
+SaveSets : Set
+SaveSets = Scratch → ∀ prog fs s s′ → fetch prog (fpc fs) ≡ just instr-save-closure-reg → xpc s ≡ blk-off prog (fpc fs) → xhalted s ≡ false
+         → exec (blk-len instr-save-closure-reg) (compile-trace prog) s ≡ just s′ → rreg s′ clos-reg ≡ rreg s in1-reg
+
+-- a move leaves the flat closure alone
+move-closure : ∀ prog fs i → MoveI i → fclosure (flat-exec-instr i prog fs) ≡ fclosure fs
+move-closure prog fs .(instr-load a d)  (mv-load a d)  = straight-keeps (λ t → fclosure t ≡ fclosure fs) (instr-load a d) fs refl refl
+move-closure prog fs .(instr-store r p) (mv-store r p) = straight-keeps (λ t → fclosure t ≡ fclosure fs) (instr-store r p) fs refl refl
+
+module ClosStep (mk : MoveKeeps) (ss : SaveSets) where
+  moved : ∀ {hv} prog fs s i s′ → MoveI i → inner? i ≡ true → halted (floc fs) ≡ false → fetch prog (fpc fs) ≡ just i
+        → exec (blk-len i) (compile-trace prog) s ≡ just s′ → CompiledCorr hv prog fs s → ClosAt hv prog fs s
+        → Scratch → known-at false prog (fpc fs) ≡ true → ClosIs hv (flat-exec-instr i prog fs) s′
+  moved {hv} prog fs s i s′ m t h ftq ex cc ca sc k =
+    trans (mk sc prog fs s s′ i m ftq (pc-off cc) (trans (CFC.FlatCorr.halt-eq (dataCorr cc)) h) ex)
+      (trans (ca sc h i ftq t k) (cong (CFC.enc-sv hv) (sym (move-closure prog fs i m))))
+
+  clos-step : ∀ {hv} prog fs s i s′ → halted (floc fs) ≡ false → fetch prog (fpc fs) ≡ just i
+            → exec (blk-len i) (compile-trace prog) s ≡ just s′ → ClosPre hv prog fs i s → ClosPost hv prog fs i s′
+  clos-step prog fs s (instr-load a d)  s′ h ftq ex (cc , ca) = moved prog fs s (instr-load a d) s′ (mv-load a d) refl h ftq ex cc ca
+  clos-step prog fs s (instr-store r p) s′ h ftq ex (cc , ca) = moved prog fs s (instr-store r p) s′ (mv-store r p) refl h ftq ex cc ca
+  clos-step {hv} prog fs s instr-save-closure-reg s′ h ftq ex (cc , ok) sc =
+    trans (ss sc prog fs s s′ ftq (pc-off cc) (trans (CFC.FlatCorr.halt-eq (dataCorr cc)) h) ex)
+      (trans (CFC.FlatCorr.in1-eq (dataCorr cc) ok)
+             (cong (λ b → CFC.enc-sv hv (fclosure (FlatMachine.save-closure-at {FS} b fs))) (sym ok)))
+  clos-step prog fs s instr-call-closure       s′ h ftq ex cp = tt
+  clos-step prog fs s (instr-ctrl _)           s′ h ftq ex cp = tt
+  clos-step prog fs s (instr-sigop _)          s′ h ftq ex cp = tt
+  clos-step prog fs s (instr-room _)           s′ h ftq ex cp = tt
+  clos-step prog fs s (instr-reg-op _)         s′ h ftq ex cp = tt
+  clos-step prog fs s (instr-list _)           s′ h ftq ex cp = tt
+  clos-step prog fs s (instr-alloc-heap _ _)   s′ h ftq ex cp = tt
+  clos-step prog fs s (instr-free-heap _)      s′ h ftq ex cp = tt
+  clos-step prog fs s (instr-free-chain _ _ _) s′ h ftq ex cp = tt
 
 ------------------------------------------------------------------------
 -- WITNESS-FREE BLOCK CHAINING: if `exec L` reaches a NON-halted `s'`, then
@@ -278,9 +426,9 @@ block-run-exec ev env h (suc L) rest cprog s {s'} eq hs' = go-h (xhalted s) refl
 ------------------------------------------------------------------------
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatEventTrace {FS} using (flat-events; event-of; flat-ctrls; ctrl-of; ctrl-≤1)
-open import Data.Nat.Properties using (≤-trans; ≤-reflexive; +-identityʳ)
-open import Once.CCC.Codegen.RoomChecks using (spend; max-entry)
-open import Data.Nat using (s≤s; z≤n)
+open import Data.Nat.Properties using (≤-trans; ≤-reflexive; +-identityʳ; ≤-refl; +-suc)
+open import Once.CCC.Codegen.StackDepth using (sigop-need)
+open import Data.Nat.Base using (s≤s; z≤n)
 
 -- PROGRAM END: the abstract fetch runs out, so the concrete pc — which `pc-off`
 -- pins to `blk-off prog (fpc fs)` — sits past the compiled program, where the
@@ -304,11 +452,12 @@ events-running-end {hv} n ev env lg prog fs s cc wf h ftq =
 -- PC-ALIGNMENT AT A SIGOP: the concrete pc fetches the compiled head of
 -- `instr-sigop si`, which is exactly its one call-by-symbol.
 sigop-concrete-fetch : ∀ {hv : HeapView} prog fs s {A B} (si : SigOpInfo A B)
+                     → Internal (sem si)
                      → CompiledCorr hv prog fs s
                      → fetch prog (fpc fs) ≡ just (instr-sigop si)
                      → mfetch (compile-trace prog) (xpc s)
                          ≡ just (sigop-call (once-symbol-path (SigOpInfo.name si)))
-sigop-concrete-fetch prog fs s si cc ftq =
+sigop-concrete-fetch prog fs s si int cc ftq =
   trans (cong (mfetch (compile-trace prog)) (pc-off cc))
   (trans (fetch-drop (compile-trace prog) (blk-off prog (fpc fs)))
   (trans (cong (λ z → mfetch z 0) (drop-compile prog (fpc fs)))
@@ -316,7 +465,7 @@ sigop-concrete-fetch prog fs s si cc ftq =
                (fetch-just-drop prog (fpc fs) (instr-sigop si) ftq))
   (trans (cong (λ z → mfetch z 0) (ct-cons (instr-sigop si) (drop (suc (fpc fs)) prog)))
   (trans (cong (λ z → mfetch (z ++ compile-trace (drop (suc (fpc fs)) prog)) 0)
-               (sigop-lowering si))
+               (sigop-lowering si int))
          (mfetch-zero (sigop-call (once-symbol-path (SigOpInfo.name si)))
                       (compile-trace (drop (suc (fpc fs)) prog))))))))
 
@@ -339,43 +488,99 @@ leave-concrete-fetch prog fs s cc ftq =
 -- ARITH (Pure) SigOp: the emitted call is fetched, matched, and dispatched to
 -- the arith block with NO event — mirroring `flat-events`' [] for a Pure SigOp.
 sigop-run-arith : ∀ {hv : HeapView} ev env lg n prog fs s {A B} (si : SigOpInfo A B) (pl : Payload)
+                → Internal (sem si)
                 → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
                 → fetch prog (fpc fs) ≡ just (instr-sigop si)
                 → env (once-symbol-path (SigOpInfo.name si)) ≡ just pl
                 → RT.run-events ev env lg (suc n) (compile-trace prog) s
                     ≡ RT.run-events ev env lg n (compile-trace prog) (dispatchArith pl s)
-sigop-run-arith ev env lg n prog fs s si pl cc h ftq env-eq =
+sigop-run-arith ev env lg n prog fs s si pl int cc h ftq env-eq =
   RT.run-events-arith ev env lg n (compile-trace prog) s
     (sigop-call (once-symbol-path (SigOpInfo.name si)))
     (once-symbol-path (SigOpInfo.name si)) pl
     (trans (CFC.FlatCorr.halt-eq (dataCorr cc)) h)
-    (sigop-concrete-fetch prog fs s si cc ftq)
-    (sigop-matchCall (once-symbol-path (SigOpInfo.name si)))
+    (sigop-concrete-fetch prog fs s si int cc ftq)
+    (sigop-matchCall s (once-symbol-path (SigOpInfo.name si)))
     (λ q → leave≢osp (SigOpInfo.name si) (sym q))
     (λ q → exhausted≢osp (SigOpInfo.name si) (sym q))
     env-eq
 
--- EXTERNAL SigOp: the same fetch and match, but the env has no block for the
--- symbol, so the loop EMITS `ev lbl s` and continues from where the call
--- returns — the world's answer in place (plan 0.105), the log grown by it.
+------------------------------------------------------------------------
+-- plan 0.111 S2.1 (D770): THE MOVES BEFORE AN EXTERNAL CALL (`ext-setup`) run
+-- as ordinary steps and emit nothing; the call is then at `ext-pre si s`.
+------------------------------------------------------------------------
+moves-pc : ∀ {P xs s s′} → Moves matchCall (mexecInstr P) xhalted xpc xs s s′
+         → xpc s′ ≡ xpc s + length xs
+moves-pc {s = s} moves-none = sym (+-identityʳ (xpc s))
+moves-pc {xs = x ∷ xs} {s = s} (moves-one _ _ _ pc₁ mv) =
+  trans (moves-pc mv) (trans (cong (_+ length xs) pc₁) (sym (+-suc (xpc s) (length xs))))
+
+moves-halted : ∀ {P xs s s′} → Moves matchCall (mexecInstr P) xhalted xpc xs s s′
+             → xhalted s ≡ false → xhalted s′ ≡ false
+moves-halted moves-none h = h
+moves-halted (moves-one _ _ h₁ _ mv) _ = moves-halted mv h₁
+
+moves-run : ∀ ev env lg n (P xs Q : List Instr) s s′
+          → Moves matchCall (mexecInstr P) xhalted xpc xs s s′
+          → xhalted s ≡ false
+          → (∀ k → mfetch P (xpc s + k) ≡ mfetch (drop k (xs ++ Q)) zero)
+          → RT.run-events ev env lg (length xs + n) P s ≡ RT.run-events ev env lg n P s′
+moves-run ev env lg n P [] Q s .s moves-none h f = refl
+moves-run ev env lg n P (x ∷ xs) Q s s′ (moves-one {s₁ = s₁} mc ex h₁ pc₁ mv) h f =
+  trans (RT.run-events-noncall ev env lg (length xs + n) P s x h
+           (trans (cong (mfetch P) (sym (+-identityʳ (xpc s))))
+                  (trans (f zero) (mfetch-zero x (xs ++ Q))))
+           mc ex)
+        (moves-run ev env lg n P xs Q s₁ s′ mv h₁
+           (λ k → trans (cong (mfetch P) (trans (cong (_+ k) pc₁) (sym (+-suc (xpc s) k)))) (f (suc k))))
+
+-- the external block's instructions, from the concrete pc on
+ext-concrete-fetch : ∀ {hv : HeapView} prog fs s {A B} (si : SigOpInfo A B)
+                   → External (sem si)
+                   → CompiledCorr hv prog fs s
+                   → fetch prog (fpc fs) ≡ just (instr-sigop si)
+                   → ∀ k → mfetch (compile-trace prog) (xpc s + k)
+                           ≡ mfetch (drop k (ext-setup si ++ (sigop-call (once-symbol-path (SigOpInfo.name si))
+                                                ∷ compile-trace (drop (suc (fpc fs)) prog)))) zero
+ext-concrete-fetch prog fs s si ext cc ftq k =
+  trans (cong (λ z → mfetch (compile-trace prog) (z + k)) (pc-off cc))
+  (trans (fetch-block-nth prog (fpc fs) k (instr-sigop si) ftq)
+  (trans (cong (λ z → mfetch (drop k (z ++ compile-trace (drop (suc (fpc fs)) prog))) zero) (sigop-lowering-ext si ext))
+         (cong (λ z → mfetch (drop k z) zero)
+               (++-assoc (ext-setup si) (sigop-call (once-symbol-path (SigOpInfo.name si)) ∷ [])
+                         (compile-trace (drop (suc (fpc fs)) prog))))))
+
+-- EXTERNAL SigOp: the moves, then the same fetch and match, but the env has no
+-- block for the symbol, so the loop EMITS `ev lbl s₁` (at the call, past the
+-- moves) and continues from where the call returns — the world's answer in
+-- place (plan 0.105), the log grown by it.
 sigop-run-external : ∀ {hv : HeapView} ev env lg n prog fs s {A B} (si : SigOpInfo A B)
+                   → External (sem si)
                    → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
                    → fetch prog (fpc fs) ≡ just (instr-sigop si)
                    → env (once-symbol-path (SigOpInfo.name si)) ≡ nothing
-                   → RT.run-events ev env lg (suc n) (compile-trace prog) s
-                       ≡ ev (once-symbol-path (SigOpInfo.name si)) s
-                         ▹ RT.run-events ev env (lg ++ ev (once-symbol-path (SigOpInfo.name si)) s) n
-                              (compile-trace prog) (ret-call lg (once-symbol-path (SigOpInfo.name si)) s)
-sigop-run-external ev env lg n prog fs s si cc h ftq env-eq =
-  RT.run-events-external ev env lg n (compile-trace prog) s
+                   → RT.run-events ev env lg (length (ext-setup si) + suc n) (compile-trace prog) s
+                       ≡ ev (once-symbol-path (SigOpInfo.name si)) (ext-pre si s)
+                         ▹ RT.run-events-ret ev env (lg ++ ev (once-symbol-path (SigOpInfo.name si)) (ext-pre si s)) n
+                              (compile-trace prog) (ret-call lg (once-symbol-path (SigOpInfo.name si)) (ext-pre si s))
+sigop-run-external ev env lg n prog fs s si ext cc h ftq env-eq =
+  trans (moves-run ev env lg (suc n) (compile-trace prog) (ext-setup si) rest s (ext-pre si s) mv hs
+           (ext-concrete-fetch prog fs s si ext cc ftq))
+  (RT.run-events-external ev env lg n (compile-trace prog) (ext-pre si s)
     (sigop-call (once-symbol-path (SigOpInfo.name si)))
     (once-symbol-path (SigOpInfo.name si))
-    (trans (CFC.FlatCorr.halt-eq (dataCorr cc)) h)
-    (sigop-concrete-fetch prog fs s si cc ftq)
-    (sigop-matchCall (once-symbol-path (SigOpInfo.name si)))
+    (moves-halted mv hs)
+    (trans (cong (mfetch (compile-trace prog)) (moves-pc mv))
+    (trans (ext-concrete-fetch prog fs s si ext cc ftq (length (ext-setup si)))
+    (trans (cong (λ z → mfetch z zero) (drop-len-++ (ext-setup si) rest))
+           (mfetch-zero (sigop-call (once-symbol-path (SigOpInfo.name si))) (compile-trace (drop (suc (fpc fs)) prog))))))
+    (sigop-matchCall (ext-pre si s) (once-symbol-path (SigOpInfo.name si)))
     (λ q → leave≢osp (SigOpInfo.name si) (sym q))
     (λ q → exhausted≢osp (SigOpInfo.name si) (sym q))
-    env-eq
+    env-eq)
+  where hs = trans (CFC.FlatCorr.halt-eq (dataCorr cc)) h
+        rest = sigop-call (once-symbol-path (SigOpInfo.name si)) ∷ compile-trace (drop (suc (fpc fs)) prog)
+        mv = ext-moves si (compile-trace prog) s hs
 
 -- A Pure SigOp emits no event (the extractor's Pure branch is []).
 event-of-pure : ∀ {A B} (si : SigOpInfo A B) fs → effect si ≡ Pure
@@ -431,6 +636,16 @@ record StuckSteps : Set₁ where
       → memory s (rreg s in1-reg + 0) ≡ just 0
       → FlatMachine.find-label {FS} prog m ≡ nothing
       → StuckAt ev env (compile-trace prog) s
+    -- D642: the register branch, taken (its register's zero test at its polarity)
+    st-c-branch-reg :
+      ∀ {hv : HeapView} ev env prog fs s r z m → CompiledCorr hv prog fs s
+      → halted (floc fs) ≡ false
+      → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z m))
+      → FlatMachine.polar {FS} z (condM s r) ≡ just true
+      → CondW s r
+      → CondF zf-ok s r
+      → FlatMachine.find-label {FS} prog m ≡ nothing
+      → StuckAt ev env (compile-trace prog) s
 
 -- THE GENERIC HALF, discharged once: if the flat machine has halted at the
 -- post-state and the instruction emits no event, then the arch's "nothing more
@@ -472,6 +687,16 @@ stuck-result ev env lg (suc n) prog fs s i hpost lpost ev-eq st =
 -- fields makes them what they always were.
 ------------------------------------------------------------------------
 
+-- plan 0.159: THE HOST'S `once_exhausted` REACHED: the state's instruction calls its symbol from there — a call of it
+-- (`sigop-call`), or (x86-64) a conditional jump to it whose condition holds (`matchCall` reads the state). The
+-- trace ends `exhausted` at it (`RunTraceCore.run-events-exhausted`).
+Exhausts : List Instr → State → Set
+Exhausts p s = Σ Instr (λ i → (mfetch p (xpc s) ≡ just i) × (matchCall s i ≡ just host-exhausted-symbol))
+
+-- …a call of the symbol is one
+exh-call : ∀ {p s} → mfetch p (xpc s) ≡ just (sigop-call host-exhausted-symbol) → Exhausts p s
+exh-call {p} {s} ft = sigop-call host-exhausted-symbol , ft , sigop-matchCall s host-exhausted-symbol
+
 -- Plan 0.123 A.4: THE ROOM CHECK's two outcomes. Its lowering branches, so
 -- unlike a `BlockStep` its step count is the arch's to say: either the room
 -- is there, and some run of the check lands in the correspondence past it (the
@@ -482,55 +707,244 @@ stuck-result ev env lg (suc n) prog fs s i hpost lpost ev-eq st =
 -- That is what re-arms the budget (`Budget.bg-room`): the check's `k` is what
 -- the code spends before the next check, so from here to there no room is
 -- assumed.
-RoomStep : HeapView → AbstractTrace → FlatState → State → ℕ → Set
+-- (D488 (a3): two compares — the cells' part against the limit, the stack's
+-- part from the limit to the stack pointer)
+-- D492 (the moving limit): the room branch lands at a view whose limit may be LOWER
+-- (the check moved it to make the stack's part fit), all else the same; the
+-- compares are against that view.
+RoomStep : HeapView → AbstractTrace → FlatState → State → Room → Set₁
 RoomStep hv prog fs s k =
-    Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
-                × CompiledCorr hv prog (flat-exec-instr (instr-room k) prog fs) s'
-                × (CFC.HeapView.hfront hv + slots k ≤ rreg s sp-reg)))
+    Σ HeapView (λ hv′ → (CFC.HeapView.hfront hv′ ≡ CFC.HeapView.hfront hv)
+      × (CFC.HeapView.hstarted hv′ ≡ CFC.HeapView.hstarted hv)
+      × (CFC.HeapView.hlim hv′ ≤ CFC.HeapView.hlim hv)
+      × Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
+                × CompiledCorr hv′ prog (flat-exec-instr (instr-room k) prog fs) s'
+                × (CFC.HeapView.hfront hv′ + slots (Room.room-h k) ≤ CFC.HeapView.hlim hv′)
+                × (CFC.HeapView.hlim hv′ + slots (Room.room-s k) ≤ rreg s sp-reg))))
   ⊎ Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
                 × xhalted s' ≡ false
-                × mfetch (compile-trace prog) (xpc s') ≡ just (sigop-call host-exhausted-symbol)))
+                × Exhausts (compile-trace prog) s'))
+
+-- (plan 0.159 C3) a push region's check (`l-room n`): past it at the same view, the frontier plus its words below the
+-- stack pointer; or the call of the host's `once_exhausted`
+LRoomStep : HeapView → AbstractTrace → FlatState → State → ℕ → Set
+LRoomStep hv prog fs s n =
+    Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
+          × CompiledCorr hv prog (flat-exec-instr (instr-list (l-room n)) prog fs) s'
+          × (CFC.HeapView.hfront hv + slots n ≤ rreg s sp-reg)))
+  ⊎ Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
+                × xhalted s' ≡ false
+                × Exhausts (compile-trace prog) s'))
+
+-- (the other tree walks W2) A CHECKED PUSH (`push-room` then the push): `c-push`, and `c-push-at` (a null word skipped)
+data CheckedPush : AbstractInstr → Set where
+  cp-push : ∀ {r} → CheckedPush (instr-ctrl (c-push r))
+  cp-at   : ∀ {r k} → CheckedPush (instr-ctrl (c-push-at r k))
+
+-- …what its flat step did, when it does not fault: a word pushed, or a null one skipped
+data PushView (i : AbstractInstr) (prog : AbstractTrace) (fs : FlatState) : Set where
+  pv-pushed  : ∀ v → flat-exec-instr i prog fs ≡ FlatMachine.push-word {FS} v fs → PushView i prog fs
+  pv-skipped : flat-exec-instr i prog fs ≡ record fs { fpc = suc (FlatState.fpc fs) } → PushView i prog fs
+
+-- …a `c-push-at`'s, as the arch reads it: the cell's word on the machine, 0 exactly at a null (not pushed)
+data PushAt (hv : HeapView) (prog : AbstractTrace) (fs : FlatState) (s : State) (r : AbstractReg) (k : ℕ) : Set where
+  pa-null : opndM s (ro-at r k) ≡ just 0
+          → flat-exec-instr (instr-ctrl (c-push-at r k)) prog fs ≡ record fs { fpc = suc (FlatState.fpc fs) }
+          → PushAt hv prog fs s r k
+  pa-word : ∀ v → opndM s (ro-at r k) ≡ just (CFC.enc-sv hv v) → (CFC.enc-sv hv v ≡ᵇ 0) ≡ false
+          → flat-exec-instr (instr-ctrl (c-push-at r k)) prog fs ≡ FlatMachine.push-word {FS} v fs
+          → PushAt hv prog fs s r k
+
+pa-view : ∀ {hv prog fs s r k} → PushAt hv prog fs s r k → PushView (instr-ctrl (c-push-at r k)) prog fs
+pa-view (pa-null _ e)     = pv-skipped e
+pa-view (pa-word v _ _ e) = pv-pushed v e
+
+-- …the room its check found, where it pushed
+RoomAt : ∀ {i prog fs} → PushView i prog fs → HeapView → State → Set
+RoomAt (pv-pushed _ _) hv s = CFC.HeapView.hfront hv + slots 1 ≤ rreg s sp-reg
+RoomAt (pv-skipped _)  hv s = ⊤
+
+-- …past it at a view of the same frontier and limit, the room found where it pushed; or the call of the host's
+-- `once_exhausted`
+CPushStep : HeapView → AbstractTrace → FlatState → State → AbstractInstr → Set → Set₁
+CPushStep hv prog fs s i Room =
+    Σ HeapView (λ hv′ → (CFC.HeapView.hfront hv′ ≡ CFC.HeapView.hfront hv) × (CFC.HeapView.hlim hv′ ≡ CFC.HeapView.hlim hv)
+      × (CFC.HeapView.hstarted hv′ ≡ CFC.HeapView.hstarted hv) × Room
+      × Σ ℕ (λ c → Σ State (λ s' → (exec (suc c) (compile-trace prog) s ≡ just s')
+                × CompiledCorr hv′ prog (flat-exec-instr i prog fs) s')))
+  ⊎ Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
+                × xhalted s' ≡ false
+                × Exhausts (compile-trace prog) s'))
+
+-- (the other tree walks W2) THE ARCH'S CHECKED PUSH: its check, then the push (the stack pointer at a whole word:
+-- `FrameBounds.run-frames`; no call pending in a walk)
+CPushStepField : Set₁
+CPushStepField = ∀ {hv : HeapView} prog fs s r → CompiledCorr hv prog fs s
+               → halted (floc fs) ≡ false
+               → fetch prog (fpc fs) ≡ just (instr-ctrl (c-push r))
+               → CFC.RegsReal → regRd (FlatState.floc fs) r ≡ true
+               → Σ ℕ (λ k → rreg s sp-reg ≡ k * slot-size)
+               → FlatState.flink fs ≡ nothing
+               → CPushStep hv prog fs s (instr-ctrl (c-push r)) (CFC.HeapView.hfront hv + slots 1 ≤ rreg s sp-reg)
+
+-- …and one whose word may be a null, not pushed (`c-push-at`)
+CPushAtStepField : Set₁
+CPushAtStepField = ∀ {hv : HeapView} prog fs s r k → (pa : PushAt hv prog fs s r k) → CompiledCorr hv prog fs s
+               → halted (floc fs) ≡ false
+               → fetch prog (fpc fs) ≡ just (instr-ctrl (c-push-at r k))
+               → Σ ℕ (λ k → rreg s sp-reg ≡ k * slot-size)
+               → FlatState.flink fs ≡ nothing
+               → CPushStep hv prog fs s (instr-ctrl (c-push-at r k)) (RoomAt (pa-view pa) hv s)
+
+-- ★ (D834 option a) THE ARCH'S BUMP UNDER THE STACK POINTER (`l-bumpt`, a push function's allocation): its check (the
+-- frontier plus its words against the stack pointer, `top-room`), then the bump (alloc-heap's) at the extended view;
+-- or the call of `once_exhausted`. The premises are alloc-heap's (`BlockSteps.bs-alloc-heap`), but its room: the
+-- bump's own check finds it.
+BumptStepField : Set₁
+BumptStepField = ∀ {hv : HeapView} prog fs s r n → (cc : CompiledCorr hv prog fs s)
+  → halted (floc fs) ≡ false
+  → CFC.HeapView.hstarted hv ≡ true
+  → fetch prog (fpc fs) ≡ just (instr-list (l-bumpt r n))
+  → FlatMachine.gate-ok {FS} (instr-list (l-bumpt r n)) (floc fs) (falloc fs) ≡ true
+  → CFC.RegsReal
+  → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) Input1)
+  → sv-below (next-heap-ref (falloc fs)) (fclosure fs)
+  → (∀ i → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) (Gp i)))
+  → (∀ hl → CFC.HeapView.HDom hv hl → svm-below (next-heap-ref (falloc fs)) (LocState.heapMem (floc fs) hl))
+  → (∀ (f : FrameSemantics.Frame FS) (k : Slot) → svm-below (next-heap-ref (falloc fs)) (LocState.stackMem (floc fs) f k))
+  → (∀ hl → HA.HeapRef.ref-id (HA.HeapLocation.heap-ref hl) ≡ next-heap-ref (falloc fs) → LocState.heapMem (floc fs) hl ≡ nothing)
+  → rreg s sp-reg < modulus
+  → Σ (CFC.Fresh hv n (rreg s sp-reg)) (λ rm → Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
+        × CompiledCorr (CFC.extend-view hv (next-heap-ref (falloc fs)) n (CFC.FlatCorr.dom-fresh (CompiledCorr.dataCorr cc)) rm)
+                       prog (flat-exec-instr (instr-list (l-bumpt r n)) prog fs) s')))
+    ⊎ Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
+                × xhalted s' ≡ false
+                × Exhausts (compile-trace prog) s'))
+
+-- ★ (D834 option a) …AND ITS LIMIT'S READ (`l-fits`, where a bumping function is left): the frontier against the
+-- record's limit, the same view past it with the frontier below the limit; or the call of `once_exhausted`
+FitsStepField : Set₁
+FitsStepField = ∀ {hv : HeapView} prog fs s → CompiledCorr hv prog fs s
+  → halted (floc fs) ≡ false
+  → CFC.HeapView.hstarted hv ≡ true
+  → fetch prog (fpc fs) ≡ just (instr-list l-fits)
+  → Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
+        × CompiledCorr hv prog (flat-exec-instr (instr-list l-fits) prog fs) s'
+        × CFC.HeapView.hfront hv ≤ CFC.HeapView.hlim hv))
+    ⊎ Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
+                × xhalted s' ≡ false
+                × Exhausts (compile-trace prog) s'))
+
+-- …the room branch at the SAME view (a check that never moves the limit)
+RoomStep₀ : HeapView → AbstractTrace → FlatState → State → Room → Set
+RoomStep₀ hv prog fs s k =
+    Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
+                × CompiledCorr hv prog (flat-exec-instr (instr-room k) prog fs) s'
+                × (CFC.HeapView.hfront hv + slots (Room.room-h k) ≤ CFC.HeapView.hlim hv)
+                × (CFC.HeapView.hlim hv + slots (Room.room-s k) ≤ rreg s sp-reg)))
+  ⊎ Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
+                × xhalted s' ≡ false
+                × Exhausts (compile-trace prog) s'))
+
+room-same : ∀ {hv prog fs s k} → RoomStep₀ hv prog fs s k → RoomStep hv prog fs s k
+room-same {hv} (inj₁ r) = inj₁ (hv , refl , refl , ≤-refl , r)
+room-same      (inj₂ r) = inj₂ r
+
+-- D488: THE START's two outcomes, as the room check's: it checks that the
+-- region holds `main`'s frame and the stack it reserves (`start-stack-words`),
+-- then reserves the frame and sets the stack limit — landing in the
+-- correspondence past it, at a view of the arch's choosing (the frame's
+-- descent and the limit) — or, without room, reaches `once_exhausted`.
+StartStep : AbstractTrace → FlatState → State → ℕ → ℕ → Set₁
+StartStep prog fs s b rsv =
+    Σ ℕ (λ c → Σ State (λ s' → (exec (suc c) (compile-trace prog) s ≡ just s')
+                × Σ HeapView (λ hv′ → (CFC.HeapView.hstarted hv′ ≡ true)
+                    -- (D834 option a) its check put the frontier under the limit: `Budget`'s, not the view's
+                    × (CFC.HeapView.hfront hv′ ≤ CFC.HeapView.hlim hv′)
+                    -- D491: the limit the start's reserve below its frame (D492 stage 4: the instruction's)
+                    × (CFC.HeapView.hlim hv′ + slots rsv ≤ rreg s' sp-reg)
+                    × CompiledCorr hv′ prog (flat-exec-instr (instr-ctrl (c-start b rsv)) prog fs) s')))
+  ⊎ Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
+                × xhalted s' ≡ false
+                × Exhausts (compile-trace prog) s'))
 
 record Supply : Set₁ where
   field
-    bss : BlockSteps
+    bss : BlockSteps zf-ok
+    -- D488: the start (pc 0): proved per arch
+    start-step : ∀ {hv : HeapView} prog fs s b rsv → RunAt prog fs
+             → CompiledCorr hv prog fs s
+             → halted (floc fs) ≡ false
+             → fetch prog (fpc fs) ≡ just (instr-ctrl (c-start b rsv))
+             → CFC.HeapView.hfront hv ≡ heap-base + rec-size * slot-size
+             → fret fs ≡ []
+             -- D488 (a3): nothing has set the limit, and the stack mark is the loader's `%rsp`
+             → CFC.HeapView.hstarted hv ≡ false
+             → CFC.HeapView.lo hv ≡ rreg s sp-reg
+             → StartStep prog fs s b rsv
     -- the room check (plan 0.123 A.4): proved per arch, not assumed.
     room-step : ∀ {hv : HeapView} prog fs s k → RunAt prog fs
              → CompiledCorr hv prog fs s
+             → CFC.HeapView.hstarted hv ≡ true
+             -- (D837) the stack above the limit: `Budget`'s, not the view's
+             → CFC.HeapView.hlim hv ≤ rreg s sp-reg
+             -- (D834 option a) the frontier below it: `Budget`'s too
+             → CFC.HeapView.hfront hv ≤ CFC.HeapView.hlim hv
              → halted (floc fs) ≡ false
              → fetch prog (fpc fs) ≡ just (instr-room k)
              → RoomStep hv prog fs s k
+    -- (plan 0.159 C3) a zero room: no code, the same view. No limit is read (a push region's stack may be below it).
+    zroom-step : ∀ {hv : HeapView} prog fs s → CompiledCorr hv prog fs s
+               → fetch prog (fpc fs) ≡ just (instr-room r0)
+               → Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
+                     × CompiledCorr hv prog (flat-exec-instr (instr-room r0) prog fs) s'))
+    lroom-step : ∀ {hv : HeapView} prog fs s n → CompiledCorr hv prog fs s
+               → halted (floc fs) ≡ false
+               -- (the limit's record is written: a check may read it on its way to `once_exhausted`, as x86-32's does)
+               → CFC.HeapView.hstarted hv ≡ true
+               → fetch prog (fpc fs) ≡ just (instr-list (l-room n))
+               → LRoomStep hv prog fs s n
+    -- (the other tree walks W2) a checked push in a walk's region: its check, then the push (`CPushStepField`), and
+    -- one whose word may be a null (`CPushAtStepField`)
+    cpush-step : CPushStepField
+    cpush-at-step : CPushAtStepField
+    -- (D834 option a) a push function's allocation under the stack pointer, and its limit's read
+    bumpt-step : BumptStepField
+    fits-step  : FitsStepField
     sts : StuckSteps
+    -- (D925) a closure kept in a scratch register: the save puts it there, a load or a store writes no such register
+    move-keeps : MoveKeeps
+    save-sets  : SaveSets
+    -- plan 0.159 R4 (D531): the target has every register the flat machine
+    -- admits (proved per arch from its `fs-gp FS ≡ gp-k`)
+    regs-real : CFC.RegsReal
     -- (MEMORY / STACK / CALL-DEPTH EXHAUSTION — `heap-room`, `stack-room`,
     -- `call-room` — stood here as resource parameters. Plan 0.123 A.4 step 5
     -- retired them: the room checks make running out observable, and the
     -- budget the checks re-arm (`FlatCore.Budget`) is what gives each spending
     -- instruction its room, `Budget.room-of`.)
     -- THE MACHINE IS FINITE, and the emitted `add` sites do not wrap (plan 0.70).
-    reg-range : ∀ {hv : HeapView} prog fs s r → RunAt prog fs
-             → CompiledCorr hv prog fs s → rreg s r < modulus
-    ret-no-wrap : ∀ {hv : HeapView} prog fs s b → RunAt prog fs
-               → CompiledCorr hv prog fs s
-               → fetch prog (fpc fs) ≡ just (instr-ctrl (c-ret b))
-               -- `suc b`, NOT `b` (plan 0.65 G2, 2026-08-16). The quantity that
-               -- must be representable is THE CALLER'S FRAME BASE, which is the
-               -- frame AND the slot the call spent. x86-64 reaches it in two
-               -- instructions (`add rsp,8b` then the `ret`'s own pop) and needed
-               -- only the first bound; riscv64 does both in one `addi`, so the
-               -- x86-64-shaped premise was short by a slot. Same D104 shape: a
-               -- field's premise copied from the arch that needs the least.
-               → rreg s sp-reg + slots (suc b) < modulus
+    -- D766: `reg-range` (every register of every related state, REFUTED:
+    -- `…RegRangeRefuted`) and `ret-no-wrap` stood here. The stack pointer, the
+    -- heap frontier and the caller's frame base at a return are frame bases by
+    -- the correspondence (`CompiledCorrespondence.InSpace`), so the arch owes
+    -- only that a frame base is a word — a stack address, in the platform's
+    -- address space (`RuntimeContract.in-space`):
+    frame-range : ∀ (f : FrameSemantics.Frame FS) → FrameSemantics.frame-base FS f < modulus
+    -- …and a word is a register's (D774: that the Int `out-nz` tests is a word is
+    -- the flat machine's gate, `SMCore.nz-gate`; it was the premise `RegRange`)
+    mod-eq : 2 Data.Nat.Base.^ Once.Spec.Numerics.TargetNum.int-bits (Once.CCC.FrameSemantics.fs-numerics FS) ≡ modulus
     -- THE LITERAL SEAM: an emitted immediate fits in a machine word.
-    tag-fits : ∀ {hv : HeapView} prog fs s n → RunAt prog fs
+    tag-fits : ∀ {hv : HeapView} prog fs s n r → RunAt prog fs
             → CompiledCorr hv prog fs s
-            → fetch prog (fpc fs) ≡ just (instr-load-tag-lit n) → n < modulus
-    lit-fits : ∀ {hv : HeapView} prog fs s (v : ℤ) → RunAt prog fs
+            → fetch prog (fpc fs) ≡ just (instr-load (s-tag n) r) → n < modulus
+    lit-fits : ∀ {hv : HeapView} prog fs s (v : ℤ) r → RunAt prog fs
             → CompiledCorr hv prog fs s
-            → fetch prog (fpc fs) ≡ just (instr-load-const fits-int v)
+            → fetch prog (fpc fs) ≡ just (instr-load (s-const fits-int v) r)
             → AbstractExec.lit-value {FS} fits-int v < modulus
-    float-fits : ∀ {hv : HeapView} prog fs s (v : Decimal) → RunAt prog fs
+    float-fits : ∀ {hv : HeapView} prog fs s (v : Decimal) r → RunAt prog fs
               → CompiledCorr hv prog fs s
-              → fetch prog (fpc fs) ≡ just (instr-load-const fits-float v)
+              → fetch prog (fpc fs) ≡ just (instr-load (s-const fits-float v) r)
               → AbstractExec.lit-value {FS} fits-float v < modulus
     -- THE TWO SIGOP CONTRACTS (D061).
     arith-sigop-contract : ∀ {hv : HeapView} (env : RT.ArithEnv) prog fs s {A B}
@@ -544,7 +958,7 @@ record Supply : Set₁ where
                         → fetch prog (fpc fs) ≡ just (instr-sigop si)
                         -- D393: the room the check before it left for the
                         -- block's frame, and the run has not stopped
-                        → CFC.HeapView.hfront hv + slots (spend (max-entry prog) (instr-sigop si)) ≤ rreg s sp-reg
+                        → CFC.HeapView.hfront hv + slots (sigop-need (FrameSemantics.fs-rooms FS) si) ≤ rreg s sp-reg
                         → LocState.halted (floc fs) ≡ false
                         → Σ Payload (λ pl → env (once-symbol-path (SigOpInfo.name si)) ≡ just pl
                             × CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs)
@@ -559,12 +973,18 @@ record Supply : Set₁ where
                            → External (sem si)
                            → CompiledCorr hv prog fs s
                            → fetch prog (fpc fs) ≡ just (instr-sigop si)
+                           -- plan 0.111 S4 (c): the room the check left for the callee's
+                           -- window, and the run has not stopped
+                           → CFC.HeapView.hfront hv + slots (sigop-need (FrameSemantics.fs-rooms FS) si) ≤ rreg s sp-reg
+                           → LocState.halted (floc fs) ≡ false
+                           -- plan 0.111 S2.1 (D770): read at the call, past the
+                           -- moves into the convention's registers (`ext-pre`)
                            → (env (once-symbol-path (SigOpInfo.name si)) ≡ nothing)
-                             × (ev (once-symbol-path (SigOpInfo.name si)) s
+                             × (ev (once-symbol-path (SigOpInfo.name si)) (ext-pre si s)
                                  ≡ event-of (instr-sigop si) fs)
                              -- plan 0.105: at the call's return, with the world's
                              -- answer in place — answered at the FLAT log, which the
                              -- binary's log equals (`events-agree` runs from it).
-                             × CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs)
-                                 (ret-call (LocState.ev-log (floc fs)) (once-symbol-path (SigOpInfo.name si)) s)
+                             × Data.Maybe.Relation.Unary.All.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs))
+                                 (ret-call (LocState.ev-log (floc fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre si s))
 -- The dispatch opens `Supply` at its own `sup`.

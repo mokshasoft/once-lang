@@ -17,22 +17,22 @@
 -- DIV/REM MODEL: x86-32 `idivl` clobbers %edx (= XR0, an arith register — not a
 -- spare like x86-64's %rdx) and returns via %eax. `compile-go` only ever emits
 -- div/rem with `dst = XR0`, so the %edx clobber IS the destination write; the
--- footprint is modeled as {arith-reg dst, eax} (peel eax, like the arg/sdiv
--- io-scratch). The residual real-asm faithfulness (executing `instr-text` writes
+-- footprint is modeled as {ebx, arith-reg dst, eax} (peel eax, like the arg/sdiv
+-- io-scratch; `%ebx` holds the divisor, or a float comparison's second key: D927). The residual real-asm faithfulness (executing `instr-text` writes
 -- exactly this footprint, given the dst=XR0 discipline) is the ISA axiom.
 ------------------------------------------------------------------------
 
 module Once.Arith.Backend.X86-32.ExecArith where
 
-open import Data.Nat using (suc; _*_; _+_)
-open import Data.List using (List; []; _∷_; map)
-open import Data.Product using (_×_; _,_)
+open import Data.Nat.Base using (suc; _*_; _+_)
+open import Data.List.Base using (List; []; _∷_; map)
+open import Data.Product.Base using (_×_; _,_)
 
 open import Once.Arith.Backend.XInstr.Syntax
 open import Once.Arith.Backend.X86-32.Emit using (arith-reg)
 open import Once.CCC.Target.X86-32.Semantics
   using (State; mkstate; RegFile; Memory; readReg; writeReg; writeMem; Word)
-open import Once.Target.X86-32.PhysReg using (Reg; eax; esp)
+open import Once.Target.X86-32.PhysReg using (Reg; eax; ebx; esp)
 open State
 
 ------------------------------------------------------------------------
@@ -60,12 +60,12 @@ writes (Xi2f-r dst src2)             = arith-reg dst ∷ []
 writes (Xmov-fimm dst src2)             = arith-reg dst ∷ []
 writes (Xmov-farg dst _ src2)           = arith-reg dst ∷ []
 writes (Xneg-r dst)             = arith-reg dst ∷ []
-writes (Xdiv-rrr dst _ _)       = arith-reg dst ∷ eax ∷ []
-writes (Xrem-rrr dst _ _)       = arith-reg dst ∷ eax ∷ []
+writes (Xdiv-rrr dst _ _)       = ebx ∷ arith-reg dst ∷ eax ∷ []
+writes (Xrem-rrr dst _ _)       = ebx ∷ arith-reg dst ∷ eax ∷ []
 writes (Xcmp-rrr _ dst _ _)     = arith-reg dst ∷ eax ∷ []
-writes (Xfcmp-rrr _ dst _ _)    = arith-reg dst ∷ eax ∷ []
-writes (Xdiv-safe-rrr dst _ _)  = arith-reg dst ∷ eax ∷ []
-writes (Xrem-safe-rrr dst _ _)  = arith-reg dst ∷ eax ∷ []
+writes (Xfcmp-rrr _ dst _ _)    = ebx ∷ arith-reg dst ∷ eax ∷ []
+writes (Xdiv-safe-rrr dst _ _)  = ebx ∷ arith-reg dst ∷ eax ∷ []
+writes (Xrem-safe-rrr dst _ _)  = ebx ∷ arith-reg dst ∷ eax ∷ []
 writes (Xshl-rri dst _ _)       = arith-reg dst ∷ []
 writes (Xsdiv-pow2-rri dst _ _) = arith-reg dst ∷ eax ∷ []
 writes (Xmov-out _)             = eax ∷ []

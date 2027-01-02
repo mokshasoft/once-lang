@@ -12,13 +12,13 @@
 
 module Once.IR.Semantics.Out where
 
-open import Data.List using (List; []; _++_)
+open import Data.List.Base using (List; []; _++_)
 open import Data.List.Properties using (++-assoc)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (_×_; _,_; proj₁; proj₂; ∃-syntax)
-open import Data.Unit using (⊤; tt)
-open import Data.Bool using (Bool; true; false)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; trans)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂; ∃-syntax)
+open import Data.Unit.Base using (⊤; tt)
+open import Data.Bool.Base using (Bool; true; false)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; cong; trans)
 
 open import Once.IR.Semantics.Event using (SigOpEvent)
 open import Once.Spec.Trace using (End)

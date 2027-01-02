@@ -30,6 +30,7 @@
 .align 16
 
 # seL4_Signal : cap -> Unit
+#once stack seL4_Signal 8
 .global seL4_Signal
 .type seL4_Signal, @function
 seL4_Signal:
@@ -45,6 +46,7 @@ seL4_Signal:
 .size seL4_Signal, .-seL4_Signal
 
 # seL4_Wait : (src, reply) -> the notification word (reply: MCS only)
+#once stack seL4_Wait 8
 .global seL4_Wait
 .type seL4_Wait, @function
 seL4_Wait:
@@ -57,6 +59,7 @@ seL4_Wait:
 .size seL4_Wait, .-seL4_Wait
 
 # seL4_Poll : cap -> the notification word (0 if none)
+#once stack seL4_Poll 8
 .global seL4_Poll
 .type seL4_Poll, @function
 seL4_Poll:

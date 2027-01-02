@@ -1,0 +1,9 @@
+-- compose: `f = mixQ . swapQ`, a point-free composition of two defs (each used once).
+swapQ : Int * Int -> Int * Int
+swapQ q = (snd q, fst q)
+
+mixQ : Int * Int -> Int
+mixQ q = fst q * 31 + snd q
+
+f : Int * Int -> Int
+f = mixQ . swapQ

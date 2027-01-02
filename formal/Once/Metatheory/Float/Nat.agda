@@ -20,8 +20,8 @@ open import Data.Nat.Properties
 open import Data.Nat.DivMod
   using (_/_; _%_; m≡m%n+[m/n]*n; m%n<n; m/n<m; m/n*n≤m; [m+kn]%n≡m%n; m*n%n≡0
         ; m<n*o⇒m/o<n)
-open import Data.Product using (_×_; _,_)
-open import Data.Bool using (true; false)
+open import Data.Product.Base using (_×_; _,_)
+open import Data.Bool.Base using (true; false)
 open import Data.Empty using (⊥-elim)
 open import Relation.Nullary using (yes; no)
 open import Relation.Binary.PropositionalEquality

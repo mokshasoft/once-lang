@@ -15,10 +15,10 @@ open import Data.Nat.Properties
   using (<-≤-trans; *-comm; *-identityʳ; ≡ᵇ⇒≡; m^n>0; *-monoʳ-≤; n≢0⇒n>0; <⇒≢)
 open import Data.Nat.DivMod using (_/_; _%_; m≡m%n+[m/n]*n; m%n<n; m/n<m)
 import Data.Integer as ℤ
-open import Data.Integer using (ℤ; +_)
+open import Data.Integer.Base using (ℤ; +_)
 import Data.Integer.Properties as ℤP
-open import Data.Product using (Σ; _×_; _,_)
-open import Data.Bool using (true; false; T)
+open import Data.Product.Base using (Σ; _×_; _,_)
+open import Data.Bool.Base using (true; false; T)
 open import Data.Empty using (⊥-elim)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)

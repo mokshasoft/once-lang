@@ -14,7 +14,7 @@ module Once.Adequacy.ElaborateLinked where
 
 open import Once.Spec.Type using (Ty)
 open import Data.List using (List; []; _∷_; _++_)
-open import Data.Product using (_,_)
+open import Data.Product using (_×_; _,_; proj₁)
 open import Data.Unit using (tt)
 open import Data.Empty using (⊥-elim)
 open import Data.String using (String)
@@ -28,7 +28,7 @@ open import Once.Spec.Type using (Type)
 open import Once.Spec.Sub using (sub-*; sub-+; sub-var)
 open import Once.Spec.Sub using (_<:_; sub-void; sub-unit; sub-int; sub-float; sub-arr; sub-μ; sub-ν)
 open import Once.Spec.Name using (CanonicalName; bare)
-open import Once.Name using (showCanonical)
+open import Once.Name using (showCanonical; WordName)
 open import Once.CanonicalName using (_≟ᶜ_)
 open import Once.IR using (IR)
 import Once.IR as IR
@@ -40,6 +40,7 @@ open import Once.Context hiding (_,_)
 open import Once.Spec.Context using (Ctx; Usage; []; _*ᵘ_; _⊑ᵘ_; zeroUsage; ∅)
 open import Once.Spec.Context using (_∷_; _⊑∷_; _▸_)
 open import Once.Surface.Syntax
+open import Once.TypeCheck.Table using (mapIR)
 open import Once.Spec.Theory using (unary; binary; compare) renaming (int to nint; float to nfloat)
 open import Once.Denotation.SurfaceRefs using (Refs)
 open import Once.Surface.CoerceIR using (runCoe; runCoe-dec; voidFree?; VoidFree; coeIR; erase-eq)
@@ -119,9 +120,12 @@ linkedAt-[] ()
 
 -- A reference elaborates to a call (`refIR`); it is linked when the call is.
 -- An FFI reference declared in the signatures, at its declared type: the call
--- links against the declaration (`contractOf`).
+-- links against the declaration (`contractOf`). Its name is a word name (D329:
+-- the checker's generator guard, `ScopeRefs.FFIRef`), so the declaration's key,
+-- its rendering, names it alone, and its symbol is no arith block's
+-- (`LinCore.Bridge.Program.ExternalNames.word-nb`, D754 amended).
 DeclIn : ISig → CanonicalName → Type → Set
-DeclIn σ c A = (showCanonical c , A) ∈ σ
+DeclIn σ c A = ((showCanonical c , A) ∈ σ) × WordName c
 
 RefLinked : ∀ {m} → ISig → List IRFun → String → Ty m → Set
 RefLinked σ tbl x A = Linked σ tbl (refIR A (bare x))
@@ -359,20 +363,20 @@ module _ {σ : ISig} (tbl : List IRFun) where
   elaborate-linked′ m (num {A = nfloat} {k = unary} h o e) r = tt , elaborate-linked′ m e r
   elaborate-linked′ m (num {A = nfloat} {k = binary} h o e) r = tt , elaborate-linked′ m e r
   elaborate-linked′ m (num {A = nfloat} {k = compare} h o e) r = tt , elaborate-linked′ m e r
-  elaborate-linked′ m {Γ = Γ} (sigOp name conc) r = sigOp-linked {Γ = Γ} m name conc r
+  elaborate-linked′ m {Γ = Γ} (sigOp name conc) r = sigOp-linked {Γ = Γ} m name conc (proj₁ r)
   elaborate-linked′ m (closure name) r = r , tt
   elaborate-linked′ m (poly name _) r = r , tt
   elaborate-linked′ m (closed e) r = elaborate-linked′ m e r , tt
-  elaborate-linked′ m (lift-morphism morph) r = cf morph (linked-σ morph r) , tt
+  elaborate-linked′ m (lift-morphism morph) r = cf (mapIR morph) (linked-σ (mapIR morph) r) , tt
   elaborate-linked′ m {Γ = Γ} (morph-app {Ψ = Ψ} morph x) (rm , rx) =
-    cf morph (linked-σ morph rm) , (elaborate-linked′ m x rx , rE {Γ = Γ} m (⊑ᵘ-trans (⊑ᵘ-*Many Ψ) (⊑ᵘ-+ʳ zeroUsage (Many *ᵘ Ψ))))
+    cf (mapIR morph) (linked-σ (mapIR morph) rm) , (elaborate-linked′ m x rx , rE {Γ = Γ} m (⊑ᵘ-trans (⊑ᵘ-*Many Ψ) (⊑ᵘ-+ʳ zeroUsage (Many *ᵘ Ψ))))
   elaborate-linked′ m {Γ = Γ} (cata {Ψ = Ψ} {F = F} {A = A} wfF alg) r =
-    Linked-subst (λ o → (⌊ ⟦ F ⟧F A ⌋ Once.IRTy.⇛ ⌊ A ⌋) Once.IRTy.* o) (λ _ → ⌊ A ⌋)
+    Linked-subst (λ o → (⌊ ⟦ F ⟧F A ⌋ Once.IRTy.⇛[ _ ] ⌊ A ⌋) Once.IRTy.* o) (λ _ → ⌊ A ⌋)
                  (Once.IRTy.⌊⟧T-commute F A) (IR.apply IR.∘ IR.⟨ IR.fst , IR.snd ⟩) (tt , (tt , tt))
     , (elaborate-linked′ m alg r , rE {Γ = Γ} m (⊑ᵘ-*Many Ψ))   -- plan 0.113 B1
   -- D273: `anaM ∘ ecoalg`, `cata`'s shape.
   elaborate-linked′ m {Γ = Γ} (ana {Ψ = Ψ} {F = F} {A = A} wfF coalg) r =
-    Linked-subst (λ _ → (⌊ A ⌋ Once.IRTy.⇛ ⌊ ⟦ F ⟧F A ⌋) Once.IRTy.* ⌊ A ⌋) (λ o → o)
+    Linked-subst (λ _ → (⌊ A ⌋ Once.IRTy.⇛[ _ ] ⌊ ⟦ F ⟧F A ⌋) Once.IRTy.* ⌊ A ⌋) (λ o → o)
                  (Once.IRTy.⌊⟧T-commute F A) (IR.apply IR.∘ IR.⟨ IR.fst , IR.snd ⟩) (tt , (tt , tt))
     , (elaborate-linked′ m coalg r , rE {Γ = Γ} m (⊑ᵘ-*Many Ψ))
   -- the loop: `loopM ∘ eround`, `ana`'s shape (no functor to commute).

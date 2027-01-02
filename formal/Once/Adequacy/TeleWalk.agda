@@ -57,6 +57,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym
 open import Once.Spec.Type using (_⟨_⟩)
 open import Once.Spec.Name using (bare)
 import Once.Compile as C
+import Once.Compile.Main
 import Once.IR as IR
 import Once.Parser as Parser
 open Parser.FunInfo using (funName)
@@ -168,7 +169,7 @@ private
            → (∀ A B a → tableCalls fmt φ tbl (bare "main") A B a
                         ≡ tableCalls fmt φ (irFunOf (C.mkCompiledFun (bare "main") ty irFun) ∷ pre) (bare "main") A B a)
            → RelGM Once.Spec.Grade.pure ty v (subst T∞ (cohᴰ ty) (abiT ty (evalᴰ fmt (tableEnv fmt φ pre) irFun tt)))
-           → RunR (RelGV (Once.Spec.Type.Unit {0})) (SDm.conv σ₀ p v tt) (evalᴰ fmt (tableEnv fmt φ tbl) (C.mainEntry p) tt)
+           → RunR (RelGV (Once.Spec.Type.Unit {0})) (SDm.conv σ₀ p v tt) (evalᴰ fmt (tableEnv fmt φ tbl) (Once.Compile.Main.mainEntry p) tt)
   main-run sub-void pre tbl {v = ()} sk r
   main-run (sub-arr {π = π} sub-unit sub-unit g) pre tbl {irFun} {v} sk r =
     conv-unit g {m = v tt} (GM-D π (Once.Spec.Type.Unit {0}) (proj₁ (ret-inv r) {tt} {tt} tt)
@@ -182,7 +183,7 @@ private
         (uncurry-app (tableEnv fmt φ pre) irFun (eval-rel fmt (table-self fmt φ pre) irFun {tt} {tt} tt) {tt} {tt} tt)))
 
   -- Any two proofs that `main` is usable as `Eff Unit Unit` give one entry.
-  entry-irr : ∀ {ty} (p q : ty <: EffUU) → C.mainEntry p ≡ C.mainEntry q
+  entry-irr : ∀ {ty} (p q : ty <: EffUU) → Once.Compile.Main.mainEntry p ≡ Once.Compile.Main.mainEntry q
   entry-irr (sub-arr sub-unit sub-unit _) (sub-arr sub-unit sub-unit _) = refl
   entry-irr (sub-arr sub-unit sub-void _) (sub-arr sub-unit sub-void _) = refl
   entry-irr sub-void sub-void = refl

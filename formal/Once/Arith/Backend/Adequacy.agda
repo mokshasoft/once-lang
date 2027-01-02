@@ -27,9 +27,9 @@
 
 module Once.Arith.Backend.Adequacy where
 
-open import Data.List using (List)
+open import Data.List.Base using (List)
 open import Data.List.Relation.Unary.All using (All)
-open import Relation.Binary.PropositionalEquality using (_≢_)
+open import Relation.Binary.PropositionalEquality.Core using (_≢_)
 
 open import Once.Arith.Backend.XInstr.Syntax using (XInstr)
 open import Once.Target.RegConvention using (RegConvention; ccc)

@@ -176,11 +176,11 @@ module _ {m} {Γ : Ctx m n} where
          → x ≅ x′ → lam {π = π} Many ≤p x ≅ lam Many ≤p′ x′
   lamd-h ≤p ≤p′ (≅i refl refl h) = lam-h ≤p ≤p′ (≅i refl refl h)
 
-  cata-h : ∀ {Δₖ : KCtx m} {F : Fun m} (w w′ : WFFun Δₖ F) {a : Expr Γ Ψ (⟦ F ⟧F A ⇒[ mk-kind Many π ] A)}
+  cata-h : ∀ {Δₖ : KCtx m} {F : Fun m} {at at′} (w w′ : WFFun Δₖ F) {a : Expr Γ Ψ (⟦ F ⟧F A ⇒[ mk-kind Many π ] A)}
            {a′ : Expr Γ Ψ′ (⟦ F ⟧F A ⇒[ mk-kind Many π ] A)}
-         → a ≅ a′ → cata {Γ = Γ} w a ≅ cata w′ a′
-  cata-h w w′ {a′ = a′} (≅i refl refl h) =
-    ≅i refl refl (≈-trans (cata-cong w h) (≡→≈ (cong (λ v → cata {Γ = Γ} v a′) (WFFun-irrelevant w w′))))
+         → a ≅ a′ → cata {Γ = Γ} {at = at} w a ≅ cata {at = at′} w′ a′
+  cata-h {at′ = at′} w w′ {a′ = a′} (≅i refl refl h) =
+    ≅i refl refl (≈-trans (cata-cong w h) (≡→≈ (cong (λ v → cata {Γ = Γ} {at = at′} v a′) (WFFun-irrelevant w w′))))
 
   ana-h : ∀ {Δₖ : KCtx m} {F : Fun m} {φ : T.Finite} (w w′ : WFFun Δₖ F) {a : Expr Γ Ψ (A ⇒[ mk-kind Many (T.fin φ) ] ⟦ F ⟧F A)}
           {a′ : Expr Γ Ψ′ (A ⇒[ mk-kind Many (T.fin φ) ] ⟦ F ⟧F A)}
@@ -194,14 +194,14 @@ module _ {m} {Γ : Ctx m n} where
 
   -- A fold's carrier is its algebra's codomain, so equal algebras give one carrier.
   private
-    catad : ∀ {Δₖ : KCtx m} {F : Fun m} (w w′ : WFFun Δₖ F) {a : Expr Γ Ψ (⟦ F ⟧F A ⇒[ mk-kind Many π ] A)}
+    catad : ∀ {Δₖ : KCtx m} {F : Fun m} {at at′} (w w′ : WFFun Δₖ F) {a : Expr Γ Ψ (⟦ F ⟧F A ⇒[ mk-kind Many π ] A)}
               {a′ : Expr Γ Ψ′ (⟦ F ⟧F A′ ⇒[ mk-kind Many π ] A′)}
-          → A ≡ A′ → a ≅ a′ → cata {Γ = Γ} w a ≅ cata w′ a′
+          → A ≡ A′ → a ≅ a′ → cata {Γ = Γ} {at = at} w a ≅ cata {at = at′} w′ a′
     catad w w′ refl h = cata-h w w′ h
 
-  catad-h : ∀ {Δₖ : KCtx m} {F : Fun m} (w w′ : WFFun Δₖ F) {a : Expr Γ Ψ (⟦ F ⟧F A ⇒[ mk-kind Many π ] A)}
+  catad-h : ∀ {Δₖ : KCtx m} {F : Fun m} {at at′} (w w′ : WFFun Δₖ F) {a : Expr Γ Ψ (⟦ F ⟧F A ⇒[ mk-kind Many π ] A)}
               {a′ : Expr Γ Ψ′ (⟦ F ⟧F A′ ⇒[ mk-kind Many π ] A′)}
-          → a ≅ a′ → cata {Γ = Γ} w a ≅ cata w′ a′
+          → a ≅ a′ → cata {Γ = Γ} {at = at} w a ≅ cata {at = at′} w′ a′
   catad-h w w′ h = catad w w′ (cod-≡ (≅-ty h)) h
 
 ------------------------------------------------------------------------

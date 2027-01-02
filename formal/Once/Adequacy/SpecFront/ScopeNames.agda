@@ -15,7 +15,7 @@
 -- (The lookups are the compiler's, written with `with`; these follow them.)
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 open import Data.Fin using (Fin)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Spec.Signature using (Signature)
@@ -25,13 +25,13 @@ import Once.Spec.Core.Syntax as LP
 module Once.Adequacy.SpecFront.ScopeNames
   (Σ : Signature) {s : ℕ} (S : Defs s) (nm : Fin s → CanonicalName) where
 
-open import Data.List using ([]; _∷_)
-open import Data.Maybe using (just)
+open import Data.List.Base using ([]; _∷_)
+open import Data.Maybe.Base using (just)
 open import Data.Maybe.Properties using (just-injective)
-open import Data.Product using (_×_; _,_; proj₁)
-open import Data.Unit using (⊤; tt)
+open import Data.Product.Base using (_×_; _,_; proj₁)
+open import Data.Unit.Base using (⊤)
 open import Relation.Nullary using (yes; no)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
 import Data.String.Properties as StrProp
 
 import Once.Compile as C

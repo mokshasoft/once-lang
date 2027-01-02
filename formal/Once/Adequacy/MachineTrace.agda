@@ -22,11 +22,11 @@
 
 module Once.Adequacy.MachineTrace where
 
-open import Data.List using (List; []; _∷_; _++_)
-open import Data.Product using (∃-syntax; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (⊤)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
+open import Data.List.Base using (List; []; _∷_; _++_)
+open import Data.Product.Base using (∃-syntax; _×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Unit.Base using (⊤)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst)
 
 open import Once.Spec.Signature using (Event)
 open import Once.Spec.Delay using (Delay; module Delay; _⇓_; now⇓; later⇓)

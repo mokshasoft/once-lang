@@ -21,8 +21,8 @@ module Once.CCC.Target.X86-32.Layout where
 
 open import Data.Nat using (zero; _+_; _∸_; _*_; _<_; _≤_; _>_; _≥_; s≤s; z≤n)
 open import Data.Nat.Properties using (m≤m+n; ≤-trans; <-≤-trans; m<m+n; m∸n≤m)
-open import Data.Product using (_,_)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; subst)
+open import Data.Product.Base using (_,_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; subst)
 
 -- Import types for layout construction
 open import Once.Memory.MemoryLayoutSemantics as MLS

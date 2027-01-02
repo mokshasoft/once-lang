@@ -9,7 +9,7 @@
 -- 4-register `emit` needs). No baked-in width — the per-arch Correct picks it.
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ; zero; suc)
+open import Data.Nat.Base using (ℕ; zero; suc)
 
 -- PLAN 0.75 F4: the FORMAT joins the width as a module parameter. This module
 -- is pinned at `NInt` and never reads it, but `Sem` is now parameterised by
@@ -23,13 +23,13 @@ module Once.Arith.Backend.Correct (bits : ℕ) (F : FloatFormat) where
 open import Data.Nat using (_≟_; _+_; _∸_; _%_)
 open import Data.Nat.Properties using (+-comm; *-comm)
 open import Data.Nat.DivMod using (%-distribˡ-+; m%n%n≡m%n)
-open import Data.Integer using (ℤ)
-open import Data.List using (List; []; _∷_; _++_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (_×_; _,_; proj₁; proj₂; Σ-syntax)
-open import Data.Unit using (⊤; tt)
+open import Data.Integer.Base using (ℤ)
+open import Data.List.Base using (List; []; _∷_; _++_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂; Σ-syntax)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Bool using (Bool; true; false)
+open import Data.Bool.Base using (Bool; true; false)
 open import Relation.Nullary using (yes; no; ¬_)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; cong; cong₂; sym; trans; subst)

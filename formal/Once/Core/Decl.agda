@@ -13,11 +13,11 @@
 
 module Once.Core.Decl where
 
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong₂)
-open import Data.List using ([]; _∷_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong₂)
+open import Data.List.Base using ([]; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Product using (_,_)
+open import Data.Product.Base using (_,_)
 open import Once.Contract using (ISig)
 open import Once.Name using (showCanonical)
 open import Once.Spec.Grade using (mk-kind; pure; act; eff; Zero; One; Many)

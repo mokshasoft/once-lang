@@ -16,8 +16,7 @@ open import Once.Type.Core
 open import Once.Spec.Type using (μ; ν; ⟦_⟧F)
 open import Once.Spec.Type using (Ty; Fun; KCtx; WFFun; Type; Unit; Void; _*_; _+_; _⇒[_]_; Int; Float)
 open import Once.Spec.Sub using (_<:_)
-open import Once.IR using (IR)
-open import Once.IRTy using (⌊_⌋)
+open import Once.Surface.Map using (Map)
 open import Once.Type.Concrete using (IsConcrete)
 
 open import Data.Fin using (Fin)
@@ -28,6 +27,7 @@ open import Once.Spec.Theory using (Has; Sym; symDom; symCod)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Data.String using (String)
 open import Once.Spec.Name using (CanonicalName)
+open import Once.SourcePath using (SrcPath)
 import Once.Spec.Core.Derived
 
 -- | Typing context (de Bruijn indexed with quantities)
@@ -226,7 +226,7 @@ data Expr {m} : ∀ {n} → Ctx m n → Usage n → Ty m → Set where
   -- threaded purity π. Pure sites infer π = pure (byte-identical to the old
   -- `A ⇒ B`); the effectful fused morphisms (cata algebras) use π = eff.
   lift-morphism : ∀ {n} {Γ : Ctx m n} {A B} {π : Purity}
-                → IR ⌊ A ⌋ ⌊ B ⌋ → Expr Γ zeroUsage (A ⇒[ mk-kind Many π ] B)
+                → Map A B → Expr Γ zeroUsage (A ⇒[ mk-kind Many π ] B)
 
   -- Plan 0.2.4.5 D2: morphism-realm application.
   --
@@ -247,7 +247,7 @@ data Expr {m} : ∀ {n} → Ctx m n → Usage n → Ty m → Set where
   -- (the default arrow grade). Keeping the shape identical to `app`'s
   -- emission lets us swap call sites without touching judgment rules.
   morph-app : ∀ {n} {Γ : Ctx m n} {Ψ : Usage n} {A B}
-            → IR ⌊ A ⌋ ⌊ B ⌋ → Expr Γ Ψ A → Expr Γ (zeroUsage +ᵘ (Many *ᵘ Ψ)) B
+            → Map A B → Expr Γ Ψ A → Expr Γ (zeroUsage +ᵘ (Many *ᵘ Ψ)) B
 
   ----------------------------------------------------------------
   -- D127: THE CATEGORICAL COMBINATORS AS TERM FORMERS.
@@ -301,7 +301,9 @@ data Expr {m} : ∀ {n} → Ctx m n → Usage n → Ty m → Set where
   -- Plan 0.113 B1 (standard QTT, D232's argument): the fold APPLIES its algebra
   -- once per node, so everything the algebra captures is used ω times — the
   -- usage is `Many *ᵘ Ψ`, as an eliminator's methods are in QTT.
-  cata : ∀ {n} {Γ : Ctx m n} {Ψ : Usage n} {F : Fun m} {Δₖ : KCtx m} {A} {π : Purity}
+  -- plan 0.159 T3b (D769): `at`, where it came from (`Once.SourcePath`): the checker writes
+  -- `unplaced`, the inliner the path; no proof reads it
+  cata : ∀ {n} {Γ : Ctx m n} {Ψ : Usage n} {F : Fun m} {Δₖ : KCtx m} {A} {π : Purity} {at : SrcPath}
        → WFFun Δₖ F → Expr Γ Ψ (⟦ F ⟧F A ⇒[ mk-kind Many π ] A)
        → Expr Γ (Many *ᵘ Ψ) (μ F ⇒[ mk-kind Many π ] A)
 

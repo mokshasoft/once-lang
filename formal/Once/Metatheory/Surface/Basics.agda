@@ -19,10 +19,10 @@ module Once.Metatheory.Surface.Basics (Σ : Signature) {s} (S : Defs s) (nm : Fi
 
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Nat using (_<_)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂)
-open import Relation.Nullary using (¬_)
+open import Data.Nat.Base using (_<_)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂)
+open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.Spec.Grade using (Purity; pure; mk-kind; _⊑π_; ⊑-pure; EffGrade; eg-act; eg-eff)
 open import Once.Spec.Surface.Generators
   using (kind; IsConstant; IsMap; IsCombinator; FromDomain; FromCodomain; Constant;

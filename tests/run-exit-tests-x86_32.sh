@@ -18,7 +18,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TESTDIR="$ROOT/compiler/test"
 STRATA="$ROOT/Strata"
 BUILD="$(mktemp -d)"
-ONCE="$(cd "$ROOT/compiler" && cabal list-bin once 2>/dev/null)"
+ONCE="${ONCE:-$(cd "$ROOT/compiler" && cabal list-bin once 2>/dev/null)}"
 [ -x "$ONCE" ] || { echo "no once binary (run: cd compiler && cabal build exe:once)"; exit 2; }
 QEMU="${QEMU_I386:-qemu-i386}"
 command -v "$QEMU" >/dev/null 2>&1 || { echo "no $QEMU (set QEMU_I386)"; exit 2; }
@@ -49,9 +49,9 @@ for f in "$TESTDIR"/*.once; do
   done < <(grep -oE '^import +[A-Za-z0-9_.]+' "$f" | awk '{print $2}')
   for opt in "${OPTS[@]}"; do
     tag="${opt:+-noopt}"
-    $ONCE build --exe --target x86_32 "${HOST_FLAGS[@]}" $params $opt "${Iargs[@]}" --strata "$STRATA" "$f" -o "$BUILD/$name$tag" >"$BUILD/$name$tag.log" 2>&1
+    timeout "${ONCE_BUILD_TIMEOUT:-5}" $ONCE build --exe --target x86_32 "${HOST_FLAGS[@]}" $params $opt "${Iargs[@]}" --strata "$STRATA" "$f" -o "$BUILD/$name$tag" >"$BUILD/$name$tag.log" 2>&1; brc=$?
     if [ ! -f "$BUILD/$name$tag" ]; then
-      echo "FAIL(build) $name$tag (expected trace $exp, end $end) — see $BUILD/$name$tag.log"
+      echo "FAIL(build) $name$tag (expected trace $exp, end $end)$([ "$brc" = 124 ] && echo " TIMEOUT: compile over ${ONCE_BUILD_TIMEOUT:-5}s") — see $BUILD/$name$tag.log"
       fail=$((fail+1)); failed+=("$name$tag"); continue
     fi
     # The trace is machine words on stdout: captured next to the build log,
@@ -63,6 +63,9 @@ for f in "$TESTDIR"/*.once; do
       echo "FAIL $name$tag: $why"
       fail=$((fail+1)); failed+=("$name$tag")
     fi
+    # plan 0.159 T3b (D769): on every run, the test's `-- report:` lines (tests/check-report.sh)
+    "$ROOT/tests/check-report.sh" "$ONCE" x86_32 "$STRATA" "$f" "$params $opt" "$BUILD/$name$tag-r" "${Iargs[@]}" \
+      || { fail=$((fail+1)); failed+=("$name$tag(report)"); }
   done
   if [ "${#OPTS[@]}" -eq 2 ] && ! cmp -s "$BUILD/$name-noopt.trace" "$BUILD/$name.trace"; then
     echo "FAIL $name: the optimized build emits other output than --no-optimize"

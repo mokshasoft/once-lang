@@ -114,7 +114,7 @@ if [ ! -f "$STDLIB" ]; then
     || die "could not copy the standard library to $(dirname "$STDLIB")"
 fi
 [ -f "$STDLIB" ]   || die "no standard-library.agda-lib at $STDLIB (override with \$STDLIB)"
-[ -d "$REPO/.git" ]|| die "$REPO is not a git repository (override with \$REPO)"
+[ -e "$REPO/.git" ]|| die "$REPO is not a git repository (override with \$REPO)"
 command -v python3 >/dev/null || die "python3 is required for post-processing"
 
 # Captured rather than piped: agda may still exit non-zero (a locale it cannot

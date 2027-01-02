@@ -18,11 +18,11 @@ module Once.Denotation.EvalRel where
 
 open import Once.Spec.Type using (var; Ty; Fun)
 open import Function using () renaming (id to idᶠ)
-open import Data.List using (List; []; _∷_)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; cong; cong₂; subst)
+open import Data.List.Base using (List; []; _∷_)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Unit.Base using (⊤; tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; cong; cong₂; subst)
 open import Relation.Nullary using (yes; no)
 
 open import Once.Spec.Numerics using (TargetNum)

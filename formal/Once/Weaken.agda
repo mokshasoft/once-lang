@@ -14,9 +14,9 @@
 
 module Once.Weaken where
 
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong₂)
-open import Data.Product using (_×_)
-open import Data.Sum using (_⊎_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; cong₂)
+open import Data.Product.Base using (_×_)
+open import Data.Sum.Base using (_⊎_)
 open import Once.Spec.Grade using (mk-kind; Zero; One; Many)
 open import Once.Spec.Type
   using (Fun; Type; var; Unit; Void; Int; Float; _*_; _+_; _⇒[_]_; μ; ν; K; Id; _⊕_; _⊗_)
@@ -84,7 +84,7 @@ open ValueWk₀ Carrier Carrier
 open import Once.Denotation.ValueDomain using (⟦_⟧ᴰ)
 open import Once.IR.Semantics.Iterative using (T∞)
 open import Once.IR.Semantics.StreamInf using (νᴵ)
-open import Data.Unit using (⊤; tt)
+open import Data.Unit.Base using (⊤; tt)
 
 ⟦wk₀⟧ᴰ : ∀ {m} (A : Type) → ⟦ wk₀ {m} A ⟧ᴰ ≡ ⟦ A ⟧ᴰ
 ⟦wk₀⟧ᴰ Unit                       = refl
@@ -104,10 +104,10 @@ open import Data.Unit using (⊤; tt)
 -- `wk₀ A` once transported, and back.
 ------------------------------------------------------------------------
 
-open import Relation.Binary.PropositionalEquality using (subst; subst₂; sym; trans)
-open import Function using (id)
-open import Data.Product using (_,_; proj₁; proj₂)
-open import Data.Sum using (inj₁; inj₂)
+open import Relation.Binary.PropositionalEquality.Core using (subst; subst₂; sym; trans)
+open import Function.Base using (id)
+open import Data.Product.Base using (_,_; proj₁; proj₂)
+open import Data.Sum.Base using (inj₁; inj₂)
 open import Once.Denotation.ValueRel using (RelD; StreamRel; RelS-mono)
 open import Once.Denotation.TraceMonadInfLaws using (RelS)
 

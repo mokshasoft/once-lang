@@ -1,11 +1,12 @@
 module Main (main) where
 
+import qualified Once.Compile.Bridge as Bridge
 import System.Environment (getArgs)
 import System.Exit (exitFailure)
 import qualified Data.Text.IO as TIO
 
 import Data.List (isPrefixOf, stripPrefix)
-import Once.CLI (run, Command (..), BuildOptions (..), CheckOptions (..), StageOptions (..), OutputMode (..), Target (..), InterpType (..), FmtOptions (..), FmtMode (..), parseTarget, hostTarget, parseInterpType)
+import Once.CLI (run, Command (..), BuildOptions (..), CheckOptions (..), StatsOptions (..), StageOptions (..), OutputMode (..), Target (..), InterpType (..), FmtOptions (..), FmtMode (..), parseTarget, hostTarget, parseInterpType)
 
 main :: IO ()
 main = do
@@ -22,18 +23,28 @@ parseArgs ("parse"      : rest) = Parse      <$> parseStageOpts rest
 parseArgs ("elaborate"  : rest) = Elaborate  <$> parseStageOpts rest
 parseArgs ("optimize"   : rest) = Optimize   <$> parseStageOpts rest
 parseArgs ("fmt"        : rest) = parseFmt rest
-parseArgs ("stats"      : rest) = Stats      <$> parseStageOpts rest
+parseArgs ("stats"      : rest) = parseStats rest
 parseArgs _                     = Nothing
 
 -- | `check [--target ARCH] [-o FILE] FILE`: the warnings are the target's
 -- (default: the host's, as `build`).
 parseCheck :: [String] -> Maybe Command
-parseCheck = go hostTarget []
+parseCheck = go False hostTarget []
+  where
+    go r _ acc ("--target" : a : rest) = parseTarget a >>= \t' -> go r (Just t') acc rest
+    go _ t acc ("--require-linear" : rest) = go True t acc rest
+    go r t acc (x : rest)              = go r t (acc ++ [x]) rest
+    go r t acc []                      = parseStageArgs acc >>= \(i, o) ->
+      Just $ Check CheckOptions { checkInput = i, checkOutput = o, checkTarget = t, checkRequireLinear = r }
+
+-- | `stats [--target ARCH] [-o FILE] FILE`: the costs of the image at the target (default: the host's).
+parseStats :: [String] -> Maybe Command
+parseStats = go hostTarget []
   where
     go _ acc ("--target" : a : rest) = parseTarget a >>= \t' -> go (Just t') acc rest
     go t acc (x : rest)              = go t (acc ++ [x]) rest
     go t acc []                      = parseStageArgs acc >>= \(i, o) ->
-      Just $ Check CheckOptions { checkInput = i, checkOutput = o, checkTarget = t }
+      Just $ Stats StatsOptions { statsInput = i, statsOutput = o, statsTarget = t }
 
 -- | `fmt [--check | --stdout] FILE...` (`--stdout` takes one file).
 parseFmt :: [String] -> Maybe Command
@@ -71,6 +82,13 @@ data BuildConfig = BuildConfig
   , bcTarget    :: Maybe Target
   , bcSaveTemps :: Bool
   , bcOptimize  :: Bool
+  , bcAlloc     :: Bridge.Alloc
+  , bcInlineAlloc :: Bool
+  , bcUnchecked :: Bool
+  , bcInlineAll :: Bool
+  , bcDumpCore :: Bool
+  , bcReport :: Bool
+  , bcRequireLinear :: Bool
   , bcStrata    :: Maybe String
   , bcInterp    :: Maybe String
   , bcExplicit  :: [(InterpType, String)]
@@ -86,6 +104,13 @@ defaultBuildConfig = BuildConfig
   , bcTarget    = hostTarget
   , bcSaveTemps = False
   , bcOptimize  = True
+  , bcAlloc     = Bridge.AllocSlab
+  , bcInlineAlloc = False  -- D482: the allocator is a call; `--inline-alloc` inlines it
+  , bcInlineAll = False    -- D624/D625: `--inline` inlines every definition (speed); default single uses only
+  , bcDumpCore = False     -- plan 0.159 T1: `--dump-core` writes the vcode path's core to OUTPUT.core
+  , bcReport = False       -- plan 0.159 T3b (D769): `--report` writes the vcode image's fold decisions to OUTPUT.report
+  , bcUnchecked = False    -- D490: room checks on; `--unchecked` drops them (outside the proof)
+  , bcRequireLinear = False  -- D501: `--require-linear` refuses a program that is not linear
   , bcStrata    = Nothing
   , bcInterp    = Nothing
   , bcExplicit  = []
@@ -109,6 +134,13 @@ parseBuild args = go args defaultBuildConfig
         , buildTarget    = bcTarget cfg
         , buildSaveTemps = bcSaveTemps cfg
         , buildOptimize  = bcOptimize cfg
+        , buildAlloc     = bcAlloc cfg
+        , buildInlineAlloc = bcInlineAlloc cfg
+        , buildUnchecked = bcUnchecked cfg
+        , buildInlineAll = bcInlineAll cfg
+        , buildDumpCore = bcDumpCore cfg
+        , buildReport = bcReport cfg
+        , buildRequireLinear = bcRequireLinear cfg
         , buildStrata    = bcStrata cfg
         , buildInterp    = bcInterp cfg
         , buildExplicitInterps = bcExplicit cfg
@@ -122,6 +154,15 @@ parseBuild args = go args defaultBuildConfig
       Nothing -> Nothing  -- invalid target
     go ("--save-temps" : rest) cfg = go rest cfg { bcSaveTemps = True }
     go ("--no-optimize" : rest) cfg = go rest cfg { bcOptimize = False }
+    go ("--alloc=slab" : rest) cfg = go rest cfg { bcAlloc = Bridge.AllocSlab }
+    go ("--alloc=pool" : rest) cfg = go rest cfg { bcAlloc = Bridge.AllocPool }
+    go ("--inline-alloc" : rest) cfg = go rest cfg { bcInlineAlloc = True }
+    go ("--unchecked" : rest) cfg = go rest cfg { bcUnchecked = True }
+    go ("--vcode" : rest) cfg = go rest cfg   -- D776: the default; kept so existing scripts run
+    go ("--inline" : rest) cfg = go rest cfg { bcInlineAll = True }
+    go ("--dump-core" : rest) cfg = go rest cfg { bcDumpCore = True }
+    go ("--report" : rest) cfg = go rest cfg { bcReport = True }
+    go ("--require-linear" : rest) cfg = go rest cfg { bcRequireLinear = True }
     go ("--strata" : s : rest) cfg = go rest cfg { bcStrata = Just s }
     go ("--interp" : i : rest) cfg = go rest cfg { bcInterp = Just i }
     go ("--host" : h : rest) cfg = go rest cfg { bcHost = h }
@@ -154,7 +195,7 @@ usage = do
   TIO.putStrLn "  fmt --stdout <file.once>      Print the formatted file"
   TIO.putStrLn ""
   TIO.putStrLn "Measuring ([-o FILE] <file.once>):"
-  TIO.putStrLn "  stats <file.once>             Static costs of the program image (heap sites/cells, frames)"
+  TIO.putStrLn "  stats [--target ARCH] <file.once>  Static costs of the program image at the target (heap sites/cells, frames)"
   TIO.putStrLn ""
   TIO.putStrLn "Full compile:"
   TIO.putStrLn "  build [options] <file.once>   Full compile → assembly, optionally to executable"
@@ -168,6 +209,14 @@ usage = do
   TIO.putStrLn "  --target ARCH       Target architecture (x86_64|x86_32|riscv64) [default: the host's]"
   TIO.putStrLn "  --save-temps        Keep intermediate files (.s, .o)"
   TIO.putStrLn "  --no-optimize       Skip optimizer"
+  TIO.putStrLn "  --inline-alloc      Inline the allocator at each site (default: a call)"
+  TIO.putStrLn "  --inline            Inline every definition (speed; default: only those used once)"
+  TIO.putStrLn "  --dump-core         Write the program's linear core to OUTPUT.core (debug)"
+  TIO.putStrLn "  --report            Write each fold block's decision to OUTPUT.report"
+  TIO.putStrLn "  --unchecked         No room checks: running out of memory is NOT detected and the"
+  TIO.putStrLn "                      verification does not cover the build (for comparison, trusted inputs)"
+  TIO.putStrLn "  --vcode             Accepted for old scripts: the register lowering is the default"
+  TIO.putStrLn "  --require-linear    Refuse a program that is not linear (a value with cells copied; D501)"
   TIO.putStrLn "  --strata PATH       Path to Strata directory for imports"
   TIO.putStrLn "  --interp PATH       Interpretation path (deprecated)"
   TIO.putStrLn "  -I:TYPE MODULE      Link interpretation (e.g., -I:x86_64 I.Linux.Syscalls)"

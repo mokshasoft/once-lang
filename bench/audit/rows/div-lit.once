@@ -1,0 +1,3 @@
+-- div-lit: `/` by a safe literal (target: the guard elided; today both guards and idiv remain).
+f : Int * Int -> Int
+f p = snd p * 31 + fst p / 7

@@ -1,0 +1,17 @@
+
+-- list-expand: each element becomes two (a, a + 1); the tail's result goes in
+-- the innermost new cell. Destination passing; no backward pass. Owned: the
+-- input cell reused for one of the two, one allocation per element. Borrowed:
+-- two allocations per element.
+
+expCons : Int * Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+expCons p = In (inr (fst p, In (inr (fst p + 1, snd p))))
+
+expandL : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+expandL = cata (case nilL expCons)
+
+owned : Mu (K Unit + K Int * Id) -> Int
+owned xs = chkL (expandL xs)
+
+borrowed : Mu (K Unit + K Int * Id) -> Int
+borrowed xs = chkL (expandL xs) + 1000 * sumL xs

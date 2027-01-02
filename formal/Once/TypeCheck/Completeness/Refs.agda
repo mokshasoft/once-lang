@@ -16,14 +16,14 @@ module Once.TypeCheck.Completeness.Refs where
 open import Data.Bool using (Bool; true)
 import Data.Bool
 open import Data.Empty using (⊥-elim)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Nat using (ℕ)
 import Data.Nat
-open import Data.Product using (∃; ∃-syntax; _×_; _,_; proj₁; proj₂)
-open import Data.String using (String)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; trans; sym)
+open import Data.Product.Base using (∃; ∃-syntax; _×_; _,_; proj₁; proj₂)
+open import Data.String.Base using (String)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Unit.Base using (⊤; tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; trans; sym)
 open import Relation.Nullary using (yes; no; Dec; ¬_)
 
 import Once.Spec.Type as T
@@ -231,9 +231,9 @@ module DPoly where
   open import Once.Type.Rigid using (kindedInstance?)
   open import Once.TypeCheck.Scope using (lookupPolyPrefix)
   open import Relation.Nullary using (yes; no)
-  open import Data.String using (String)
-  open import Data.Sum using (inj₂)
-  open import Data.Unit using (tt)
+  open import Data.String.Base using (String)
+  open import Data.Sum.Base using (inj₂)
+  open import Data.Unit.Base using (tt)
   open import Data.Empty using (⊥-elim)
 
   ⇒-parts : ∀ {m} {a b c d : Ty m} {k k′} → (a T.⇒[ k ] b) ≡ (c T.⇒[ k′ ] d) → (a ≡ c) × (b ≡ d)

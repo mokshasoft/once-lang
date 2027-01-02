@@ -24,7 +24,7 @@
 
 module Once.Target.X86-32.PhysReg where
 
-open import Data.String using (String)
+open import Data.String.Base using (String)
 
 data Reg : Set where
   eax ebx ecx edx esi edi ebp esp : Reg
@@ -38,6 +38,18 @@ showReg esi = "%esi"
 showReg edi = "%edi"
 showReg ebp = "%ebp"
 showReg esp = "%esp"
+
+-- (plan 0.165 step 1 PROTOTYPE) a register's low byte (`setcc`'s destination: only eax–edx have one; the
+-- emitter sets the spare, `edx`)
+showReg8 : Reg → String
+showReg8 eax = "%al"
+showReg8 ebx = "%bl"
+showReg8 ecx = "%cl"
+showReg8 edx = "%dl"
+showReg8 esi = "%no-low-byte-esi"
+showReg8 edi = "%no-low-byte-edi"
+showReg8 ebp = "%no-low-byte-ebp"
+showReg8 esp = "%no-low-byte-esp"
 
 open import Once.Target.RegConvention
   using (RegClass; io; ccc; RegConvention)
@@ -57,7 +69,8 @@ owner esp = ccc
 -- registers, so k = 0 ⇒ the save/restore fallback (0.55's arith-borrows).
 ------------------------------------------------------------------------
 
-open import Data.List using (List; [])
+open import Data.List.Base using (List; []; _∷_)
+open import Once.Target.GpOrder using (GpOrder)
 import Data.List.Relation.Unary.All as All
 
 arith-budget : List Reg
@@ -69,3 +82,12 @@ convention : RegConvention
 convention = record
   { Reg = Reg ; showReg = showReg ; owner = owner ; arith-budget = arith-budget
   ; budget-owned = All.[] }
+
+------------------------------------------------------------------------
+-- The register lowering's allocatable registers, in allocation order (plan 0.166 step 5, D792;
+-- `Once.Target.GpOrder`): the caller-saved block a buffer SigOp may write, then the kept ones.
+-- No block: `edx` is five kinds' scratch, and the other caller-saved registers are roles. Kept: `edi
+-- ebp ebx` (D637), callee-saved for C. `ebx` was the closure call's pointer only; that call goes
+-- through `edx` (plan 0.159 C11), so a loop has a third register for its names, as the hand's loops do.
+gp-order : GpOrder Reg
+gp-order = record { block = [] ; kept₀ = edi ; kept = ebp ∷ ebx ∷ [] }

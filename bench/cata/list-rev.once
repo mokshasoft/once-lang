@@ -1,0 +1,21 @@
+
+-- list-rev: reverse, a cata into a FUNCTION type (an accumulator): each layer's
+-- result is a closure, applied to [] once the fold is done. Applied at once,
+-- it is a front-to-back loop carrying acc (each cell pushed onto acc): no
+-- closures, no backward pass. Owned: the links rewired in place (no allocation).
+-- Borrowed: a fresh cell per element.
+
+revNil : Unit -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+revNil _ acc = acc
+
+revCons : Int * (Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)) -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+revCons p acc = snd p (In (inr (fst p, acc)))
+
+revL : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+revL = cata (case revNil revCons)
+
+owned : Mu (K Unit + K Int * Id) -> Int
+owned xs = chkL (revL xs (nilL unit))
+
+borrowed : Mu (K Unit + K Int * Id) -> Int
+borrowed xs = chkL (revL xs (nilL unit)) + 1000 * sumL xs

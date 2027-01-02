@@ -12,12 +12,12 @@
 
 module Once.Arith.Backend.RiscV64.MemPreserve where
 
-open import Data.Bool using (true; false; T)
-open import Data.Unit using (tt)
-open import Data.Nat using (_≡ᵇ_)
+open import Data.Bool.Base using (true; false; T)
+open import Data.Unit.Base using (tt)
+open import Data.Nat.Base using (_≡ᵇ_)
 open import Data.Nat.Properties using (≡ᵇ⇒≡)
 open import Data.Empty using (⊥-elim)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst; _≢_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst; _≢_)
 
 open import Once.CCC.Target.RiscV64.Semantics using (readMem; writeMem)
 

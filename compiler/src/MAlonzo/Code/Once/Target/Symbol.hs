@@ -25,6 +25,7 @@ import qualified MAlonzo.Code.Data.Char.Properties
 import qualified MAlonzo.Code.Data.List.Base
 import qualified MAlonzo.Code.Data.Nat.Show
 import qualified MAlonzo.Code.Data.String.Base
+import qualified MAlonzo.Code.Once.Name.Chars
 import qualified MAlonzo.Code.Once.Spec.Name
 import qualified MAlonzo.Code.Relation.Nullary.Decidable.Core
 
@@ -50,8 +51,27 @@ d_symbol'45'char'63'_10 v0
          (coe
             eqInt (coe MAlonzo.Code.Agda.Builtin.Char.d_primCharToNat_28 v0)
             (coe MAlonzo.Code.Agda.Builtin.Char.d_primCharToNat_28 '_')))
+-- Once.Target.Symbol.z-escape
+d_z'45'escape_14 ::
+  MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
+  [MAlonzo.Code.Agda.Builtin.Char.T_Char_6]
+d_z'45'escape_14 v0
+  = coe
+      MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe 'z')
+      (coe
+         MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe 'u')
+         (coe
+            MAlonzo.Code.Data.List.Base.du__'43''43'__32
+            (coe
+               MAlonzo.Code.Agda.Builtin.String.d_primStringToList_12
+               (coe
+                  d_showNat_6
+                  (coe MAlonzo.Code.Agda.Builtin.Char.d_primCharToNat_28 v0)))
+            (coe
+               MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe '_')
+               (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))))
 -- Once.Target.Symbol.z-encode-char-aux
-d_z'45'encode'45'char'45'aux_16 ::
+d_z'45'encode'45'char'45'aux_20 ::
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
@@ -61,7 +81,7 @@ d_z'45'encode'45'char'45'aux_16 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Bool -> [MAlonzo.Code.Agda.Builtin.Char.T_Char_6]
-d_z'45'encode'45'char'45'aux_16 v0 v1 v2 v3 v4 v5 v6 v7 v8
+d_z'45'encode'45'char'45'aux_20 v0 v1 v2 v3 v4 v5 v6 v7 v8
   = case coe v1 of
       MAlonzo.Code.Relation.Nullary.Decidable.Core.C__because__32 v9 v10
         -> if coe v9
@@ -189,28 +209,9 @@ d_z'45'encode'45'char'45'aux_16 v0 v1 v2 v3 v4 v5 v6 v7 v8
                                                                                                                                     (coe
                                                                                                                                        MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
                                                                                                                              else coe
-                                                                                                                                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                                                                                                                                    d_z'45'escape_14
                                                                                                                                     (coe
-                                                                                                                                       'z')
-                                                                                                                                    (coe
-                                                                                                                                       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                                                                                                                                       (coe
-                                                                                                                                          'u')
-                                                                                                                                       (coe
-                                                                                                                                          MAlonzo.Code.Data.List.Base.du__'43''43'__32
-                                                                                                                                          (coe
-                                                                                                                                             MAlonzo.Code.Agda.Builtin.String.d_primStringToList_12
-                                                                                                                                             (coe
-                                                                                                                                                d_showNat_6
-                                                                                                                                                (coe
-                                                                                                                                                   MAlonzo.Code.Agda.Builtin.Char.d_primCharToNat_28
-                                                                                                                                                   v0)))
-                                                                                                                                          (coe
-                                                                                                                                             MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                                                                                                                                             (coe
-                                                                                                                                                '_')
-                                                                                                                                             (coe
-                                                                                                                                                MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))))
+                                                                                                                                       v0))
                                                                                                             _ -> MAlonzo.RTE.mazUnreachableError)
                                                                                            _ -> MAlonzo.RTE.mazUnreachableError)
                                                                           _ -> MAlonzo.RTE.mazUnreachableError)
@@ -219,12 +220,12 @@ d_z'45'encode'45'char'45'aux_16 v0 v1 v2 v3 v4 v5 v6 v7 v8
                        _ -> MAlonzo.RTE.mazUnreachableError)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Target.Symbol.z-encode-char
-d_z'45'encode'45'char_36 ::
+d_z'45'encode'45'char_40 ::
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6]
-d_z'45'encode'45'char_36 v0
+d_z'45'encode'45'char_40 v0
   = coe
-      d_z'45'encode'45'char'45'aux_16 (coe v0)
+      d_z'45'encode'45'char'45'aux_20 (coe v0)
       (coe
          MAlonzo.Code.Data.Char.Properties.d__'8799'__14 (coe v0) (coe 'z'))
       (coe
@@ -241,22 +242,45 @@ d_z'45'encode'45'char_36 v0
       (coe
          MAlonzo.Code.Data.Char.Properties.d__'8799'__14 (coe v0) (coe '.'))
       (coe d_symbol'45'char'63'_10 (coe v0))
+-- Once.Target.Symbol.z-encode-head
+d_z'45'encode'45'head_44 ::
+  MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
+  Bool -> [MAlonzo.Code.Agda.Builtin.Char.T_Char_6]
+d_z'45'encode'45'head_44 v0 v1
+  = if coe v1
+      then coe d_z'45'escape_14 (coe v0)
+      else coe d_z'45'encode'45'char_40 (coe v0)
+-- Once.Target.Symbol.z-encode-chars
+d_z'45'encode'45'chars_50 ::
+  [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
+  [MAlonzo.Code.Agda.Builtin.Char.T_Char_6]
+d_z'45'encode'45'chars_50 v0
+  = case coe v0 of
+      [] -> coe v0
+      (:) v1 v2
+        -> coe
+             MAlonzo.Code.Data.List.Base.du__'43''43'__32
+             (coe
+                d_z'45'encode'45'head_44 (coe v1)
+                (coe MAlonzo.Code.Once.Name.Chars.d_isDecDigit_18 (coe v1)))
+             (coe
+                MAlonzo.Code.Data.List.Base.du_concatMap_246
+                (coe d_z'45'encode'45'char_40) (coe v2))
+      _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Target.Symbol.z-encode
-d_z'45'encode_40 ::
+d_z'45'encode_56 ::
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
-d_z'45'encode_40 v0
+d_z'45'encode_56 v0
   = coe
       MAlonzo.Code.Agda.Builtin.String.d_primStringFromList_14
-      (coe
-         MAlonzo.Code.Data.List.Base.du_concatMap_246
-         (coe d_z'45'encode'45'char_36)
+      (d_z'45'encode'45'chars_50
          (coe MAlonzo.Code.Agda.Builtin.String.d_primStringToList_12 v0))
 -- Once.Target.Symbol.mangle-component
-d_mangle'45'component_44 ::
+d_mangle'45'component_60 ::
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
-d_mangle'45'component_44 v0
+d_mangle'45'component_60 v0
   = coe
       MAlonzo.Code.Data.String.Base.d__'43''43'__20
       (coe
@@ -265,13 +289,13 @@ d_mangle'45'component_44 v0
             MAlonzo.Code.Data.List.Base.du_length_268
             (coe
                MAlonzo.Code.Agda.Builtin.String.d_primStringToList_12
-               (d_z'45'encode_40 (coe v0)))))
-      (d_z'45'encode_40 (coe v0))
+               (d_z'45'encode_56 (coe v0)))))
+      (d_z'45'encode_56 (coe v0))
 -- Once.Target.Symbol.join-us
-d_join'45'us_48 ::
+d_join'45'us_64 ::
   [MAlonzo.Code.Agda.Builtin.String.T_String_6] ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
-d_join'45'us_48 v0
+d_join'45'us_64 v0
   = case coe v0 of
       [] -> coe ("" :: Data.Text.Text)
       (:) v1 v2
@@ -282,28 +306,28 @@ d_join'45'us_48 v0
                     MAlonzo.Code.Data.String.Base.d__'43''43'__20 v1
                     (coe
                        MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                       ("_" :: Data.Text.Text) (d_join'45'us_48 (coe v2)))
+                       ("_" :: Data.Text.Text) (d_join'45'us_64 (coe v2)))
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Target.Symbol.once-symbol-path
-d_once'45'symbol'45'path_58 ::
+d_once'45'symbol'45'path_74 ::
   MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
-d_once'45'symbol'45'path_58 v0
+d_once'45'symbol'45'path_74 v0
   = coe
       MAlonzo.Code.Data.String.Base.d__'43''43'__20 d_once'45'prefix_8
-      (d_join'45'us_48
+      (d_join'45'us_64
          (coe
             MAlonzo.Code.Data.List.Base.du_map_22
-            (coe d_mangle'45'component_44)
+            (coe d_mangle'45'component_60)
             (coe MAlonzo.Code.Once.Spec.Name.d_parts_10 (coe v0))))
 -- Once.Target.Symbol.once-symbol-own
-d_once'45'symbol'45'own_62 ::
+d_once'45'symbol'45'own_78 ::
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
-d_once'45'symbol'45'own_62 v0
+d_once'45'symbol'45'own_78 v0
   = coe
-      d_once'45'symbol'45'path_58
+      d_once'45'symbol'45'path_74
       (coe
          MAlonzo.Code.Once.Spec.Name.C_canonical_12
          (coe

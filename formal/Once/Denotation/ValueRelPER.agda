@@ -15,10 +15,10 @@
 module Once.Denotation.ValueRelPER where
 
 open import Once.Spec.Type using (var; Ty)
-open import Data.Product using (Σ-syntax; _×_; _,_)
-open import Data.Sum using (inj₁; inj₂)
-open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (refl; sym; trans)
+open import Data.Product.Base using (Σ-syntax; _×_; _,_)
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.Unit.Base using (tt)
+open import Relation.Binary.PropositionalEquality.Core using (sym; trans)
 
 open import Once.Spec.Grade using (mk-kind; Zero; One; Many)
 open import Once.Spec.Type using (Unit; Void; _*_; _+_; _⇒[_]_; Int; Float)

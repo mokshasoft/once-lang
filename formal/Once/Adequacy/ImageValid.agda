@@ -13,25 +13,23 @@
 
 module Once.Adequacy.ImageValid where
 
-open import Data.List using (List; []; _∷_; map)
-import Data.List
+open import Data.List.Base using (List; []; _∷_; map)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.List.Relation.Unary.All.Properties using (++⁺; filter⁺)
-open import Data.Product using (_×_; _,_; proj₁)
-open import Data.String using (String)
-open import Data.Unit using (tt)
+open import Data.List.Relation.Unary.All.Properties using (++⁺)
+open import Data.Product.Base using (_×_; _,_; proj₁)
+open import Data.String.Base using (String)
+open import Data.Unit.Base using (tt)
 open import Data.Bool using (true; false; if_then_else_)
 import Data.Bool.ListAction as BLA
 open import Data.String using (_==_)
 
-open import Once.Type using (fits-int; fits-float)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Codegen.ImageSymbols using (instr-defs; ctrl-defs; adefs; entry-symbol)
-open import Once.CCC.Codegen.NodesOK using (sigop-syms; leaf-syms; leaf-syms-all)
+open import Once.CCC.Codegen.NodesOK using (sigop-syms)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
 open SigOpInfo using (name; sem)
-open import Once.Arith.SigOp.Compare using (CmpAt; cmp-of; cmp-block-info)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Once.Arith.SigOp.Compare using (CmpAt; cmp-block-info)
+open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Once.Arith.Machine.IR using (ArithBlock)
 open import Once.Denotation.Program using (IRProgram; IRFun)
 open Once.Denotation.Program.IRFun using (fbody)
@@ -40,8 +38,7 @@ open import Once.Target.AsmSymbol using (AsmSym)
 open import Once.Target.SymbolValid using (once-symbol-path-asm; once-symbol-own-asm; once-label-asm; callee-label-asm)
 open import Once.Arith.SigOp.Block using (block-name)
 open Once.Arith.Machine.IR.ArithBlock using (block-body)
-open import Once.Compile.Emit using (dedup-go; block-symbol; block-syms; dedup-blocks; image-of; program-blocks; lib-image; lib-blocks; calls-of; externs-of; is-extern?; rewrite-program; prog-externs)
-open import Once.Adequacy.ImageWF using (prog-defs; lib-defs)
+open import Once.Compile.Emit using (dedup-go; dedup-blocks; block-symbol; block-syms)
 
 ------------------------------------------------------------------------
 -- What an image defines
@@ -54,44 +51,32 @@ ctrl-defs-asm (c-jmp _)                 = []
 ctrl-defs-asm (c-branch-tag-zero _)     = []
 ctrl-defs-asm (c-ret _)                 = []
 ctrl-defs-asm (c-call-fn _)             = []
-ctrl-defs-asm (c-start _)               = []
+ctrl-defs-asm (c-start _ _)               = []
 ctrl-defs-asm c-leave                   = []
+ctrl-defs-asm (c-branch-reg _ _ _)      = []
+ctrl-defs-asm (c-push _) = []
+ctrl-defs-asm (c-pop _) = []
+ctrl-defs-asm (c-push-at _ _) = []
+ctrl-defs-asm (c-keep _) = []
+ctrl-defs-asm (c-call-top _) = []
 
 instr-defs-asm : ∀ (i : AbstractInstr) → All AsmSym (instr-defs i)
+instr-defs-asm (instr-load _ _) = []
+instr-defs-asm (instr-store _ _) = []
 instr-defs-asm (instr-ctrl c) = ctrl-defs-asm c
-instr-defs-asm mov-to-output = []
-instr-defs-asm mov-to-input = []
-instr-defs-asm load-indirect = []
-instr-defs-asm load-indirect-suc = []
-instr-defs-asm (load-from-slot s) = []
-instr-defs-asm (store-at-slot s) = []
-instr-defs-asm store-indirect = []
-instr-defs-asm store-indirect-suc = []
-instr-defs-asm (lea-slot s) = []
-instr-defs-asm (restore-input s) = []
-instr-defs-asm (instr-alloc-stack k) = []
-instr-defs-asm (instr-dealloc-stack k) = []
 instr-defs-asm (instr-free-heap k) = []
-instr-defs-asm (load-at k) = []
-instr-defs-asm (store-at k) = []
-instr-defs-asm (addr-at k) = []
 instr-defs-asm (instr-room k) = []
-instr-defs-asm (instr-reclaim-to k) = []
-instr-defs-asm (instr-push-frame k) = []
-instr-defs-asm instr-pop-frame = []
 instr-defs-asm instr-call-closure = []
-instr-defs-asm (worklist-init s) = []
-instr-defs-asm (worklist-push s) = []
-instr-defs-asm (worklist-pop s) = []
-instr-defs-asm (worklist-check s) = []
 instr-defs-asm (instr-sigop si) = []
-instr-defs-asm (instr-load-const fits-int v) = []
-instr-defs-asm (instr-load-const fits-float v) = []
-instr-defs-asm (instr-load-code-addr n) = []
 instr-defs-asm instr-save-closure-reg = []
-instr-defs-asm (instr-load-tag-lit k) = []
-instr-defs-asm (instr-alloc-heap k) = []
+instr-defs-asm (instr-alloc-heap ar k) = []
 instr-defs-asm (instr-reg-op out-nz) = []
+instr-defs-asm (instr-reg-op out-z) = []
+instr-defs-asm (instr-reg-op (r-dead d₀)) = []
+instr-defs-asm (instr-reg-op (r-bit d₀)) = []
+instr-defs-asm (instr-reg-op (r-sigop _ _ _)) = []
+instr-defs-asm (instr-free-chain k _ _) = []
+instr-defs-asm (instr-list _) = []
 
 adefs-asm : ∀ (t : AbstractTrace) → All AsmSym (adefs t)
 adefs-asm []       = []
@@ -132,33 +117,10 @@ block-syms-asm bs = fst-all {AsmSym} (dedup-blocks (map tag bs)) (dedup-all {Asm
 -- THE THEOREMS
 ------------------------------------------------------------------------
 
-private
-  entry-asm : AsmSym entry-symbol
-  entry-asm = tt , tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ []
-
-prog-defs-valid : ∀ (p : IRProgram) → All AsmSym (prog-defs p)
-prog-defs-valid p = entry-asm ∷ ++⁺ (adefs-asm (image-of p)) (block-syms-asm (program-blocks p))
-
-lib-defs-valid : ∀ (T : List IRFun) → All AsmSym (lib-defs T)
-lib-defs-valid T = ++⁺ (adefs-asm (lib-image T)) (block-syms-asm (lib-blocks T))
+entry-asm : AsmSym entry-symbol
+entry-asm = tt , tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ []
 
 -- Every symbol a SigOp calls — itself or (a comparison) its block.
 sigop-syms-asm : ∀ {A B} (si : SigOpInfo A B) (m : Maybe (CmpAt A)) → All AsmSym (sigop-syms si m)
 sigop-syms-asm si nothing  = once-symbol-path-asm (name si) ∷ []
 sigop-syms-asm si (just c) = once-symbol-path-asm (name (cmp-block-info c)) ∷ []
-
-calls-asm : ∀ (q : IRProgram) → All AsmSym (calls-of q)
-calls-asm q = ++⁺ (leaf-syms-all h (main q)) (tbl (table q))
-  where
-    h : ∀ {A B} (si : SigOpInfo A B) → All AsmSym (sigop-syms si (cmp-of (sem si)))
-    h si = sigop-syms-asm si (cmp-of (sem si))
-    tbl : ∀ (es : List IRFun) → All AsmSym (Data.List.concatMap (λ e → leaf-syms (fbody e)) es)
-    tbl []       = []
-    tbl (e ∷ es) = ++⁺ (leaf-syms-all h (fbody e)) (tbl es)
-
-externs-valid : ∀ (p : IRProgram) → All AsmSym (externs-of p)
-externs-valid p = filter⁺ (is-extern? p) (calls-asm (rewrite-program p))
-
--- D320: …and a program's, with the Host's `leave`.
-prog-externs-valid : ∀ (p : IRProgram) → All AsmSym (prog-externs p)
-prog-externs-valid p = (tt , tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ []) ∷ (tt , tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ []) ∷ externs-valid p

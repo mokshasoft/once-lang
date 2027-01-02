@@ -31,7 +31,7 @@ import qualified MAlonzo.Code.Once.Spec.Type
 d_CmpAt_8 a0 = ()
 data T_CmpAt_8
   = C_int'45'c_10 MAlonzo.Code.Once.Arith.CmpOp.T_CmpOp_6 |
-    C_flt'45'c_12 MAlonzo.Code.Once.Arith.CmpOp.T_FCmpOp_72
+    C_flt'45'c_12 MAlonzo.Code.Once.Arith.CmpOp.T_FCmpOp_74
 -- Once.Arith.SigOp.Compare.cmp-of
 d_cmp'45'of_18 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
@@ -52,7 +52,7 @@ du_cmp'45'of_18 v0
                        (coe
                           C_flt'45'c_12
                           (coe
-                             MAlonzo.Code.Once.Arith.CmpOp.C_fcmp_76 (coe v3) (coe v4)
+                             MAlonzo.Code.Once.Arith.CmpOp.C_fcmp_78 (coe v3) (coe v4)
                              (coe v5)))
                 MAlonzo.Code.Once.Arith.Prim.C_p'45'cmp_258 v3
                   -> coe

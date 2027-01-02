@@ -16,10 +16,12 @@
 #   rax: return value (pointer to tuple for multi-return)
 #   rbx, rbp, r12-r15: callee-saved
 #
-# Once tuple layout (nested pairs):
-#   (a, b, c) = (a, (b, c))
-#   Each pair: [fst: 8 bytes][snd: 8 bytes]
-#   Access: mov reg, [ptr] for fst, mov reg, [ptr+8] for snd
+# Once tuple layout (Once.Spec.ABI.Layout, D768): a tuple argument is ONE
+# flat block of words, no inner pointers:
+#   (a, b, c) = [a][b][c] at 0, 8, 16(%rdi)
+# Only stubs declared by a signature in Syscalls.once are reachable from
+# Once; the undeclared ones below (bind, send, ...) still describe their
+# own nested layouts and are not part of the convention.
 #
 # OnceString/OnceBuffer layout:
 #   { data: ptr, len: size_t } = 16 bytes
@@ -103,6 +105,7 @@
 #----------------------------------------------------------------------
 #Input: Unit (ignored)
 #Output: Does not return
+#once stack exit0 0
 .global exit0
 .type exit0, @function
 exit0:
@@ -117,6 +120,7 @@ exit0:
 #----------------------------------------------------------------------
 #Input: Int (exit code)
 #Output: Does not return
+#once stack exit 0
 .global exit
 .type exit, @function
 exit:
@@ -131,6 +135,7 @@ exit:
 #----------------------------------------------------------------------
 #Input: Unit (ignored)
 #Output: Int (pid)
+#once stack getpid 0
 .global getpid
 .type getpid, @function
 getpid:
@@ -142,6 +147,7 @@ getpid:
 #----------------------------------------------------------------------
 #getppid - Get parent process ID
 #----------------------------------------------------------------------
+#once stack getppid 0
 .global getppid
 .type getppid, @function
 getppid:
@@ -153,6 +159,7 @@ getppid:
 #----------------------------------------------------------------------
 #getuid - Get user ID
 #----------------------------------------------------------------------
+#once stack getuid 0
 .global getuid
 .type getuid, @function
 getuid:
@@ -164,6 +171,7 @@ getuid:
 #----------------------------------------------------------------------
 #geteuid - Get effective user ID
 #----------------------------------------------------------------------
+#once stack geteuid 0
 .global geteuid
 .type geteuid, @function
 geteuid:
@@ -175,6 +183,7 @@ geteuid:
 #----------------------------------------------------------------------
 #getgid - Get group ID
 #----------------------------------------------------------------------
+#once stack getgid 0
 .global getgid
 .type getgid, @function
 getgid:
@@ -186,6 +195,7 @@ getgid:
 #----------------------------------------------------------------------
 #getegid - Get effective group ID
 #----------------------------------------------------------------------
+#once stack getegid 0
 .global getegid
 .type getegid, @function
 getegid:
@@ -266,6 +276,7 @@ fd_write:
 #----------------------------------------------------------------------
 #Input: Int (fd)
 #Output: Int (0 or -errno)
+#once stack fd_close 0
 .global fd_close
 .type fd_close, @function
 fd_close:
@@ -280,6 +291,7 @@ fd_close:
 #----------------------------------------------------------------------
 #Input: Int (fd)
 #Output: Int (new fd or -errno)
+#once stack fd_dup 0
 .global fd_dup
 .type fd_dup, @function
 fd_dup:
@@ -294,6 +306,7 @@ fd_dup:
 #----------------------------------------------------------------------
 #Input: (oldfd, newfd)
 #Output: Int (new fd or -errno)
+#once stack fd_dup2 0
 .global fd_dup2
 .type fd_dup2, @function
 fd_dup2:
@@ -519,6 +532,7 @@ chmod:
 #----------------------------------------------------------------------
 #Input: (fd, mode)
 #Output: Int (0 or -errno)
+#once stack fchmod 0
 .global fchmod
 .type fchmod, @function
 fchmod:
@@ -573,6 +587,7 @@ truncate:
 #----------------------------------------------------------------------
 #Input: (fd, length)
 #Output: Int (0 or -errno)
+#once stack ftruncate 0
 .global ftruncate
 .type ftruncate, @function
 ftruncate:
@@ -675,17 +690,15 @@ chroot:
 #----------------------------------------------------------------------
 #lseek - Seek in file
 #----------------------------------------------------------------------
-#Input: (fd, (offset, whence))
+#Input: (fd, offset, whence), the flat block [fd, offset, whence] at rdi
 #Output: Int (new position or -errno)
+#once stack lseek 0
 .global lseek
 .type lseek, @function
 lseek:
-    mov     (%rdi), %r8         #r8 = fd
-    mov     8(%rdi), %r9        #r9 = ptr to (offset, whence)
-
-    mov     %r8, %rdi           #rdi = fd
-    mov     (%r9), %rsi         #rsi = offset
-    mov     8(%r9), %rdx        #rdx = whence
+    mov     8(%rdi), %rsi       #rsi = offset
+    mov     16(%rdi), %rdx      #rdx = whence
+    mov     (%rdi), %rdi        #rdi = fd
 
     mov     $SYS_lseek, %rax
     syscall
@@ -701,6 +714,7 @@ lseek:
 #----------------------------------------------------------------------
 #Input: Unit (ignored)
 #Output: Int (seconds since epoch)
+#once stack time 0
 .global time
 .type time, @function
 time:
@@ -734,6 +748,7 @@ clock_gettime:
 #----------------------------------------------------------------------
 #Input: Int (seconds)
 #Output: Int (remaining seconds)
+#once stack sleep 5
 .global sleep
 .type sleep, @function
 sleep:
@@ -764,6 +779,7 @@ sleep:
 #----------------------------------------------------------------------
 #Input: Int (microseconds)
 #Output: Int (0 or -errno)
+#once stack usleep 5
 .global usleep
 .type usleep, @function
 usleep:
@@ -960,6 +976,7 @@ mprotect:
 #----------------------------------------------------------------------
 #Input: (pid, sig)
 #Output: Int (0 or -errno)
+#once stack kill 0
 .global kill
 .type kill, @function
 kill:
@@ -977,6 +994,7 @@ kill:
 #----------------------------------------------------------------------
 #Input: Int (sig)
 #Output: Int (0 or -errno)
+#once stack raise 0
 .global raise
 .type raise, @function
 raise:
@@ -997,6 +1015,7 @@ raise:
 #----------------------------------------------------------------------
 #Input: Unit (ignored)
 #Output: Int (-errno, always -EINTR)
+#once stack pause 0
 .global pause
 .type pause, @function
 pause:
@@ -1031,17 +1050,15 @@ pipe:
 #----------------------------------------------------------------------
 #socket - Create socket
 #----------------------------------------------------------------------
-#Input: (domain, (type, protocol))
+#Input: (domain, type, protocol), the flat block [domain, type, protocol] at rdi
 #Output: Int (fd or -errno)
+#once stack socket 0
 .global socket
 .type socket, @function
 socket:
-    mov     (%rdi), %r8         #r8 = domain
-    mov     8(%rdi), %r9        #r9 = ptr to (type, protocol)
-
-    mov     %r8, %rdi           #rdi = domain
-    mov     (%r9), %rsi         #rsi = type
-    mov     8(%r9), %rdx        #rdx = protocol
+    mov     8(%rdi), %rsi       #rsi = type
+    mov     16(%rdi), %rdx      #rdx = protocol
+    mov     (%rdi), %rdi        #rdi = domain
 
     mov     $SYS_socket, %rax
     syscall
@@ -1076,6 +1093,7 @@ bind:
 #----------------------------------------------------------------------
 #Input: (sockfd, backlog)
 #Output: Int (0 or -errno)
+#once stack listen 0
 .global listen
 .type listen, @function
 listen:
@@ -1202,6 +1220,7 @@ recv:
 #----------------------------------------------------------------------
 #Input: (sockfd, how)
 #Output: Int (0 or -errno)
+#once stack shutdown 0
 .global shutdown
 .type shutdown, @function
 shutdown:
@@ -1400,6 +1419,7 @@ futex:
 #----------------------------------------------------------------------
 #Input: Unit (ignored)
 #Output: Int (tid)
+#once stack gettid 0
 .global gettid
 .type gettid, @function
 gettid:
