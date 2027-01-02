@@ -2061,17 +2061,17 @@ module Dispatch (sup : Supply) where
     region-fetch n ev env prog fs s (instr-list (l-room k)) cc pb wf h ftq fl =
       lroom-run n (region-agree n) ev env prog fs s k cc wf h (PBudget.pb-started pb) ftq
         (λ chk → pb-arm pb ftq refl refl refl chk refl refl refl refl refl)
-    -- a prologue's bare entry (`PushRegion.pb-entry-pro`): the main engine's entry, its room the region's credit
+    -- a prologue's entry (`PushRegion.pb-entry-pro`): the main engine's entry, its room the region's credit
     region-fetch {hv} n ev env prog fs s (instr-ctrl (c-entry e b)) cc pb wf h ftq fl = go (pb-entry-pro pb ftq)
-      where go : (b ≡ 0) × _ × _
+      where go : _
                → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                      (event-of (instr-ctrl (c-entry e b)) fs ▹ flat-events n prog (flat-exec-instr (instr-ctrl (c-entry e b)) prog fs))
                      (ctrl-of (instr-ctrl (c-entry e b)) + flat-ctrls n prog (flat-exec-instr (instr-ctrl (c-entry e b)) prog fs)) M)
-            go (refl , zp , zn , zc) =
-              entry-run n (region-agree n) ev env prog fs s e 0 cc wf h ftq
-                (subst (λ x → CFC.HeapView.hfront hv + slots 0 ≤ x) (sym (CFC.FlatCorr.sp-eq (dataCorr cc))) (pb-front-pro pb zp))
-                (λ hf hl hs → pb-pro pb zp zn zc (proj₁ (ow-pro (PBudget.pb-pc pb) ftq zp) refl refl) hf hl hs refl
-                                (fbase-shift (flat-exec-instr (instr-ctrl (c-entry e 0)) prog fs) fs 0 refl) refl refl refl)
+            go (le , bt , zp , zn , zc) =
+              entry-run n (region-agree n) ev env prog fs s e b cc wf h ftq
+                (subst (λ x → CFC.HeapView.hfront hv + slots b ≤ x) (sym (CFC.FlatCorr.sp-eq (dataCorr cc))) (pb-front-pro pb le))
+                (λ hf hl hs → pb-pro pb ftq refl refl zp zn zc bt le hf hl hs refl
+                                (fbase-shift (flat-exec-instr (instr-ctrl (c-entry e b)) prog fs) fs b refl) refl refl refl)
     -- a return (`PushRegion.pb-ret`): to an in-region call's return, or the region's last, to the main budget's rows
     region-fetch {hv} n ev env prog fs s (instr-ctrl (c-ret b)) cc pb wf h ftq fl =
       ret-run n (either-agree n) ev env prog fs s b cc wf h ftq

@@ -29,8 +29,7 @@ open import Once.CCC.Machine.SMCore
         ; s-reg; s-word; s-addr-at; s-addr-slot; p-slot; s-tag; s-const; p-at; p-rec; l-link; l-next; l-room; l-bumpt; l-fits
         ; c-entry; c-start; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-ret; c-pop; c-keep; c-call-top; c-push; c-push-at)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Data.Bool using (Bool; true; false; _∨_)
-open import Data.Bool.Properties using (∨-zeroʳ)
+open import Data.Bool using (Bool; true; false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (⊤)
 open import Data.Product using (_×_; proj₁; proj₂)
@@ -97,27 +96,11 @@ pushOnly (instr-list l-fits)        = true
 {-# CATCHALL #-}
 pushOnly _                           = false
 
--- (D833 option a) the program bumps a cell under the stack pointer somewhere
-isBumpt : AbstractInstr → Bool
-isBumpt (instr-list (l-bumpt _ _)) = true
-{-# CATCHALL #-}
-isBumpt _                          = false
-
-anyBump : AbstractTrace → Bool
-anyBump []       = false
-anyBump (i ∷ is) = isBumpt i ∨ anyBump is
-
--- (a bump fetched: the program bumps)
-anyBump-at : ∀ (prog : AbstractTrace) pc {d n} → fetch prog pc ≡ just (instr-list (l-bumpt d n)) → anyBump prog ≡ true
-anyBump-at []       _        ()
-anyBump-at (_ ∷ _)  zero     refl = refl
-anyBump-at (i ∷ is) (suc pc) f    = trans (cong (isBumpt i ∨_) (anyBump-at is pc f)) (∨-zeroʳ (isBumpt i))
-
 module _ (prog : AbstractTrace) (zone : ℕ → Zone) (cred : ℕ → ℕ) where
 
   -- a prologue's instructions: its entry, a zero check, its `l-room` (which arms the credit). In a prologue `cred` is the
-  -- frame its entry reserves (plan 0.159 step 4a: a walk entered from outside may have one; a function its own region
-  -- calls has none, `InI`'s top call)
+  -- frame its entry reserves (plan 0.159 step 4a), which an in-region call leaves room for, past its return word
+  -- (D929, `InI`'s top call)
   data ProI (pc : ℕ) : AbstractInstr → Set where
     pro-entry : ∀ e b → zone (suc pc) ≡ z-pro → cred (suc pc) ≡ 0 → b ≤ cred pc → ProI pc (instr-ctrl (c-entry e b))
     pro-room  : zone (suc pc) ≡ z-pro → cred (suc pc) ≡ 0 → ProI pc (instr-room r0)
@@ -134,7 +117,7 @@ module _ (prog : AbstractTrace) (zone : ℕ → Zone) (cred : ℕ → ℕ) where
   -- spends it: no credit past it, whether it pushed (`c-push-at`: a null word is not pushed)
   InI pc (instr-ctrl (c-push _))     = cred (suc pc) ≡ 0
   InI pc (instr-ctrl (c-push-at _ _)) = cred (suc pc) ≡ 0
-  InI pc (instr-ctrl (c-call-top f)) = 1 ≤ cred pc × cred (suc pc) ≤ cred pc × (∀ j → find-fn prog f ≡ just j → zone j ≡ z-pro × cred j ≡ 0)
+  InI pc (instr-ctrl (c-call-top f)) = 1 ≤ cred pc × cred (suc pc) ≤ cred pc × (∀ j → find-fn prog f ≡ just j → zone j ≡ z-pro × suc (cred j) ≤ cred pc)
   InI pc (instr-ctrl (c-jmp ℓ))      = ∀ t → find-label prog ℓ ≡ just t → cred t ≤ cred pc
   InI pc (instr-ctrl (c-branch-tag-zero ℓ)) = (∀ t → find-label prog ℓ ≡ just t → cred t ≤ cred pc) × cred (suc pc) ≤ cred pc
   InI pc (instr-ctrl (c-branch-reg c b ℓ))  = (∀ t → find-label prog ℓ ≡ just t → cred t ≤ cred pc) × cred (suc pc) ≤ cred pc
@@ -178,9 +161,7 @@ module _ (prog : AbstractTrace) (zone : ℕ → Zone) (cred : ℕ → ℕ) where
 -- (D833 option a) THE FRONTIER OWED UNDER THE LIMIT: `owed` true where it may be above it (past a bump, up to the
 -- l-fits that reads it under). In a region (past a prologue or in one): a bump sets it, a return needs it clear (so
 -- the frontier is under the limit wherever a region is left, and wherever an in-region call returns), a top call
--- needs it clear if its callee starts clear; falling and jumping carry it. A program with a bump leaves no credit at
--- an in-region call's return: a bump deeper is checked against the stack pointer only, so a credit above it would be
--- spent where the bump may have put cells.
+-- needs it clear if its callee starts clear; falling and jumping carry it.
 -- (a fall past it carries the owed frontier, but for the read that clears it)
 clears : AbstractInstr → Bool
 clears (instr-list l-fits) = true
@@ -191,8 +172,7 @@ module _ (prog : AbstractTrace) (zone : ℕ → Zone) (cred : ℕ → ℕ) (owed
   OwedX : ℕ → AbstractInstr → Set
   OwedX pc (instr-list (l-bumpt _ _))  = owed (suc pc) ≡ true
   OwedX pc (instr-ctrl (c-ret _))      = owed pc ≡ false
-  OwedX pc (instr-ctrl (c-call-top f)) = (∀ j → find-fn prog f ≡ just j → owed pc ≡ true → owed j ≡ true)
-                                         × (anyBump prog ≡ true → cred (suc pc) ≡ 0)
+  OwedX pc (instr-ctrl (c-call-top f)) = ∀ j → find-fn prog f ≡ just j → owed pc ≡ true → owed j ≡ true
   {-# CATCHALL #-}
   OwedX pc _                           = ⊤
 
@@ -201,6 +181,18 @@ module _ (prog : AbstractTrace) (zone : ℕ → Zone) (cred : ℕ → ℕ) (owed
   OwedI pc i = (falls-k (kind i) ≡ true → clears i ≡ false → owed pc ≡ true → owed (suc pc) ≡ true)
              × (∀ ℓ t → jumps-k (kind i) ℓ → find-label prog ℓ ≡ just t → owed pc ≡ true → owed t ≡ true)
              × OwedX pc i
+
+-- (D929) THE FUNCTIONS THAT BUMP: `bmp` true where a cell may be bumped under the stack pointer before the function is
+-- left, by it or by one it calls. A callee that bumps leaves no credit at its return: a bump deeper is checked against
+-- the stack pointer only, so a credit above it would be spent where the bump may have put cells. One that bumps nothing
+-- leaves the credit as it was, whatever the rest of the program does.
+module _ (prog : AbstractTrace) (cred : ℕ → ℕ) (bmp : ℕ → Bool) where
+  BumpI : ℕ → AbstractInstr → Set
+  BumpI pc i = (falls-k (kind i) ≡ true → bmp (suc pc) ≡ true → bmp pc ≡ true)
+             × (∀ ℓ t → jumps-k (kind i) ℓ → find-label prog ℓ ≡ just t → bmp t ≡ true → bmp pc ≡ true)
+             × (∀ d n → i ≡ instr-list (l-bumpt d n) → bmp pc ≡ true)
+             × (∀ f j → i ≡ instr-ctrl (c-call-top f) → find-fn prog f ≡ just j → bmp j ≡ true
+                  → cred (suc pc) ≡ 0 × bmp (suc pc) ≡ true)
 
 -- ★ THE CERTIFICATE: the tables and their rules
 record PushCert (prog : AbstractTrace) : Set where
@@ -211,6 +203,9 @@ record PushCert (prog : AbstractTrace) : Set where
     -- (D833 option a)
     owed    : ℕ → Bool
     o-rules : ∀ pc i → fetch prog pc ≡ just i → (zone pc ≡ z-out → ⊥) → OwedI prog zone cred owed pc i
+    -- (D929)
+    bmp     : ℕ → Bool
+    b-rules : ∀ pc i → fetch prog pc ≡ just i → (zone pc ≡ z-out → ⊥) → BumpI prog cred bmp pc i
 
 -- ★ WHAT A STEP DOES TO THE CREDIT, at any tables. `InI` reduces at a concrete step, so its supplier gives
 -- `λ _ _ _ → proj₂` (a plain step), `λ _ _ _ x → x t fl` (a jump's target).

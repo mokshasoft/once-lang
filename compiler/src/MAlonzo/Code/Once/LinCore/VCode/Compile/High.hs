@@ -635,7 +635,7 @@ d_progAt_622 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3760]
 d_progAt_622 v0 v1 v2 v3 v4 v5 v6 v7
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.d_progR_3202 (coe v0)
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.d_progR_3208 (coe v0)
       (coe v1) (coe v2) (coe v3) (coe v7) (coe v4) (coe v5) (coe v6)
 -- Once.LinCore.VCode.Compile.High.Search.Emitted.all-k
 d_all'45'k_626 ::

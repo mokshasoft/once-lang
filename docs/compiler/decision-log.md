@@ -34154,6 +34154,11 @@ line writes. The fix is the count (6, which changes the checks of every program 
 targets), or a divide that needs no push. Not fixed on this branch (an inherited problem; the emitted code of every such
 program would change); the user decides when.
 
+**Reproduced (2027-01-02, D929's sweep over memory sizes).** `tree-write --inline-alloc` crashes (SIGSEGV) at 1,492, 1,500
+and 4,084 bytes of memory. `tree-prune-lent-b --inline-alloc`, a program of the covered set, run with 280 bytes of memory: it ends normally with 16 where the answer is 26. The first write below the heap's end is,
+in both, the remainder block's push of the divisor (stepped in gdb). So the gap is not only a crash at the limit: a wrong answer, from
+a program the root theorem covers, through the model of `ExecArith` that says the instruction writes no memory.
+
 ### D927 — Plan 0.159 4b/4c: the dead code out, the slow and large modules under the cap (no emitted change) (2027-01-02)
 
 WHY BEFORE `Certified`: it and the merge gates check every module again, so what is dead or slow is paid for each time.
@@ -34189,3 +34194,34 @@ the assembly of every test program on the three targets, plain and `--inline`, e
   `Once/Metatheory` to `Once/Adequacy`. An earlier entry names it at its old path.
 - `make certified` asks for the room its load needs (778 MB of interfaces, 5.9 GB live: a 7000M heap, 5600M of it in RAM),
   and for 600 s of silence. No gate or baseline is loosened.
+
+### D929 — x86-32: a recursion with a frame overwrote the heap near the memory's end; the assumption that hid it was false (plan 0.159, before the merge, 2027-01-02)
+
+**The bug.** On x86-32 a recursion over a tree whose names do not all fit in registers has a frame and a frame register
+(D809). Before it calls itself it saved that register with a push that asks for one word (`Emit.keepF`, `c-push`). The
+return address and the callee's frame, which the callee takes before its own check, were asked for by nobody; and the
+callee's check is a difference of addresses, which wraps to a passing value once the stack is below the heap's end. So at
+the end of memory the stack wrote over live cells and the run went on.
+
+**Reproduced** by running one compiled program at every memory size (the stack's top moved, steps of 4 bytes): `tree-fold
+--inline-alloc` at 11 sizes, `tree-walk` at 4, `copy-tree-ternary` at 1: SIGSEGV in the allocator, long after the
+overwrite, where the run should have ended by `once_exhausted`. All 156 programs of the corpus that link and end were run
+so, at 1,984 sizes each (64 to 8,000 bytes); with the fix these three are clean, and the two that are left
+(`tree-write`, `tree-prune-lent-b`) are D926's. Only a framed recursion's call of itself has the gap (296 calls in the
+corpus, each now asking `frame + 2` words); the fix changes five programs' code, on x86-32 alone.
+
+**What hid it.** `PushCheck.pushOK?` refuses these programs, rightly. But a refusal went to the assumption
+`RunLow.low-push-owed` ("then it has a certificate anyway") and the code was emitted. The assumption was FALSE: here by
+the bug; and on x86-64 for programs whose code is right (copy-tree-ternary, tree-write, tree-write-lent), because the
+rules allowed no credit past an in-region call in a program that bumps a cell ANYWHERE, so no certificate existed.
+An assumption "the decision refuses, and the conclusion holds" is to be probed at the programs the decision refuses.
+
+**The fix, emitted code.** `Compile.CallRoom` asks for `2 + frame` words right before the call of itself (the register,
+the return address, the callee's frame), and the register is saved with no check of its own (`Emit.keepT`, `c-keep`).
+Three instructions more a child, in framed recursions only. `Sunk.Sk`'s `room` already allowed a check anywhere, so the
+simulation is unchanged.
+
+**The fix, the rules** (`PushZones`, `PushCheck`, `PushRegion`, proved): a callee in a region may have a frame, the
+caller's credit covering it (`suc (cred j) ≤ cred pc`); whether a cell may be bumped is a table per function
+(`BumpI`), not one answer for the program; a recursion whose parameter is moved or stored before its `l-room` opens its
+region at its entry's zero check.

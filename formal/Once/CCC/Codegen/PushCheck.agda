@@ -31,6 +31,7 @@ open import Once.CCC.Machine.SMCore
         ; c-push; c-pop; c-push-at; c-keep; c-call-top)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Label using (LabelId; _≡ᵇᴵ_)
+open import Once.Spec.Name using (CanonicalName)
 open import Data.Bool using (Bool; true; false; _∧_; _∨_; not; if_then_else_; T)
 open import Data.Unit using (tt)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -38,15 +39,15 @@ open import Data.Product using (_×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.List using (List; []; _∷_)
-open import Data.Nat using (ℕ; zero; suc; _≤_; _≤ᵇ_; _⊔_; _∸_; _+_)
-open import Data.Nat.Properties using (≤ᵇ⇒≤; +-identityʳ; +-suc; n≤0⇒n≡0)
+open import Data.Nat using (ℕ; zero; suc; _≤_; _≤ᵇ_; _⊔_; _∸_; _+_; s≤s)
+open import Data.Nat.Properties using (≤ᵇ⇒≤; +-identityʳ; +-suc; n≤0⇒n≡0; m+[n∸m]≡n)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Once.CCC.Codegen.StackDepth
   using (sigop-need; Kind; kind; falls-k; jumps-k; k-call; k-clo; k-sig; k-entry; k-label; k-jump; k-branch; k-ret; k-start
         ; k-none; k-top)
 open import Once.CCC.Codegen.PushZones {FS}
   using (Zone; z-out; z-pro; z-in; inPlain; pushOnly; ProI; pro-entry; pro-room; pro-lroom; pro-open; InI; OutI; ZoneRules
-        ; PushCert; OwedI; OwedX; anyBump; clears)
+        ; PushCert; OwedI; OwedX; BumpI; clears)
 open FlatMachine {FS} using (fetch; find-label; find-fn)
 import Data.Nat.Show
 import Data.String
@@ -139,6 +140,9 @@ pushesOn []                                = false
 pushesOn (instr-ctrl (c-entry _ _) ∷ _)    = false
 pushesOn (instr-ctrl (c-push _) ∷ _)       = true
 pushesOn (instr-ctrl (c-push-at _ _) ∷ _)  = true
+-- (D929) …or a recursion's whose parameter is moved, or stored, before its `l-room`
+pushesOn (instr-ctrl (c-keep _) ∷ _)       = true
+pushesOn (instr-ctrl (c-call-top _) ∷ _)   = true
 {-# CATCHALL #-}
 pushesOn (_ ∷ is)                          = pushesOn is
 
@@ -182,22 +186,34 @@ look : Lbls → LabelId → ℕ
 look []            _ = 0
 look ((m , c) ∷ L) ℓ = if m ≡ᵇᴵ ℓ then c else look L ℓ
 
-credStep : Lbls → ℕ → AbstractInstr → ℕ
-credStep L n (instr-ctrl (c-keep _))                = suc n
-credStep L n (instr-ctrl (c-pop _))                 = n ∸ 1
-credStep L n (instr-ctrl (c-push _))                = 0
-credStep L n (instr-ctrl (c-push-at _ _))           = 0
-credStep L n (instr-ctrl (c-call-top _))            = 1 ⊔ n
-credStep L n (instr-ctrl (c-jmp ℓ))                 = look L ℓ
-credStep L n (instr-ctrl (c-branch-tag-zero ℓ))     = look L ℓ ⊔ n
-credStep L n (instr-ctrl (c-branch-reg _ _ ℓ))      = look L ℓ ⊔ n
-credStep L n (instr-ctrl (c-ret _))                 = 0
--- (plan 0.159 step 4a) an entry's: the frame it reserves; before a check none is owed; a SigOp's call needs its callee's
-credStep L n (instr-ctrl (c-entry _ b))             = b
-credStep L n (instr-list (l-room _))                = 0
-credStep L n (instr-sigop si)                       = sigop-need (FrameSemantics.fs-rooms FS) si ⊔ n
+-- (D929) the frame a called function's entry reserves: an in-region call leaves room for it past its return word
+entryFrame : Maybe AbstractInstr → ℕ
+entryFrame (just (instr-ctrl (c-entry _ b))) = b
 {-# CATCHALL #-}
-credStep L n _                                      = n
+entryFrame _                                 = 0
+
+frameAt : AbstractTrace → CanonicalName → ℕ
+frameAt prog f = at (find-fn prog f)
+  where at : Maybe ℕ → ℕ
+        at (just j) = entryFrame (fetch prog j)
+        at nothing  = 0
+
+credStep : (CanonicalName → ℕ) → Lbls → ℕ → AbstractInstr → ℕ
+credStep F L n (instr-ctrl (c-keep _))                = suc n
+credStep F L n (instr-ctrl (c-pop _))                 = n ∸ 1
+credStep F L n (instr-ctrl (c-push _))                = 0
+credStep F L n (instr-ctrl (c-push-at _ _))           = 0
+credStep F L n (instr-ctrl (c-call-top f))            = suc (F f) ⊔ n
+credStep F L n (instr-ctrl (c-jmp ℓ))                 = look L ℓ
+credStep F L n (instr-ctrl (c-branch-tag-zero ℓ))     = look L ℓ ⊔ n
+credStep F L n (instr-ctrl (c-branch-reg _ _ ℓ))      = look L ℓ ⊔ n
+credStep F L n (instr-ctrl (c-ret _))                 = 0
+-- (plan 0.159 step 4a) an entry's: the frame it reserves; before a check none is owed; a SigOp's call needs its callee's
+credStep F L n (instr-ctrl (c-entry _ b))             = b
+credStep F L n (instr-list (l-room _))                = 0
+credStep F L n (instr-sigop si)                       = sigop-need (FrameSemantics.fs-rooms FS) si ⊔ n
+{-# CATCHALL #-}
+credStep F L n _                                      = n
 
 addL : Lbls → ℕ → AbstractInstr → Lbls
 addL L c (instr-ctrl (c-label ℓ)) = (ℓ , c) ∷ L
@@ -211,14 +227,42 @@ record Back : Set where
     top  : ℕ
     tbl  : List ℕ
 
-backStep : AbstractInstr → Back → Back
-backStep i (back L n t) = at (credStep L n i)
+backStep : (CanonicalName → ℕ) → AbstractInstr → Back → Back
+backStep F i (back L n t) = at (credStep F L n i)
   where at : ℕ → Back
         at c = back (addL L c i) c (c ∷ t)
 
-creds : List AbstractInstr → Back
-creds []       = back [] 0 []
-creds (i ∷ is) = backStep i (creds is)
+creds : (CanonicalName → ℕ) → List AbstractInstr → Back
+creds F []       = back [] 0 []
+creds F (i ∷ is) = backStep F i (creds F is)
+
+-- (D929) THE BUMP TABLE: a function's, one value all through it: a cell bumped before the next entry
+isBumpt : AbstractInstr → Bool
+isBumpt (instr-list (l-bumpt _ _)) = true
+{-# CATCHALL #-}
+isBumpt _                          = false
+
+calleeOf : AbstractInstr → Maybe CanonicalName
+calleeOf (instr-ctrl (c-call-top f)) = just f
+{-# CATCHALL #-}
+calleeOf _                           = nothing
+
+bumpsOn : List AbstractInstr → Bool
+bumpsOn []                             = false
+bumpsOn (instr-ctrl (c-entry _ _) ∷ _) = false
+{-# CATCHALL #-}
+bumpsOn (i ∷ is)                       = isBumpt i ∨ bumpsOn is
+
+bumpHere : Bool → AbstractInstr → List AbstractInstr → Bool
+bumpHere _ (instr-ctrl (c-entry _ _)) is = bumpsOn is
+{-# CATCHALL #-}
+bumpHere b _                          _  = b
+
+bumps : Bool → List AbstractInstr → List Bool
+bumps _ []       = []
+bumps b (i ∷ is) = at (bumpHere b i is)
+  where at : Bool → List Bool
+        at h = h ∷ bumps h is
 
 -- (D833 option a) THE OWED TABLE, forward: past a bump the frontier may be above the limit, up to an l-fits. Per
 -- function: clear at an entry and past l-fits, set past l-bumpt; at a label, what falls in or what the jumps to it
@@ -289,7 +333,10 @@ module At (prog : AbstractTrace) where
   Z = lookupD z-out (zones z-out prog)
 
   C : ℕ → ℕ
-  C = lookupD 0 (Back.tbl (creds prog))
+  C = lookupD 0 (Back.tbl (creds (frameAt prog) prog))
+
+  B : ℕ → Bool
+  B = lookupD false (bumps false prog)
 
   O : ℕ → Bool
   O = lookupD false (owedIter (nLabels prog) [] prog)
@@ -350,7 +397,7 @@ module At (prog : AbstractTrace) where
   inI pc (instr-ctrl (c-pop _))              = C (suc pc) ≤ᵇ suc (C pc)
   inI pc (instr-ctrl (c-push _))             = C (suc pc) ≤ᵇ 0
   inI pc (instr-ctrl (c-push-at _ _))        = C (suc pc) ≤ᵇ 0
-  inI pc (instr-ctrl (c-call-top f))         = (1 ≤ᵇ C pc) ∧ (keepsC pc ∧ (jt (find-fn prog f) z-pro ∧ cl (find-fn prog f) 0))
+  inI pc (instr-ctrl (c-call-top f))         = (1 ≤ᵇ C pc) ∧ (keepsC pc ∧ (jt (find-fn prog f) z-pro ∧ cl (find-fn prog f) (C pc ∸ 1)))
   inI pc (instr-ctrl (c-jmp ℓ))              = cl (find-label prog ℓ) (C pc)
   inI pc (instr-ctrl (c-branch-tag-zero ℓ))  = cl (find-label prog ℓ) (C pc) ∧ keepsC pc
   inI pc (instr-ctrl (c-branch-reg _ _ ℓ))   = cl (find-label prog ℓ) (C pc) ∧ keepsC pc
@@ -377,7 +424,7 @@ module At (prog : AbstractTrace) where
   owedX : ℕ → AbstractInstr → Bool
   owedX pc (instr-list (l-bumpt _ _))  = O (suc pc)
   owedX pc (instr-ctrl (c-ret _))      = not (O pc)
-  owedX pc (instr-ctrl (c-call-top f)) = ot (find-fn prog f) (O pc) ∧ imp (anyBump prog) (C (suc pc) ≤ᵇ 0)
+  owedX pc (instr-ctrl (c-call-top f)) = ot (find-fn prog f) (O pc)
   {-# CATCHALL #-}
   owedX pc _                           = true
 
@@ -390,8 +437,30 @@ module At (prog : AbstractTrace) where
   owedI : ℕ → AbstractInstr → Bool
   owedI pc i = imp (falls-k (kind i) ∧ not (clears i)) (imp (O pc) (O (suc pc))) ∧ (owedJ pc (kind i) ∧ owedX pc i)
 
+  -- (D929) the bump table's rules, in a region
+  bumpT : Maybe ℕ → ℕ → Bool
+  bumpT (just t) pc = imp (B t) (B pc)
+  bumpT nothing  _  = true
+
+  bumpJ : ℕ → Kind → Bool
+  bumpJ pc (k-jump m)   = bumpT (find-label prog m) pc
+  bumpJ pc (k-branch m) = bumpT (find-label prog m) pc
+  {-# CATCHALL #-}
+  bumpJ pc _            = true
+
+  bumpF : Maybe ℕ → ℕ → Bool
+  bumpF (just j) pc = imp (B j) ((C (suc pc) ≤ᵇ 0) ∧ B (suc pc))
+  bumpF nothing  _  = true
+
+  bumpC : ℕ → Maybe CanonicalName → Bool
+  bumpC pc (just f) = bumpF (find-fn prog f) pc
+  bumpC pc nothing  = true
+
+  bumpI : ℕ → AbstractInstr → Bool
+  bumpI pc i = imp (falls-k (kind i)) (imp (B (suc pc)) (B pc)) ∧ (bumpJ pc (kind i) ∧ (imp (isBumpt i) (B pc) ∧ bumpC pc (calleeOf i)))
+
   owedC : ℕ → AbstractInstr → Bool
-  owedC pc i = imp (not (isOut (Z pc))) (owedI pc i)
+  owedC pc i = imp (not (isOut (Z pc))) (owedI pc i ∧ bumpI pc i)
 
   okAt0 : ℕ → AbstractInstr → Bool
   okAt0 pc i = fallC pc i ∧ (jumpC pc (kind i) ∧ (entryC pc i ∧ (outC pc i ∧ (proC pc i ∧ inC pc i))))
@@ -472,7 +541,9 @@ module At (prog : AbstractTrace) where
   inS pc (instr-ctrl (c-call-top f)) h =
     leb (∧₁ h) , leb (∧₁ (∧₂ {1 ≤ᵇ C pc} h))
     , λ j e → let both = ∧₂ {keepsC pc} (∧₂ {1 ≤ᵇ C pc} h) in
-        jt-ok (find-fn prog f) j z-pro e (∧₁ both) , n≤0⇒n≡0 (cl-ok (find-fn prog f) j 0 e (∧₂ {jt (find-fn prog f) z-pro} both))
+        jt-ok (find-fn prog f) j z-pro e (∧₁ both)
+        , subst (suc (C j) ≤_) (m+[n∸m]≡n (leb {1} {C pc} (∧₁ h)))
+            (s≤s (cl-ok (find-fn prog f) j (C pc ∸ 1) e (∧₂ {jt (find-fn prog f) z-pro} both)))
   inS pc (instr-ctrl (c-jmp ℓ))   h = λ t e → cl-ok (find-label prog ℓ) t (C pc) e h
   inS pc (instr-ctrl (c-branch-tag-zero ℓ)) h =
     (λ t e → cl-ok (find-label prog ℓ) t (C pc) e (∧₁ h)) , leb (∧₂ {cl (find-label prog ℓ) (C pc)} h)
@@ -513,7 +584,7 @@ module At (prog : AbstractTrace) where
   owedXS pc (instr-list (l-bumpt _ _)) h = h
   owedXS pc (instr-ctrl (c-ret _))     h = not-e h
   owedXS pc (instr-ctrl (c-call-top f)) h =
-    (λ j e → ot-ok (find-fn prog f) j (O pc) e (∧₁ h)) , (λ b → n≤0⇒n≡0 (leb (imp-e (∧₂ {ot (find-fn prog f) (O pc)} h) b)))
+    λ j e → ot-ok (find-fn prog f) j (O pc) e h
   owedXS pc (instr-ctrl (c-label _))      _ = tt
   owedXS pc (instr-ctrl (c-entry _ _))    _ = tt
   owedXS pc (instr-ctrl (c-jmp _))        _ = tt
@@ -555,6 +626,24 @@ module At (prog : AbstractTrace) where
       not-f : ∀ {a} → a ≡ false → not a ≡ true
       not-f refl = refl
 
+  -- (D929) …and the bump table's
+  bumpTS : ∀ m t pc → m ≡ just t → bumpT m pc ≡ true → B t ≡ true → B pc ≡ true
+  bumpTS .(just t) t pc refl h = imp-e h
+
+  bumpJS : ∀ pc k → bumpJ pc k ≡ true → ∀ ℓ t → jumps-k k ℓ → find-label prog ℓ ≡ just t → B t ≡ true → B pc ≡ true
+  bumpJS pc (k-jump m)   h .m t refl fl = bumpTS (find-label prog m) t pc fl h
+  bumpJS pc (k-branch m) h .m t refl fl = bumpTS (find-label prog m) t pc fl h
+
+  bumpFS : ∀ m j pc → m ≡ just j → bumpF m pc ≡ true → B j ≡ true → C (suc pc) ≡ 0 × B (suc pc) ≡ true
+  bumpFS .(just j) j pc refl h b = let r = imp-e h b in n≤0⇒n≡0 (leb (∧₁ r)) , ∧₂ {C (suc pc) ≤ᵇ 0} r
+
+  bumpS : ∀ pc i → bumpI pc i ≡ true → BumpI prog C B pc i
+  bumpS pc i h = (λ fl → imp-e (imp-e (∧₁ h) fl)) , bumpJS pc (kind i) (∧₁ h₂)
+    , (λ d n e → imp-e (∧₁ h₃) (cong isBumpt e))
+    , (λ f j e fe → bumpFS (find-fn prog f) j pc fe (subst (λ c → bumpC pc c ≡ true) (cong calleeOf e) (∧₂ {imp (isBumpt i) (B pc)} h₃)))
+    where h₂ = ∧₂ {imp (falls-k (kind i)) (imp (B (suc pc)) (B pc))} h
+          h₃ = ∧₂ {bumpJ pc (kind i)} h₂
+
   -- the check over every pc
   allFrom : (ℕ → AbstractInstr → Bool) → ℕ → AbstractTrace → Bool
   allFrom c n []       = true
@@ -584,7 +673,9 @@ pushCert prog ok = record
       ; z-in-i  = λ pc i f e → inS pc i (imp-e (in′ pc i f) (cong isIn e))
       }
   ; owed    = O
-  ; o-rules = λ pc i f nz → owedS pc i (imp-e (ow pc i f) (not-out (Z pc) nz))
+  ; o-rules = λ pc i f nz → owedS pc i (∧₁ (imp-e (ow pc i f) (not-out (Z pc) nz)))
+  ; bmp     = B
+  ; b-rules = λ pc i f nz → bumpS pc i (∧₂ {owedI pc i} (imp-e (ow pc i f) (not-out (Z pc) nz)))
   }
   where
     open At prog

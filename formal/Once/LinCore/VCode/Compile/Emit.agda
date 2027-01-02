@@ -1006,13 +1006,18 @@ module EmitAt (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   keepF : ℕ → AbstractInstr → AbstractTrace
   keepF h i = if k ≤ᵇ h then instr-ctrl (c-push rF) ∷ i ∷ instr-ctrl (c-pop rF) ∷ [] else i ∷ []
 
+  -- …and a call of itself (D929): its room asked right before (`Compile.CallRoom`: this word's, the return address's and
+  -- the callee's frame's), so the register is kept without a check
+  keepT : ℕ → AbstractInstr → AbstractTrace
+  keepT h i = if k ≤ᵇ h then instr-ctrl (c-keep rF) ∷ i ∷ instr-ctrl (c-pop rF) ∷ [] else i ∷ []
+
   viaF : AbstractInstr → AbstractTrace
   viaF (instr-load (s-word (p-slot s)) r)  = instr-load (s-word (p-at rF s)) r ∷ []
   viaF (instr-store r (p-slot s))          = instr-store r (p-at rF s) ∷ []
   viaF (instr-load (s-addr-slot zero) r)   = instr-load (s-reg rF) r ∷ []
   viaF (instr-load (s-addr-slot (suc s)) r) = instr-load (s-addr-at rF (suc s)) r ∷ []
   viaF i@(instr-ctrl (c-call-fn g))        = keepF (H g) i
-  viaF i@(instr-ctrl (c-call-top g))       = keepF (H g) i
+  viaF i@(instr-ctrl (c-call-top g))       = keepT (H g) i
   viaF i@instr-call-closure                = keepF k i
   viaF i@(instr-sigop si)                  = keepF (RegOps.sig-clob ro) i
   {-# CATCHALL #-}

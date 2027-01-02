@@ -65,6 +65,7 @@ library
       MAlonzo.Code.Once.Target.SymbolValid
       MAlonzo.Code.Once.LinCore.Bridge.Program.Build
       MAlonzo.Code.Once.LinCore.Compile.ImageAndFile
+      MAlonzo.Code.Once.LinCore.Compile.RegisterOpsAt
       MAlonzo.Code.Once.LinCore.Compile.Report
       MAlonzo.Code.Once.LinCore.Core.FlatTypes
       MAlonzo.Code.Once.LinCore.Bridge.Expr.Translate

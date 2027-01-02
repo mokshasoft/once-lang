@@ -32,10 +32,11 @@ open import Once.LinCore.VCode.Syntax fmt
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (sinkFn; sinkAt; sinkBk)
 import Once.LinCore.VCode.Compile.Alloc
 import Once.LinCore.VCode.Compile.Sink
-open import Once.LinCore.VCode.Compile.CallRoom fmt ldConst k ro using (owed; before; roomC; roomIf; roomBk; roomFn)
+open import Once.LinCore.VCode.Compile.CallRoom fmt ldConst k ro using (owed; before; roomC; roomIf; roomBk; roomFn; selfRoom)
 open import Once.LinCore.VCode.Compile.Emit fmt using (module Emit; module EmitAt)
 open Emit ldConst k ro using (pushesF; usesF)
-open EmitAt ldConst k ro (λ _ → k) using (colOf)
+open EmitAt ldConst k ro (λ _ → k) using (colOf; regFramed; module Prog)
+open Prog (λ _ → false) using (frOf)
 open import Once.LinCore.VCode.Compile.WordSig fmt using (wordSig)
 open import Once.LinCore.VCode.Passes.Sunk fmt
 import Once.LinCore.VCode.Machine.FrameCoversCode
@@ -63,42 +64,42 @@ private
   before-sk (just n) s = room s
 
   -- the instruction a load is before stays next, or a check is
-  room-next : ∀ us reg p {c c′} → Next c c′ → Next c (roomC us reg p c′)
-  room-next us reg p (n-ins {j} {c′ = c′}) = go (owed us reg p (j ⨾ c′))
+  room-next : ∀ t us reg p {c c′} → Next c c′ → Next c (roomC t us reg p c′)
+  room-next t us reg p (n-ins {j} {c′ = c′}) = go (owed t us reg p (j ⨾ c′))
     where
-      go : ∀ m → Next (j ⨾ _) (before m (j ⨾ roomC us reg (just j) c′))
+      go : ∀ m → Next (j ⨾ _) (before m (j ⨾ roomC t us reg (just j) c′))
       go nothing  = n-ins
       go (just n) = n-room
-  room-next us reg p (n-ctl c-jmp)         = n-ctl c-jmp
-  room-next us reg p (n-ctl c-brt)         = n-ctl c-brt
-  room-next us reg p (n-ctl c-ret)         = n-ctl c-ret
-  room-next us reg p (n-ctl c-leave)       = n-ctl c-leave
-  room-next us reg p n-room                = n-room
+  room-next t us reg p (n-ctl c-jmp)         = n-ctl c-jmp
+  room-next t us reg p (n-ctl c-brt)         = n-ctl c-brt
+  room-next t us reg p (n-ctl c-ret)         = n-ctl c-ret
+  room-next t us reg p (n-ctl c-leave)       = n-ctl c-leave
+  room-next t us reg p n-room                = n-room
 
-  room-sk : ∀ us reg p {D c c′} → Sk D c c′ → Sk D c (roomC us reg p c′)
-  room-sk us reg p (ctl c-jmp)                     = ctl c-jmp
-  room-sk us reg p (ctl c-brt)                     = ctl c-brt
-  room-sk us reg p (ctl c-ret)                     = ctl c-ret
-  room-sk us reg p (ctl c-leave)                   = ctl c-leave
-  room-sk us reg p (push q s)                      = push q (room-sk us reg p s)
-  room-sk us reg p (pop D₁ {i = i} {c′ = c′} ps s) = before-sk (owed us reg p (i ⨾ c′)) (pop D₁ ps (room-sk us reg (just i) s))
-  room-sk us reg p (step {j = j} {c′ = c′} l ps s) = before-sk (owed us reg p (j ⨾ c′)) (step l ps (room-sk us reg (just j) s))
-  room-sk us reg p (load {j} {c′ = c′} l n s)      = before-sk (owed us reg p (j ⨾ c′)) (load l (room-next us reg (just j) n) (room-sk us reg (just j) s))
-  room-sk us reg p (room {n = n} s)                = room (room-sk us reg (just (vroom n)) s)
+  room-sk : ∀ t us reg p {D c c′} → Sk D c c′ → Sk D c (roomC t us reg p c′)
+  room-sk t us reg p (ctl c-jmp)                     = ctl c-jmp
+  room-sk t us reg p (ctl c-brt)                     = ctl c-brt
+  room-sk t us reg p (ctl c-ret)                     = ctl c-ret
+  room-sk t us reg p (ctl c-leave)                   = ctl c-leave
+  room-sk t us reg p (push q s)                      = push q (room-sk t us reg p s)
+  room-sk t us reg p (pop D₁ {i = i} {c′ = c′} ps s) = before-sk (owed t us reg p (i ⨾ c′)) (pop D₁ ps (room-sk t us reg (just i) s))
+  room-sk t us reg p (step {j = j} {c′ = c′} l ps s) = before-sk (owed t us reg p (j ⨾ c′)) (step l ps (room-sk t us reg (just j) s))
+  room-sk t us reg p (load {j} {c′ = c′} l n s)      = before-sk (owed t us reg p (j ⨾ c′)) (load l (room-next t us reg (just j) n) (room-sk t us reg (just j) s))
+  room-sk t us reg p (room {n = n} s)                = room (room-sk t us reg (just (vroom n)) s)
 
-  roomIf-sk : ∀ b us reg {c c′} → Sk [] c c′ → Sk [] c (roomIf b us reg c′)
-  roomIf-sk true  us reg s = room-sk us reg nothing s
-  roomIf-sk false us reg s = s
+  roomIf-sk : ∀ b t us reg {c c′} → Sk [] c c′ → Sk [] c (roomIf b t us reg c′)
+  roomIf-sk true  t us reg s = room-sk t us reg nothing s
+  roomIf-sk false t us reg s = s
 
-  roomBks : ∀ b us reg {bs bs′} → Blks bs bs′ → Blks bs (map (roomBk b us reg) bs′)
-  roomBks b us reg []            = []
-  roomBks b us reg (blkR s ∷ ss) = blkR (roomIf-sk b us reg s) ∷ roomBks b us reg ss
+  roomBks : ∀ b t us reg {bs bs′} → Blks bs bs′ → Blks bs (map (roomBk b t us reg) bs′)
+  roomBks b t us reg []            = []
+  roomBks b t us reg (blkR s ∷ ss) = blkR (roomIf-sk b t us reg s) ∷ roomBks b t us reg ss
 
 pass-entry : ∀ f → Sk [] (VFun.entry f) (VFun.entry (passFn f))
-pass-entry f = roomIf-sk (pushesF (sinkFn f)) (usesF (sinkFn f)) (λ n → colOf (sinkFn f) n <ᵇ k) (refl-sk (VFun.entry f))
+pass-entry f = roomIf-sk (pushesF (sinkFn f)) (selfRoom (regFramed (sinkFn f)) (frOf (sinkFn f))) (usesF (sinkFn f)) (λ n → colOf (sinkFn f) n <ᵇ k) (refl-sk (VFun.entry f))
 
 pass-blks : ∀ f → Blks (VFun.blocks f) (VFun.blocks (passFn f))
-pass-blks f = roomBks (pushesF (sinkFn f)) (usesF (sinkFn f)) (λ n → colOf (sinkFn f) n <ᵇ k) (sink-blks f)
+pass-blks f = roomBks (pushesF (sinkFn f)) (selfRoom (regFramed (sinkFn f)) (frOf (sinkFn f))) (usesF (sinkFn f)) (λ n → colOf (sinkFn f) n <ᵇ k) (sink-blks f)
 
 ------------------------------------------------------------------------
 -- ★ ITS INSTRUCTIONS
