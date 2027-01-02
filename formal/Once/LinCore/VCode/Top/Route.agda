@@ -9,7 +9,7 @@
 -- `apexV`: `VCode.Apex.Image` at the compiler's image (`imageV A tbl ir bf k inl al`),
 -- its flat fields the flat theorem at the compiler's image and the
 -- simulation's start (`VCode.Top.Flat`'s spelling: `imageAtV (fs-numerics FS)
--- (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) k tl mpm`, `start-at FS entry-frame entry-regs`)
+-- (Once.LinCore.Compile.RegisterOpsAt.opsAt inl al (Backend.reg-ops B)) k tl mpm`, `start-at FS entry-frame entry-regs`)
 -- moved to the record's image along the facts' own image equation
 -- (`ImgFactsV.image-eq`; `VCode.Image.Facts.factsV` gives them). Not through
 -- `ApexOfV` (whose `Lowered` field would bring `FlatTop`'s cone).
@@ -47,6 +47,7 @@ import Once.IR
 import Once.IRTy
 import Once.CCC.Codegen.AllocExpandClasses
 import Once.LinCore.Bridge.Program.Build
+import Once.LinCore.Compile.RegisterOpsAt
 import Once.LinCore.Compile.ImageAndFile
 import Once.LinCore.VCode.Apex.FileRoute
 import Once.LinCore.Apex.Arch.ZfJoin
@@ -65,25 +66,25 @@ ExtMissV = ExtMiss (ArchSim.FS A) (ArchSim.block-env A (file-table (Backend.payl
 
 module _ (budget : ℕ) (tail : AbstractTrace)
          -- the flat theorem at the compiler's image, from the simulation's start (`VCode.Top.Flat`)
-         (fs : FlatStepsAPI.Sound {ArchSim.FS A} (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)) (start-at (ArchSim.FS A) (ArchSim.entry-frame A) (ArchSim.entry-regs A)))
-         (fi : FlatShows (ArchSim.FS A) (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)) (start-at (ArchSim.FS A) (ArchSim.entry-frame A) (ArchSim.entry-regs A)) (irProgram tbl ir))
+         (fs : FlatStepsAPI.Sound {ArchSim.FS A} (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.RegisterOpsAt.opsAt inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)) (start-at (ArchSim.FS A) (ArchSim.entry-frame A) (ArchSim.entry-regs A)))
+         (fi : FlatShows (ArchSim.FS A) (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.RegisterOpsAt.opsAt inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)) (start-at (ArchSim.FS A) (ArchSim.entry-frame A) (ArchSim.entry-regs A)) (irProgram tbl ir))
          -- the image's facts at `shaped budget tail` (`VCode.Image.Facts`)
          (F : ImgFactsV A tbl ir bf inl (imageV A tbl ir bf k inl al) budget tail) where
 
   private
     -- the compiler's image is the record's (the facts' equation, the other way)
-    img : Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf) ≡ shaped budget tail
-    img = sym {x = shaped budget tail} {y = Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)} (ImgFactsV.image-eq F)
+    img : Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.RegisterOpsAt.opsAt inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf) ≡ shaped budget tail
+    img = sym {x = shaped budget tail} {y = Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.RegisterOpsAt.opsAt inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)} (ImgFactsV.image-eq F)
 
   -- ★★ the apex's `--vcode` record
   apexV : ApexImageV A tbl ir bf inl (imageV A tbl ir bf k inl al)
   apexV = record
     { budget = budget ; tail = tail ; facts = F
     ; flat-sound = subst₂ (FlatStepsAPI.Sound {ArchSim.FS A})
-                     {Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)} {shaped budget tail}
+                     {Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.RegisterOpsAt.opsAt inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)} {shaped budget tail}
                      {start-at (ArchSim.FS A) (ArchSim.entry-frame A) (ArchSim.entry-regs A)} {ArchSim.start A} img refl fs
     ; flat-ir    = subst₂ (λ im s → FlatShows (ArchSim.FS A) im s (irProgram tbl ir))
-                     {Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)} {shaped budget tail}
+                     {Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.RegisterOpsAt.opsAt inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)} {shaped budget tail}
                      {start-at (ArchSim.FS A) (ArchSim.entry-frame A) (ArchSim.entry-regs A)} {ArchSim.start A} img refl fi }
 
   private

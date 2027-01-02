@@ -30,6 +30,7 @@ open import Once.Denotation.Program using (IRFun; irProgram)
 import Once.IR
 import Once.IRTy
 import Once.LinCore.Bridge.Program.Build
+import Once.LinCore.Compile.RegisterOpsAt
 import Once.LinCore.Compile.ImageAndFile
 import Once.CCC.Codegen.AllocExpandClasses
 import Once.LinCore.CoreOpt.Pipeline
@@ -42,10 +43,10 @@ module Once.LinCore.VCode.Top.FlatFacts {o : CanonicalName} {B : Backend} (A : A
 
 -- ★ the program the compiler's image is emitted from, and whether the proofs cover it (`VCode.Passes.Compiled`)
 Emits : Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → Set
-Emits inl al = Once.LinCore.VCode.Passes.Compiled.Compiled (ArchSim.FS A) k (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) (Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) k (Once.LinCore.CoreOpt.Pipeline.coreDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf)))) (Once.LinCore.CoreOpt.Pipeline.coreTm (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))))
+Emits inl al = Once.LinCore.VCode.Passes.Compiled.Compiled (ArchSim.FS A) k (Once.LinCore.Compile.RegisterOpsAt.opsAt inl al (Backend.reg-ops B)) (Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.RegisterOpsAt.opsAt inl al (Backend.reg-ops B)) k (Once.LinCore.CoreOpt.Pipeline.coreDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf)))) (Once.LinCore.CoreOpt.Pipeline.coreTm (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))))
 
 emits : ∀ inl al → Emits inl al
-emits inl al = Once.LinCore.VCode.Passes.Compiled.compiled (ArchSim.FS A) (Once.LinCore.CoreOpt.Pipeline.coreDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf)))) (Once.LinCore.CoreOpt.Pipeline.coreTm (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))) k (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B))
+emits inl al = Once.LinCore.VCode.Passes.Compiled.compiled (ArchSim.FS A) (Once.LinCore.CoreOpt.Pipeline.coreDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf)))) (Once.LinCore.CoreOpt.Pipeline.coreTm (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))) k (Once.LinCore.Compile.RegisterOpsAt.opsAt inl al (Backend.reg-ops B))
 
 Covered : Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → Set
 Covered inl al = Once.LinCore.VCode.Passes.Compiled.Covered (ArchSim.FS A) (emits inl al)
@@ -56,14 +57,14 @@ PushCovered inl al = Once.LinCore.VCode.Passes.Compiled.PushCovered (ArchSim.FS 
 
 -- (the statements at one setting)
 FlatSoundAt : Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → Set
-FlatSoundAt inl al = FlatStepsAPI.Sound {ArchSim.FS A} (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)) (start-at (ArchSim.FS A) (ArchSim.entry-frame A) (ArchSim.entry-regs A))
+FlatSoundAt inl al = FlatStepsAPI.Sound {ArchSim.FS A} (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.RegisterOpsAt.opsAt inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)) (start-at (ArchSim.FS A) (ArchSim.entry-frame A) (ArchSim.entry-regs A))
 
 -- ★ the machine never faults on the compiler's image, from the simulation's start…
 FlatSound : Set
 FlatSound = (inl : Bool) (al : Once.CCC.Codegen.AllocExpandClasses.Alloc) → PushCovered inl al → FlatSoundAt inl al
 
 FlatIrAt : Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → Set
-FlatIrAt inl al = FlatShows (ArchSim.FS A) (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)) (start-at (ArchSim.FS A) (ArchSim.entry-frame A) (ArchSim.entry-regs A)) (irProgram tbl ir)
+FlatIrAt inl al = FlatShows (ArchSim.FS A) (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.RegisterOpsAt.opsAt inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)) (start-at (ArchSim.FS A) (ArchSim.entry-frame A) (ArchSim.entry-regs A)) (irProgram tbl ir)
 
 -- ★ …and its flat events are master's meaning of the program
 FlatIr : Set

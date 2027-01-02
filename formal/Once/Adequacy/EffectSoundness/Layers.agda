@@ -2,7 +2,7 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.Metatheory.EffectSoundness.Layers — the silence predicate across a
+-- Once.Adequacy.EffectSoundness.Layers — the silence predicate across a
 -- functor's layer (D753 amended).
 --
 -- The recursion schemes move a layer between the source type `⟦ F ⟧F A`, the
@@ -20,7 +20,7 @@
 -- coinductively).
 ------------------------------------------------------------------------
 
-module Once.Metatheory.EffectSoundness.Layers where
+module Once.Adequacy.EffectSoundness.Layers where
 
 open import Data.Unit using (tt)
 open import Data.Product using (_×_; _,_)
@@ -40,7 +40,7 @@ open import Once.Spec.Polynomial using (SFunctor; SId; SK; _S⊕_; _S⊗_; ⟦_�
 open import Once.IR.Semantics.FunctorMeaning using (translateF)
 open import Once.Spec.Word using (Carrier)
 open import Once.IR.Semantics.Value Carrier Carrier using (⟦_⟧F; coerce-ν-out; coerce-ν-in)
-open import Once.Metatheory.EffectSoundness.Predicate
+open import Once.Adequacy.EffectSoundness.Predicate
 
 ------------------------------------------------------------------------
 -- 1. The transports of a sum's and a product's layer.

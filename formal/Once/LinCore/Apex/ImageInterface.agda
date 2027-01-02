@@ -70,7 +70,7 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
   -- equation. The route to the arch's theorem (`Apex.Arch.Image.Core`, `Apex.Arch.Expansion`, `Apex.Arch.CallModeHelpers`, `Apex.Arch.CallMode`,
   -- `Apex.Arch.File.CoreF`) is over it, at the record's own image `shaped budget tail`; the equation to
   -- the compiler's image is the last step, per image: the register path's `--vcode` `imageAtV` (`VCode.Apex.FileRoute`: `VCode.Apex.Image`).
-  -- (`inl`: the allocator mode the image is emitted for, `Compile.ImageAndFile.opsAt`)
+  -- (`inl`: the allocator mode the image is emitted for, `Compile.RegisterOpsAt.opsAt`)
   record ImageCore (inl : Bool) : Set where
     field
       budget : ℕ

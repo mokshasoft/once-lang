@@ -42,7 +42,7 @@ import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Bridge.Program.ExternalOps
 import Once.LinCore.CoreOpt.Pipeline
 import Once.LinCore.CoreOpt.LentOpsKept
-import Once.LinCore.Compile.ImageAndFile
+import Once.LinCore.Compile.RegisterOpsAt
 import Once.LinCore.VCode.Apex.Image
 import Once.IR
 import Once.IRTy
@@ -68,12 +68,12 @@ private
   opSig-ext s (just (int-c c)) h ()
   opSig-ext s (just (flt-c c)) h ()
 
-module _ {im : AbstractTrace} (c : Once.LinCore.VCode.Passes.Compiled.Compiled (ArchSim.FS A) k (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) im)
+module _ {im : AbstractTrace} (c : Once.LinCore.VCode.Passes.Compiled.Compiled (ArchSim.FS A) k (Once.LinCore.Compile.RegisterOpsAt.opsAt inl al (Backend.reg-ops B)) im)
          (ok : Once.LinCore.VCode.Passes.Compiled.PushCovered (ArchSim.FS A) c)
          (ops : Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics (ArchSim.FS A)) bw {ArchSim.FS A} (Once.LinCore.Image.Universe.univ (fs-numerics (ArchSim.FS A)) bw (Once.LinCore.CoreOpt.Pipeline.coreDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf)))) (Once.LinCore.CoreOpt.Pipeline.coreTm (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))) (Once.LinCore.VCode.Passes.Compiled.Compiled.mainF c) (Once.LinCore.VCode.Passes.Compiled.Compiled.VP c)) where
 
   private
-    module OP = Once.LinCore.VCode.Image.OfProgram.P o (ArchSim.FS A) (ArchSim.slot-size A) (ArchSim.word-eq A) bw Once.LinCore.Compile.Loader.ldConst (Once.LinCore.VCode.Image.EveryInstruction.ld-loader (fs-numerics (ArchSim.FS A)) {ArchSim.FS A}) k (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) (Once.LinCore.VCode.Passes.Compiled.Compiled.H c) (Once.LinCore.VCode.Passes.Compiled.Compiled.free c) (Once.LinCore.VCode.Passes.Compiled.Compiled.N c) (Once.LinCore.VCode.Passes.Compiled.Compiled.mainF c) (Once.LinCore.VCode.Passes.Compiled.Compiled.VP c) ok using (image; module Ops)
+    module OP = Once.LinCore.VCode.Image.OfProgram.P o (ArchSim.FS A) (ArchSim.slot-size A) (ArchSim.word-eq A) bw Once.LinCore.Compile.Loader.ldConst (Once.LinCore.VCode.Image.EveryInstruction.ld-loader (fs-numerics (ArchSim.FS A)) {ArchSim.FS A}) k (Once.LinCore.Compile.RegisterOpsAt.opsAt inl al (Backend.reg-ops B)) (Once.LinCore.VCode.Passes.Compiled.Compiled.H c) (Once.LinCore.VCode.Passes.Compiled.Compiled.free c) (Once.LinCore.VCode.Passes.Compiled.Compiled.N c) (Once.LinCore.VCode.Passes.Compiled.Compiled.mainF c) (Once.LinCore.VCode.Passes.Compiled.Compiled.VP c) ok using (image; module Ops)
 
     image : AbstractTrace
     image = OP.image

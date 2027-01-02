@@ -44,6 +44,7 @@ import Once.LinCore.Core.Syntax
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.CoreOpt.Pipeline
 import Once.LinCore.Inline.Defs
+import Once.LinCore.Compile.RegisterOpsAt
 import Once.LinCore.Compile.ImageAndFile
 import Once.LinCore.VCode.Image.EveryInstruction
 open import Once.LinCore.VCode.Passes.Compiled FS using (Compiled; module Compiled; compiled; PushCovered; pushCovered?)
@@ -118,7 +119,7 @@ module At (io : RegOps) (all : Bool) (a : Alloc) (inl : Bool) (srcs : List Compi
   seg : Seg P
   seg = G.seg (Once.LinCore.CoreOpt.Pipeline.coreDefs (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics FS) (Once.LinCore.Inline.Defs.inlineDefs all srcs) []))))
               (Once.LinCore.CoreOpt.Pipeline.coreTm (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics FS) (Once.LinCore.Inline.Defs.inlineDefs all srcs) []))) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics FS) (Once.LinCore.Inline.Defs.inlineDefs all srcs) []))) pm))
-              (FrameSemantics.fs-gp FS) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics FS) inl a io)
+              (FrameSemantics.fs-gp FS) (Once.LinCore.Compile.RegisterOpsAt.opsAt inl a io)
 
   -- ★ at every step a run from a start state has not halted at, the frames in use are `F` of where it is
   bounded : ∀ fs₀ → fpc fs₀ ≡ 0 → frame-slots (falloc fs₀) ≡ 0 → saved-frames (falloc fs₀) ≡ [] → fret fs₀ ≡ []

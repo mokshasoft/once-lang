@@ -87,9 +87,9 @@ open import Once.LinCore.Inline.Pass using (Same; module RefsKept)
 open import Once.LinCore.Inline.Bridged fmt using (type-same)
 import Once.LinCore.Inline.Sim
 import Once.LinCore.Inline.Step
-open import Once.Metatheory.EffectSoundness.Predicate using (Quiet; quiet; quiet-≡; Q; QNow)
-import Once.Metatheory.EffectSoundness.Fundamental as F
-import Once.Metatheory.EffectSoundness.World as W
+open import Once.Adequacy.EffectSoundness.Predicate using (Quiet; quiet; quiet-≡; Q; QNow)
+import Once.Adequacy.EffectSoundness.Fundamental as F
+import Once.Adequacy.EffectSoundness.World as W
 
 private
   module ET = Once.LinCore.Bridge.Program.Build fmt using (dcCod; dcDom; dcIR; irE; srcOrder; tblOf)

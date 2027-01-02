@@ -2,7 +2,7 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.Metatheory.EffectSoundness.World — the FFI premise of effect
+-- Once.Adequacy.EffectSoundness.World — the FFI premise of effect
 -- soundness, discharged (D753 amended, the user 2026-12-09).
 --
 -- A pure FFI operation (a constant, or an arrow at `pure`) is a value of the
@@ -17,7 +17,7 @@
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Denotation.DenotTrace using (CallEnv)
 
-module Once.Metatheory.EffectSoundness.World (fmt : TargetNum) (ρ : CallEnv) where
+module Once.Adequacy.EffectSoundness.World (fmt : TargetNum) (ρ : CallEnv) where
 
 open import Data.Unit using (tt)
 open import Data.Empty using (⊥-elim)
@@ -47,8 +47,8 @@ open import Once.Denotation.ValueDomain using (⟦_⟧ᴰᴵ)
 open import Once.Denotation.DenotTrace using (evalᴰ)
 open CallEnv
 open import Once.Surface.Elaborate using (sigOpIR)
-open import Once.Metatheory.EffectSoundness.Predicate
-open import Once.Metatheory.EffectSoundness.Fundamental fmt ρ using (QSig; q-subst-cod)
+open import Once.Adequacy.EffectSoundness.Predicate
+open import Once.Adequacy.EffectSoundness.Fundamental fmt ρ using (QSig; q-subst-cod)
 
 ------------------------------------------------------------------------
 -- 1. The world's premise.

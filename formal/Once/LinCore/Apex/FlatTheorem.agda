@@ -92,7 +92,7 @@ open import Once.LinCore.Apex.Lowered fmt ans bw using (Lowered; module Lowered;
 open import Once.LinCore.Events.RunBisimilar fmt ans using (run-≈)
 import Once.Adequacy.ElaborateLinked
 import Once.LinCore.Bridge.Expr.Now.SigOp
-import Once.Metatheory.EffectSoundness.World
+import Once.Adequacy.EffectSoundness.World
 private
   module RunOps = Once.LinCore.Events.RunOps fmt ans bw using (run-ok)
 
@@ -375,7 +375,7 @@ module ExprApexL (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
   -- signatures' value keys (`EffectSoundness.World.pureHalf-ok`), and `ans` is that half
   pv : ∀ {name A} → Once.Adequacy.ElaborateLinked.DeclIn (TM.Interp.sig ι) name A → Once.LinCore.Bridge.Expr.Now.SigOp.SigNow fmt ans ans name A
   pv {name} {A} d = Once.LinCore.Bridge.Expr.Now.SigOp.sigNow-decl fmt ans {σ = TM.Interp.sig ι} {φ = ans} {name = name} {A = A}
-    (Once.Metatheory.EffectSoundness.World.pureHalf-ok fmt (tableEnv fmt ans tbl) ι) (proj₁ d)
+    (Once.Adequacy.EffectSoundness.World.pureHalf-ok fmt (tableEnv fmt ans tbl) ι) (proj₁ d)
 
   -- master's meaning of the program, at a budget from the empty log
   obsᴹ : ℕ → TM.Run (Once.Denotation.Approx.Ap Data.Unit.⊤)

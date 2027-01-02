@@ -34178,3 +34178,14 @@ module, so a change there rechecks them all) and `Events/BudgetSound` (142 s; `s
 
 VERIFIED (2027-01-02): the roots `Adequacy/VCodeCorrect/{X86-32,RiscV64,X86-64}` exit 0 (4.9, 4.2, 4.7 GB); extraction sync;
 the assembly of every test program on the three targets, plain and `--inline`, equal to the landed compiler's (972 of 972).
+
+### D928 — The merge gates' two layering failures: `opsAt` a module of its own, effect soundness under `Adequacy` (no emitted change) (2027-01-02)
+
+- `layer-gate` (7 back-end modules reached the front end, baseline 1): each arch's `VCode.Instantiation` names
+  `opsAt`, two lines in `Compile.ImageAndFile`, which imports the elaborator. Now `LinCore/Compile/RegisterOpsAt`, without
+  the number format it never read. 1 module, the baseline's.
+- `metatheory-gate` (29 imports, the proofs of 2026-12-09): `EffectSoundness/{Predicate,Layers,Fundamental,World}` is about what the
+  ELABORATOR's output does when evaluated, so it is a compiler proof, not a property of the Spec: moved from
+  `Once/Metatheory` to `Once/Adequacy`. An earlier entry names it at its old path.
+- `make certified` asks for the room its load needs (778 MB of interfaces, 5.9 GB live: a 7000M heap, 5600M of it in RAM),
+  and for 600 s of silence. No gate or baseline is loosened.

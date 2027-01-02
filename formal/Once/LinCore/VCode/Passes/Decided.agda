@@ -31,6 +31,7 @@ open import Once.CCC.Machine.SMCore using (RegOps)
 open import Once.LinCore.Compile.Loader using (bw; ldConst)
 import Once.CCC.Codegen.AllocExpandClasses
 import Once.LinCore.Bridge.Program.Build
+import Once.LinCore.Compile.RegisterOpsAt
 import Once.LinCore.Compile.ImageAndFile
 import Once.LinCore.Core.Syntax
 import Once.LinCore.CoreOpt.Pipeline
@@ -151,7 +152,7 @@ private
   line : Once.LinCore.Bridge.Program.Build.ETProg (fs-numerics FS) → ∀ {T : Type} → T <: EffUU → ℕ → RegOps
        → Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → String → String
   line et pm k bro inl al s =
-    "decided " ++ s ++ ": " ++ atET et pm k (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics FS) inl al bro) ++ "\n"
+    "decided " ++ s ++ ": " ++ atET et pm k (Once.LinCore.Compile.RegisterOpsAt.opsAt inl al bro) ++ "\n"
 
   linesET : Once.LinCore.Bridge.Program.Build.ETProg (fs-numerics FS) → ∀ {T : Type} → T <: EffUU → ℕ → RegOps → String
   linesET et pm k bro =
@@ -176,7 +177,7 @@ private
       (Once.LinCore.Compile.ImageAndFile.expandV (fs-numerics FS) inl a
         (Once.LinCore.Compile.ImageAndFile.joinV (fs-numerics FS) B
           (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics FS)
-             (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics FS) inl a (Once.Target.Backend.Backend.reg-ops B)) k tl pm)))
+             (Once.LinCore.Compile.RegisterOpsAt.opsAt inl a (Once.Target.Backend.Backend.reg-ops B)) k tl pm)))
 
   pushYN : Bool → String → String
   pushYN true  _ = "yes"

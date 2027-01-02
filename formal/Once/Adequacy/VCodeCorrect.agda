@@ -78,6 +78,7 @@ open import Once.Adequacy.CertifiedFile using (gatedᵛ; libᵛ; module ProgV)
 import Once.IR
 import Once.IRTy
 import Once.LinCore.Bridge.Program.Build
+import Once.LinCore.Compile.RegisterOpsAt
 import Once.LinCore.Compile.ImageAndFile
 open import Once.Target.ABI.Window using (rooms-of)
 open import Once.Spec.Name using (CanonicalName)
@@ -132,8 +133,8 @@ module AtSim {B : Backend} (A : ArchSim entry-owner B) (rooms : CanonicalName �
   FileAtR : (CanonicalName → ℕ) → ∀ {tbl ir} → BridgedAt A tbl ir → List CompiledSrc → Set
   FileAtR r {tbl} {ir} bf tl =
     ArchSim.run-file A (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) r B a inl tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
-                          (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl a (Backend.reg-ops B)) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))
-                          (image-externs (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl a (Backend.reg-ops B)) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))))
+                          (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.RegisterOpsAt.opsAt inl a (Backend.reg-ops B)) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))
+                          (image-externs (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.RegisterOpsAt.opsAt inl a (Backend.reg-ops B)) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))))
     ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-interp (ArchSim.FS A))
 
   FileAt : ∀ {tbl ir} → BridgedAt A tbl ir → List CompiledSrc → Set
@@ -142,8 +143,8 @@ module AtSim {B : Backend} (A : ArchSim entry-owner B) (rooms : CanonicalName �
   WfAtR : (CanonicalName → ℕ) → ∀ {tbl ir} → BridgedAt A tbl ir → List CompiledSrc → Set
   WfAtR r bf tl =
     Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) r B a inl tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
-                       (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl a (Backend.reg-ops B)) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))
-                       (image-externs (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl a (Backend.reg-ops B)) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))))
+                       (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.RegisterOpsAt.opsAt inl a (Backend.reg-ops B)) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))
+                       (image-externs (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.RegisterOpsAt.opsAt inl a (Backend.reg-ops B)) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))))
 
   WfAt : ∀ {tbl ir} → BridgedAt A tbl ir → List CompiledSrc → Set
   WfAt = WfAtR rooms
@@ -165,7 +166,7 @@ module AtSim {B : Backend} (A : ArchSim entry-owner B) (rooms : CanonicalName �
   via bf srcs e t =
     moveAt bf {u = Once.LinCore.Bridge.Program.Build.Bridged.tl bf} {v = Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics (ArchSim.FS A)) (inlineDefs all srcs) []} e
       (subst (λ r → FileAtR r bf (Once.LinCore.Bridge.Program.Build.Bridged.tl bf)) rooms-eq
-        (t a inl (image-externs (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl a (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))))
+        (t a inl (image-externs (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.RegisterOpsAt.opsAt inl a (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))))
 
   -- …and so is its assembler's check
   viaW : ∀ {tbl ir} (bf : BridgedAt A tbl ir) (srcs : List CompiledSrc)

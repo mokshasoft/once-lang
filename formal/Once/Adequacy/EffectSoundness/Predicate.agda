@@ -2,7 +2,7 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.Metatheory.EffectSoundness.Predicate — EFFECT SOUNDNESS, the
+-- Once.Adequacy.EffectSoundness.Predicate — EFFECT SOUNDNESS, the
 -- predicate (D753 amended, the user 2026-12-09).
 --
 -- Once's grades promise that evaluating an expression is SILENT: effects
@@ -23,7 +23,7 @@
 -- `EffectSoundness.Fundamental`.
 ------------------------------------------------------------------------
 
-module Once.Metatheory.EffectSoundness.Predicate where
+module Once.Adequacy.EffectSoundness.Predicate where
 
 open import Data.Unit using (⊤; tt)
 open import Data.Product using (_×_; _,_)

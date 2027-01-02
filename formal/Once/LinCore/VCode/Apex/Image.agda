@@ -50,6 +50,7 @@ import Once.LinCore.VCode.Compile.LitFuse
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
 import Once.CCC.Codegen.AllocExpandClasses
 import Once.LinCore.Bridge.Program.Build
+import Once.LinCore.Compile.RegisterOpsAt
 import Once.LinCore.Compile.ImageAndFile
 import Once.LinCore.ImageSyms
 import Once.LinCore.VCode.Apex.FileWrapper
@@ -71,12 +72,12 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
   Emitted = Once.Adequacy.ArchCorrectness.FlatCore.RunContext.Emitted o FS (ArchSim.slot-size A) (ArchSim.word-eq A)
 
   -- ★ the compiler's `--vcode` image (`Emit.fileOfᵛ`), at `k` registers and the allocator
-  -- mode `inl` (`ImageAndFile.opsAt`: what the emission reads of it; `Target.Arch.arch-gp`; per arch
+  -- mode `inl` (`RegisterOpsAt.opsAt`: what the emission reads of it; `Target.Arch.arch-gp`; per arch
   -- `fs-gp`, `Target/<arch>/VArchFacts`)
   imageV : ℕ → Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → AbstractTrace
   -- (spelled without the private names, so `imageAtV` at the bridge's fields in public spelling meets it by
   -- unfolding alone: D700)
-  imageV k inl al = Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) k
+  imageV k inl al = Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.RegisterOpsAt.opsAt inl al (Backend.reg-ops B)) k
                (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
 
   -- its file's arith table (`fileAtᵛ`'s: the sources' blocks, as the default path's)

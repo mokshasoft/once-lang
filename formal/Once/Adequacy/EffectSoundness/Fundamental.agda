@@ -2,7 +2,7 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.Metatheory.EffectSoundness.Fundamental — EFFECT SOUNDNESS, the
+-- Once.Adequacy.EffectSoundness.Fundamental — EFFECT SOUNDNESS, the
 -- fundamental lemma over the elaborator (D753 amended, the user 2026-12-09).
 --
 --   fundamental : Refs QSig QRef QRef e → Q ⟦ Γ ↾ Ψ ⟧ᶜ γ
@@ -24,7 +24,7 @@
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Denotation.DenotTrace using (CallEnv)
 
-module Once.Metatheory.EffectSoundness.Fundamental (fmt : TargetNum) (ρ : CallEnv) where
+module Once.Adequacy.EffectSoundness.Fundamental (fmt : TargetNum) (ρ : CallEnv) where
 
 open import Data.Unit using (⊤; tt)
 open import Data.Empty using (⊥-elim)
@@ -66,8 +66,8 @@ open import Once.Surface.Properties using (erase-arg-usage)
 open import Once.Surface.Elaborate
   using (elaborate; projUsed; restrictEnv; bindEnv; distribute; distribIR; compIR; copairIR; forkIR; curryIR; cataM; anaM; loopM; sigOpIR; numIR)
 open import Once.TypeCheck.Table using (mapIR)
-open import Once.Metatheory.EffectSoundness.Predicate
-open import Once.Metatheory.EffectSoundness.Layers using (q-in; seqF-quiet; q-out; q-ana; qs-ana)
+open import Once.Adequacy.EffectSoundness.Predicate
+open import Once.Adequacy.EffectSoundness.Layers using (q-in; seqF-quiet; q-out; q-ana; qs-ana)
 
 private
   E : ∀ {A B : IRTy} → IR A B → ⟦ A ⟧ᴰᴵ → T∞ ⟦ B ⟧ᴰᴵ

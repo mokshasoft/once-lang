@@ -74,23 +74,29 @@ typecheck:
 # with the well-behavedness bundle (Once.TypeCheck.Verified — determinism,
 # totality, error-preservation, frontend identities). A single entry that gates
 # BOTH; a regression in either fails this target. See Once/Certified.agda.
+# The room the apex needs: loading its interfaces alone (778 MB) holds 5.9 GB live
+# (D927), so the heap may reach 7000M, 5600M of it in RAM and the rest in swap.
+# The load prints nothing for 160 s, so the silence watchdog gets 600. A caller's own
+# setting wins.
+CERT_ENV = AGDA_UNIT_SECS=$${AGDA_UNIT_SECS:-600} AGDA_SAFE_MEM_MAX=$${AGDA_SAFE_MEM_MAX:-5600M} \
+  AGDA_SAFE_SWAP_MAX=$${AGDA_SAFE_SWAP_MAX:-3G} \
+  GHCRTS="$${GHCRTS:--M7000m -c -A32m}"
+
 .PHONY: certified
 certified:
 	@echo "Type-checking the certified artefact (correctness AND well-behavedness)..."
-	@# One process over the whole cone: the fast build. From a cold _build it holds
-	@# more than agda-safe's default cap, so it gets 5.5 GB (no second session while
-	@# it runs cold); `certified-per-module` fits the default (plan 0.152 E).
-	@AGDA_SAFE_MEM_MAX=$${AGDA_SAFE_MEM_MAX:-5500M} sh -c '$(AGDA_CMD) Once/Certified.agda'
+	@# One process over the whole cone. From a cold _build use `certified-per-module`.
+	@$(CERT_ENV) sh -c '$(AGDA_CMD) Once/Certified.agda'
 
-# The same artefact in agda-safe's default cap (3300M: two sessions fit): the cone
+# The same artefact, its cone in agda-safe's default cap (3300M: two sessions fit),
 # one module per process, leaves first, then the apex, which only loads fresh
-# interfaces (2.4 GB live). A module whose interface is fresh is skipped, so a
+# interfaces (in the room above). A module whose interface is fresh is skipped, so a
 # warm run is quick; a cold one takes about 2.5 h (plan 0.152 E).
 .PHONY: certified-per-module
 certified-per-module:
 	@echo "Type-checking the certified artefact, one module per process..."
 	@python3 scripts/check-cone.py Once/Certified.agda -- sh -c '$(AGDA_CMD) "$$1"' _
-	@sh -c '$(AGDA_CMD) Once/Certified.agda'
+	@$(CERT_ENV) sh -c '$(AGDA_CMD) Once/Certified.agda'
 
 .PHONY: lint-imports
 lint-imports:

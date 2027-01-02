@@ -92,16 +92,6 @@ fileOfImage rooms B a inl im bs ex = Backend.file B (Rooms.room-checks rooms (of
 InlineOp : Set₁
 InlineOp = Once.CCC.Machine.SMCore.RegOps
 
--- (plan 0.159) the arch's register ops at an allocator mode: an allocation may write any register in
--- the inline mode only (`RegOps.alloc-any`; by call the routine answers in Output)
--- (plan 0.159 C3: and whether the allocator has one list)
-isPool : Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool
-isPool Once.CCC.Codegen.AllocExpandClasses.alloc-pool = true
-isPool Once.CCC.Codegen.AllocExpandClasses.alloc-slab = false
-
-opsAt : Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → InlineOp → InlineOp
-opsAt inl a io = record io { alloc-any = inl ; one-list = isPool a }
-
 -- ★ (plan 0.159 THE CLEANUP, D806) the lowering's program as it is: no VCode pass, no clean-up after it. `pick`: the
 -- loop forms taken (plan 0.159 C4; goes to the lowering's one shape decision, the cleanup's step 3).
 -- (D820: the free functions, plan 0.111, are those of the program emitted — its loop forms and the accumulating loops'
