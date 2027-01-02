@@ -22,7 +22,7 @@ open import Data.Bool.Base using (Bool; true; false)
 open import Data.List.Base using (List)
 open import Data.Nat.Base using (ℕ)
 open import Data.String.Base using (String; _++_)
-open import Relation.Nullary using (Dec; yes; no)
+open import Relation.Nullary using (Dec; yes; no; does)
 open import Once.Spec.Type using (Type)
 open import Once.Spec.Sub using (_<:_)
 open import Once.Compile.Main using (EffUU)
@@ -51,6 +51,10 @@ open import Data.Bool.Base using (if_then_else_)
 import Once.CCC.Codegen.PushCheck
 import Once.LinCore.VCode.Check.Program
 import Once.LinCore.VCode.Check.Soundness
+import Once.LinCore.VCode.Check.Segmented
+import Once.CanonicalName
+import Data.Bool.ListAction
+import Once.SigOp.Info
 import Once.LinCore.VCode.Emit.Vop
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Compile.FramedForms
@@ -104,6 +108,24 @@ private
       go []             = ""
       go (x ∷ ks) = one (Data.Product.Base.proj₂ x) (Data.Maybe.Base.is-just (Once.LinCore.VCode.Passes.OpsKept.mapArm? FS ds f (Data.Product.Base.proj₂ x))) ++ go ks
 
+private
+  opNames : ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
+              (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One) → ℕ → RegOps → Bool
+  opNames ds f k ro = at (Data.List.Base.foldr (λ s ns → nm s ∷ nm (Once.LinCore.Lower.opSig (fs-numerics FS) bw s (Once.LinCore.Lower.cmpOf (fs-numerics FS) bw s)) ∷ ns) []
+                           (Once.LinCore.Image.Universe.Univ.ops (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f)))
+                         (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro)
+    where
+      open Once.LinCore.VCode.Passes.Compiled FS using (Compiled; module Compiled)
+      nm : Once.LinCore.Core.Syntax.Sig (fs-numerics FS) → Once.Spec.Name.CanonicalName
+      nm s = Once.SigOp.Info.SigOpInfo.name (Once.LinCore.Core.Syntax.Sig.info s)
+      -- (the universe's names, computed once)
+      known : List Once.Spec.Name.CanonicalName → Once.LinCore.VCode.Syntax.VIns (fs-numerics FS) ℕ → Bool
+      known ns (Once.LinCore.VCode.Syntax.vop s _ _) = Data.Bool.ListAction.any (λ n → does (nm s Once.CanonicalName.≟ᶜ n)) ns
+      {-# CATCHALL #-}
+      known ns _ = true
+      at : List Once.Spec.Name.CanonicalName → ∀ {im} → Compiled k ro im → Bool
+      at ns c = Data.Bool.ListAction.all (Once.LinCore.VCode.Check.Soundness.allIF (fs-numerics FS) (known ns)) (Compiled.mainF c ∷ Compiled.VP c)
+
 -- ★ the decisions at a program (plan 0.159 arm 2: and the push mode's check) (`ds`, `f`), its register count `k` and ops `ro`
 decisions : ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
               (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One)
@@ -138,6 +160,11 @@ decisions ds f k ro =
   ++ " accCov " ++ (if Data.Maybe.Base.is-just (Once.LinCore.VCode.Passes.OpsKept.accC? FS ds f) then "yes" else "no")
   -- (the other tree walks W7: every walk key on the proved landing, `Passes.WalkDecided`, `Shape.WalkLands`)
   ++ " walkCov " ++ (if Once.LinCore.VCode.Passes.WalkDecided.walkCov? FS ds f then "yes" else "no")
+  -- (D930: what the stack's segments read, `Check.Segmented`; a push-covered program is always one)
+  ++ " segmented " ++ yn (Once.LinCore.VCode.Check.Segmented.segmented? FS (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro))
+  -- (a PROBE, no decision: every op the program runs has the name of an op of its universe, what
+  -- `Passes.Owed.ops-kept-owed` claims up to the op's functions, which are not compared)
+  ++ " opNames " ++ (if opNames ds f k ro then "yes" else "no")
   ++ " pushCovered " ++ yn (Once.LinCore.VCode.Passes.Compiled.pushCovered? FS (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro))
   ++ pushWhyB (Once.LinCore.VCode.Passes.Compiled.pushCovered? FS (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro)) ds f k ro
 

@@ -3,8 +3,8 @@ index 83c289928..0fdaef0e2 100644
 --- a/formal/Once/LinCore/Compile/Driver.agda
 +++ b/formal/Once/LinCore/Compile/Driver.agda
 @@ -56,6 +56,8 @@ open import Once.Compile.Source using (CompiledSrc; module CompiledSrc)
- open CompiledSrc using (csName; csType)
  import Once.LinCore.Bridge.Program.Build
+ import Once.LinCore.Compile.RegisterOpsAt
  import Once.LinCore.Compile.ImageAndFile
 +import Once.LinCore.VCode.Passes.Decided
 +open import Once.Target.ArchFrames using (arch-frames)

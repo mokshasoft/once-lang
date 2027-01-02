@@ -7,10 +7,10 @@
 -- `Once.Certified` packs them into `Implementation.BoundedStackAt` (as `StackApex` for the slot path).
 --
 --   * `G`: at a variable program `ds`/`f` (D700), the image `Compile.ImageAndFile.imageV` is the emission of the program
---     `Passes.Compiled.compiled` gives (D806: no VCode pass); where that program is push-covered (`PushCovered`,
---     decided) its image is `progR` of its functions (`Compiled.imageR`) and has segments (`VCode.Image.StackSegments.F.At.seg`)
---     from its functions' names apart and their targets checked (`Check.Program.P.ProgOK`); elsewhere they are owed
---     (`uncovered-seg`, D915).
+--     `Passes.Compiled.compiled` gives (D806: no VCode pass); where that program is `Check.Segmented.Segmented`
+--     (decided; every push-covered one is, `of-covered`) its image is `progR` of its functions (`Compiled.imageR`) and has segments (`VCode.Image.StackSegments.F.At.seg`)
+--     from its functions' names apart and their targets checked; elsewhere they are owed
+--     (`unsegmented-seg`, D915, narrowed D930).
 --   * `At`: at a `--vcode` setting, the image `Driver.settingImage` names (the optimised core of the
 --     inlined sources, `imageAtV`), spelled as `Implementation.EmittedImage` spells it, so the claim
 --     meets it with no unfolding of the image.
@@ -25,7 +25,6 @@ module Once.LinCore.VCode.Image.StackCompiled (FS : FrameSemantics) where
 open import Data.Nat using (ℕ)
 open import Data.Bool using (Bool; false)
 open import Data.List using (List; [])
-import Data.List.Relation.Unary.All
 open import Data.Product using (proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
 open import Once.Spec.Name using (canonical)
@@ -47,8 +46,8 @@ import Once.LinCore.Inline.Defs
 import Once.LinCore.Compile.RegisterOpsAt
 import Once.LinCore.Compile.ImageAndFile
 import Once.LinCore.VCode.Image.EveryInstruction
-open import Once.LinCore.VCode.Passes.Compiled FS using (Compiled; module Compiled; compiled; PushCovered; pushCovered?)
-import Once.LinCore.VCode.Check.Program
+open import Once.LinCore.VCode.Passes.Compiled FS using (Compiled; module Compiled; compiled)
+open import Once.LinCore.VCode.Check.Segmented FS using (Segmented; module Segmented; segmented?)
 open import Relation.Nullary using (Dec; yes; no; ¬_)
 import Once.LinCore.VCode.Image.StackSegments
 import Once.LinCore.VCode.Image.ProgramVia
@@ -58,12 +57,13 @@ open FlatState using (floc; falloc; fpc; fret)
 open AllocState using (frame-slots; saved-frames)
 
 ------------------------------------------------------------------------
--- ★ OWED (D915): the segments of a program the proofs do not cover yet (`Passes.Compiled.PushCovered` decided no: a
--- function out of both the simulation's covers, `Check.Program.P.cvP`), as `Top.Uncovered` owes its flat theorem
+-- ★ OWED (D915, narrowed D930): the segments of a program with two functions of one name, a jump out of its function, or a
+-- function whose frame register does not go one instruction for one (`Check.Segmented.segmented?` decided no). No covered
+-- program is one (`Check.Segmented.of-covered`), nor one refused for an instruction with no proof yet
 ------------------------------------------------------------------------
 
 postulate
-  uncovered-seg : ∀ {k ro im} (c : Compiled k ro im) → ¬ PushCovered c → Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) im)
+  unsegmented-seg : ∀ {k ro im} (c : Compiled k ro im) → ¬ Segmented c → Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) im)
 
 ------------------------------------------------------------------------
 -- ★ at a variable program: the compiler's image has segments
@@ -83,26 +83,20 @@ module G {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
   module PV = Once.LinCore.VCode.Image.ProgramVia.Image (fs-numerics FS) (fs-ffi FS) bw {FS}
                 ldConst (Once.LinCore.VCode.Image.EveryInstruction.ld-loader (fs-numerics FS) {FS}) k ro (Compiled.H C) (Compiled.free C) using (via)
 
-  -- ★ a push-covered program's image (`imageR`: `progR` of its functions) has segments: its functions' names apart and
-  -- their targets checked, `ProgOK`'s
-  segOK : PushCovered C → Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) (Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics FS) ro k ds f))
+  -- ★ a segmented program's image (`imageR`: `progR` of its functions) has segments
+  segOK : Segmented C → Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) (Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics FS) ro k ds f))
   segOK ok =
     subst (λ im → Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) im)) (Compiled.imageR C)
-      (SS.At.seg (Compiled.mainF C) (Compiled.VP C) (Once.LinCore.VCode.Check.Program.P.ProgOK.apart ok) (Once.LinCore.VCode.Check.Program.P.FunIs.targets (Once.LinCore.VCode.Check.Program.P.ProgOK.main-is ok))
-         tgs
-         (PV.via (Compiled.mainF C) (Compiled.VP C) (Once.LinCore.VCode.Check.Program.P.ProgOK.apart ok) (Once.LinCore.VCode.Check.Program.P.FunIs.targets (Once.LinCore.VCode.Check.Program.P.ProgOK.main-is ok)) tgs
-            (Data.List.Relation.Unary.All.map (Once.LinCore.VCode.Check.Program.P.checkedF (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro (Compiled.H C) (Compiled.free C) (Compiled.N C) (Compiled.mainF C) (Compiled.VP C)) (Once.LinCore.VCode.Check.Program.P.ProgOK.funs-are ok))))
-    where
-      tgs = Data.List.Relation.Unary.All.map Once.LinCore.VCode.Check.Program.P.FunIs.targets (Once.LinCore.VCode.Check.Program.P.ProgOK.funs-are ok)
+      (SS.At.seg (Compiled.mainF C) (Compiled.VP C) (Segmented.apart ok) (Segmented.main-targets ok) (Segmented.targets ok)
+         (PV.via (Compiled.mainF C) (Compiled.VP C) (Segmented.apart ok) (Segmented.main-targets ok) (Segmented.targets ok) (Segmented.checked ok)))
 
-  -- ★ the room-checked image of `imageV` has segments: proved where the program is push-covered, owed elsewhere
-  -- (`uncovered-seg`, as the flat theorem's `Top.Uncovered`)
+  -- ★ the room-checked image of `imageV` has segments: proved where the program is segmented, owed elsewhere
   seg : Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) (Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics FS) ro k ds f))
-  seg = pick (pushCovered? C)
+  seg = pick (segmented? C)
     where
-      pick : Dec (PushCovered C) → Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) (Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics FS) ro k ds f))
+      pick : Dec (Segmented C) → Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) (Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics FS) ro k ds f))
       pick (yes ok) = segOK ok
-      pick (no nok) = uncovered-seg C nok
+      pick (no nok) = unsegmented-seg C nok
 
 ------------------------------------------------------------------------
 -- ★★ at a `--vcode` setting: the image the claim is about

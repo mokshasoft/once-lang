@@ -34225,3 +34225,21 @@ simulation is unchanged.
 caller's credit covering it (`suc (cred j) ≤ cred pc`); whether a cell may be bumped is a table per function
 (`BumpI`), not one answer for the program; a recursion whose parameter is moved or stored before its `l-room` opens its
 region at its entry's zero check.
+
+### D930 — The stack's segments owed only where what they read fails; the checker builds only what it reaches (no emitted change) (2027-01-02)
+
+`StackCompiled.uncovered-seg` was owed for every program the simulation's cover refuses, for any of its conditions. The proof
+reads three: the functions' names apart, their jumps' targets their own, a function with a frame register emitted one
+instruction for one. They are `Check.Segmented.Segmented`, decided on their own (`segmented?`); the postulate is now
+`unsegmented-seg : ¬ Segmented c → Seg …`. No covered program is one of its programs (`of-covered`), nor one refused
+only for an instruction with no proof yet.
+
+The report (`Passes.Decided`) says `segmented`, and `opNames`: a probe of `Passes.Owed.ops-kept-owed`, whether every op the
+program runs has the name of one of its universe's. It is no decision: an op holds functions, which are not compared.
+
+`PushCheck.pushOK?` recomputed its four tables at every instruction (a module's tables are functions of the program, and the
+extracted code keeps no value of them). A refused program stopped early and hid it; `tree-write`, accepted since D929, ran over 19
+minutes. The tables are now an argument (`Tables`, `tablesOf`), computed once; the certificate holds of any tables that pass.
+
+`decided-check.sh` listed every generated Haskell file it found, so files left by earlier extractions, of modules no longer imported,
+were compiled and failed on stale names. It now lists what the extraction's root imports (`scripts/decided/reached.py`).

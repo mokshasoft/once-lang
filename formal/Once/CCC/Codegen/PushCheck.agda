@@ -324,22 +324,35 @@ lookupD d []       _       = d
 lookupD d (x ∷ _)  zero    = x
 lookupD d (_ ∷ xs) (suc n) = lookupD d xs n
 
+-- the four tables of an image
+record Tables : Set where
+  constructor tables
+  field
+    zoneT : List Zone
+    credT : List ℕ
+    bumpT : List Bool
+    owedT : List Bool
+
+tablesOf : AbstractTrace → Tables
+tablesOf prog = tables (zones z-out prog) (Back.tbl (creds (frameAt prog) prog)) (bumps false prog) (owedIter (nLabels prog) [] prog)
+
 ------------------------------------------------------------------------
--- THE CHECK, at one image
+-- THE CHECK, at one image and any tables (an argument, so that a run of the check computes them once, D930: nothing is
+-- proved of them but that they pass)
 ------------------------------------------------------------------------
-module At (prog : AbstractTrace) where
+module At (prog : AbstractTrace) (ts : Tables) where
 
   Z : ℕ → Zone
-  Z = lookupD z-out (zones z-out prog)
+  Z = lookupD z-out (Tables.zoneT ts)
 
   C : ℕ → ℕ
-  C = lookupD 0 (Back.tbl (creds (frameAt prog) prog))
+  C = lookupD 0 (Tables.credT ts)
 
   B : ℕ → Bool
-  B = lookupD false (bumps false prog)
+  B = lookupD false (Tables.bumpT ts)
 
   O : ℕ → Bool
-  O = lookupD false (owedIter (nLabels prog) [] prog)
+  O = lookupD false (Tables.owedT ts)
 
   -- a target's zone / credit, where the target is found
   jt : Maybe ℕ → Zone → Bool
@@ -658,7 +671,9 @@ module At (prog : AbstractTrace) where
 
 -- ★ THE DECISION, and the certificate it gives
 pushOK? : AbstractTrace → Bool
-pushOK? prog = At.allFrom prog (At.okAt prog) 0 prog
+pushOK? prog = okAll (tablesOf prog)
+  where okAll : Tables → Bool
+        okAll ts = At.allFrom prog ts (At.okAt prog ts) 0 prog
 
 pushCert : ∀ prog → pushOK? prog ≡ true → PushCert prog
 pushCert prog ok = record
@@ -678,7 +693,7 @@ pushCert prog ok = record
   ; b-rules = λ pc i f nz → bumpS pc i (∧₂ {owedI pc i} (imp-e (ow pc i f) (not-out (Z pc) nz)))
   }
   where
-    open At prog
+    open At prog (tablesOf prog)
     at′ : ∀ pc i → fetch prog pc ≡ just i → okAt pc i ≡ true
     at′ pc i f = allFrom-at okAt 0 prog pc i ok f
     at : ∀ pc i → fetch prog pc ≡ just i → okAt0 pc i ≡ true
@@ -774,22 +789,25 @@ private
   yn1 true  _ = ""
   yn1 false s = " " Data.String.++ s
 
-  around : AbstractTrace → ℕ → ℕ → String
-  around prog pc zero    = ""
-  around prog pc (suc k) = at (fetch prog pc) Data.String.++ around prog (suc pc) k
+  around : AbstractTrace → Tables → ℕ → ℕ → String
+  around prog ts pc zero    = ""
+  around prog ts pc (suc k) = at (fetch prog pc) Data.String.++ around prog ts (suc pc) k
     where at : Maybe AbstractInstr → String
           at (just i) = " [" Data.String.++ showN pc Data.String.++ " " Data.String.++ tagI i
-                        Data.String.++ " " Data.String.++ showZ (At.Z prog pc) Data.String.++ " c" Data.String.++ showN (At.C prog pc) Data.String.++ "]"
+                        Data.String.++ " " Data.String.++ showZ (At.Z prog ts pc) Data.String.++ " c" Data.String.++ showN (At.C prog ts pc) Data.String.++ "]"
           at nothing  = ""
 
 pushWhy : AbstractTrace → String
-pushWhy prog = go 0 prog
+pushWhy prog = why (tablesOf prog)
   where
-    open At prog
+  why : Tables → String
+  why ts = go 0 prog
+   where
+    open At prog ts
     go : ℕ → AbstractTrace → String
     go n []       = "ok"
     go n (i ∷ is) = if okAt n i then go (suc n) is else
       ("pc " Data.String.++ showN n Data.String.++ " fails:"
        Data.String.++ yn1 (fallC n i) "fall" Data.String.++ yn1 (jumpC n (kind i)) "jump" Data.String.++ yn1 (entryC n i) "entry"
        Data.String.++ yn1 (outC n i) "out" Data.String.++ yn1 (proC n i) "pro" Data.String.++ yn1 (inC n i) "in"
-       Data.String.++ " around:" Data.String.++ around prog (n ∸ 4) 8)
+       Data.String.++ " around:" Data.String.++ around prog ts (n ∸ 4) 8)
