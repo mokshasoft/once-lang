@@ -23,7 +23,6 @@ import qualified MAlonzo.Code.Agda.Builtin.Maybe
 import qualified MAlonzo.Code.Agda.Builtin.Sigma
 import qualified MAlonzo.Code.Agda.Builtin.Unit
 import qualified MAlonzo.Code.Data.Fin.Base
-import qualified MAlonzo.Code.Data.Irrelevant
 import qualified MAlonzo.Code.Data.List.Base
 import qualified MAlonzo.Code.Data.Nat.Base
 import qualified MAlonzo.Code.Data.Nat.Properties
@@ -16865,19 +16864,3 @@ d_exec_10242 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14
 -- Once.LinCore.Events.Total._.Answers
 d_Answers_10258 :: T_World_2094 -> ()
 d_Answers_10258 = erased
--- Once.LinCore.Events.Total._.fuel-only
-d_fuel'45'only_10268 ::
-  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
-  (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
-   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-   AgdaAny -> MAlonzo.Code.Once.Res.T_Res_6) ->
-  (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
-  T_World_2094 ->
-  (AgdaAny ->
-   MAlonzo.Code.Once.IR.Semantics.Trace.T_CallOp_58 ->
-   AgdaAny ->
-   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
-   MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20) ->
-  T_Spent_2122 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_fuel'45'only_10268 = erased

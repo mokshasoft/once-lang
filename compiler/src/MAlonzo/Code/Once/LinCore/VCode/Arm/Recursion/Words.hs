@@ -108,7 +108,7 @@ du_cnt_208 ::
   MAlonzo.Code.Once.LinCore.Core.Values.T_MV_988 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 -> Integer
 du_cnt_208
-  = coe MAlonzo.Code.Once.LinCore.Events.Semantics.du_cnt_6576
+  = coe MAlonzo.Code.Once.LinCore.Events.Semantics.du_cnt_6524
 -- Once.LinCore.VCode.Arm.Recursion.Words._.Recursion
 d_Recursion_218 a0 a1 a2 = ()
 -- Once.LinCore.VCode.Arm.Recursion.Words._.recursion?
@@ -208,7 +208,7 @@ du_recOn_246 ::
   MAlonzo.Code.Once.LinCore.Image.Machine.T_Key_1052 -> Bool
 du_recOn_246 v0
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_recOn_2702
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_recOn_2694
       (coe v0)
 -- Once.LinCore.VCode.Arm.Recursion.Words.bind-inv
 d_bind'45'inv_262 ::

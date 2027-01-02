@@ -34141,7 +34141,7 @@ line removed: lent tree-prune and tree-write on x86-32, tree-walk on x86-32 and 
 The check goes before the literal the SigOp is made for, if one is next to it: between the two, the allocator gave the
 literal a register and the loop's other names went to slots.
 
-### D926 — OPEN, inherited: x86-32's divide block writes one word more than is checked (found in D925, 2027-01-01)
+### D926 — FIXED (2027-01-02), inherited: x86-32's divide block writes one word more than is checked (found in D925, 2027-01-01)
 
 On x86-32 a guarded divide's block writes 7 words: the return address, its 4 saved registers, its scratch word, and the
 divisor, which the printed text of the one divide instruction pushes (`Arith/Backend/X86-32/Emit`, `idivl (%esp)`).
@@ -34158,6 +34158,12 @@ program would change); the user decides when.
 and 4,084 bytes of memory. `tree-prune-lent-b --inline-alloc`, a program of the covered set, run with 280 bytes of memory: it ends normally with 16 where the answer is 26. The first write below the heap's end is,
 in both, the remainder block's push of the divisor (stepped in gdb). So the gap is not only a crash at the limit: a wrong answer, from
 a program the root theorem covers, through the model of `ExecArith` that says the instruction writes no memory.
+
+**Fixed.** The divisor waits in `%ebx`, not on the stack: the block saves `%ebx` and keeps no value in it, so the count (5) is right as it
+stands and no room check changes. The float comparisons by total order and identity pushed their second key the same way (not seen when this was
+found); it waits in `%ebx` too. `ExecArith.writes` says `%ebx` of both, so the model names what the text writes. Each divide and comparison is an
+instruction shorter. Emitted change: x86-32 alone, the 46 programs of 162 with such a block. Every program at every memory size from 64 to
+8,000 bytes: none crashes or answers wrong. STILL TO TIGHTEN: that an instruction's text pushes nothing is read, not proved.
 
 ### D927 — Plan 0.159 4b/4c: the dead code out, the slow and large modules under the cap (no emitted change) (2027-01-02)
 

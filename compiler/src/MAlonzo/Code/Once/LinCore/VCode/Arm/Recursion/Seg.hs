@@ -58,61 +58,61 @@ du_cty_24 ::
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180
 du_cty_24
-  = coe MAlonzo.Code.Once.LinCore.Image.Universe.du_cty_3086
+  = coe MAlonzo.Code.Once.LinCore.Image.Universe.du_cty_3074
 -- Once.LinCore.VCode.Arm.Recursion.Seg._.Univ.cts
 d_cts_28 ::
-  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
+  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3098 ->
   [MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180]
 d_cts_28 v0
-  = coe MAlonzo.Code.Once.LinCore.Image.Universe.d_cts_3144 (coe v0)
+  = coe MAlonzo.Code.Once.LinCore.Image.Universe.d_cts_3132 (coe v0)
 -- Once.LinCore.VCode.Arm.Recursion.Seg._.Univ.cts⊆
 d_cts'8838'_30 ::
-  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
+  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3098 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34 ->
   MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34
 d_cts'8838'_30 v0
   = coe
-      MAlonzo.Code.Once.LinCore.Image.Universe.d_cts'8838'_3148 (coe v0)
+      MAlonzo.Code.Once.LinCore.Image.Universe.d_cts'8838'_3136 (coe v0)
 -- Once.LinCore.VCode.Arm.Recursion.Seg._.Univ.keys
 d_keys_32 ::
-  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
+  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3098 ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14]
 d_keys_32 v0
-  = coe MAlonzo.Code.Once.LinCore.Image.Universe.d_keys_3134 (coe v0)
+  = coe MAlonzo.Code.Once.LinCore.Image.Universe.d_keys_3122 (coe v0)
 -- Once.LinCore.VCode.Arm.Recursion.Seg._.Univ.lct
 d_lct_34 ::
-  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
+  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3098 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 -> Bool
 d_lct_34 v0
-  = coe MAlonzo.Code.Once.LinCore.Image.Universe.d_lct_3154 (coe v0)
+  = coe MAlonzo.Code.Once.LinCore.Image.Universe.d_lct_3142 (coe v0)
 -- Once.LinCore.VCode.Arm.Recursion.Seg._.Univ.nus
 d_nus_36 ::
-  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
+  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3098 ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14]
 d_nus_36 v0
-  = coe MAlonzo.Code.Once.LinCore.Image.Universe.d_nus_3138 (coe v0)
+  = coe MAlonzo.Code.Once.LinCore.Image.Universe.d_nus_3126 (coe v0)
 -- Once.LinCore.VCode.Arm.Recursion.Seg._.Univ.obs
 d_obs_38 ::
-  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
+  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3098 ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14]
 d_obs_38 v0
-  = coe MAlonzo.Code.Once.LinCore.Image.Universe.d_obs_3140 (coe v0)
+  = coe MAlonzo.Code.Once.LinCore.Image.Universe.d_obs_3128 (coe v0)
 -- Once.LinCore.VCode.Arm.Recursion.Seg._.Univ.ops
 d_ops_40 ::
-  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
+  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3098 ->
   [MAlonzo.Code.Once.LinCore.Core.Syntax.T_Sig_682]
 d_ops_40 v0
-  = coe MAlonzo.Code.Once.LinCore.Image.Universe.d_ops_3142 (coe v0)
+  = coe MAlonzo.Code.Once.LinCore.Image.Universe.d_ops_3130 (coe v0)
 -- Once.LinCore.VCode.Arm.Recursion.Seg._.Univ.tys
 d_tys_42 ::
-  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
+  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3098 ->
   [MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180]
 d_tys_42 v0
-  = coe MAlonzo.Code.Once.LinCore.Image.Universe.d_tys_3136 (coe v0)
+  = coe MAlonzo.Code.Once.LinCore.Image.Universe.d_tys_3124 (coe v0)
 -- Once.LinCore.VCode.Arm.Recursion.Seg._.Univ.tys-cl
 d_tys'45'cl_44 ::
-  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
+  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3098 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
@@ -120,7 +120,7 @@ d_tys'45'cl_44 ::
   MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34
 d_tys'45'cl_44 v0
   = coe
-      MAlonzo.Code.Once.LinCore.Image.Universe.d_tys'45'cl_3152 (coe v0)
+      MAlonzo.Code.Once.LinCore.Image.Universe.d_tys'45'cl_3140 (coe v0)
 -- Once.LinCore.VCode.Arm.Recursion.Seg._.Id
 d_Id_48 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -288,7 +288,7 @@ d_stepsS_276 ::
    AgdaAny -> MAlonzo.Code.Once.Res.T_Res_6) ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
+  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3098 ->
   (MAlonzo.Code.Once.LinCore.Core.Syntax.T_LF_136 ->
    MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
    MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34 ->
@@ -362,44 +362,44 @@ d_vmem_290 v0
 d_Freed_294 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 = ()
 -- Once.LinCore.VCode.Arm.Recursion.Seg.SG._.Freed.f-M
 d_f'45'M_300 ::
-  MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop.T_Freed_4112 ->
+  MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop.T_Freed_4088 ->
   Integer -> Bool
 d_f'45'M_300 v0
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop.d_f'45'M_4154
+      MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop.d_f'45'M_4130
       (coe v0)
 -- Once.LinCore.VCode.Arm.Recursion.Seg.SG._.Freed.f-M-miss
 d_f'45'M'45'miss_302 ::
-  MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop.T_Freed_4112 ->
+  MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop.T_Freed_4088 ->
   Integer ->
   MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_f'45'M'45'miss_302 = erased
 -- Once.LinCore.VCode.Arm.Recursion.Seg.SG._.Freed.f-al
 d_f'45'al_304 ::
-  MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop.T_Freed_4112 ->
+  MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop.T_Freed_4088 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_f'45'al_304 = erased
 -- Once.LinCore.VCode.Arm.Recursion.Seg.SG._.Freed.f-hit
 d_f'45'hit_306 ::
-  MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop.T_Freed_4112 ->
+  MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop.T_Freed_4088 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_f'45'hit_306 = erased
 -- Once.LinCore.VCode.Arm.Recursion.Seg.SG._.Freed.f-hlt
 d_f'45'hlt_308 ::
-  MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop.T_Freed_4112 ->
+  MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop.T_Freed_4088 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_f'45'hlt_308 = erased
 -- Once.LinCore.VCode.Arm.Recursion.Seg.SG._.Freed.f-log
 d_f'45'log_310 ::
-  MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop.T_Freed_4112 ->
+  MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop.T_Freed_4088 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_f'45'log_310 = erased
 -- Once.LinCore.VCode.Arm.Recursion.Seg.SG._.Freed.f-miss
 d_f'45'miss_312 ::
-  MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop.T_Freed_4112 ->
+  MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop.T_Freed_4088 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
@@ -413,7 +413,7 @@ d_Tr_316 ::
    AgdaAny -> MAlonzo.Code.Once.Res.T_Res_6) ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
+  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3098 ->
   (MAlonzo.Code.Once.LinCore.Core.Syntax.T_LF_136 ->
    MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
    MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34 ->
@@ -438,7 +438,7 @@ d_SK_324 ::
    AgdaAny -> MAlonzo.Code.Once.Res.T_Res_6) ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
+  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3098 ->
   (MAlonzo.Code.Once.LinCore.Core.Syntax.T_LF_136 ->
    MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
    MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34 ->
@@ -462,7 +462,7 @@ data T_Seg_344
                       (Integer ->
                        MAlonzo.Code.Data.Nat.Base.T__'8804'__22 ->
                        MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 -> AgdaAny)
-                      MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop.T_Freed_4112
+                      MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop.T_Freed_4088
 -- Once.LinCore.VCode.Arm.Recursion.Seg.SG.Seg.N
 d_N_366 :: T_Seg_344 -> Integer
 d_N_366 v0
@@ -486,7 +486,7 @@ d_tr_370 v0
 -- Once.LinCore.VCode.Arm.Recursion.Seg.SG.Seg.fd
 d_fd_372 ::
   T_Seg_344 ->
-  MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop.T_Freed_4112
+  MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop.T_Freed_4088
 d_fd_372 v0
   = case coe v0 of
       C_constructor_376 v1 v3 v4 -> coe v4
@@ -508,7 +508,7 @@ d_cur'45'freed_384 ::
    AgdaAny -> MAlonzo.Code.Once.Res.T_Res_6) ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
+  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3098 ->
   (MAlonzo.Code.Once.LinCore.Core.Syntax.T_LF_136 ->
    MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
    MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34 ->
@@ -524,7 +524,7 @@ d_cur'45'freed_384 ::
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_Mem_358 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_Mem_358 ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
-  MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop.T_Freed_4112 ->
+  MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.Loop.T_Freed_4088 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_cur'45'freed_384 = erased
 -- Once.LinCore.VCode.Arm.Recursion.Seg.SG.seg-trans
@@ -536,7 +536,7 @@ d_seg'45'trans_404 ::
    AgdaAny -> MAlonzo.Code.Once.Res.T_Res_6) ->
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3110 ->
+  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_3098 ->
   (MAlonzo.Code.Once.LinCore.Core.Syntax.T_LF_136 ->
    MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
    MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34 ->
@@ -571,5 +571,5 @@ du_seg'45'trans_404 v0 v1
          (coe d_N_366 (coe v0)) (coe d_tr_370 (coe v0))
          (coe d_tr_370 (coe v1)))
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.BodyBase.du_freed'45'trans_2428
+         MAlonzo.Code.Once.LinCore.VCode.Arm.Recursion.BodyBase.du_freed'45'trans_2420
          (coe d_fd_372 (coe v1)))

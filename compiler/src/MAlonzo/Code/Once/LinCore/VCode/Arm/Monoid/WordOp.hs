@@ -163,7 +163,7 @@ d_addO_174 v0 ~v1 = du_addO_174 v0
 du_addO_174 :: Integer -> Bool -> Integer -> Integer -> Integer
 du_addO_174 v0
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.OrderedFold.du_addO_140
+      MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.OrderedFold.du_addO_138
       (coe du_wordMonoid_146 (coe v0))
 -- Once.LinCore.VCode.Arm.Monoid.WordOp.Folds._.lfold
 d_lfold_176 ::
@@ -174,18 +174,7 @@ d_lfold_176 v0 ~v1 = du_lfold_176 v0
 du_lfold_176 :: Integer -> Bool -> Integer -> [Integer] -> Integer
 du_lfold_176 v0
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.OrderedFold.du_lfold_166
-      (coe du_wordMonoid_146 (coe v0))
--- Once.LinCore.VCode.Arm.Monoid.WordOp.Folds._.rfold
-d_rfold_178 ::
-  Integer ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Entry.T_Entry_10 ->
-  Bool -> Integer -> [Integer] -> Integer
-d_rfold_178 v0 ~v1 = du_rfold_178 v0
-du_rfold_178 :: Integer -> Bool -> Integer -> [Integer] -> Integer
-du_rfold_178 v0
-  = coe
-      MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.OrderedFold.du_rfold_180
+      MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.OrderedFold.du_lfold_164
       (coe du_wordMonoid_146 (coe v0))
 -- Once.LinCore.VCode.Arm.Monoid.WordOp.Folds.addO-normed
 d_addO'45'normed_186 ::
@@ -205,13 +194,3 @@ d_lfold'45'normed_202 ::
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_lfold'45'normed_202 = erased
--- Once.LinCore.VCode.Arm.Monoid.WordOp.Folds.rfold-normed
-d_rfold'45'normed_226 ::
-  Integer ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Entry.T_Entry_10 ->
-  Bool ->
-  Integer ->
-  [Integer] ->
-  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
-  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_rfold'45'normed_226 = erased

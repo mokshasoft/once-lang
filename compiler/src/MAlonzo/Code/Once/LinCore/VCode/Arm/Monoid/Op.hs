@@ -90,7 +90,7 @@ du_rAns_66 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_StoredValue_64
 du_rAns_66 v0 v1 v2 v3
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Emit.RegisterSigop.du_rAns_412
+      MAlonzo.Code.Once.LinCore.VCode.Emit.RegisterSigop.du_rAns_410
       (coe v0) v2 v3
 -- Once.LinCore.VCode.Arm.Monoid.Op.bitsF
 d_bitsF_96 ::
@@ -163,7 +163,7 @@ du_rAns_144 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_StoredValue_64
 du_rAns_144 v0
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Emit.RegisterSigop.du_rAns_412
+      MAlonzo.Code.Once.LinCore.VCode.Emit.RegisterSigop.du_rAns_410
       (coe v0)
 -- Once.LinCore.VCode.Arm.Monoid.Op._.lits
 d_lits_146 ::

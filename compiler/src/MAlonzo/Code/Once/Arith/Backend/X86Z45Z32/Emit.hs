@@ -237,23 +237,20 @@ d_fset'45'32_48 v0
          (coe
             MAlonzo.Code.Data.String.Base.d__'43''43'__20 v0
             ("\n" :: Data.Text.Text)))
--- Once.Arith.Backend.X86-32.Emit.fstack-cmp-32
-d_fstack'45'cmp'45'32_52 ::
+-- Once.Arith.Backend.X86-32.Emit.fkey-cmp-32
+d_fkey'45'cmp'45'32_52 ::
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
-d_fstack'45'cmp'45'32_52 v0
+d_fkey'45'cmp'45'32_52 v0
   = coe
       MAlonzo.Code.Data.String.Base.d__'43''43'__20
-      ("    cmpl (%esp), %eax\n" :: Data.Text.Text)
+      ("    cmpl %ebx, %eax\n" :: Data.Text.Text)
       (coe
          MAlonzo.Code.Data.String.Base.d__'43''43'__20
          ("    " :: Data.Text.Text)
          (coe
             MAlonzo.Code.Data.String.Base.d__'43''43'__20 v0
-            (coe
-               MAlonzo.Code.Data.String.Base.d__'43''43'__20
-               (" %al\n" :: Data.Text.Text)
-               ("    addl $4, %esp\n" :: Data.Text.Text))))
+            (" %al\n" :: Data.Text.Text)))
 -- Once.Arith.Backend.X86-32.Emit.forder-32
 d_forder'45'32_56 ::
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
@@ -275,7 +272,7 @@ d_forder'45'32_56 v0 v1 v2
                (coe ("3" :: Data.Text.Text)) (coe ("4" :: Data.Text.Text)))
             (coe
                MAlonzo.Code.Data.String.Base.d__'43''43'__20
-               ("    pushl %eax\n" :: Data.Text.Text)
+               ("    movl %eax, %ebx\n" :: Data.Text.Text)
                (coe
                   MAlonzo.Code.Data.String.Base.d__'43''43'__20
                   (d_fcanon'45'32_28
@@ -285,7 +282,7 @@ d_forder'45'32_56 v0 v1 v2
                      MAlonzo.Code.Data.String.Base.d__'43''43'__20
                      (d_fkey'45'32_36
                         (coe ("7" :: Data.Text.Text)) (coe ("8" :: Data.Text.Text)))
-                     (d_fstack'45'cmp'45'32_52 (coe v2)))))))
+                     (d_fkey'45'cmp'45'32_52 (coe v2)))))))
 -- Once.Arith.Backend.X86-32.Emit.fident-32
 d_fident'45'32_64 ::
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
@@ -303,13 +300,13 @@ d_fident'45'32_64 v0 v1 v2
             (coe ("2" :: Data.Text.Text)))
          (coe
             MAlonzo.Code.Data.String.Base.d__'43''43'__20
-            ("    pushl %eax\n" :: Data.Text.Text)
+            ("    movl %eax, %ebx\n" :: Data.Text.Text)
             (coe
                MAlonzo.Code.Data.String.Base.d__'43''43'__20
                (d_fcanon'45'32_28
                   (coe ("%xmm0" :: Data.Text.Text)) (coe ("3" :: Data.Text.Text))
                   (coe ("4" :: Data.Text.Text)))
-               (d_fstack'45'cmp'45'32_52 (coe v2)))))
+               (d_fkey'45'cmp'45'32_52 (coe v2)))))
 -- Once.Arith.Backend.X86-32.Emit.fcmp-text-32
 d_fcmp'45'text'45'32_78 ::
   MAlonzo.Code.Once.Arith.CmpOp.T_FCmpOp_74 ->
@@ -559,13 +556,13 @@ d_instr'45'text_160 v0
       MAlonzo.Code.Once.Arith.Backend.XInstr.Syntax.C_Xdiv'45'rrr_44 v1 v2 v3
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
-             ("    pushl " :: Data.Text.Text)
+             ("    movl " :: Data.Text.Text)
              (coe
                 MAlonzo.Code.Data.String.Base.d__'43''43'__20
                 (d_reg'45'text_16 (coe v3))
                 (coe
                    MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                   ("\n" :: Data.Text.Text)
+                   (", %ebx\n" :: Data.Text.Text)
                    (coe
                       MAlonzo.Code.Data.String.Base.d__'43''43'__20
                       ("    movl " :: Data.Text.Text)
@@ -577,7 +574,7 @@ d_instr'45'text_160 v0
                             (", %eax\n" :: Data.Text.Text)
                             (coe
                                MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                               ("    cmpl $0, (%esp)\n" :: Data.Text.Text)
+                               ("    cmpl $0, %ebx\n" :: Data.Text.Text)
                                (coe
                                   MAlonzo.Code.Data.String.Base.d__'43''43'__20
                                   ("    jne 1f\n" :: Data.Text.Text)
@@ -592,7 +589,7 @@ d_instr'45'text_160 v0
                                            ("1:\n" :: Data.Text.Text)
                                            (coe
                                               MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                                              ("    cmpl $-1, (%esp)\n" :: Data.Text.Text)
+                                              ("    cmpl $-1, %ebx\n" :: Data.Text.Text)
                                               (coe
                                                  MAlonzo.Code.Data.String.Base.d__'43''43'__20
                                                  ("    jne 2f\n" :: Data.Text.Text)
@@ -620,7 +617,7 @@ d_instr'45'text_160 v0
                                                                    ("    cltd\n" :: Data.Text.Text)
                                                                    (coe
                                                                       MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                                                                      ("    idivl (%esp)\n"
+                                                                      ("    idivl %ebx\n"
                                                                        ::
                                                                        Data.Text.Text)
                                                                       (coe
@@ -628,31 +625,26 @@ d_instr'45'text_160 v0
                                                                          ("3:\n" :: Data.Text.Text)
                                                                          (coe
                                                                             MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                                                                            ("    addl $4, %esp\n"
+                                                                            ("    movl %eax, "
                                                                              ::
                                                                              Data.Text.Text)
                                                                             (coe
                                                                                MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                                                                               ("    movl %eax, "
+                                                                               (d_reg'45'text_16
+                                                                                  (coe v1))
+                                                                               ("\n"
                                                                                 ::
-                                                                                Data.Text.Text)
-                                                                               (coe
-                                                                                  MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                                                                                  (d_reg'45'text_16
-                                                                                     (coe v1))
-                                                                                  ("\n"
-                                                                                   ::
-                                                                                   Data.Text.Text))))))))))))))))))))))))
+                                                                                Data.Text.Text)))))))))))))))))))))))
       MAlonzo.Code.Once.Arith.Backend.XInstr.Syntax.C_Xrem'45'rrr_46 v1 v2 v3
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
-             ("    pushl " :: Data.Text.Text)
+             ("    movl " :: Data.Text.Text)
              (coe
                 MAlonzo.Code.Data.String.Base.d__'43''43'__20
                 (d_reg'45'text_16 (coe v3))
                 (coe
                    MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                   ("\n" :: Data.Text.Text)
+                   (", %ebx\n" :: Data.Text.Text)
                    (coe
                       MAlonzo.Code.Data.String.Base.d__'43''43'__20
                       ("    movl " :: Data.Text.Text)
@@ -664,7 +656,7 @@ d_instr'45'text_160 v0
                             (", %eax\n" :: Data.Text.Text)
                             (coe
                                MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                               ("    cmpl $0, (%esp)\n" :: Data.Text.Text)
+                               ("    cmpl $0, %ebx\n" :: Data.Text.Text)
                                (coe
                                   MAlonzo.Code.Data.String.Base.d__'43''43'__20
                                   ("    jne 1f\n" :: Data.Text.Text)
@@ -676,7 +668,7 @@ d_instr'45'text_160 v0
                                         ("1:\n" :: Data.Text.Text)
                                         (coe
                                            MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                                           ("    cmpl $-1, (%esp)\n" :: Data.Text.Text)
+                                           ("    cmpl $-1, %ebx\n" :: Data.Text.Text)
                                            (coe
                                               MAlonzo.Code.Data.String.Base.d__'43''43'__20
                                               ("    jne 2f\n" :: Data.Text.Text)
@@ -700,7 +692,7 @@ d_instr'45'text_160 v0
                                                                 ("    cltd\n" :: Data.Text.Text)
                                                                 (coe
                                                                    MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                                                                   ("    idivl (%esp)\n"
+                                                                   ("    idivl %ebx\n"
                                                                     ::
                                                                     Data.Text.Text)
                                                                    (coe
@@ -713,21 +705,16 @@ d_instr'45'text_160 v0
                                                                          ("3:\n" :: Data.Text.Text)
                                                                          (coe
                                                                             MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                                                                            ("    addl $4, %esp\n"
+                                                                            ("    movl %eax, "
                                                                              ::
                                                                              Data.Text.Text)
                                                                             (coe
                                                                                MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                                                                               ("    movl %eax, "
+                                                                               (d_reg'45'text_16
+                                                                                  (coe v1))
+                                                                               ("\n"
                                                                                 ::
-                                                                                Data.Text.Text)
-                                                                               (coe
-                                                                                  MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                                                                                  (d_reg'45'text_16
-                                                                                     (coe v1))
-                                                                                  ("\n"
-                                                                                   ::
-                                                                                   Data.Text.Text))))))))))))))))))))))))
+                                                                                Data.Text.Text)))))))))))))))))))))))
       MAlonzo.Code.Once.Arith.Backend.XInstr.Syntax.C_Xcmp'45'rrr_48 v1 v2 v3 v4
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
@@ -766,13 +753,13 @@ d_instr'45'text_160 v0
       MAlonzo.Code.Once.Arith.Backend.XInstr.Syntax.C_Xdiv'45'safe'45'rrr_50 v1 v2 v3
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
-             ("    pushl " :: Data.Text.Text)
+             ("    movl " :: Data.Text.Text)
              (coe
                 MAlonzo.Code.Data.String.Base.d__'43''43'__20
                 (d_reg'45'text_16 (coe v3))
                 (coe
                    MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                   ("\n" :: Data.Text.Text)
+                   (", %ebx\n" :: Data.Text.Text)
                    (coe
                       MAlonzo.Code.Data.String.Base.d__'43''43'__20
                       ("    movl " :: Data.Text.Text)
@@ -787,10 +774,42 @@ d_instr'45'text_160 v0
                                ("    cltd\n" :: Data.Text.Text)
                                (coe
                                   MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                                  ("    idivl (%esp)\n" :: Data.Text.Text)
+                                  ("    idivl %ebx\n" :: Data.Text.Text)
                                   (coe
                                      MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                                     ("    addl $4, %esp\n" :: Data.Text.Text)
+                                     ("    movl %eax, " :: Data.Text.Text)
+                                     (coe
+                                        MAlonzo.Code.Data.String.Base.d__'43''43'__20
+                                        (d_reg'45'text_16 (coe v1))
+                                        ("\n" :: Data.Text.Text))))))))))
+      MAlonzo.Code.Once.Arith.Backend.XInstr.Syntax.C_Xrem'45'safe'45'rrr_52 v1 v2 v3
+        -> coe
+             MAlonzo.Code.Data.String.Base.d__'43''43'__20
+             ("    movl " :: Data.Text.Text)
+             (coe
+                MAlonzo.Code.Data.String.Base.d__'43''43'__20
+                (d_reg'45'text_16 (coe v3))
+                (coe
+                   MAlonzo.Code.Data.String.Base.d__'43''43'__20
+                   (", %ebx\n" :: Data.Text.Text)
+                   (coe
+                      MAlonzo.Code.Data.String.Base.d__'43''43'__20
+                      ("    movl " :: Data.Text.Text)
+                      (coe
+                         MAlonzo.Code.Data.String.Base.d__'43''43'__20
+                         (d_reg'45'text_16 (coe v2))
+                         (coe
+                            MAlonzo.Code.Data.String.Base.d__'43''43'__20
+                            (", %eax\n" :: Data.Text.Text)
+                            (coe
+                               MAlonzo.Code.Data.String.Base.d__'43''43'__20
+                               ("    cltd\n" :: Data.Text.Text)
+                               (coe
+                                  MAlonzo.Code.Data.String.Base.d__'43''43'__20
+                                  ("    idivl %ebx\n" :: Data.Text.Text)
+                                  (coe
+                                     MAlonzo.Code.Data.String.Base.d__'43''43'__20
+                                     ("    movl %edx, %eax\n" :: Data.Text.Text)
                                      (coe
                                         MAlonzo.Code.Data.String.Base.d__'43''43'__20
                                         ("    movl %eax, " :: Data.Text.Text)
@@ -798,44 +817,6 @@ d_instr'45'text_160 v0
                                            MAlonzo.Code.Data.String.Base.d__'43''43'__20
                                            (d_reg'45'text_16 (coe v1))
                                            ("\n" :: Data.Text.Text)))))))))))
-      MAlonzo.Code.Once.Arith.Backend.XInstr.Syntax.C_Xrem'45'safe'45'rrr_52 v1 v2 v3
-        -> coe
-             MAlonzo.Code.Data.String.Base.d__'43''43'__20
-             ("    pushl " :: Data.Text.Text)
-             (coe
-                MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                (d_reg'45'text_16 (coe v3))
-                (coe
-                   MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                   ("\n" :: Data.Text.Text)
-                   (coe
-                      MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                      ("    movl " :: Data.Text.Text)
-                      (coe
-                         MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                         (d_reg'45'text_16 (coe v2))
-                         (coe
-                            MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                            (", %eax\n" :: Data.Text.Text)
-                            (coe
-                               MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                               ("    cltd\n" :: Data.Text.Text)
-                               (coe
-                                  MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                                  ("    idivl (%esp)\n" :: Data.Text.Text)
-                                  (coe
-                                     MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                                     ("    movl %edx, %eax\n" :: Data.Text.Text)
-                                     (coe
-                                        MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                                        ("    addl $4, %esp\n" :: Data.Text.Text)
-                                        (coe
-                                           MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                                           ("    movl %eax, " :: Data.Text.Text)
-                                           (coe
-                                              MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                                              (d_reg'45'text_16 (coe v1))
-                                              ("\n" :: Data.Text.Text))))))))))))
       MAlonzo.Code.Once.Arith.Backend.XInstr.Syntax.C_Xshl'45'rri_54 v1 v2 v3
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20

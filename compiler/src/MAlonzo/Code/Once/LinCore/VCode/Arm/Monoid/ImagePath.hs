@@ -522,7 +522,7 @@ du_pathOf_1054 ::
 du_pathOf_1054 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13
   = coe
       C_spath_1020 v12
-      (MAlonzo.Code.Once.LinCore.Image.SimulationRun.d_simI_1326
+      (MAlonzo.Code.Once.LinCore.Image.SimulationRun.d_simI_1298
          (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
          (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_μt_196 (coe v6))
          (coe

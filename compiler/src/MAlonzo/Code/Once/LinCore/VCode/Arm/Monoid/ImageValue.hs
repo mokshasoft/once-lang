@@ -384,7 +384,7 @@ du_fold'45'val_1076 v0 v1
                 (coe du_cons'45'val_956 (coe v0)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.VCode.Arm.Monoid.ImageValue.fold-ans
-d_fold'45'ans_1198 ::
+d_fold'45'ans_1134 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
    MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
@@ -403,6 +403,6 @@ d_fold'45'ans_1198 ::
   MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.MonoidInversion.T_GenAt_978 ->
   MAlonzo.Code.Once.LinCore.VCode.Arm.Monoid.ImageRun.T_FoldR_1228 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_fold'45'ans_1198 = erased
+d_fold'45'ans_1134 = erased
 -- Once.LinCore.VCode.Arm.Monoid.ImageValue._.SV
 d_SV_2847 a0 a1 a2 = ()

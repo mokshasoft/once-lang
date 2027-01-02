@@ -93,7 +93,7 @@ du_own_66 v0 v1 v2
                              -> coe
                                   addInt
                                   (coe
-                                     MAlonzo.Code.Once.LinCore.Events.Semantics.du_cnt_6576
+                                     MAlonzo.Code.Once.LinCore.Events.Semantics.du_cnt_6524
                                      (coe v12) (coe v7) (coe v2))
                                   (coe
                                      du_own_66
@@ -131,7 +131,7 @@ du_held_86 v0 v1 v2
                -> coe
                     addInt
                     (coe
-                       MAlonzo.Code.Once.LinCore.Events.Semantics.du_cnt_6576 (coe v7)
+                       MAlonzo.Code.Once.LinCore.Events.Semantics.du_cnt_6524 (coe v7)
                        (coe v5) (coe v2))
                     (coe du_held_86 (coe v8) (coe v6) (coe v2))
              _ -> MAlonzo.RTE.mazUnreachableError

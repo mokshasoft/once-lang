@@ -524,28 +524,23 @@ d_st'45'alloc_490 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractReg_54 ->
   Integer -> T_Straight_218
 d_st'45'alloc_490 = erased
--- Once.LinCore.VCode.Emit.Straight.st-free
-d_st'45'free_500 ::
-  MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  Integer -> T_Straight_218
-d_st'45'free_500 = erased
 -- Once.LinCore.VCode.Emit.Straight.st-free-chain
-d_st'45'free'45'chain_514 ::
+d_st'45'free'45'chain_504 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractReg_54 ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractReg_54 ->
   T_Straight_218
-d_st'45'free'45'chain_514 = erased
+d_st'45'free'45'chain_504 = erased
 -- Once.LinCore.VCode.Emit.Straight.st-sigop
-d_st'45'sigop_528 ::
+d_st'45'sigop_518 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 -> T_Straight_218
-d_st'45'sigop_528 = erased
+d_st'45'sigop_518 = erased
 -- Once.LinCore.VCode.Emit.Straight.st-out-z
-d_st'45'out'45'z_536 ::
+d_st'45'out'45'z_526 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_Straight_218
-d_st'45'out'45'z_536 = erased
+d_st'45'out'45'z_526 = erased

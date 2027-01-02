@@ -5,7 +5,7 @@
 -- Once.Adequacy.ArchCorrectness.X86-32.ArithFrame  (plan 0.123 α′ (f2))
 --
 -- WHAT AN ARITH BLOCK'S SUBROUTINE LEAVES ALONE, on x86-32 (D394's dispatch):
--- the body writes only `%edx`, `%edi` (its working registers) and `%eax`;
+-- the body writes only `%edx`, `%edi` (its working registers), `%eax` and `%ebx` (D926);
 -- the epilogue gives back `%esp` and the four borrowed registers — so every
 -- role register but the result's is kept — and memory changes only in its
 -- frame: the five pushed words at `[sp − 20, sp)` and the spills at
@@ -46,12 +46,12 @@ open RF.RegFacts facts using (write-miss)
 open import Once.Target.RegIndex regIx fromIx (RF.RegFacts.ix-from facts) using (∈-by; ∉-by)
 
 ------------------------------------------------------------------------
--- The body's working set (`%edx %edi` and `%eax`): every instruction writes
+-- The body's working set (`%edx %edi`, `%eax` and `%ebx`): every instruction writes
 -- only these, so every register outside it is kept (decided, D793).
 ------------------------------------------------------------------------
 
 work : List Reg
-work = edx ∷ edi ∷ eax ∷ []
+work = edx ∷ edi ∷ eax ∷ ebx ∷ []
 
 private
   Work : Reg → Set
@@ -80,12 +80,12 @@ private
   writes-in (XI.Xmov-fimm d _) = ar-in d ∷ []
   writes-in (XI.Xmov-farg d _ _) = ar-in d ∷ []
   writes-in (XI.Xneg-r d) = ar-in d ∷ []
-  writes-in (XI.Xdiv-rrr d _ _) = ar-in d ∷ ∈-by tt ∷ []
-  writes-in (XI.Xrem-rrr d _ _) = ar-in d ∷ ∈-by tt ∷ []
+  writes-in (XI.Xdiv-rrr d _ _) = ∈-by tt ∷ ar-in d ∷ ∈-by tt ∷ []
+  writes-in (XI.Xrem-rrr d _ _) = ∈-by tt ∷ ar-in d ∷ ∈-by tt ∷ []
   writes-in (XI.Xcmp-rrr _ d _ _) = ar-in d ∷ ∈-by tt ∷ []
-  writes-in (XI.Xfcmp-rrr _ d _ _) = ar-in d ∷ ∈-by tt ∷ []
-  writes-in (XI.Xdiv-safe-rrr d _ _) = ar-in d ∷ ∈-by tt ∷ []
-  writes-in (XI.Xrem-safe-rrr d _ _) = ar-in d ∷ ∈-by tt ∷ []
+  writes-in (XI.Xfcmp-rrr _ d _ _) = ∈-by tt ∷ ar-in d ∷ ∈-by tt ∷ []
+  writes-in (XI.Xdiv-safe-rrr d _ _) = ∈-by tt ∷ ar-in d ∷ ∈-by tt ∷ []
+  writes-in (XI.Xrem-safe-rrr d _ _) = ∈-by tt ∷ ar-in d ∷ ∈-by tt ∷ []
   writes-in (XI.Xshl-rri d _ _) = ar-in d ∷ []
   writes-in (XI.Xsdiv-pow2-rri d _ _) = ar-in d ∷ ∈-by tt ∷ []
   writes-in (XI.Xmov-out _) = ∈-by tt ∷ []
