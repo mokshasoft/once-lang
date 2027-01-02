@@ -34289,3 +34289,18 @@ instructions for one), none on the others. 29 programs rest on some postulate, 1
 
 `decided-check.sh` listed every generated Haskell file it found, so files left by earlier extractions, of modules no longer imported,
 were compiled and failed on stale names. It now lists what the extraction's root imports (`scripts/decided/reached.py`).
+
+### D932 — Plan 0.159 on master: a stub's declared words are read from the file the link uses (2027-01-02)
+
+The branch was rebased on master (`dd561d6ca`, D489: Hosts on bare metal, the end of a run a kind) before its last full run. The
+branch's own D489 to D930 moved up by one.
+
+Master lets a Host supply an Interpretation's code (`Hosts/<host>/Interpretations/…`); the branch reads each stub's declared stack
+words (`#once stack`, D798) from the stub's file. Read from beside the signature only, a Host's own stub would have had no words
+declared and no refusal. `CLI.implFileFor` now picks the file once, for the link and for the words. Master's bare-metal
+`Test/Emit` and `Halt` declare theirs, take the argument where the convention passes it (riscv64: `a0`, not `t0`), and `Emit`
+overwrites the caller-saved registers as Linux's does (D770). `stub-abi-sweep.py` runs once per Host, over the files an image
+for it can link.
+
+The branch's tests state a trace and an end, as master's do; `tests/check-trace.sh` is gone (`check-trace.py` covers it).
+`ONCE_TEST_SHARD=K/N` runs a part of the exit tests, so parts run side by side.

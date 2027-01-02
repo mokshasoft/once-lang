@@ -54,3 +54,15 @@ host_skip() {
   [ -n "$m" ] && { echo "needs the Linux Host: imports $m"; return 0; }
   return 1
 }
+
+# ONCE_TEST_SHARD=K/N (K from 1) runs only every N-th test, from the K-th, so N runs side by side
+# cover the corpus once; each test's own builds are in its run's own directory. A shard leaves the
+# seL4 runner out: run `tests/run-sel4-tests.sh ARCH` beside the shards.
+test_shard() {
+  local shard="${ONCE_TEST_SHARD:-}" i=0 f
+  local k="${shard%/*}" n="${shard#*/}"
+  for f in "$@"; do
+    i=$((i+1))
+    [ -z "$shard" ] || [ $(( (i - k) % n )) -eq 0 ] && echo "$f"
+  done
+}

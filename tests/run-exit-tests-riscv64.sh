@@ -37,7 +37,7 @@ ARCH=riscv64; LINUX_RUN=("$QEMU")
 source "$ROOT/tests/test-host.sh"
 
 pass=0; fail=0; skip=0; declare -a failed=()
-for f in "$TESTDIR"/*.once; do
+for f in $(test_shard "$TESTDIR"/*.once); do
   name="$(basename "$f" .once)"
   grep -qiE '^--.*\bPENDING\b' "$f" && { skip=$((skip+1)); echo "SKIP $name (PENDING)"; continue; }
   if why="$(host_skip "$f")"; then skip=$((skip+1)); echo "SKIP $name ($why)"; continue; fi
@@ -85,5 +85,5 @@ for f in "$TESTDIR"/*.once; do
 done
 echo "=== riscv64/$HOST_LABEL exit tests (trace and end): $pass passed, $fail failed, $skip skipped ==="
 # The seL4 Host has its own runner; it runs with the Linux pass.
-[ "$ONCE_TEST_HOST" = linux ] && { "$ROOT/tests/run-sel4-tests.sh" riscv64 || fail=$((fail+1)); }
+[ "$ONCE_TEST_HOST" = linux ] && [ -z "${ONCE_TEST_SHARD:-}" ] && { "$ROOT/tests/run-sel4-tests.sh" riscv64 || fail=$((fail+1)); }
 [ "$fail" -eq 0 ]
